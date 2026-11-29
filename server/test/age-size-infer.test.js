@@ -58,6 +58,8 @@ test('ageGuessFromText: a word that implies an age is a LOW-confidence guess, on
   assert.equal(g('طقم مدرسي').label, '6-11 سنين');
   assert.equal(g('هودي تين').label, '12-15 سنين');
   assert.equal(g('تيشيرت مقاس 3/6 شهور بيبي'), null); // an explicit age wins
+  for (const x of ['G baby', 'G BABY ساعة', 'Baby Carrier', 'Baby Walker', 'عربية بيبي', 'شنطة مدرسية', 'مشايه ومرجيحه ٢*١ بيبي', 'بطانيه بيبي', 'بونسر هزاز للبيبي', 'شيلة بيبي']) assert.equal(g(x), null, x); // not clothing: no size guess
+  assert.equal(g('فستان بيبي بينك'), null);
   assert.equal(g('قميص رجالي'), null); assert.equal(g('جاكت بامب'), null);
 });
 

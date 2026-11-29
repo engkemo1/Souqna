@@ -1097,7 +1097,14 @@ function catScope(categories, c) {
   return { ids: nodes.map((n) => n.id), depts };
 }
 // two sections of one shop with the same name under the same parent («شروال» twice) are ONE section to the shopper: listed once, holding the products of both
-const catKey = (c) => `${c.parent_id || 0}|${String(c.name_ar || c.name_en || '').trim().replace(/\s+/g, ' ').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').toLowerCase()}`;
+const PLURALS = { فساتين: 'فستان', بناطيل: 'بنطلون', بنطلونات: 'بنطلون', قمصان: 'قميص', اطقم: 'طقم', جزم: 'جزمه', شباشب: 'شبشب', شنط: 'شنطه', بلوزات: 'بلوزه', جيبات: 'جيبه', تيشيرتات: 'تيشيرت', جاكيتات: 'جاكيت', سويتات: 'سويت', هوديات: 'هودي', سلوبيتات: 'سلوبيت', شروالات: 'شروال' };
+/** a section name reduced to what it means: «فساتين أطفال» = «فستان», «سلوبيت اطفال» = «سلوبيت» (spelling, plural of the common garments, a trailing «أطفال»); anything else keeps its own name */
+const catName = (c) => {
+  const words = String(c.name_ar || c.name_en || '').trim().toLowerCase().replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').split(/\s+/).filter(Boolean).map((w) => PLURALS[w] || w);
+  while (words.length > 1 && /^(?:اطفال|للاطفال|طفلي)$/.test(words[words.length - 1])) words.pop();
+  return words.join(' ');
+};
+const catKey = (c) => `${c.parent_id || 0}|${catName(c)}`;
 const sameNameCats = (all, c) => all.filter((k) => catKey(k) === catKey(c));
 function catScopeMany(all, members) { const parts = members.map((m) => catScope(all, m)); return { ids: [...new Set(parts.flatMap((p) => p.ids))], depts: [...new Set(parts.flatMap((p) => p.depts))] }; }
 const catWhere = (sc) => ({ sql: `(p.category_id IN (${sc.ids.map(() => '?').join(',')})${sc.depts.length ? ` OR p.department IN (${sc.depts.map(() => '?').join(',')})` : ''})`, params: [...sc.ids, ...sc.depts] });

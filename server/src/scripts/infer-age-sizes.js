@@ -22,7 +22,8 @@ for (const p of products) {
   if (['women', 'men'].includes(p.audience) || /^(women|men|beauty)/.test(p.department || '')) continue; // kids' sizes only
   const text = `${p.name_ar || ''} ${p.name_en || ''} ${p.description_ar || ''} ${p.description_en || ''}`;
   const label = ageSizeFromText(text);
-  const guess = label ? null : ageGuessFromText(text);
+  const isKidsProduct = /^kids/.test(p.department || '') || ['kids', 'boys', 'girls'].includes(p.audience); // a word like «مدرسي» on a bag or «تين» on a shirt must never become a child's size
+  const guess = label || !isKidsProduct ? null : ageGuessFromText(text);
   if (label) changes.push({ id: p.id, name: p.name_ar || p.name_en, label, variants: p.nv });
   else if (guess) { guesses.push({ id: p.id, name: p.name_ar || p.name_en, label: guess.label, why: guess.why, variants: p.nv }); if (APPLY_GUESS) changes.push({ id: p.id, name: p.name_ar || p.name_en, label: guess.label, variants: p.nv }); }
   else if (/(سلوبيت|بودي|أفرول|افرول|قماط|bodysuit|sleepsuit)/i.test(text)) babyNoAge.push({ id: p.id, name: p.name_ar || p.name_en });
