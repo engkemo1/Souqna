@@ -210,7 +210,9 @@ export async function runModa(messages, opts = {}) {
   let msgs0 = messages;
   // «ولد سنتين» / «طقم رضيع 6 شهور» / «بنت 5 سنين»: a child + an age with no verb is a request for that child (the same as «عاوز حاجة لولد عنده سنتين»), never a product name that «isn't found»
   { const cm = raw0.replace(/[؟?!.،,]+/g, ' ').replace(/\s+/g, ' ').trim().match(/^(?:(?:عاوز|عايز|عاوزه|عايزه|محتاج|محتاجه)\s+)?(?:(?:طقم|حاجه|حاجة|لبس|هدوم|ملابس)\s+)?(?:ل)?(ولد|بنت|رضيع|طفل|طفله|بيبي|بيبى)\s*(?:عنده|عندها|عمره|عمرها)?\s*(\d{1,2}\s*(?:سنه|سنين|سنوات|شهور|شهر)|سنتين|سنه|سنة)$/);
-    if (cm) msgs0 = [...list0.slice(0, -1), { ...last0, content: `عاوز حاجة ${cm[1] === 'بنت' || cm[1] === 'طفله' ? 'لبنت' : cm[1] === 'ولد' ? 'لولد' : `ل${cm[1]}`} ${cm[1] === 'بنت' || cm[1] === 'طفله' ? 'عندها' : 'عنده'} ${cm[2]}` }]; }
+    const noHas = raw0.replace(/(?:^|\s)(?:عنده|عندها|عمره|عمرها)\s+(?=(?:\d{1,2}\s*(?:سنه|سنين|سنوات|شهور|شهر)|سنتين|سنه|سنة)(?:\s|$))/g, ' ').replace(/\s+/g, ' ').trim(); // «عنده» is read as a shop question («هو المحل عنده؟»): «ولد عنده سنتين» = «ولد سنتين»
+    if (cm) msgs0 = [...list0.slice(0, -1), { ...last0, content: `عاوز حاجة ${cm[1] === 'بنت' || cm[1] === 'طفله' ? 'لبنت' : cm[1] === 'ولد' ? 'لولد' : `ل${cm[1]}`} ${cm[2]}` }];
+    else if (noHas !== raw0.replace(/\s+/g, ' ').trim()) msgs0 = [...list0.slice(0, -1), { ...last0, content: noHas }]; }
   if (hit) { const rest = raw0.replace(hit[0], ' ').replace(/\s+/g, ' ').trim(); if (rest.replace(/[^\u0600-\u06FFa-z0-9]/gi, '').length >= 5 && !/(?:الوان|لون|تناسب|ينفع|اليق|ايه|إيه)/.test(rest)) msgs0 = [...list0.slice(0, -1), { ...last0, content: rest }]; }
   const res0 = await runModaStage2(msgs0, skin ? { ...opts, profile: { ...(opts.profile || {}), skin } } : opts);
   if (res0 && typeof res0 === 'object') {
@@ -854,7 +856,8 @@ async function runModaCore(messages, opts = {}) {
   // «لعيالي / لاولادي / لرضيع»: نسأل ولد ولا بنت بدل ما نخمن
   if (!hasAnswers && !session?.pending && parsed.kidsUnspecified && !parsed.persons.length) {
     const baby = parsed.flags?.baby;
-    return clarify(baby ? 'تمام! ولد ولا بنت؟ وعنده كام شهر أو سنة؟' : 'تمام! ولد ولا بنت ولا الاتنين؟', 'who_is_it_for', baby ? 'ولد ولا بنت؟' : 'اللبس لمين من الأطفال؟', [{ label: 'ولد', value: 'boys' }, { label: 'بنت', value: 'girls' }, { label: 'ولد وبنت', value: 'kids' }]);
+    const ageGiven = /(?:\d{1,2}|[٠-٩]{1,2})\s*(?:شهر|شهور|سنه|سنة|سنين|سنوات)|سنتين/.test(String(text || '')); // the age is already in the message: ask only boy / girl
+    return clarify(baby ? (ageGiven ? 'تمام! ولد ولا بنت؟' : 'تمام! ولد ولا بنت؟ وعنده كام شهر أو سنة؟') : 'تمام! ولد ولا بنت ولا الاتنين؟', 'who_is_it_for', baby ? 'ولد ولا بنت؟' : 'اللبس لمين من الأطفال؟', [{ label: 'ولد', value: 'boys' }, { label: 'بنت', value: 'girls' }, { label: 'ولد وبنت', value: 'kids' }]);
   }
   const itemLabel = (it) => `${it.name}${it.aud === 'men' ? ' (ليه)' : it.aud === 'women' || it.aud === 'women_hijab' ? ' (ليها)' : ''}`;
   const famRe = (it) => new RegExp(String(it.key || it.slotKey || 'zzz').replace(/[^a-z_]/gi, '') || 'zzz', 'i');
