@@ -29,6 +29,7 @@ test('the same name under the same parent is listed once with both counts', asyn
   const r = await get('/stores/cm-store');
   const pants = r.categories.filter((c) => c.name.ar === 'شروال');
   assert.equal(pants.length, 1); assert.equal(pants[0].count, 2);
+  assert.deepEqual([...pants[0].aliases, pants[0].slug].sort(), ['pants-a', 'pants-b']); // the merged duplicate's slug stays resolvable
   assert.equal(r.allCategories.filter((c) => c.name.ar === 'شروال').length, 1);
 });
 

@@ -208,6 +208,9 @@ export async function runModa(messages, opts = {}) {
   const selfFeat = !!raw0 && (!!hit || BODY_SELF_RE.test(raw0));
   const skin = hit ? SKIN_TONE(hit[1]) : (['dark', 'medium', 'light'].includes(opts.session?.skin) ? opts.session.skin : (['dark', 'medium', 'light'].includes(opts.profile?.skin) ? opts.profile.skin : null));
   let msgs0 = messages;
+  // «ولد سنتين» / «طقم رضيع 6 شهور» / «بنت 5 سنين»: a child + an age with no verb is a request for that child (the same as «عاوز حاجة لولد عنده سنتين»), never a product name that «isn't found»
+  { const cm = raw0.replace(/[؟?!.،,]+/g, ' ').replace(/\s+/g, ' ').trim().match(/^(?:(?:عاوز|عايز|عاوزه|عايزه|محتاج|محتاجه)\s+)?(?:(?:طقم|حاجه|حاجة|لبس|هدوم|ملابس)\s+)?(?:ل)?(ولد|بنت|رضيع|طفل|طفله|بيبي|بيبى)\s*(?:عنده|عندها|عمره|عمرها)?\s*(\d{1,2}\s*(?:سنه|سنين|سنوات|شهور|شهر)|سنتين|سنه|سنة)$/);
+    if (cm) msgs0 = [...list0.slice(0, -1), { ...last0, content: `عاوز حاجة ${cm[1] === 'بنت' || cm[1] === 'طفله' ? 'لبنت' : cm[1] === 'ولد' ? 'لولد' : `ل${cm[1]}`} ${cm[1] === 'بنت' || cm[1] === 'طفله' ? 'عندها' : 'عنده'} ${cm[2]}` }]; }
   if (hit) { const rest = raw0.replace(hit[0], ' ').replace(/\s+/g, ' ').trim(); if (rest.replace(/[^\u0600-\u06FFa-z0-9]/gi, '').length >= 5 && !/(?:الوان|لون|تناسب|ينفع|اليق|ايه|إيه)/.test(rest)) msgs0 = [...list0.slice(0, -1), { ...last0, content: rest }]; }
   const res0 = await runModaStage2(msgs0, skin ? { ...opts, profile: { ...(opts.profile || {}), skin } } : opts);
   if (res0 && typeof res0 === 'object') {
@@ -559,7 +562,7 @@ async function runModaCore(messages, opts = {}) {
       const fall = diverse(featured.length ? featured : [...live].sort((a, b) => Number(b.id) - Number(a.id)));
       if (fall.length) return searchReply(fall, 'لسه مفيش مبيعات كفاية أحسب منها الأكتر طلبًا، فدي أحدث وأبرز القطع المتاحة:');
     }
-    if (/(^| )(الجديد|جديد|احدث|اخر ما وصل|وصل حديثا|وصلنا|وصل جديد|new arrivals|new|كل المنتجات|كل حاجه عندكم|كل اللي عندكم|اتفرج|اتفرج علي|اشوف كل حاجه|اشوف كل المنتجات|ورينا كل حاجه)( |$)/.test(n) && n.split(' ').length <= 6) {
+    if (/(^| )(الجديد|جديد|احدث|اخر ما وصل|وصل حديثا|وصلنا|وصل جديد|new arrivals|new|كل المنتجات|كل حاجه عندكم|كل اللي عندكم|اتفرج|اتفرج علي|اشوف كل حاجه|اشوف كل المنتجات|ورينا كل حاجه)( |$)/.test(n.replace(/(?:مولود|مولوده|طفل|طفله|بيبي|بيبى|رضيع|رضيعه|عروسه|عروس|عريس)\s+جديد[ه]?/g, ' ')) && n.split(' ').length <= 6) {
       const fresh = diverse([...live].sort((a, b) => Number(b.id) - Number(a.id)));
       if (fresh.length) return searchReply(fresh, 'دي أحدث القطع اللي اتضافت:');
     }

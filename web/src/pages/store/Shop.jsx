@@ -164,6 +164,8 @@ export default function Shop() {
   const setSort = (s) => { const next = new URLSearchParams(params); next.set('sort', s); setParams(next, { replace: true }); };
   const allCats = allCategories || topCategories || [];
   const cat = allCats.find((c) => c.slug === params.get('category'));
+  const aliasOf = allCats.find((c) => (c.aliases || []).includes(params.get('category')));
+  useEffect(() => { if (aliasOf) { const next = new URLSearchParams(params); next.set('category', aliasOf.slug); setParams(next, { replace: true }); } }, [aliasOf?.slug, params.get('category')]); // an old link to a merged duplicate section lands on the section that now holds it
   const topCat = cat ? (cat.parentId ? allCats.find((c) => c.id === cat.parentId) : cat) : null;
   const subCats = topCat ? allCats.filter((c) => c.parentId === topCat.id) : [];
   const q = params.get('q');

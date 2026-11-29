@@ -1122,6 +1122,7 @@ r.get('/stores/:slug', h((req, res) => {
       c.media_id = q.val(`SELECT pm.media_id FROM products p JOIN product_media pm ON pm.product_id=p.id AND pm.is_primary=1 WHERE p.store_id=? AND p.status='active' AND ${w.sql} ORDER BY p.featured DESC, p.sold_count DESC, p.id DESC LIMIT 1`, [s.id, ...w.params]) || null;
     }
   }
+  const aliasSlugs = (c) => sameNameCats(categories, c).filter((k) => k.id !== c.id).map((k) => k.slug); // slugs of the merged duplicates: old links to them still resolve
   const banners = q.all('SELECT * FROM banners WHERE store_id=? AND active=1 ORDER BY position, id', [s.id]);
   const bm = mediaMap(banners.flatMap((b) => [b.media_id, b.mobile_media_id]));
   const d = new Date().toISOString().slice(0, 10);
@@ -1137,9 +1138,9 @@ r.get('/stores/:slug', h((req, res) => {
     // Top-level categories carry their sub-categories (counts include them); allCategories is the flat list.
     categories: primaries.filter((c) => !c.parent_id).map((c) => {
       const kids = primaries.filter((k) => k.parent_id && primaryOf.get(k.parent_id) === c.id);
-      return { ...serializeCategory(c), children: kids.map((k) => ({ ...serializeCategory(k), parentId: c.id })) };
+      return { ...serializeCategory(c), aliases: aliasSlugs(c), children: kids.map((k) => ({ ...serializeCategory(k), aliases: aliasSlugs(k), parentId: c.id })) };
     }),
-    allCategories: primaries.map((c) => ({ ...serializeCategory(c), parentId: c.parent_id ? primaryOf.get(c.parent_id) ?? c.parent_id : null })),
+    allCategories: primaries.map((c) => ({ ...serializeCategory(c), aliases: aliasSlugs(c), parentId: c.parent_id ? primaryOf.get(c.parent_id) ?? c.parent_id : null })),
     banners: banners.map((b) => serializeBanner(b, bm)),
     offers: offers.map(serializeOffer),
   });
