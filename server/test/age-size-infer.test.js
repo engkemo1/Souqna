@@ -47,7 +47,18 @@ test('«نيو بورن» with no explicit age means the newborn size; an explic
   assert.equal(ageSizeFromText('سلوبيت نيوبورن'), '0-3 شهور');
   assert.equal(ageSizeFromText('سلوبيت نيو بورن مقاس 3-6 شهور'), '3-6 شهور');
   assert.equal(ageSizeFromText('جاكت بامب'), null);
-  assert.equal(ageSizeFromText('سلوبيت بيبى'), null);
+  assert.equal(ageSizeFromText('سلوبيت بيبى'), null); // the strict reader never guesses (it is what the script writes by default)
+});
+
+test('ageGuessFromText: a word that implies an age is a LOW-confidence guess, only when no number is written', async () => {
+  const { ageGuessFromText: g } = await import('../src/lib/age-size.js');
+  assert.equal(g('سلوبيت نيو بورن').label, '0-3 شهور');
+  assert.equal(g('طقم رضيع قطن').label, '0-12 شهور');
+  assert.equal(g('سلوبيت بيبى').label, '0-23 شهور');
+  assert.equal(g('طقم مدرسي').label, '6-11 سنين');
+  assert.equal(g('هودي تين').label, '12-15 سنين');
+  assert.equal(g('تيشيرت مقاس 3/6 شهور بيبي'), null); // an explicit age wins
+  assert.equal(g('قميص رجالي'), null); assert.equal(g('جاكت بامب'), null);
 });
 
 test('Egyptian notations: reversed «٦/٥ سنه», «3/0 شهر», words «سنه لسنه ونصف» / «سنتين لخمس سنين» / «من سنه ل ٣» / «مقاس سنه»', async () => {

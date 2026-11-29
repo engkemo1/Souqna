@@ -147,7 +147,7 @@ export function serializeProductDetail(p) {
     barcode: p.barcode || null,
     department: p.department || null,
     media,
-    sizes: json(p.sizes_json, []),
+    sizes: (() => { const d = json(p.sizes_json, []); const seen = new Set(d.map(String)); for (const v of variants) if (v.size && !seen.has(String(v.size))) { seen.add(String(v.size)); d.push(v.size); } return d; })(), // sizes the variants carry but the declared list forgot (e.g. an age set by the age script) still show
     variants,
     trackStock: !!p.track_stock,
     stockCount: p.stock,

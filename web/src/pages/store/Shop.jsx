@@ -112,9 +112,10 @@ function FilterPanel({ value, onChange, facets, categories }) {
 }
 
 export default function Shop() {
-  const { store, categories, allCategories } = useStore();
+  const { store, categories: topCategories, allCategories } = useStore();
   const { t, tr, lang } = useI18n();
   const [params, setParams] = useSearchParams();
+  const categories = useMemo(() => (topCategories || []).filter((c) => c.count !== 0 || c.slug === params.get('category')), [topCategories, params]); // empty sections (0 products) are never offered as a filter
   const [sheet, setSheet] = useState(false);
   const [draft, setDraft] = useState({});
   const [quick, setQuick] = useState(null);
@@ -161,7 +162,7 @@ export default function Shop() {
     setParams(next, { replace: true });
   };
   const setSort = (s) => { const next = new URLSearchParams(params); next.set('sort', s); setParams(next, { replace: true }); };
-  const allCats = allCategories || categories;
+  const allCats = allCategories || topCategories || [];
   const cat = allCats.find((c) => c.slug === params.get('category'));
   const topCat = cat ? (cat.parentId ? allCats.find((c) => c.id === cat.parentId) : cat) : null;
   const subCats = topCat ? allCats.filter((c) => c.parentId === topCat.id) : [];

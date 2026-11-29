@@ -2,6 +2,7 @@
 // Policy (conservative): a children's outfit is shown only when EVERY clothing and footwear piece has an explicit, parseable age/size range,
 // all ranges share one common age band, and each piece has an in-stock variant inside that band. Nothing is guessed from a picture or a name.
 // Ages are handled in MONTHS: a label "6 years" covers a child aged 72–83 months; "2–3 years" covers 24–47; "12–18 months" covers 12–18.
+import { ageGuessFromText } from '../age-size.js';
 
 const toAscii = (s) => String(s || '').replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
 const clean = (s) => toAscii(s).toLowerCase().replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[ً-ْـ]/g, '').replace(/[–—]/g, '-');
@@ -124,8 +125,9 @@ function bandsFromProduct(piece, isShoe) {
     if (b) out.push({ min: b.minAgeMonths, max: b.maxAgeMonths, variantId: null, size: String(label), stock: null, source: b.source, confidence: 'medium' });
   }
   if (out.length || isShoe) return out; // a shoe's size comes only from a shoe size, never from prose
-  const desc = `${piece.description_ar || ''} . ${piece.description_en || ''}`;
+  const desc = `${piece.name_ar || ''} . ${piece.name_en || ''} . ${piece.description_ar || ''} . ${piece.description_en || ''}`; // the age is often only in the NAME («سلوبيت مقاس 3/6 شهور»)
   for (const b of parseChildSizes(desc, { source: 'description', confidence: 'low' })) out.push({ min: b.minAgeMonths, max: b.maxAgeMonths, variantId: null, size: ageLabel(b), stock: null, source: 'description', confidence: 'low' });
+  if (!out.length) { const g = ageGuessFromText(desc); if (g) out.push({ min: g.min, max: g.max, variantId: null, size: ageLabel({ minAgeMonths: g.min, maxAgeMonths: g.max }), stock: null, source: 'guess', confidence: 'low' }); } // no number anywhere: a word that implies an age («نيو بورن» 0–3, «رضيع» 0–12, «بيبي» 0–24, «مدرسي» 6–11 سنة…), low confidence
   return out;
 }
 

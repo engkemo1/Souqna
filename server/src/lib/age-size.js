@@ -14,3 +14,29 @@ export function ageSizeFromText(text) {
   if (lo % 12 === 0 && (hi + 1) % 12 === 0) { const a = lo / 12, b = (hi + 1) / 12 - 1; return a === b ? (a === 1 ? 'سنة' : a === 2 ? 'سنتين' : `${a} سنين`) : `${a}-${b} سنين`; }
   return null;
 }
+
+// A GUESS from words that imply an age when no number is written («رضيع», «بيبي», «مدرسي», «تين»…). Used only for kids' products with no explicit age,
+// only by the filter and by Twyla (low confidence), and only by the age script when APPLY_GUESS=1. Explicit ages always win (see ageSizeFromText).
+const W = (s) => new RegExp(`(?:^|[\\s(\\-.،,/])(?:${s})(?:$|[\\s)\\-.،,/])`, 'i');
+const AGE_WORDS = [
+  { re: W('نيو ?بورن|new ?born|مواليد|مولود جديد|حديث(?:ي)? الولاد[هة]|حديث(?:ي)? ولاد[هة]'), min: 0, max: 3, why: 'newborn' },
+  { re: W('رضيع|رضع|رضاع[هة]|infant'), min: 0, max: 12, why: 'infant' },
+  { re: W('بيبي|بيبى|بيبه|baby|بيبيه'), min: 0, max: 23, why: 'baby' },
+  { re: W('تودلر|toddler|دبدوب صغير'), min: 12, max: 35, why: 'toddler' },
+  { re: W('حضان[هة]|نيرسري|nursery'), min: 24, max: 47, why: 'nursery' },
+  { re: W('روض[هة]|kg|kindergarten'), min: 48, max: 71, why: 'kindergarten' },
+  { re: W('مدرس(?:ي|يه|ية|ى|ه|ة)|ابتدائ[يى]|school'), min: 72, max: 143, why: 'school' },
+  { re: W('تين|teen|teens|مراهق|مراهقين|مراهقات|اعدادي|إعدادي'), min: 144, max: 191, why: 'teen' },
+];
+const monthsLabel = (lo, hi) => {
+  if (hi < 24) return lo === hi ? `${lo} شهور` : `${lo}-${hi} شهور`;
+  const a = Math.floor(lo / 12); const b = Math.floor((hi + 1) / 12) - 1;
+  return a === b ? (a === 1 ? 'سنة' : a === 2 ? 'سنتين' : `${a} سنين`) : `${a}-${b} سنين`;
+};
+/** -> { label, min, max, why } | null. Only when the text names NO explicit age. */
+export function ageGuessFromText(text) {
+  const t = String(text || '');
+  if (parseChildSizes(t, { source: 'description', confidence: 'low' }).length) return null; // an explicit age (even an ambiguous one) always wins; guesses are only for texts with no number
+  for (const w of AGE_WORDS) if (w.re.test(t)) return { label: monthsLabel(w.min, w.max), min: w.min, max: w.max, why: w.why };
+  return null;
+}
