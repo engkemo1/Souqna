@@ -31,6 +31,19 @@ test('hide / show, suspend / activate, feature / unfeature on several shops', as
   await post({ slugs: ['sb-3'], action: 'activate' }); assert.equal(row(3).status, 'active');
   await post({ slugs: ['sb-1', 'sb-3'], action: 'feature' }); assert.equal(row(1).featured, 1); assert.equal(row(3).featured, 1);
   await post({ slugs: ['sb-1'], action: 'unfeature' }); assert.equal(row(1).featured, 0);
+  // hide_empty: only shops with no visible product are hidden
+  const sid2 = q.get('SELECT id FROM stores WHERE slug=?', ['sb-2']).id;
+  insert('products', { store_id: sid2, slug: 'sb2-live', name_ar: 'فستان', name_en: 'Dress', price: 100, stock: 3, status: 'active' });
+  await post({ slugs: ['sb-1', 'sb-2'], action: 'show' });
+  const he = await post({ slugs: ['sb-1', 'sb-2'], action: 'hide_empty' });
+  assert.equal(he.json.done, 1); assert.equal(he.json.skipped, 1);
+  assert.equal(row(1).hidden, 1); assert.equal(row(2).hidden, 0);
+  await post({ slugs: ['sb-1'], action: 'show' });
+  await post({ slugs: ['sb-1', 'sb-2'], action: 'whatsapp_on' });
+  assert.equal(q.get('SELECT auto_whatsapp AS a FROM stores WHERE slug=?', ['sb-1']).a, 1);
+  assert.equal(q.get('SELECT auto_whatsapp AS a FROM stores WHERE slug=?', ['sb-2']).a, 1);
+  await post({ slugs: ['sb-1'], action: 'whatsapp_off' });
+  assert.equal(q.get('SELECT auto_whatsapp AS a FROM stores WHERE slug=?', ['sb-1']).a, 0);
 });
 test('commission rate for many shops at once; null clears the exception', async () => {
   const r = await post({ slugs: ['sb-1', 'sb-2'], action: 'commission', rate: 5 }); assert.equal(r.json.done, 2);

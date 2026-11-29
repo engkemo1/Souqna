@@ -1,11 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Users, KeyRound, Copy, Ban, ShieldCheck, ChevronDown, MessageCircle, StickyNote, ExternalLink } from 'lucide-react';
 import { PageHeader, SearchInput, FilterTabs, Pagination } from '../../components/dash/Kit.jsx';
 import Button from '../../components/ui/Button.jsx';
+import BulkBar from '../../components/ui/BulkBar.jsx';
+import Sheet from '../../components/ui/Sheet.jsx';
+import { Textarea } from '../../components/ui/Field.jsx';
 import { ErrorState, EmptyState } from '../../components/ui/States.jsx';
 import Skeleton from '../../components/ui/Skeleton.jsx';
 import { useToast } from '../../components/ui/Toast.jsx';
-import { adminApi, useAdminApi, fmtMoney, waLink, ORDER_STATUS_AR } from './adminApi.js';
+import { adminApi, useAdminApi, fmtMoney, fmtNum, waLink, ORDER_STATUS_AR } from './adminApi.js';
 import ExportButton from './ExportButton.jsx';
 
 /** Dates come both as SQLite "YYYY-MM-DD HH:MM:SS" (UTC) and as ISO strings. */
@@ -83,12 +86,51 @@ function CustomerDetail({ phone, onChanged }) {
   );
 }
 
+/** كوبون/رسالة لكذا عميل: تختار الكوبون وتكتب الرسالة، وكل عميل ليه زرار بيفتح واتساب برسالته. */
+function BulkCouponSheet({ open, buyers, onClose }) {
+  const { data } = useAdminApi(open ? '/coupons' : null);
+  const coupons = (data?.items || []).filter((c) => c.active);
+  const [code, setCode] = useState('');
+  const [text, setText] = useState('أهلًا {الاسم} 👋 معاك فريق Twist. هدية ليك: كوبون {الكود}. استخدمه وإنت بتكمّل الطلب.');
+  const [sent, setSent] = useState([]);
+  useEffect(() => { if (open) setSent([]); }, [open]);
+  const list = buyers.filter((b) => !b.blocked && b.phone);
+  const needsCode = text.includes('{الكود}') && !code; // the message mentions a code but none is picked yet
+  const msg = (b) => text.split('{الاسم}').join(b.name || '').split('{الكود}').join(code || '');
+  return (
+    <Sheet open={open} onClose={onClose} title="ابعت كوبون للعملاء المحددين" description="اختار الكوبون واكتب الرسالة، وبعدين افتح واتساب لكل عميل. {الاسم} و{الكود} بيتبدّلوا لوحدهم." side="end" size="lg">
+      <div className="space-y-3">
+        <select value={code} onChange={(e) => setCode(e.target.value)} aria-label="الكوبون" className="h-11 w-full rounded-xl border border-line-strong bg-elevated px-3 text-sm">
+          <option value="">من غير كوبون (رسالة بس)</option>
+          {coupons.map((c) => <option key={c.code} value={c.code}>{c.code} — {c.title_ar}</option>)}
+        </select>
+        <Textarea rows={4} value={text} onChange={(e) => setText(e.target.value)} aria-label="نص الرسالة" />
+        {needsCode && <p className="text-xs font-semibold text-amber-700">اختار كوبون الأول (الرسالة فيها {'{الكود}'}).</p>}
+        {buyers.length - list.length > 0 && <p className="text-xs text-muted">{fmtNum(buyers.length - list.length)} عميل (محظور أو من غير رقم) اتشالوا من القايمة.</p>}
+        <ul className="divide-y divide-line rounded-xl border border-line">
+          {list.map((b) => (
+            <li key={b.phone} className="flex items-center gap-2 px-3 py-2">
+              <span className="min-w-0 flex-1 truncate text-sm font-semibold">{b.name} <span dir="ltr" className="font-normal text-muted">{b.phone}</span></span>
+              <a href={needsCode ? undefined : waLink(b.phone, msg(b))} aria-disabled={needsCode || undefined} target="_blank" rel="noreferrer" onClick={() => setSent((v) => (v.includes(b.phone) ? v : [...v, b.phone]))}
+                className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold ${needsCode ? 'pointer-events-none opacity-40' : ''} ${sent.includes(b.phone) ? 'border border-line text-muted' : 'bg-btn text-on-btn'}`}>
+                <MessageCircle className="h-3.5 w-3.5" />{sent.includes(b.phone) ? 'اتفتح ✓' : 'افتح واتساب'}</a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </Sheet>
+  );
+}
+
 function CustomersTab() {
   const [term, setTerm] = useState('');
   const [filter, setFilter] = useState('');
   const [sort, setSort] = useState('recent');
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState(null);
+  const [sel, setSel] = useState([]);
+  const [couponSheet, setCouponSheet] = useState(false);
+  useEffect(() => { setSel([]); }, [filter, term, page, sort]);
   const { data, error, loading, reload } = useAdminApi(`/customers?q=${encodeURIComponent(term)}&filter=${filter}&sort=${sort}&page=${page}`);
   if (error && !data) return <ErrorState error={error} onRetry={reload} />;
   const st = data?.stats;
@@ -105,10 +147,20 @@ function CustomersTab() {
           <option value="recent">آخر طلب</option><option value="spent">الأكتر شراء</option><option value="orders">الأكتر طلبات</option><option value="cancelled">الأكتر إلغاء</option>
         </select>
       </div>
+      {sel.length > 0 && (
+        <BulkBar
+          count={fmtNum(sel.length)}
+          noun="عميل"
+          onClear={() => setSel([])}
+          lead={<button type="button" onClick={() => setSel(data.items.every((x) => sel.includes(x.phone)) ? [] : data.items.map((x) => x.phone))} className="shrink-0 rounded-full border border-line px-2.5 py-1 text-xs">تحديد الصفحة</button>}
+          primary={[{ key: 'coupon', label: '🎁 ابعت كوبون', variant: 'primary', onClick: () => setCouponSheet(true) }]}
+        />
+      )}
       {loading && !data ? <Skeleton className="h-40 w-full rounded-2xl" /> : !data?.items.length ? <EmptyState icon={Users} title="مفيش عملاء" body="أول ما حد يطلب أو يحجز هيظهر هنا." /> : (
         <ul className="space-y-2">
           {data.items.map((c) => (
             <li key={c.phone} className={`rounded-2xl border bg-elevated p-4 ${c.blocked ? 'border-red-300' : 'border-line'}`}>
+              <label className="mb-2 flex w-fit items-center gap-2 text-xs text-muted"><input type="checkbox" checked={sel.includes(c.phone)} onChange={() => setSel((v) => (v.includes(c.phone) ? v.filter((x) => x !== c.phone) : [...v, c.phone]))} className="h-4 w-4 accent-[rgb(var(--c-primary))]" />تحديد</label>
               <button type="button" onClick={() => setOpen(open === c.phone ? null : c.phone)} className="flex w-full flex-wrap items-start justify-between gap-2 text-start">
                 <div className="min-w-0">
                   <p className="flex flex-wrap items-center gap-1.5 font-semibold">{c.name}
@@ -130,6 +182,7 @@ function CustomersTab() {
         </ul>
       )}
       <Pagination page={data?.page || 1} pages={data?.pages || 1} onChange={setPage} />
+      <BulkCouponSheet open={couponSheet} buyers={(data?.items || []).filter((x) => sel.includes(x.phone))} onClose={() => setCouponSheet(false)} />
     </div>
   );
 }

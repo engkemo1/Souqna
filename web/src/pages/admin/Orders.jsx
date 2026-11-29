@@ -204,6 +204,8 @@ export default function Orders() {
   const resetPick = () => { setPicked([]); setBulkSure(false); setBulkStatus(''); setBulkNote(''); };
   const toggle = (id) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
   const pageIds = (data?.items || []).map((o) => o.id);
+  // late = still waiting for a next step for more than a day
+  const lateIds = (data?.items || []).filter((o) => ['pending', 'confirmed', 'processing'].includes(o.status) && Date.now() - new Date(/T|Z$/.test(String(o.created_at)) ? o.created_at : `${String(o.created_at).replace(' ', 'T')}Z`).getTime() > 24 * 3600 * 1000).map((o) => o.id);
   const allPicked = pageIds.length > 0 && pageIds.every((id) => picked.includes(id));
   const refilter = (fn) => (v) => { fn(v); setPage(1); resetPick(); };
   const runBulk = async () => {
@@ -230,20 +232,23 @@ export default function Orders() {
         </div>
       </div>
       {picked.length > 0 && (
-        <div className="sticky top-2 z-10 mb-3 space-y-2 rounded-2xl border border-brand/40 bg-elevated p-3 shadow-lg">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <span className="text-sm font-semibold">{fmtNum(picked.length)} طلب محدد</span>
+        <div className="sticky top-[4.25rem] z-20 mb-3 space-y-1 rounded-xl border border-brand/40 bg-elevated/95 p-2 shadow-md backdrop-blur">
+          <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center">
+            <span className="text-xs font-semibold">{fmtNum(picked.length)} طلب محدد</span>
             <Select value={bulkStatus} onChange={(e) => { setBulkStatus(e.target.value); setBulkSure(false); }} className="sm:w-44" aria-label="الحالة الجديدة"><option value="">غيّر الحالة لـ…</option>{Object.entries(ORDER_STATUS_AR).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select>
             <Input value={bulkNote} onChange={(e) => setBulkNote(e.target.value)} placeholder="ملاحظة / سبب (اختياري)" maxLength={250} className="flex-1" />
-            {bulkStatus && (bulkStatus === 'cancelled' && !bulkSure ? <Button variant="outline" onClick={() => setBulkSure(true)}>إلغاء الطلبات…</Button> : <Button loading={bulkBusy} onClick={runBulk}>{bulkStatus === 'cancelled' ? 'تأكيد الإلغاء (نهائي)' : 'نفّذ'}</Button>)}
-            <Button variant="outline" onClick={resetPick}>إلغاء التحديد</Button>
+            {bulkStatus && (bulkStatus === 'cancelled' && !bulkSure ? <Button size="xs" variant="outline" onClick={() => setBulkSure(true)}>إلغاء الطلبات…</Button> : <Button size="xs" loading={bulkBusy} onClick={runBulk}>{bulkStatus === 'cancelled' ? 'تأكيد الإلغاء (نهائي)' : 'نفّذ'}</Button>)}
+            <Button size="xs" variant="outline" onClick={resetPick}>إلغاء التحديد</Button>
           </div>
-          <p className="text-xs text-muted">كل طلب بيتنفّذ لوحده: اللي مينفعش (ملغي أو متسلّم والمطلوب إلغاء) بيتسيب ويتعرض سببه.</p>
+          <p className="hidden text-[11px] text-muted sm:block">كل طلب بيتنفّذ لوحده: اللي مينفعش (ملغي أو متسلّم والمطلوب إلغاء) بيتسيب ويتعرض سببه.</p>
         </div>
       )}
       {loading && !data ? <Skeleton className="h-64 w-full rounded-2xl" /> : !data?.items.length ? <EmptyState title="مفيش طلبات" body="جرّب تغيّر الفلتر." /> : (
         <div className="overflow-hidden rounded-2xl border border-line bg-elevated">
-          <label className="flex items-center gap-3 border-b border-line px-4 py-2 text-sm text-muted"><input type="checkbox" checked={allPicked} onChange={() => setPicked(allPicked ? picked.filter((id) => !pageIds.includes(id)) : [...new Set([...picked, ...pageIds])])} className="h-4 w-4 accent-[rgb(var(--c-primary))]" />تحديد كل الصفحة</label>
+          <div className="flex items-center justify-between gap-2 border-b border-line pe-3">
+          <label className="flex items-center gap-3 px-4 py-2 text-sm text-muted"><input type="checkbox" checked={allPicked} onChange={() => setPicked(allPicked ? picked.filter((id) => !pageIds.includes(id)) : [...new Set([...picked, ...pageIds])])} className="h-4 w-4 accent-[rgb(var(--c-primary))]" />تحديد كل الصفحة</label>
+            <button type="button" disabled={!lateIds.length} onClick={() => setPicked([...new Set([...picked, ...lateIds])])} className="shrink-0 rounded-full border border-line px-2.5 py-1 text-xs font-semibold hover:border-brand disabled:opacity-40">تحديد المتأخر ({fmtNum(lateIds.length)})</button>
+          </div>
           <ul className="divide-y divide-line">
             {data.items.map((o) => (
               <li key={o.id} className="flex items-center"><input type="checkbox" checked={picked.includes(o.id)} onChange={() => toggle(o.id)} aria-label={`تحديد طلب ${o.number}`} className="ms-4 h-4 w-4 shrink-0 accent-[rgb(var(--c-primary))]" /><button type="button" onClick={() => setOpen(o.id)} className="flex w-full flex-col gap-2 px-4 py-3.5 text-start hover:bg-fg/[0.025] sm:flex-row sm:items-center sm:gap-4 sm:px-5">

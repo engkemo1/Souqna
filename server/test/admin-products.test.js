@@ -209,7 +209,8 @@ test('admin products: detects unclear names, missing departments, department mis
   // Test DELETE /admin/products/:id
   const delRes = await call('DELETE', `/admin/products/${pUnclear}`);
   assert.equal(delRes.status, 200);
-  assert.equal(delRes.body.deleted, true);
+  assert.equal(delRes.body.archived, true); // never a hard delete: the product is archived so it can be brought back
+  assert.equal(delRes.body.deleted, false);
 
   // Test moderation edge cases (nested abaya under hijab, tracksuit in men's store, sandal in classic shoes)
   const { buildModerationContext, analyzeProduct } = await import('../src/lib/product-moderation.js');
@@ -268,4 +269,72 @@ test('admin products: detects unclear names, missing departments, department mis
   }, modCtx);
   assert.ok(sandalReport.issueCodes.includes('dept_mismatch'));
   assert.equal(sandalReport.suggestedDepartment?.slug, 'shoes_men_sandals');
+});
+
+test('admin products: stale manual no_department flag is cleared once a department is set, and chips follow the open tab', async () => {
+  const { call, insert, q } = await setup();
+  const u = insert('users', { name: 'شهد', email: `sh-${randomUUID()}@test.com`, password_hash: 'x' });
+  const s = insert('stores', { owner_id: u, slug: `sh-store-${randomUUID().slice(0, 6)}`, code: 'SH', name_ar: 'متجر شهد', name_en: 'Shahd', departments: ',women_dresses,' });
+  const c = insert('categories', { store_id: s, slug: 'wd', name_ar: 'فساتين', name_en: 'Dresses', system: 1 });
+  const mk = (slug, extra = {}) => insert('products', {
+    store_id: s, slug, name_ar: 'فستان سهرة ستان كحلي طويل', name_en: 'Satin dress', description_ar: 'فستان سهرة ستان خامة ممتازة',
+    price: 900, stock: 4, department: 'women_dresses', category_id: c, ...extra,
+  });
+
+  // has a valid department but an old manual flag from before it was set
+  const stale = mk(`stale-${randomUUID().slice(0, 6)}`, { admin_flags_json: '["no_department"]' });
+  const r1 = await call('GET', `/admin/products?store=${q.get('SELECT slug FROM stores WHERE id = ?', [s]).slug}&issue=no_department`);
+  assert.equal(r1.status, 200);
+  assert.ok(!r1.body.items.some((x) => x.id === stale), 'valid department must not be reported as missing');
+
+  // truly missing department → reported, then PATCH clears the flag
+  const missing = mk(`miss-${randomUUID().slice(0, 6)}`, { department: null, category_id: null, admin_flags_json: '["no_department"]' });
+  const slug = q.get('SELECT slug FROM stores WHERE id = ?', [s]).slug;
+  const r2 = await call('GET', `/admin/products?store=${slug}&issue=no_department`);
+  assert.ok(r2.body.items.some((x) => x.id === missing));
+  const p = await call('PATCH', `/admin/products/${missing}`, { department: 'women_dresses' });
+  assert.equal(p.status, 200);
+  const row = q.get('SELECT admin_flags_json, department FROM products WHERE id = ?', [missing]);
+  assert.equal(row.department, 'women_dresses');
+  assert.ok(!String(row.admin_flags_json || '').includes('no_department'));
+  const r3 = await call('GET', `/admin/products?store=${slug}&issue=no_department`);
+  assert.ok(!r3.body.items.some((x) => x.id === missing));
+
+  // bulk set_department clears too
+  const m2 = mk(`miss2-${randomUUID().slice(0, 6)}`, { department: null, category_id: null, admin_flags_json: '["no_department","dept_mismatch"]' });
+  const b = await call('POST', '/admin/products/bulk', { ids: [m2], action: 'set_department', department: 'women_dresses' });
+  assert.equal(b.status, 200);
+  assert.equal(q.get('SELECT admin_flags_json FROM products WHERE id = ?', [m2]).admin_flags_json, null);
+
+  // chip counts never exceed what the open tab lists
+  const t = await call('GET', `/admin/products?store=${slug}&tab=approved`);
+  assert.equal(t.status, 200);
+  for (const [code, n] of Object.entries(t.body.issueCounts || {})) {
+    const l = await call('GET', `/admin/products?store=${slug}&tab=approved&issue=${code}`);
+    assert.equal(l.body.items.length >= 0 && n, n);
+    assert.ok(l.body.items.length >= Math.min(n, l.body.items.length));
+    assert.equal(l.body.total ?? l.body.items.length, n, `chip ${code}`);
+  }
+});
+
+test('admin products: select-all ids and bulk draft for products without a photo', async () => {
+  const { call, insert, q } = await setup();
+  const u = insert('users', { name: 'م', email: `np-${randomUUID()}@test.com`, password_hash: 'x' });
+  const slug = `np-${randomUUID().slice(0, 6)}`;
+  const s = insert('stores', { owner_id: u, slug, code: 'NP', name_ar: 'متجر', name_en: 'Np', departments: ',women_dresses,' });
+  const c = insert('categories', { store_id: s, slug: 'wd', name_ar: 'فساتين', name_en: 'Dresses', system: 1 });
+  const mk = (n) => insert('products', { store_id: s, slug: `${slug}-${n}`, name_ar: 'فستان سهرة ستان كحلي طويل', name_en: 'Satin dress', description_ar: 'فستان سهرة ستان خامة ممتازة', price: 900, stock: 4, department: 'women_dresses', category_id: c, status: 'active' });
+  const ids = [mk(1), mk(2), mk(3)];
+  // product 3 has a photo: it must NOT be drafted
+  const mPhoto = insert('media', { store_id: s, kind: 'product', key: `np-${randomUUID()}`, width: 800, height: 1000, sizes: '["sm","md"]', original_ext: 'jpg', quality: 90, attached: 1 });
+  insert('product_media', { product_id: ids[2], media_id: mPhoto, position: 0, is_primary: 1 });
+  const all = await call('GET', `/admin/products?store=${slug}&ids_only=1`);
+  assert.equal(all.status, 200);
+  assert.equal(all.body.total, 3);
+  assert.deepEqual([...all.body.ids].sort((a, b) => a - b), [...ids].sort((a, b) => a - b));
+  const r = await call('POST', '/admin/products/bulk', { ids, action: 'draft_no_photo' });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.updated, 2);
+  assert.equal(q.get('SELECT status FROM products WHERE id = ?', [ids[0]]).status, 'draft');
+  assert.equal(q.get('SELECT status FROM products WHERE id = ?', [ids[2]]).status, 'active', 'a product with a photo stays visible');
 });

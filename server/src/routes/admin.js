@@ -1453,7 +1453,7 @@ r.get('/stores', h((_req, res) => {
 r.post('/stores/bulk', h((req, res) => {
   const body = z.object({
     slugs: z.array(z.string().trim().toLowerCase().max(40)).min(1).max(200),
-    action: z.enum(['hide', 'show', 'suspend', 'activate', 'feature', 'unfeature', 'commission']),
+    action: z.enum(['hide', 'show', 'suspend', 'activate', 'feature', 'unfeature', 'commission', 'whatsapp_on', 'whatsapp_off', 'hide_empty']),
     rate: z.union([pctSchema, z.null()]).optional(),
   }).parse(req.body);
   if (body.action === 'commission' && body.rate === undefined) throw new AppError(422, 'validation_failed', 'rate is required');
@@ -1465,6 +1465,13 @@ r.post('/stores/bulk', h((req, res) => {
       if (body.action === 'hide' || body.action === 'show') update('stores', st.id, { hidden: body.action === 'hide' ? 1 : 0 });
       else if (body.action === 'suspend' || body.action === 'activate') update('stores', st.id, { status: body.action === 'suspend' ? 'suspended' : 'active' });
       else if (body.action === 'feature' || body.action === 'unfeature') update('stores', st.id, { featured: body.action === 'feature' ? 1 : 0 });
+      else if (body.action === 'hide_empty') {
+        // only shops with no visible product at all; the rest of the selection is left untouched (and counted as skipped)
+        const live = q.get("SELECT COUNT(*) AS n FROM products WHERE store_id=? AND status='active'", [st.id]).n;
+        if (live > 0) continue;
+        update('stores', st.id, { hidden: 1 });
+      }
+      else if (body.action === 'whatsapp_on' || body.action === 'whatsapp_off') update('stores', st.id, { auto_whatsapp: body.action === 'whatsapp_on' ? 1 : 0 });
       else q.run('UPDATE stores SET commission_rate_override=? WHERE id=?', [body.rate, st.id]);
       done++;
     }

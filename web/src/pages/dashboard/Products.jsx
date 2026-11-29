@@ -11,6 +11,7 @@ import { PageHeader, FilterTabs, Pagination, SearchInput, ListSkeleton } from '.
 import SmartImage from '../../components/ui/SmartImage.jsx';
 import Badge from '../../components/ui/Badge.jsx';
 import Button, { IconButton } from '../../components/ui/Button.jsx';
+import BulkBar from '../../components/ui/BulkBar.jsx';
 import Sheet, { ConfirmDialog } from '../../components/ui/Sheet.jsx';
 import { Field, Input, Select, Segmented } from '../../components/ui/Field.jsx';
 import { QtyStepper } from '../../components/ui/Commerce.jsx';
@@ -550,21 +551,25 @@ export default function Products() {
       )}
 
       {selecting && (
-        <div className="fixed inset-x-3 bottom-[84px] z-40 mx-auto max-w-3xl rounded-2xl border border-line bg-elevated p-3 shadow-xl md:bottom-5">
-          <div className="mb-2.5 flex items-center justify-between gap-3">
-            <p className="text-sm font-semibold">{sel.length ? (lang === 'ar' ? `${formatNumber(sel.length, lang)} منتج متحدد` : `${sel.length} selected`) : (lang === 'ar' ? 'اضغط على المنتجات اللي عايزها' : 'Tap the products you want')}</p>
-            <div className="flex gap-1.5">
-              <button type="button" onClick={() => setSel(allOnPage ? [] : pageIds)} className="rounded-full border border-line px-3 py-1 text-xs font-semibold hover:border-brand">{allOnPage ? (lang === 'ar' ? 'شيل الكل' : 'Clear') : (lang === 'ar' ? 'حدد كل الصفحة' : 'Select page')}</button>
-              <button type="button" onClick={stopSelecting} aria-label="cancel" className="grid h-7 w-7 place-items-center rounded-full border border-line"><X className="h-4 w-4" /></button>
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-            <Button size="sm" icon={Percent} disabled={!sel.length} onClick={() => setSheet('discount')}>{lang === 'ar' ? 'خصم %' : 'Discount'}</Button>
-            <Button size="sm" variant="secondary" icon={Tag} disabled={!sel.length} onClick={() => setSheet('offer')}>{lang === 'ar' ? 'ضيف لعرض' : 'Add to offer'}</Button>
-            <Button size="sm" variant="outline" disabled={!sel.length || bulkBusy} onClick={() => bulkSimple({ action: 'clear_discount' }, 'اتشال الخصم من {n} منتج', 'Discount removed from {n} products')}>{lang === 'ar' ? 'شيل الخصم' : 'Remove discount'}</Button>
-            <Button size="sm" variant="outline" icon={EyeOff} disabled={!sel.length || bulkBusy} onClick={() => bulkSimple({ action: 'status', status: 'draft' }, 'اتخفّى {n} منتج', '{n} products hidden')}>{lang === 'ar' ? 'إخفاء' : 'Hide'}</Button>
-            <Button size="sm" variant="outline" icon={Eye} disabled={!sel.length || bulkBusy} onClick={() => bulkSimple({ action: 'status', status: 'active' }, 'اتظهر {n} منتج', '{n} products shown')}>{lang === 'ar' ? 'إظهار' : 'Show'}</Button>
-          </div>
+        <div className="fixed inset-x-2 top-[3.75rem] z-40 mx-auto max-w-3xl md:top-3">
+          <BulkBar
+            className="!mb-0"
+            count={formatNumber(sel.length, lang)}
+            selected={sel.length}
+            noun=""
+            label={sel.length ? (lang === 'ar' ? `${formatNumber(sel.length, lang)} منتج محدد` : `${sel.length} selected`) : (lang === 'ar' ? 'اضغط على المنتجات اللي عايزها' : 'Tap the products you want')}
+            onClear={stopSelecting}
+            lead={<button type="button" onClick={() => setSel(allOnPage ? [] : pageIds)} className="shrink-0 rounded-full border border-line px-2.5 py-1 text-xs font-semibold hover:border-brand">{allOnPage ? (lang === 'ar' ? 'شيل الكل' : 'Clear') : (lang === 'ar' ? 'حدد الصفحة' : 'Select page')}</button>}
+            primary={[
+              { key: 'discount', label: lang === 'ar' ? 'خصم %' : 'Discount', icon: Percent, variant: 'primary', onClick: () => setSheet('discount') },
+              { key: 'offer', label: lang === 'ar' ? 'ضيف لعرض' : 'Add to offer', icon: Tag, onClick: () => setSheet('offer') },
+            ]}
+            more={[
+              { key: 'cd', label: lang === 'ar' ? 'شيل الخصم' : 'Remove discount', disabled: bulkBusy, onClick: () => bulkSimple({ action: 'clear_discount' }, 'اتشال الخصم من {n} منتج', 'Discount removed from {n} products') },
+              { key: 'hide', label: lang === 'ar' ? 'إخفاء' : 'Hide', disabled: bulkBusy, onClick: () => bulkSimple({ action: 'status', status: 'draft' }, 'اتخفّى {n} منتج', '{n} products hidden') },
+              { key: 'show', label: lang === 'ar' ? 'إظهار' : 'Show', disabled: bulkBusy, onClick: () => bulkSimple({ action: 'status', status: 'active' }, 'اتظهر {n} منتج', '{n} products shown') },
+            ]}
+          />
         </div>
       )}
       <BulkDiscountSheet open={sheet === 'discount'} items={selItems} onClose={() => setSheet(null)} onDone={bulkDone} />

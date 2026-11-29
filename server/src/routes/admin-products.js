@@ -139,6 +139,9 @@ export function countProductsWithIssues() {
  * GET /api/admin/products
  * Lists all products across all stores with rich filtering, search, store owner stats, and quality moderation flags.
  */
+// once a department is set, the admin's old «no department» / «department doesn't fit» notes no longer apply
+const withoutDeptFlags = (raw) => { const left = json(raw, []).filter((c) => c !== 'no_department' && c !== 'dept_mismatch'); return left.length ? JSON.stringify(left) : null; };
+
 r.get('/products', h((req, res) => {
   const {
     tab = 'all',
@@ -224,6 +227,12 @@ r.get('/products', h((req, res) => {
     flagged: 0,
   };
   const issueCounts = Object.fromEntries(ISSUE_CODES.map((c) => [c, 0]));
+  const inTab = ({ row, mod }) => !(
+    (tab === 'needs_review' && !mod.needsReview)
+    || (tab === 'issues' && !(mod.hasMajorIssues || mod.reviewStatus === 'flagged'))
+    || (tab === 'unreviewed' && mod.reviewStatus !== 'pending')
+    || (tab === 'approved' && mod.reviewStatus !== 'approved')
+    || (tab === 'flagged' && !(mod.reviewStatus === 'flagged' || row.status === 'draft')));
 
   for (const { row, mod } of baseFiltered) {
     if (mod.needsReview) counts.needs_review++;
@@ -231,7 +240,7 @@ r.get('/products', h((req, res) => {
     if (mod.reviewStatus === 'pending') counts.unreviewed++;
     if (mod.reviewStatus === 'approved') counts.approved++;
     if (mod.reviewStatus === 'flagged' || row.status === 'draft') counts.flagged++;
-    for (const ic of mod.issueCodes) {
+    if (inTab({ row, mod })) for (const ic of mod.issueCodes) { // the chips count what the open tab can show, so a chip never says 26 over an empty list
       if (issueCounts[ic] !== undefined) issueCounts[ic]++;
     }
   }
@@ -263,6 +272,9 @@ r.get('/products', h((req, res) => {
     if (sort === 'price_desc') return (b.row.price - a.row.price) || (b.row.id - a.row.id);
     return String(b.row.created_at).localeCompare(String(a.row.created_at)) || (b.row.id - a.row.id);
   });
+
+  // «select every result»: the ids of everything the current filter matches (not just this page), so a bulk action can run on all of it
+  if (req.query.ids_only) return res.json({ total: finalFiltered.length, ids: finalFiltered.slice(0, 5000).map((x) => x.row.id) });
 
   const limit = clampInt(req.query.limit, 1, 100, 30);
   const page = clampInt(req.query.page, 1, 1000, 1);
@@ -441,6 +453,7 @@ r.patch('/products/:id', h(async (req, res) => {
       if (body.department) {
         const assigned = assignStoreDepartmentAndCategory(p.store_id, body.department, p.category_id);
         patch.department = assigned.department;
+        if (body.admin_flags === undefined) patch.admin_flags_json = withoutDeptFlags(p.admin_flags_json);
         if (body.category_id === undefined && assigned.category_id) patch.category_id = assigned.category_id;
       } else {
         patch.department = null;
@@ -580,6 +593,7 @@ function applySmartFixToProduct(pid, ctx, { selectedKeys = null, customFields = 
   if (shouldApply('department') && proposed.department && proposed.department !== row.department) {
     const assigned = assignStoreDepartmentAndCategory(row.store_id, proposed.department, row.category_id);
     patch.department = assigned.department;
+    patch.admin_flags_json = withoutDeptFlags(row.admin_flags_json);
     if (assigned.category_id) patch.category_id = assigned.category_id;
     changed = true;
   }
@@ -797,7 +811,7 @@ r.post('/products/:id/photos', photoUpload.array('files', 6), h(async (req, res)
 r.post('/products/bulk', h(async (req, res) => {
   const body = z.object({
     ids: z.array(z.coerce.number().int().positive()).min(1).max(200),
-    action: z.enum(['approve', 'flag', 'set_status', 'set_department', 'apply_suggested_department', 'smart_fix']),
+    action: z.enum(['approve', 'flag', 'set_status', 'set_department', 'apply_suggested_department', 'smart_fix', 'draft_no_photo']),
     status: z.enum(['active', 'draft', 'archived']).optional(),
     department: z.string().trim().max(80).optional(),
     flag: z.enum(ISSUE_CODES).optional(),
@@ -834,7 +848,7 @@ r.post('/products/bulk', h(async (req, res) => {
         updated++;
       } else if (body.action === 'set_department' && body.department) {
         const assigned = assignStoreDepartmentAndCategory(p.store_id, body.department, p.category_id);
-        update('products', id, { department: assigned.department, category_id: assigned.category_id, updated_at: now });
+        update('products', id, { department: assigned.department, category_id: assigned.category_id, admin_flags_json: withoutDeptFlags(p.admin_flags_json), updated_at: now });
         updated++;
       } else if (body.action === 'apply_suggested_department') {
         const mod = analyzeProduct(p, ctx);
@@ -843,10 +857,19 @@ r.post('/products/bulk', h(async (req, res) => {
           update('products', id, {
             department: assigned.department,
             category_id: assigned.category_id,
+            admin_flags_json: withoutDeptFlags(p.admin_flags_json),
             ...(mod.suggestedModa?.key && !p.moda_key ? { moda_key: mod.suggestedModa.key } : {}),
             ...(mod.suggestedAudience && !p.audience ? { audience: mod.suggestedAudience } : {}),
             updated_at: now,
           });
+          updated++;
+        }
+      } else if (body.action === 'draft_no_photo') {
+        // hide (draft) products that have no photo at all — nobody wants to buy a blank card
+        // count the photos straight from the table (the row loaded above does not carry photo_count)
+        const photos = q.get('SELECT COUNT(*) AS n FROM product_media WHERE product_id = ?', [id]).n;
+        if (photos === 0 && p.status !== 'draft') {
+          update('products', id, { status: 'draft', updated_at: now });
           updated++;
         }
       } else if (body.action === 'smart_fix') {

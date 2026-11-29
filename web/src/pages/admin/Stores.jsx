@@ -2,15 +2,16 @@ import { useEffect, useMemo, useState } from 'react';
 import { Plus, ExternalLink, LogIn, Link2, Package, Trash2, Pin, Copy, Pencil, Search, Check, X, ChevronDown, Phone, MessageCircle } from 'lucide-react';
 import { PageHeader, FilterTabs, SearchInput } from '../../components/dash/Kit.jsx';
 import Button from '../../components/ui/Button.jsx';
+import BulkBar from '../../components/ui/BulkBar.jsx';
 import Badge from '../../components/ui/Badge.jsx';
 import Sheet from '../../components/ui/Sheet.jsx';
-import { Field, Input, Switch, Segmented } from '../../components/ui/Field.jsx';
+import { Field, Input, Switch, Segmented, Textarea } from '../../components/ui/Field.jsx';
 import { ErrorState, EmptyState } from '../../components/ui/States.jsx';
 import Skeleton from '../../components/ui/Skeleton.jsx';
 import { useToast } from '../../components/ui/Toast.jsx';
 import { cx } from '../../components/ui/cx.js';
 import { tokenStore } from '../../lib/api.js';
-import { adminApi, useAdminApi, fmtMoney, fmtNum, fmtDateTime, useAdminDepartments } from './adminApi.js';
+import { adminApi, useAdminApi, fmtMoney, fmtNum, fmtDateTime, useAdminDepartments, waLink } from './adminApi.js';
 import { LocationPicker } from '../../components/ui/MapView.jsx';
 import PlaceAutocomplete from '../../components/ui/PlaceAutocomplete.jsx';
 
@@ -285,6 +286,44 @@ function ProductsSheet({ store, onClose }) {
   );
 }
 
+/** رسالة واتساب لكذا محل مرة واحدة: بتكتب الرسالة، وكل محل ليه زرار بيفتح واتساب برسالته (واتساب مبيسمحش بإرسال جماعي أوتوماتيك). */
+const WA_TEMPLATES = [
+  { label: 'تذكير بالاشتراك', text: 'أهلًا {المحل} 👋 بنفكّرك إن اشتراك المحل على تويست قرّب يخلص. لو محتاج أي مساعدة في التجديد كلّمنا.' },
+  { label: 'منتجات ناقصة', text: 'أهلًا {المحل} 👋 لاحظنا إن في منتجات عندكم ناقصة صور أو مقاسات. لو ضفتوها هتظهر للعملاء وتتباع أسرع.' },
+  { label: 'عرض / تحديث', text: 'أهلًا {المحل} 👋 عندنا تحديث جديد على تويست حابين نعرّفكم بيه. ابعتولنا لو عايزين تفاصيل.' },
+];
+function BulkWaSheet({ open, stores, onClose }) {
+  const [text, setText] = useState(WA_TEMPLATES[0].text);
+  const [sent, setSent] = useState([]);
+  useEffect(() => { if (open) setSent([]); }, [open]);
+  const list = stores.filter((s) => s.whatsapp || s.phone);
+  const noPhone = stores.length - list.length;
+  return (
+    <Sheet open={open} onClose={onClose} title="رسالة واتساب للمحلات المحددة" description="اكتب الرسالة وبعدين افتح واتساب لكل محل. {المحل} بيتبدّل باسم المحل." side="end" size="lg">
+      <div className="space-y-3">
+        <div className="flex flex-wrap gap-1.5">
+          {WA_TEMPLATES.map((t) => <button key={t.label} type="button" onClick={() => setText(t.text)} className="rounded-full border border-line px-2.5 py-1 text-xs hover:border-brand">{t.label}</button>)}
+        </div>
+        <Textarea rows={5} value={text} onChange={(e) => setText(e.target.value)} aria-label="نص الرسالة" />
+        {noPhone > 0 && <p className="text-xs text-muted">{fmtNum(noPhone)} محل من غير رقم واتساب اتشالوا من القايمة.</p>}
+        <ul className="divide-y divide-line rounded-xl border border-line">
+          {list.map((s) => (
+            <li key={s.slug} className="flex items-center gap-2 px-3 py-2">
+              <span className="min-w-0 flex-1 truncate text-sm font-semibold">{s.name_ar}</span>
+              <a
+                href={waLink(s.whatsapp || s.phone, text.split('{المحل}').join(s.name_ar))}
+                target="_blank" rel="noreferrer"
+                onClick={() => setSent((v) => (v.includes(s.slug) ? v : [...v, s.slug]))}
+                className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold ${sent.includes(s.slug) ? 'border border-line text-muted' : 'bg-btn text-on-btn'}`}
+              ><MessageCircle className="h-3.5 w-3.5" />{sent.includes(s.slug) ? 'اتفتح ✓' : 'افتح واتساب'}</a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </Sheet>
+  );
+}
+
 function CommissionBox({ slug }) {
   const toast = useToast();
   const [d, setD] = useState(null);
@@ -428,7 +467,10 @@ export default function Stores() {
   const [sel, setSel] = useState([]);
   const [busy, setBusy] = useState(false);
   const [confirmSuspend, setConfirmSuspend] = useState(false);
-  const [rateOpen, setRateOpen] = useState(false);
+  const [rateVal, setRateVal] = useState('');
+  const [waSheet, setWaSheet] = useState(false);
+  const [generalRate, setGeneralRate] = useState(null); // the platform's current general commission (it can change in settings, so it is read, not hard-coded)
+  useEffect(() => { let live = true; adminApi('/commission?days=30').then((r) => { if (live) setGeneralRate(r?.settings?.defaultRate ?? null); }).catch(() => {}); return () => { live = false; }; }, []);
   const stores = data?.stores || [];
   const counts = useMemo(() => ({ all: stores.length, active: stores.filter((s) => s.status === 'active' && !s.hidden).length, hidden: stores.filter((s) => s.hidden).length, suspended: stores.filter((s) => s.status !== 'active').length, platform: stores.filter((s) => s.lat == null).length }), [stores]);
   const shown = stores.filter((s) => {
@@ -439,17 +481,17 @@ export default function Stores() {
     const x = term.trim().toLowerCase();
     return !x || [s.name_ar, s.name_en, s.slug, s.owner_name, s.owner_email, s.phone].some((v) => String(v || '').toLowerCase().includes(x));
   });
-  useEffect(() => { setSel([]); setConfirmSuspend(false); setRateOpen(false); }, [tab, term]);
+  useEffect(() => { setSel([]); setConfirmSuspend(false); setRateVal(''); }, [tab, term]);
   const toggleSel = (slug) => setSel((a) => (a.includes(slug) ? a.filter((x) => x !== slug) : [...a, slug]));
   const allOn = shown.length > 0 && shown.every((s) => sel.includes(s.slug));
-  const exitSel = () => { setSelecting(false); setSel([]); setConfirmSuspend(false); setRateOpen(false); };
+  const exitSel = () => { setSelecting(false); setSel([]); setConfirmSuspend(false); setRateVal(''); };
   const bulk = async (action, extra = {}, okMsg) => {
     if (!sel.length || busy) return;
     setBusy(true);
     try {
       const r = await adminApi('/stores/bulk', { method: 'POST', body: { slugs: sel, action, ...extra } });
       toast({ title: okMsg ? `${okMsg} (${fmtNum(r.done ?? sel.length)} محل)` : 'تم' });
-      setSel([]); setConfirmSuspend(false); setRateOpen(false); reload();
+      setSel([]); setConfirmSuspend(false); setRateVal(''); reload();
     } catch (x) { toast({ tone: 'error', title: x.message || 'معرفتش أنفّذ' }); }
     setBusy(false);
   };
@@ -462,6 +504,54 @@ export default function Stores() {
         <SearchInput value={term} onChange={setTerm} placeholder="ابحث بالاسم أو الإيميل أو التليفون" />
         <FilterTabs value={tab} onChange={setTab} options={[{ value: 'all', label: 'الكل', count: counts.all }, { value: 'active', label: 'ظاهر', count: counts.active }, { value: 'hidden', label: 'مخفي', count: counts.hidden }, { value: 'suspended', label: 'موقوف', count: counts.suspended }, { value: 'platform', label: 'بدون موقع', count: counts.platform }]} />
       </div>
+      {selecting && (
+        <BulkBar
+          count={fmtNum(sel.length)}
+          selected={sel.length}
+          noun="محل"
+          onClear={exitSel}
+          lead={<button type="button" className="shrink-0 rounded-full border border-line px-2.5 py-1 text-xs" onClick={() => setSel(allOn ? [] : shown.map((x) => x.slug))}>{allOn ? 'إلغاء الكل' : 'تحديد الكل'}</button>}
+          primary={[
+            { key: 'show', label: 'إظهار', disabled: busy, onClick: () => bulk('show', {}, 'اتظهروا') },
+            { key: 'hide', label: 'إخفاء', disabled: busy, onClick: () => bulk('hide', {}, 'اتخفوا') },
+          ]}
+          more={[
+            { key: 'wa_msg', label: '📣 ابعت رسالة واتساب للمحلات', onClick: () => setWaSheet(true) },
+            { key: 'wa_on', label: '💬 تفعيل إشعار واتساب', onClick: () => bulk('whatsapp_on', {}, 'اتفعّل إشعار واتساب') },
+            { key: 'wa_off', label: 'إيقاف إشعار واتساب', onClick: () => bulk('whatsapp_off', {}, 'اتوقّف إشعار واتساب') },
+            { key: 'hide_empty', label: 'إخفاء المحلات الفاضية (من غير منتجات)', onClick: () => bulk('hide_empty', {}, 'اتخفّت المحلات الفاضية') },
+            { key: 'feature', label: '★ تمييز', onClick: () => bulk('feature', {}, 'اتميّزوا') },
+            { key: 'unfeature', label: 'شيل التمييز', onClick: () => bulk('unfeature', {}, 'اتشال التمييز') },
+            { key: 'activate', label: 'تفعيل', onClick: () => bulk('activate', {}, 'اتفعّلوا') },
+            confirmSuspend
+              ? { key: 'suspend', label: `أكّد الإيقاف (${fmtNum(sel.length)})`, danger: true, onClick: () => bulk('suspend', {}, 'اتوقفوا') }
+              : { key: 'suspend', label: 'إيقاف', danger: true, keepOpen: true, onClick: () => setConfirmSuspend(true) },
+          ]}
+          moreContent={(close) => {
+            const n = Number(String(rateVal).replace(',', '.'));
+            const valid = rateVal !== '' && Number.isFinite(n) && n >= 0 && n <= 100;
+            return (
+              <div>
+                <p className="mb-1.5 text-xs text-muted">عمولة تويست للمحلات المحددة (اكتب أي نسبة من 0 لـ 100):</p>
+                <div className="flex items-center gap-1.5">
+                  <div className="relative min-w-0 flex-1">
+                    <input
+                      type="number" inputMode="decimal" min={0} max={100} step="0.1" dir="ltr"
+                      value={rateVal} onChange={(e) => setRateVal(e.target.value)}
+                      placeholder="مثلًا 4.5"
+                      aria-label="نسبة العمولة"
+                      className="h-9 w-full rounded-lg border border-line bg-surface pl-2.5 pr-7 text-sm text-fg outline-none focus:border-brand"
+                    />
+                    <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-muted">%</span>
+                  </div>
+                  <Button size="xs" disabled={busy || !valid} onClick={() => { bulk('commission', { rate: n }, `العمولة ${n}%`); close(); }}>تطبيق</Button>
+                </div>
+                <Button size="xs" variant="secondary" className="mt-1.5 w-full" disabled={busy} onClick={() => { bulk('commission', { rate: null }, 'رجعت للنسبة العامة'); close(); }}>رجّع النسبة العامة{generalRate != null ? <span dir="ltr"> ({generalRate}%)</span> : null}</Button>
+              </div>
+            );
+          }}
+        />
+      )}
       {loading && !data ? <Skeleton className="h-64 w-full rounded-2xl" /> : !shown.length ? <EmptyState title="مفيش محلات" body="جرّب بحث تاني أو أضف محل جديد." /> : (
         <div className="overflow-hidden rounded-2xl border border-line bg-elevated">
           <ul className="divide-y divide-line">
@@ -493,34 +583,7 @@ export default function Stores() {
           </ul>
         </div>
       )}
-      {selecting && (
-        <div className="sticky bottom-3 z-20 mt-4 rounded-2xl border border-line bg-elevated p-3 shadow-lg">
-          <div className="flex flex-wrap items-center gap-2">
-            <button type="button" className="rounded-full border border-line px-3 py-1.5 text-sm" onClick={() => setSel(allOn ? [] : shown.map((x) => x.slug))}>{allOn ? 'إلغاء الكل' : `تحديد الكل (${fmtNum(shown.length)})`}</button>
-            <span className="text-sm font-semibold">{sel.length ? `${fmtNum(sel.length)} محل محدد` : 'اختار محلات'}</span>
-            {sel.length > 0 && (
-              <div className="flex flex-wrap gap-2 sm:ms-auto">
-                <Button size="sm" variant="secondary" disabled={busy} onClick={() => bulk('hide', {}, 'اتخفوا')}>إخفاء</Button>
-                <Button size="sm" variant="secondary" disabled={busy} onClick={() => bulk('show', {}, 'اتظهروا')}>إظهار</Button>
-                <Button size="sm" variant="secondary" disabled={busy} onClick={() => bulk('feature', {}, 'اتميّزوا')}>★ تمييز</Button>
-                <Button size="sm" variant="secondary" disabled={busy} onClick={() => bulk('unfeature', {}, 'اتشال التمييز')}>شيل التمييز</Button>
-                <Button size="sm" variant="secondary" disabled={busy} onClick={() => bulk('activate', {}, 'اتفعّلوا')}>تفعيل</Button>
-                {confirmSuspend
-                  ? <Button size="sm" variant="danger" disabled={busy} onClick={() => bulk('suspend', {}, 'اتوقفوا')}>أكّد الإيقاف ({fmtNum(sel.length)})</Button>
-                  : <Button size="sm" variant="secondary" disabled={busy} onClick={() => setConfirmSuspend(true)}>إيقاف</Button>}
-                <Button size="sm" variant="secondary" disabled={busy} onClick={() => setRateOpen((v) => !v)}>% العمولة</Button>
-              </div>
-            )}
-          </div>
-          {sel.length > 0 && rateOpen && (
-            <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-3">
-              <span className="text-xs text-muted">عمولة تويست للمحلات المحددة:</span>
-              {[3, 5, 6, 8].map((r) => <Button key={r} size="sm" variant="secondary" disabled={busy} onClick={() => bulk('commission', { rate: r }, `العمولة ${r}%`)}>{r}%</Button>)}
-              <Button size="sm" variant="secondary" disabled={busy} onClick={() => bulk('commission', { rate: null }, 'رجعت للنسبة العامة')}>النسبة العامة</Button>
-            </div>
-          )}
-        </div>
-      )}
+      <BulkWaSheet open={waSheet} stores={stores.filter((x) => sel.includes(x.slug))} onClose={() => setWaSheet(false)} />
       <CreateSheet depts={depts} open={create} onClose={() => setCreate(false)} onDone={reload} />
       <EditSheet depts={depts} store={live} onClose={() => setEdit(null)} onChanged={reload} />
     </div>

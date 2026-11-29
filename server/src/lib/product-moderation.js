@@ -545,7 +545,7 @@ export function analyzeProduct(p, ctx = buildModerationContext()) {
   const deptInferredKey = !inferredKey ? inferKeyFromDepartment(p.department, p.category_name_ar, ctx) : null;
   const effectiveKey = inferredKey || p.moda_key || deptInferredKey || null;
   const currentDeptGender = p.department ? ctx.deptGender(p.department) : null;
-  const inferredGender = inferGender({ name_ar: p.name_ar, name_en: p.name_en, department: p.department, audience: p.audience || storeDefaultGender || currentDeptGender }, effectiveKey, ctx.K);
+  const inferredGender = inferGender({ name_ar: p.name_ar, name_en: p.name_en, department: p.department, audience: p.audience || storeDefaultGender }, effectiveKey, ctx.K);
   const effectiveGender = inferredGender === 'unisex' ? (p.audience || storeDefaultGender || currentDeptGender || 'unisex') : inferredGender;
 
   const fitsGender = (slug) => {
@@ -653,6 +653,7 @@ export function analyzeProduct(p, ctx = buildModerationContext()) {
 
   // 7. Merge any remaining manual flags the admin explicitly set
   for (const code of manualFlags) {
+    if (code === 'no_department' && !missingDept) continue; // the department has been set since: a stale «no department» note must not stay on the product
     if (!issues.some((i) => i.code === code) && ISSUE_BY_CODE.has(code)) {
       addIssue(code, `${ISSUE_BY_CODE.get(code).label} (ملاحظة من الأدمن)`, true);
     }

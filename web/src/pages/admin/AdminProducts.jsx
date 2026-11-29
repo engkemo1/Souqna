@@ -7,6 +7,7 @@ import {
 import { PageHeader, FilterTabs, SearchInput, Pagination, KpiCard } from '../../components/dash/Kit.jsx';
 import Button from '../../components/ui/Button.jsx';
 import Badge from '../../components/ui/Badge.jsx';
+import BulkBar from '../../components/ui/BulkBar.jsx';
 import Sheet, { ConfirmDialog } from '../../components/ui/Sheet.jsx';
 import { Field, Input, Select, Textarea, Switch, Segmented } from '../../components/ui/Field.jsx';
 import { QtyStepper } from '../../components/ui/Commerce.jsx';
@@ -1357,12 +1358,31 @@ export default function AdminProducts() {
     setBulkBusy(false);
   };
 
+  // «select every result» of the current filter (all pages), not just what's on screen
+  const selectAllResults = async () => {
+    setBulkBusy(true);
+    try {
+      const r = await adminApi(`/products?${new URLSearchParams([...new URLSearchParams(queryStr).entries()].filter(([k]) => k !== 'page')).toString()}${queryStr ? '&' : ''}ids_only=1`);
+      setSelectedIds(r.ids || []);
+      if (r.total > (r.ids || []).length) toast({ title: `اتحدد أول ${fmtNum((r.ids || []).length)} منتج من ${fmtNum(r.total)}` });
+    } catch (e) {
+      toast({ tone: 'error', title: e.message });
+    }
+    setBulkBusy(false);
+  };
+
   const runBulk = async (payload, successMsg) => {
     if (!selectedIds.length) return;
     setBulkBusy(true);
     try {
-      const r = await adminApi('/products/bulk', { method: 'POST', body: { ids: selectedIds, ...payload } });
-      toast({ title: `${successMsg} (${fmtNum(r.updated)} منتج)` });
+      // the server takes up to 200 at a time (20 for the smart fix), so a big selection goes in chunks
+      const size = payload.action === 'smart_fix' ? 20 : 200;
+      let updated = 0;
+      for (let i = 0; i < selectedIds.length; i += size) {
+        const r = await adminApi('/products/bulk', { method: 'POST', body: { ids: selectedIds.slice(i, i + size), ...payload } });
+        updated += Number(r.updated) || 0;
+      }
+      toast({ title: `${successMsg} (${fmtNum(updated)} منتج)` });
       setSelectedIds([]);
       setBulkDept('');
       reload();
@@ -1638,86 +1658,38 @@ export default function AdminProducts() {
 
       {/* Bulk Action Bar */}
       {selectedIds.length > 0 && (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#03244D] px-4 py-3 text-white shadow-soft">
-          <div className="flex items-center gap-2 text-sm font-semibold">
-            <span>محدد {fmtNum(selectedIds.length)} منتج</span>
-            <button type="button" onClick={() => setSelectedIds([])} className="text-xs text-white/75 underline hover:text-white">
-              إلغاء التحديد
-            </button>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              size="xs"
-              icon={Sparkles}
-              loading={bulkBusy}
-              onClick={() => runBulk({ action: 'smart_fix', approve: false }, '✨ تم الإصلاح الذكي. راجع المنتجات المحددة واعتمدها.')}
-              className="!border-emerald-400 !bg-emerald-600 !text-white hover:!bg-emerald-700"
-              style={{ backgroundColor: '#059669', color: '#FFFFFF', borderColor: '#34D399' }}
-            >
-              ✨ إصلاح ذكي للمحدد (بدون اعتماد، حد أقصى ٢٠)
-            </Button>
-            <Button
-              size="xs"
-              icon={CheckCircle2}
-              loading={bulkBusy}
-              onClick={() => runBulk({ action: 'approve' }, 'تم اعتماد معاينة المنتجات المحددة')}
-            >
-              اعتماد المعاينة ✓
-            </Button>
-            <Button
-              size="xs"
-              variant="outline"
-              icon={Sparkles}
-              loading={bulkBusy}
-              onClick={() => runBulk({ action: 'apply_suggested_department' }, 'تم تطبيق القسم المقترح')}
-              className="!border-white/30 !bg-white/10 !text-white hover:!bg-white/20"
-            >
-              تطبيق القسم المقترح ✨
-            </Button>
-            <div className="flex items-center gap-1">
+        <BulkBar
+          count={fmtNum(selectedIds.length)}
+          noun="منتج"
+          onClear={() => setSelectedIds([])}
+          lead={(data?.total || 0) > selectedIds.length ? <button type="button" disabled={bulkBusy} onClick={selectAllResults} className="shrink-0 rounded-full border border-line px-2.5 py-1 text-xs hover:border-brand disabled:opacity-50">كل النتائج ({fmtNum(data.total)})</button> : null}
+          primary={[
+            { key: 'approve', label: 'اعتماد ✓', icon: CheckCircle2, variant: 'primary', loading: bulkBusy, onClick: () => runBulk({ action: 'approve' }, 'تم اعتماد معاينة المنتجات المحددة') },
+            { key: 'smart', label: 'إصلاح ذكي', icon: Sparkles, loading: bulkBusy, onClick: () => runBulk({ action: 'smart_fix', approve: false }, '✨ تم الإصلاح الذكي. راجع المنتجات المحددة واعتمدها.') },
+          ]}
+          more={[
+            { key: 'sugg', label: 'تطبيق القسم المقترح ✨', onClick: () => runBulk({ action: 'apply_suggested_department' }, 'تم تطبيق القسم المقترح') },
+            { key: 'nophoto', label: 'تحويل اللي بدون صورة لمسودة', onClick: () => runBulk({ action: 'draft_no_photo' }, 'اتحوّلوا لمسودة (من غير صورة)') },
+            { key: 'hide', label: 'إيقاف الظهور في الموقع', danger: true, onClick: () => runBulk({ action: 'flag', status: 'draft' }, 'تم إيقاف ظهور المنتجات المحددة من الموقع') },
+            { key: 'show', label: 'إعادة الإظهار في الموقع', onClick: () => runBulk({ action: 'set_status', status: 'active' }, 'تم إعادة إظهار المنتجات في الموقع') },
+          ]}
+          moreContent={(close) => (
+            <div className="flex items-center gap-1.5">
               <select
                 value={bulkDept}
                 onChange={(e) => setBulkDept(e.target.value)}
                 aria-label="نقل لقسم"
-                className="h-8 rounded-lg border border-white/25 bg-white/10 px-2 text-xs text-white outline-none"
+                className="h-9 min-w-0 flex-1 rounded-lg border border-line bg-surface px-2 text-sm text-fg outline-none"
               >
-                <option value="" className="text-neutral-900">نقل المحدد لقسم…</option>
+                <option value="">نقل المحدد لقسم…</option>
                 {activeDepts.map((d) => (
-                  <option key={d.slug} value={d.slug} className="text-neutral-900">{depts.label(d.slug)}</option>
+                  <option key={d.slug} value={d.slug}>{depts.label(d.slug)}</option>
                 ))}
               </select>
-              {bulkDept && (
-                <Button
-                  size="xs"
-                  loading={bulkBusy}
-                  onClick={() => runBulk({ action: 'set_department', department: bulkDept }, 'تم نقل المنتجات للقسم الجديد')}
-                >
-                  نقل
-                </Button>
-              )}
+              <Button size="xs" disabled={!bulkDept} loading={bulkBusy} onClick={() => { runBulk({ action: 'set_department', department: bulkDept }, 'تم نقل المنتجات للقسم الجديد'); close(); }}>نقل</Button>
             </div>
-            <Button
-              size="xs"
-              variant="outline"
-              icon={EyeOff}
-              loading={bulkBusy}
-              onClick={() => runBulk({ action: 'flag', status: 'draft' }, 'تم إيقاف ظهور المنتجات المحددة من الموقع')}
-              className="!border-red-400/50 !bg-red-500/20 !text-white hover:!bg-red-500/30"
-            >
-              إيقاف الظهور 🚫
-            </Button>
-            <Button
-              size="xs"
-              variant="outline"
-              icon={Eye}
-              loading={bulkBusy}
-              onClick={() => runBulk({ action: 'set_status', status: 'active' }, 'تم إعادة إظهار المنتجات في الموقع')}
-              className="!border-white/30 !bg-white/10 !text-white hover:!bg-white/20"
-            >
-              إعادة الإظهار في الموقع
-            </Button>
-          </div>
-        </div>
+          )}
+        />
       )}
 
       {/* Products List */}
