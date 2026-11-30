@@ -614,20 +614,17 @@ export default function ProductEditor() {
   );
 
   const [aiBusy, setAiBusy] = useState(false);
-  const aiFill = async (mediaArg) => {
-    const first = (Array.isArray(mediaArg) ? mediaArg[0] : null) || f.media[0]; if (!first || aiBusy) return;
+  const [aiSug, setAiSug] = useState(null);
+  const aiFill = async () => {
+    const first = f.media[0]; if (!first || aiBusy) return;
     setAiBusy(true);
     try {
       const { suggestion: a } = await api('/owner/ai/product', { method: 'POST', body: { mediaId: first.id, hint: f.name_ar || undefined } });
-      const patch = {};
-      if (!f.name_ar.trim() && a.name_ar) patch.name_ar = a.name_ar;
-      if (!f.name_en.trim() && a.name_en) { patch.name_en = a.name_en; setShowEn(true); }
-      if (!f.description_ar.trim() && a.description_ar) patch.description_ar = a.description_ar;
-      if (!f.description_en.trim() && a.description_en) patch.description_en = a.description_en;
-      if (!f.colors.length && a.colors?.length) patch.colors = a.colors.map((n) => PRESET_COLORS.find((p) => p[2] === n)).filter(Boolean).map(([hex, ar, en]) => ({ hex, name_ar: ar, name_en: en }));
-      if (!f.audience && a.department) { const m = { men: 'men', women: 'women', kids: 'kids' }[a.department]; if (m) patch.audience = m; }
-      set(patch); toast({ title: t('editor.aiFilled') });
-    } catch (err) { if (!Array.isArray(mediaArg)) toast({ tone: 'error', title: errorMessage(t, err) }); } // the automatic run right after the first photo stays quiet; only the owner's own button press shows an error
+      const colors = (a.colors || []).map((n) => PRESET_COLORS.find((p) => p[2] === n)).filter(Boolean).map(([hex, ar, en]) => ({ hex, name_ar: ar, name_en: en }));
+      // اقتراحات بس: مفيش حاجة بتتكتب في المنتج غير لما صاحب المحل يضغط عليها (الوصف والنوع والقسم مش بتتقترح لأنها تخمين)
+      setAiSug({ name_ar: a.name_ar || '', name_en: a.name_en || '', colors });
+      if (!a.name_ar && !colors.length) toast({ tone: 'error', title: L('مقدرتش أتأكد من الصورة. اكتب البيانات بإيدك.', 'Could not read the photo. Please type the details.') });
+    } catch (err) { toast({ tone: 'error', title: errorMessage(t, err) }); }
     setAiBusy(false);
   };
 
@@ -705,7 +702,7 @@ export default function ProductEditor() {
 
 
   const WSTEPS = [
-    { k: 'images', short: L('الصور', 'Photos'), title: L('صوّر المنتج', 'Add photos'), lead: L('المطلوب: ارفع صورة واحدة على الأقل من موبايلك. الأفضل 3 صور: من قدّام ومن ورا وتفصيلة. أول صورة هي الغلاف اللي العميل بيشوفه الأول. بعد الرفع تقدر تخلّي الذكاء الاصطناعي يكتب الاسم والوصف عنك.', 'What to do: upload at least one photo from your phone, ideally 3 (front, back, a detail). The first photo is the cover shoppers see first. After uploading, AI can write the name and description for you.') },
+    { k: 'images', short: L('الصور', 'Photos'), title: L('صوّر المنتج', 'Add photos'), lead: L('المطلوب: ارفع صورة واحدة على الأقل من موبايلك. الأفضل 3 صور: من قدّام ومن ورا وتفصيلة. أول صورة هي الغلاف اللي العميل بيشوفه الأول. بعد الرفع تقدر تاخد اقتراح اسم ولون من الصورة (اتأكد منه).', 'What to do: upload at least one photo from your phone, ideally 3 (front, back, a detail). The first photo is the cover shoppers see first. After uploading you can get a name and colour suggestion from the photo (double-check it).') },
     { k: 'name', short: L('الاسم', 'Name'), title: L('اسم المنتج', 'Product name'), lead: L('اكتب اسم المنتج (كلمتين أو أكتر، زي «فستان سواريه أسود»). الوصف اختياري.', 'What to do: write a clear name of two or more words with the type plus colour or fabric, e.g. “short black chiffon lingerie”. The description is optional.') },
     { k: 'type', short: L('القسم', 'Section'), title: L('المنتج في أنهي قسم؟', 'Which section is it in?'), lead: L('اضغط على القسم المناسب من اللي هيظهرلك، أو اكتب اسمه في خانة البحث.', 'Tap the closest section, or type its name in the search box.') },
     { k: 'pricing', short: L('السعر', 'Price'), title: L('بكام؟', 'Price'), lead: L('المطلوب: اكتب سعر البيع بالجنيه. لو في خصم اكتب السعر القديم (قبل الخصم) في الخانة التانية وهيظهر للعميل مشطوب. السعر القديم لازم يكون أكبر من سعر البيع.', 'What to do: enter the selling price in EGP. For a discount, enter the old (before-discount) price in the second field and shoppers will see it crossed out. The old price must be higher than the selling price.') },
@@ -869,10 +866,10 @@ export default function ProductEditor() {
   const main = (
     <div className="min-w-0 space-y-4">
       {(!isNew || step === 0) && (<Card id="images" bare={isNew} step={1} title={L('صور المنتج', 'Product photos')} hint={L('أول صورة هي الغلاف. الصور الواضحة بتبيع أكتر.', 'The first photo is the cover.')} done={done.images}>
-        <MediaUploader value={f.media} onChange={(media) => { const firstUpload = isNew && !f.media.length && media.length && !f.name_ar.trim(); set({ media }); if (media.length) setErrors((x) => ({ ...x, media: undefined })); if (firstUpload) setTimeout(() => aiFill(media), 0); }} error={errors.media} />
+        <MediaUploader value={f.media} onChange={(media) => { set({ media }); if (media.length) setErrors((x) => ({ ...x, media: undefined })); }} error={errors.media} />
         {f.media.length > 0 && (
           <button type="button" onClick={() => aiFill()} disabled={aiBusy} className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-brand/40 bg-brand/5 px-4 py-3 text-sm font-semibold text-brand transition hover:bg-brand/10 disabled:opacity-60">
-            {aiBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{L('املا الاسم والوصف والألوان تلقائيًا من الصورة', 'Fill name, description and colours from the photo')}
+            {aiBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{L('اقتراح اسم ولون من الصورة', 'Suggest name and colour from the photo')}
           </button>
         )}
       </Card>)}
@@ -885,6 +882,16 @@ export default function ProductEditor() {
               <p role="status" className="mt-1.5 text-xs font-medium leading-5 text-amber-700">{L('الاسم عام قوي (كلمة واحدة). العميل مش هيفرّق بينه وبين باقي منتجاتك ولا هيلاقيه في البحث. زوّد اللون أو الخامة أو الموديل، زي: لانجيري شيفون قصير أسود.', 'This name is very generic (one word). Customers cannot tell it apart from your other items, and search works better with more detail: add colour, fabric or style.')}</p>
             )}
           </Field>
+          {aiSug && (aiSug.name_ar || aiSug.colors.length > 0) && (
+            <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs leading-5 text-amber-900">
+              <p className="font-semibold">{L('اقتراح تلقائي من الصورة، اتأكد منه قبل ما تستخدمه. ممكن يكون غلط.', 'Automatic suggestion from the photo. Please double-check it, it may be wrong.')}</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {aiSug.name_ar && <button type="button" onClick={() => { if (aiSug.name_en && !f.name_en.trim()) setShowEn(true); set({ name_ar: aiSug.name_ar, ...(aiSug.name_en && !f.name_en.trim() ? { name_en: aiSug.name_en } : {}) }); }} className="rounded-full border border-amber-400 bg-white px-3 py-1.5 font-semibold text-amber-900">{L('الاسم: ', 'Name: ')}{aiSug.name_ar}</button>}
+                {aiSug.colors.length > 0 && <button type="button" onClick={() => set({ colors: aiSug.colors })} className="rounded-full border border-amber-400 bg-white px-3 py-1.5 font-semibold text-amber-900">{L('اللون: ', 'Colour: ')}{aiSug.colors.map((c) => c.name_ar).join('، ')}</button>}
+                <button type="button" onClick={() => setAiSug(null)} className="rounded-full px-3 py-1.5 text-amber-800 underline">{L('تجاهل', 'Dismiss')}</button>
+              </div>
+            </div>
+          )}
           {!f.name_ar.trim() && (type || aud) && (
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs text-muted">{L('اقتراح بنقرة واحدة:', 'Quick suggestion:')}</span>

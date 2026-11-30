@@ -1065,6 +1065,8 @@ r.get('/marketplace', h((req, res) => {
     { re: /^kids(_|$)|أطفال|اطفال/i, name: null },
     { re: /cosmetic|beauty|make-?up|skin|perfume|fragrance|تجميل|مكياج|ماك ?اب|ميك ?اب|عطور|عطر|برفان|بيرفيوم|عناية|بشرة/i, name: { ar: 'مستحضرات تجميل', en: 'Cosmetics' } },
     { re: /^accessories(\s|$)/i, name: null }, // إكسسوارات: صف مستقل بعد التجميل
+    { re: /^shoes_women(\s|$)|(أحذية|احذية|جزم|كوتش)\s*(حريمي|نسائي|بناتي)/i, name: { ar: 'أحذية حريمي', en: "Women's shoes" }, all: true, shoes: true }, // الأحذية زي نون ونمشي: قسم لكل فئة (حريمي/رجالي)، وأحذية الأطفال تفضل في رف الأطفال
+    { re: /^shoes(_men)?(\s|$)|(أحذية|احذية|جزم|كوتش)\s*(رجالي|رجالى)/i, name: { ar: 'أحذية رجالي', en: "Men's shoes" }, all: true, shoes: true },
     { re: /^women_lingerie$/, name: { ar: 'لانجيري', en: 'Lingerie' }, sub: true, lingerie: true }, // اللانجيري: صفه الخاص في آخر الرئيسية (مش بيزحم حريمي)
   ];
   const deptKey = (d) => `${d.slug || ''} ${d.name?.ar || ''} ${d.name?.en || ''}`;
@@ -1072,17 +1074,19 @@ r.get('/marketplace', h((req, res) => {
   const BEST_MIN = 10;
   // Per shelf: until it has 10 products that actually sold, show its regular products (newest first);
   // once it has 10 sellers, it turns into "الأكثر طلباً في <القسم>" (best sellers of that shelf only).
+  const shoeGroups = DEPT_GROUPS.filter((g) => g.shoes);
+  const shoeSet = new Set(departments.filter((d) => shoeGroups.some((g) => g.re.test(deptKey(d)))).flatMap((d) => deptSubtree(d.slug))); // أقسام الأحذية ليها صفها الخاص، فمش بتتكرر في رجالي/حريمي/أطفال
   const deptRails = DEPT_GROUPS.map((g) => {
-    const hits = (g.sub ? departments : tops).filter((x) => g.re.test(g.sub ? x.slug : deptKey(x))).sort((a, b) => b.products - a.products);
+    const hits = ((g.sub || g.all) ? departments : tops).filter((x) => g.re.test(g.sub ? x.slug : deptKey(x))).sort((a, b) => b.products - a.products);
     if (!hits.length) return null;
     const noLingerie = new Set(deptSubtree('women_lingerie')); // اللانجيري ليه قسمه الخاص — مش بيزحم صف حريمي في الرئيسية
-    const sub = [...new Set(hits.flatMap((d) => deptSubtree(d.slug)))].filter((x) => g.lingerie || !noLingerie.has(x)); const ph = sub.map(() => '?').join(',');
+    const sub = [...new Set(hits.flatMap((d) => deptSubtree(d.slug)))].filter((x) => (g.lingerie || !noLingerie.has(x)) && (g.shoes || !shoeSet.has(x))); const ph = sub.map(() => '?').join(',');
     const name = g.name || hits[0].name; // shelf title (cosmetics is always «مستحضرات تجميل»)
     // الصف بتاع اللانجيري بيشمل كمان بدل/أحزمة الرقص (أي قسم)، وباقي الصفوف مش بتعرضهم
     const scope = g.lingerie ? `AND (p.department IN (${ph}) OR ${LINGERIE_COND})` : `AND p.department IN (${ph}) AND NOT ${LINGERIE_COND}`;
     const sold = railRows(`AND p.sold_count > 0 ${scope} ORDER BY ${DEMOTE_LAST}, p.sold_count DESC, p.id DESC LIMIT 40`, sub, BEST_MIN);
-    if (sold.length >= BEST_MIN) return { slug: hits[0].slug, href: `/search?department=${encodeURIComponent(hits[0].slug)}`, name, bestSellers: true, items: sold };
-    return { slug: hits[0].slug, href: `/search?department=${encodeURIComponent(hits[0].slug)}`, name, bestSellers: false, items: railRows(`${scope} ORDER BY ${DEMOTE_LAST}, p.created_at DESC, p.id DESC LIMIT 40`, sub, BEST_MIN) };
+    if (sold.length >= BEST_MIN) return { slug: hits[0].slug, href: g.href || `/search?department=${encodeURIComponent(hits[0].slug)}`, name, bestSellers: true, items: sold };
+    return { slug: hits[0].slug, href: g.href || `/search?department=${encodeURIComponent(hits[0].slug)}`, name, bestSellers: false, items: railRows(`${scope} ORDER BY ${DEMOTE_LAST}, p.created_at DESC, p.id DESC LIMIT 40`, sub, BEST_MIN) };
   }).filter(Boolean);
   cache(res, 60);
   res.json({ stores: rows.map((s) => slimStore(serializeStore(s))), categories, stats, trending, newest, deals, departments, deptRails, features: { visual: visualSettings().enabled, stylist: stylistSettings().enabled, stylistName: stylistSettings().name, stylistAvatar: stylistSettings().avatar || null } });

@@ -234,7 +234,7 @@ function Shop({ shop, label, lang, count, index = 0, deal = null }) {
   const soon = known && count === 0;
   const countLabel = !known ? '' : soon ? (lang === 'ar' ? 'قريبًا' : 'Soon') : `${new Intl.NumberFormat(lang === 'ar' ? 'ar-EG' : 'en-US').format(count)} ${lang === 'ar' ? 'منتج' : 'items'}`;
   return (
-    <Link to={`/search?department=${dept}`} aria-label={known ? `${label} — ${countLabel}` : label} className="group cursor-pointer outline-none">
+    <Link to={dept === 'shoes' ? '/search?q=%D8%A3%D8%AD%D8%B0%D9%8A%D8%A9' : `/search?department=${dept}`} aria-label={known ? `${label} — ${countLabel}` : label} className="group cursor-pointer outline-none">
       <g transform={`translate(${x},0)`}><g className="st-in" style={{ '--id': `${0.05 + index * 0.07}s` }}>
         <Roof kind={roof} y={top} />
         <rect x="0" y={top} width="180" height={480 - top} fill={wall} />

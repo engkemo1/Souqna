@@ -207,15 +207,15 @@ function QuickProductModal({ initialName = '', initialBarcode = '', online, onCl
       const { patch, draft } = applyPhotoSuggestion(suggestion, { name_ar: name, name_en: nameEnglish, description_ar: description, description_en: descriptionEnglish, department }, aiDraft || {});
       if (patch.name_ar) setName(patch.name_ar);
       if (patch.name_en) setNameEnglish(patch.name_en);
-      if (patch.description_ar) setDescription(patch.description_ar);
-      if (patch.description_en) setDescriptionEnglish(patch.description_en);
-      if (patch.department) setDepartment(patch.department);
+      // الوصف والقسم مش بيتملوا من الصورة (كانوا بيتألفوا)؛ بس الاسم واللون
+
+
       if (draft) setAiDraft(draft);
       let filled = Object.keys(patch).length;
       const colors = (suggestion?.colors || []).filter((c) => AI_COLOR_AR[c]);
       if (colors.length) { setAiColors(colors); filled++; }
       if (suggestion?.size_kind && AI_SIZE_KIND_AR[suggestion.size_kind]) { setAiSizeKind(suggestion.size_kind); filled++; }
-      setAiMessage(filled ? 'راجعنا الصورة وملّينا البيانات الناقصة. تقدر تعدّل أي اقتراح قبل الحفظ.' : 'حللنا الصورة؛ بياناتك المكتوبة محفوظة. مفيش اقتراحات إضافية مناسبة للحقول الفاضية.');
+      setAiMessage(filled ? 'ده اقتراح تلقائي من الصورة، اتأكد منه قبل الحفظ؛ ممكن يكون غلط.' : 'حللنا الصورة؛ بياناتك المكتوبة محفوظة. مفيش اقتراحات إضافية مناسبة للحقول الفاضية.');
     } catch (x) {
       const messages = {
         ai_unavailable: 'مساعد الصور محتاج تفعيل مزود الذكاء الاصطناعي من إعدادات Twist.',

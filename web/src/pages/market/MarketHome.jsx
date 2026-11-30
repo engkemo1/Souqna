@@ -70,9 +70,9 @@ export default function MarketHome() {
   const heroPrompts = promptCfg?.hero || HERO_PROMPTS;
   const { label: deptLabel } = useDepartments();
   const STREET_DEPTS = ['women', 'men', 'kids', 'shoes', 'bags', 'hijab', 'abaya', 'jalabiya', 'denim', 'sports', 'accessories', 'underwear', 'wedding_dress', 'wedding_suit'];
-  const deptLabels = Object.fromEntries(STREET_DEPTS.map((d) => [d, deptLabel(d)]));
+  const deptLabels = { ...Object.fromEntries(STREET_DEPTS.map((d) => [d, deptLabel(d)])), shoes: lang === 'ar' ? 'أحذية' : 'Shoes' }; // الأحذية للكل (حريمي ورجالي وأطفال) مش «أحذية رجالي» بس
   const STREET_MAP = { bags: ['women_bags', 'men_bags'], hijab: ['women_hijab'], abaya: ['women_abaya'], jalabiya: ['men_jalabiya'], denim: ['women_pants', 'men_pants'], sports: ['women_sports', 'men_sports'], accessories: ['women_accessories', 'men_accessories'], underwear: ['women_underwear', 'men_underwear'], wedding_dress: ['women_wedding_dresses'], wedding_suit: ['men_wedding_suits'] };
-  const deptCounts = base ? Object.fromEntries(STREET_DEPTS.map((d) => [d, (STREET_MAP[d] || [d]).reduce((n, sl) => n + (base.departments?.find((x) => x.slug === sl)?.products || 0), 0)])) : {};
+  const deptCounts = base ? Object.fromEntries(STREET_DEPTS.filter((d) => d !== 'shoes').map((d) => [d, (STREET_MAP[d] || [d]).reduce((n, sl) => n + (base.departments?.find((x) => x.slug === sl)?.products || 0), 0)])) : {};
   const showWearThis = base?.features?.stylist !== false;
 
   useEffect(() => { document.title = lang === 'ar' ? 'تويست بنها | Twist – تسوق ملابس من محلات بنها أونلاين' : `${t('app.name')} · ${t('app.tagline')}`; }, [t, lang]);
