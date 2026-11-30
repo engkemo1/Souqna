@@ -133,10 +133,13 @@ export default function Product() {
   // category-specific details (fabric, fit, finish...) from the product's own attribute values, labelled by its section's definitions; merchant-only fields are never shown
   const specRows = (() => {
     const defs = depts.bySlug.get(p?.department)?.attrs || [];
+    // الفئة العمرية المكتوبة (مثلاً ٢–٤ سنوات) مش بتتعرض لو مقاسات المنتج بالسنين (4Y/5Y/6Y) خارجها: تناقض يلخبط العميل
+    const yrs = (p?.sizes || []).map((x) => /^(\d{1,2})\s*Y$/i.exec(String(x).trim())).filter(Boolean).map((m) => Number(m[1]));
+    const ageClash = (label) => { const n = String(label).replace(/[٠-٩]/g, (c) => '٠١٢٣٤٥٦٧٨٩'.indexOf(c)).match(/\d+/g)?.map(Number) || []; if (!yrs.length || n.length < 2 || !/سن|year|yr/i.test(label)) return false; return yrs.some((y) => y < n[0] || y > n[n.length - 1]); };
     return defs.filter((d) => !d.merchant_only && p?.attrs && p.attrs[d.key] != null && p.attrs[d.key] !== '').map((d) => {
       const v = p.attrs[d.key]; const opt = (x) => { const o = (d.options || []).find((y) => y.v === x); return o ? (lang === 'ar' ? o.ar : o.en || o.ar) : x; };
       return { key: d.key, label: lang === 'ar' ? d.ar : d.en || d.ar, value: d.type === 'boolean' ? (v ? t('common.yes') : t('common.no')) : Array.isArray(v) ? v.map(opt).join(' · ') : d.type === 'number' ? `${v}${d.unit ? ` ${d.unit}` : ''}` : opt(v) };
-    });
+    }).filter((r) => !(r.key === 'age' && ageClash(r.value)));
   })();
   const [color, setColor] = useState(null);
   const [size, setSize] = useState(null);
@@ -313,7 +316,7 @@ export default function Product() {
             {p.care && <Accordion title={tr({ ar: 'طريقة الغسيل والعناية', en: 'Care instructions' })}><p dir="auto" className="whitespace-pre-line text-start">{p.care}</p></Accordion>}
             <Accordion title={t('product.details')}>
               <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
-                <dt>{t('product.sku')}</dt><dd className="font-medium text-fg" dir="ltr">{p.sku}</dd>
+                {p.sku && <><dt>{t('product.sku')}</dt><dd className="font-medium text-fg" dir="ltr">{p.sku}</dd></>}
                 {p.category && <><dt>{t('editor.category')}</dt><dd className="font-medium text-fg">{tr(p.category.name)}</dd></>}
                 {p.sizes.length > 0 && <><dt>{t('product.size')}</dt><dd className="font-medium text-fg">{p.sizes.join(' · ')}</dd></>}
                 {specRows.map((r) => <Fragment key={r.key}><dt>{r.label}</dt><dd className="font-medium text-fg">{r.value}</dd></Fragment>)}
