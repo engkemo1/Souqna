@@ -60,3 +60,7 @@ test('engine: a catalog-word search keeps the known audience (no women\'s piece 
   const r = await runModa(u('عاوز كروكس رجالي'), { products: rows, now });
   assert.ok(!/كروكس حريمي|جلوجز حريمي/.test(JSON.stringify(r.blocks || {})), JSON.stringify(r.blocks || {}).slice(0, 200));
 });
+test('«انا بنت» is the shopper herself, not a child', () => {
+  assert.equal(kidFacts(u('انا بنت وعندي مقابلة شغل', 'مقاسي لارج')), null);
+  assert.equal(kidFacts(u('عندي بنت عندها 5 سنين')).who, 'girls');
+});

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Package, AlertTriangle, CheckCircle2, Clock, Store as StoreIcon, Camera, Sparkles, Pencil, Trash2,
-  ExternalLink, MessageCircle, Eye, EyeOff, Star, Check, X, RefreshCw, ShieldAlert, Tags, Filter, ImagePlus, Replace,
+  ExternalLink, MessageCircle, Eye, EyeOff, Star, Check, X, RefreshCw, ShieldAlert, Tags, Filter, ImagePlus, Replace, Plus, Search,
 } from 'lucide-react';
 import { PageHeader, FilterTabs, SearchInput, Pagination, KpiCard } from '../../components/dash/Kit.jsx';
 import Button from '../../components/ui/Button.jsx';
@@ -534,6 +534,152 @@ function SmartFixDialog({ product, onClose, onSaved, depts }) {
   );
 }
 
+/** اختيار قسم بالبحث: بتكتب جزء من الاسم (أو الأب) وتختار من النتايج. */
+function DeptSearch({ value, onChange, options }) {
+  const [open, setOpen] = useState(false);
+  const [term, setTerm] = useState('');
+  const current = options.find((o) => o.slug === value);
+  const norm = (x) => String(x || '').toLowerCase().replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[ًٌٍَُِّْ]/g, '');
+  const t = norm(term).trim();
+  const list = (t ? options.filter((o) => t.split(/\s+/).every((w) => norm(`${o.label} ${o.slug}`).includes(w))) : options).slice(0, 60);
+  return (
+    <div className="relative">
+      <div className="flex items-center gap-2 rounded-xl border border-line-strong bg-canvas px-3 py-2">
+        <Search className="h-4 w-4 shrink-0 text-muted" />
+        <input
+          value={open ? term : (current?.label || '')}
+          placeholder="ابحث عن قسم… (مثلاً: أحذية، أطفال، حريمي)"
+          onFocus={() => { setTerm(''); setOpen(true); }}
+          onChange={(e) => { setTerm(e.target.value); setOpen(true); }}
+          onBlur={() => setTimeout(() => setOpen(false), 150)}
+          className="min-w-0 flex-1 bg-transparent text-sm outline-none"
+        />
+        {value && (
+          <button type="button" className="text-xs text-muted hover:text-fg" onMouseDown={(e) => e.preventDefault()} onClick={() => { onChange(''); setTerm(''); }}>مسح</button>
+        )}
+      </div>
+      {open && (
+        <ul className="absolute z-30 mt-1 max-h-64 w-full overflow-y-auto rounded-xl border border-line bg-canvas p-1 shadow-lg">
+          {list.length === 0 && <li className="px-3 py-2 text-sm text-muted">مفيش قسم بالاسم ده</li>}
+          {list.map((o) => (
+            <li key={o.slug}>
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => { onChange(o.slug); setOpen(false); setTerm(''); }}
+                className={cx('block w-full rounded-lg px-3 py-2 text-start text-sm hover:bg-fg/[0.06]', o.slug === value && 'bg-fg/[0.08] font-bold')}
+              >
+                {o.label}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+const QUICK_SIZES = ['S', 'M', 'L', 'XL', 'XXL', '3XL', '36', '38', '40', '42', '44'];
+
+/** تحكم كامل في المقاسات: تعديل الاسم، حذف، إضافة (بعدة مقاسات مرة واحدة)، والمخزون لكل مقاس. التغييرات بتتبعت مع «حفظ». */
+function VariantsAdmin({ p, varStocks, setVarStocks, vEdit, setVEdit, colorName, stock, setStock }) {
+  const kept = (p.variants || []).filter((v) => !vEdit.removed.includes(v.id));
+  const [sizesText, setSizesText] = useState('');
+  const [color, setColor] = useState('');
+  const [qty, setQty] = useState(0);
+  const colors = p.colors || [];
+  const addSizes = (list) => {
+    const sizes = [...new Set(list.map((x) => String(x).trim()).filter(Boolean))];
+    if (!sizes.length) return;
+    setVEdit((e) => ({ ...e, added: [...e.added, ...sizes.map((size) => ({ k: `${Date.now()}-${Math.random()}`, size, color: color || null, stock: Number(qty) || 0 }))] }));
+    setSizesText('');
+  };
+  const rename = (v, patch) => setVEdit((e) => ({ ...e, renames: { ...e.renames, [v.id]: { size: v.size || '', color: v.color || null, ...(e.renames[v.id] || {}), ...patch } } }));
+  const none = !kept.length && !vEdit.added.length;
+  return (
+    <div className="space-y-3">
+      {none ? (
+        <div className="flex items-center justify-between">
+          <span className="text-sm text-muted">الكمية المتاحة (من غير مقاسات)</span>
+          <QtyStepper min={0} max={9999} value={Number(stock) || 0} onChange={setStock} />
+        </div>
+      ) : (
+        <ul className="max-h-72 divide-y divide-line overflow-y-auto rounded-xl border border-line">
+          {kept.map((v) => {
+            const r = vEdit.renames[v.id];
+            return (
+              <li key={v.id} className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
+                <span className="flex min-w-0 items-center gap-2">
+                  {v.color && <span className="h-3.5 w-3.5 shrink-0 rounded-full ring-1 ring-black/15" style={{ background: v.color }} />}
+                  <span className="truncate">{colorName(v.color)}</span>
+                  <input
+                    value={r ? r.size : (v.size || '')}
+                    onChange={(e) => rename(v, { size: e.target.value })}
+                    placeholder="المقاس"
+                    className="w-20 rounded border border-line-strong bg-canvas px-2 py-1 text-xs font-bold"
+                  />
+                </span>
+                <span className="flex items-center gap-2">
+                  <QtyStepper size="sm" min={0} max={9999} value={varStocks[v.id] ?? 0} onChange={(n) => setVarStocks((s) => ({ ...s, [v.id]: n }))} />
+                  <button type="button" aria-label="حذف المقاس" className="rounded-lg p-1.5 text-red-600 hover:bg-red-50" onClick={() => setVEdit((e) => ({ ...e, removed: [...e.removed, v.id] }))}>
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </span>
+              </li>
+            );
+          })}
+          {vEdit.added.map((a) => (
+            <li key={a.k} className="flex items-center justify-between gap-2 bg-emerald-50/60 px-3 py-2 text-sm">
+              <span className="flex items-center gap-2">
+                {a.color && <span className="h-3.5 w-3.5 rounded-full ring-1 ring-black/15" style={{ background: a.color }} />}
+                <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-xs font-bold text-emerald-900">جديد · {a.size}</span>
+              </span>
+              <span className="flex items-center gap-2">
+                <QtyStepper size="sm" min={0} max={9999} value={a.stock} onChange={(n) => setVEdit((e) => ({ ...e, added: e.added.map((x) => (x.k === a.k ? { ...x, stock: n } : x)) }))} />
+                <button type="button" aria-label="شيل" className="rounded-lg p-1.5 text-red-600 hover:bg-red-50" onClick={() => setVEdit((e) => ({ ...e, added: e.added.filter((x) => x.k !== a.k) }))}>
+                  <X className="h-4 w-4" />
+                </button>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {vEdit.removed.length > 0 && (
+        <p className="text-xs text-red-700">
+          هيتحذف {fmtNum(vEdit.removed.length)} مقاس عند الحفظ.{' '}
+          <button type="button" className="font-bold underline" onClick={() => setVEdit((e) => ({ ...e, removed: [] }))}>تراجع</button>
+        </p>
+      )}
+      <div className="space-y-2 rounded-xl border border-dashed border-line-strong p-3">
+        <p className="text-xs font-bold">إضافة مقاسات</p>
+        <div className="flex flex-wrap gap-1.5">
+          {QUICK_SIZES.map((sz) => (
+            <button key={sz} type="button" onClick={() => addSizes([sz])} className="rounded-full border border-line-strong px-2.5 py-1 text-xs font-semibold hover:bg-fg/[0.06]">+ {sz}</button>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            value={sizesText}
+            onChange={(e) => setSizesText(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addSizes(sizesText.split(/[,،\s]+/)); } }}
+            placeholder="مقاسات بفاصلة: 2-3 سنين، 4-5 سنين"
+            className="min-w-[10rem] flex-1 rounded-lg border border-line-strong bg-canvas px-3 py-2 text-sm"
+          />
+          {colors.length > 0 && (
+            <select value={color} onChange={(e) => setColor(e.target.value)} className="rounded-lg border border-line-strong bg-canvas px-2 py-2 text-sm">
+              <option value="">بدون لون</option>
+              {colors.map((c) => <option key={c.hex} value={c.hex}>{c.name_ar || c.name_en || c.hex}</option>)}
+            </select>
+          )}
+          <QtyStepper size="sm" min={0} max={9999} value={qty} onChange={setQty} />
+          <Button size="sm" variant="outline" icon={Plus} onClick={() => addSizes(sizesText.split(/[,،]+/))} disabled={!sizesText.trim()}>إضافة</Button>
+        </div>
+        <p className="text-[11px] text-muted">اكتب مقاس أو أكتر بفاصلة (،) واضغط إضافة. التغييرات (حذف / تعديل / إضافة) بتتحفظ مع زرار «حفظ».</p>
+      </div>
+    </div>
+  );
+}
+
 function AdminProductSheet({ productId, onClose, onSaved, depts, issueTypes, audiences, modaTypes }) {
   const toast = useToast();
   const { data, error, loading, reload } = useAdminApi(productId ? `/products/${productId}` : null);
@@ -547,6 +693,7 @@ function AdminProductSheet({ productId, onClose, onSaved, depts, issueTypes, aud
   const [busy, setBusy] = useState('');
   const [confirmDel, setConfirmDel] = useState(false);
   const [photoStyle, setPhotoStyle] = useState('asis'); // must stay above the early return below (hooks order)
+  const [vEdit, setVEdit] = useState({ removed: [], renames: {}, added: [] });
 
   useEffect(() => {
     if (!p) {
@@ -570,6 +717,7 @@ function AdminProductSheet({ productId, onClose, onSaved, depts, issueTypes, aud
       admin_flags: p.moderation?.manualFlags || [],
     });
     setVarStocks(Object.fromEntries((p.variants || []).map((v) => [v.id, v.stock])));
+    setVEdit({ removed: [], renames: {}, added: [] });
     setRemovedMedia([]);
     const prim = (p.media || []).find((m) => m.is_primary)?.id || p.media?.[0]?.id || null;
     setPrimaryMediaId(prim);
@@ -677,11 +825,13 @@ function AdminProductSheet({ productId, onClose, onSaved, depts, issueTypes, aud
       if (mode === 'approve') body.review_status = 'approved';
       else if (mode === 'flag_hide' || mode === 'flag') body.review_status = 'flagged';
 
-      if (hasVariants) {
-        body.variants_stock = p.variants.map((v) => ({ id: v.id, stock: Number(varStocks[v.id] ?? v.stock) }));
-      } else {
-        body.stock = Number(form.stock) || 0;
-      }
+      const keptV = (p.variants || []).filter((v) => !vEdit.removed.includes(v.id));
+      const adds = vEdit.added.filter((a) => String(a.size).trim()).map((a) => ({ size: String(a.size).trim(), color: a.color || null, stock: Number(a.stock) || 0 }));
+      const renames = keptV.filter((v) => vEdit.renames[v.id] && (String(vEdit.renames[v.id].size).trim() !== String(v.size || '').trim() || (vEdit.renames[v.id].color || null) !== (v.color || null)))
+        .map((v) => ({ id: v.id, size: String(vEdit.renames[v.id].size).trim(), color: vEdit.renames[v.id].color || null }));
+      if (vEdit.removed.length || renames.length || adds.length) body.variants_edit = { remove: vEdit.removed.length ? vEdit.removed : undefined, rename: renames.length ? renames : undefined, add: adds.length ? adds : undefined };
+      if (keptV.length) body.variants_stock = keptV.map((v) => ({ id: v.id, stock: Number(varStocks[v.id] ?? v.stock) }));
+      if (!keptV.length && !adds.length) body.stock = Number(form.stock) || 0;
 
       const res = await adminApi(`/products/${p.id}`, { method: 'PATCH', body });
       toast({
@@ -990,12 +1140,7 @@ function AdminProductSheet({ productId, onClose, onSaved, depts, issueTypes, aud
                 hint="لو اخترت قسم جديد هيتضاف للمحل ويتظبط تلقائياً"
                 error={!form.department ? 'القسم مش متحدد' : undefined}
               >
-                <Select value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })}>
-                  <option value="">— بدون قسم (محتاج تحديد) —</option>
-                  {activeDepts.map((d) => (
-                    <option key={d.slug} value={d.slug}>{depts.label(d.slug)}</option>
-                  ))}
-                </Select>
+                <DeptSearch value={form.department} onChange={(slug) => setForm({ ...form, department: slug })} options={activeDepts.map((d) => ({ slug: d.slug, label: depts.label(d.slug) }))} />
               </Field>
 
               <Field label="قسم المحل الداخلي" optional="اختياري">
@@ -1070,31 +1215,7 @@ function AdminProductSheet({ productId, onClose, onSaved, depts, issueTypes, aud
             {/* Inventory */}
             <div className="border-t border-line pt-3">
               <p className="mb-2 text-sm font-semibold">المخزون والمقاسات</p>
-              {hasVariants ? (
-                <ul className="max-h-56 divide-y divide-line overflow-y-auto rounded-xl border border-line">
-                  {p.variants.map((v) => (
-                    <li key={v.id} className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
-                      <span className="flex items-center gap-2">
-                        {v.color && <span className="h-3.5 w-3.5 rounded-full ring-1 ring-black/15" style={{ background: v.color }} />}
-                        <span>{colorName(v.color)}</span>
-                        {v.size && <span className="rounded bg-fg/[0.07] px-1.5 py-0.5 text-xs font-bold">{v.size}</span>}
-                      </span>
-                      <QtyStepper
-                        size="sm"
-                        min={0}
-                        max={9999}
-                        value={varStocks[v.id] ?? 0}
-                        onChange={(n) => setVarStocks((s) => ({ ...s, [v.id]: n }))}
-                      />
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <div className="flex items-center justify-between">
-                  <span className="text-sm text-muted">الكمية المتاحة</span>
-                  <QtyStepper min={0} max={9999} value={Number(form.stock) || 0} onChange={(n) => setForm({ ...form, stock: n })} />
-                </div>
-              )}
+              <VariantsAdmin p={p} varStocks={varStocks} setVarStocks={setVarStocks} vEdit={vEdit} setVEdit={setVEdit} colorName={colorName} stock={form.stock} setStock={(n) => setForm({ ...form, stock: n })} />
             </div>
           </div>
 

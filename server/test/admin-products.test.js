@@ -338,3 +338,28 @@ test('admin products: select-all ids and bulk draft for products without a photo
   assert.equal(q.get('SELECT status FROM products WHERE id = ?', [ids[0]]).status, 'draft');
   assert.equal(q.get('SELECT status FROM products WHERE id = ?', [ids[2]]).status, 'active', 'a product with a photo stays visible');
 });
+
+test('admin products: full size control — remove, rename and add sizes, stock follows the variants', async () => {
+  const { call, insert, q } = await setup();
+  const u = insert('users', { name: 'مقاسات', email: `v-${randomUUID()}@test.com`, password_hash: 'x' });
+  const s = insert('stores', { owner_id: u, slug: `vs-${randomUUID().slice(0, 6)}`, code: 'VS', name_ar: 'محل مقاسات', name_en: 'Sizes', departments: ',men,' });
+  const pid = insert('products', { store_id: s, slug: `pv-${randomUUID().slice(0, 6)}`, name_ar: 'تيشيرت رجالي', name_en: 'Tee', price: 200, stock: 6, department: 'men', sizes_json: '["S","M","L"]' });
+  const v = ['S', 'M', 'L'].map((size) => insert('variants', { product_id: pid, color: null, size, stock: 2 }));
+  const r = await call('PATCH', `/admin/products/${pid}`, { variants_edit: { remove: [v[0]], rename: [{ id: v[1], size: 'M2' }], add: [{ size: 'XL', stock: 4 }, { size: 'XXL', stock: 1 }] }, variants_stock: [{ id: v[1], stock: 3 }, { id: v[2], stock: 2 }] });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const rows = q.all('SELECT size, stock FROM variants WHERE product_id = ? ORDER BY id', [pid]);
+  assert.deepEqual(rows.map((x) => x.size), ['M2', 'L', 'XL', 'XXL']);
+  const prod = q.get('SELECT stock, sizes_json FROM products WHERE id = ?', [pid]);
+  assert.equal(prod.stock, 3 + 2 + 4 + 1);
+  assert.deepEqual(JSON.parse(prod.sizes_json), ['M2', 'L', 'XL', 'XXL']);
+  // adding an existing size updates its stock instead of duplicating it
+  await call('PATCH', `/admin/products/${pid}`, { variants_edit: { add: [{ size: 'XL', stock: 9 }] } });
+  assert.equal(q.all('SELECT id FROM variants WHERE product_id = ? AND size = ?', [pid, 'XL']).length, 1);
+  assert.equal(q.get('SELECT stock FROM variants WHERE product_id = ? AND size = ?', [pid, 'XL']).stock, 9);
+  // removing every size falls back to a plain stock number
+  const all = q.all('SELECT id FROM variants WHERE product_id = ?', [pid]).map((x) => x.id);
+  const r2 = await call('PATCH', `/admin/products/${pid}`, { variants_edit: { remove: all }, stock: 7 });
+  assert.equal(r2.status, 200);
+  assert.equal(q.val('SELECT COUNT(*) FROM variants WHERE product_id = ?', [pid]), 0);
+  assert.equal(q.get('SELECT stock FROM products WHERE id = ?', [pid]).stock, 7);
+});

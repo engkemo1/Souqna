@@ -382,6 +382,12 @@ const adminPatchSchema = z.object({
   moda_key: z.string().trim().max(80).nullable().optional(),
   sizes: z.array(z.string().trim().min(1).max(30)).max(30).optional(),
   variants_stock: z.array(z.object({ id: z.coerce.number().int().positive(), stock: z.coerce.number().int().min(0).max(100000) })).max(200).optional(),
+  // تحكم كامل في المقاسات/الألوان: حذف وتعديل وإضافة (الأدمن بس)
+  variants_edit: z.object({
+    remove: z.array(z.coerce.number().int().positive()).max(200).optional(),
+    rename: z.array(z.object({ id: z.coerce.number().int().positive(), size: z.string().trim().max(30).optional(), color: z.string().trim().max(20).nullable().optional() })).max(200).optional(),
+    add: z.array(z.object({ size: z.string().trim().max(30).optional(), color: z.string().trim().max(20).nullable().optional(), stock: z.coerce.number().int().min(0).max(100000).default(0) }).refine((v) => v.size || v.color, { message: 'size_or_color_required' })).max(100).optional(),
+  }).optional(),
   remove_media_ids: z.array(z.coerce.number().int().positive()).max(30).optional(),
   primary_media_id: z.coerce.number().int().positive().nullable().optional(),
   review_status: z.enum(['approved', 'flagged', 'pending']).optional(),
@@ -466,10 +472,29 @@ r.patch('/products/:id', h(async (req, res) => {
       patch.category_id = body.category_id || null;
     }
 
+    // تعديل المقاسات/الألوان (حذف / تغيير / إضافة) قبل تحديث المخزون
+    let variantsEdited = false;
+    if (body.variants_edit) {
+      const ve = body.variants_edit;
+      for (const id of ve.remove || []) q.run('DELETE FROM variants WHERE id = ? AND product_id = ?', [id, pid]);
+      for (const r of ve.rename || []) {
+        const cur = q.get('SELECT id, size, color FROM variants WHERE id = ? AND product_id = ?', [r.id, pid]); if (!cur) continue;
+        q.run('UPDATE variants SET size = ?, color = ? WHERE id = ?', [r.size !== undefined ? r.size : cur.size, r.color !== undefined ? r.color : cur.color, r.id]);
+      }
+      for (const a of ve.add || []) {
+        const dup = q.get('SELECT id FROM variants WHERE product_id = ? AND COALESCE(size, \'\') = ? AND COALESCE(color, \'\') = ?', [pid, a.size || '', a.color || '']);
+        if (dup) q.run('UPDATE variants SET stock = ? WHERE id = ?', [a.stock, dup.id]);
+        else q.run('INSERT INTO variants (product_id, color, size, stock) VALUES (?,?,?,?)', [pid, a.color || null, a.size || null, a.stock]);
+      }
+      variantsEdited = true;
+      const sizes = [...new Set(q.all('SELECT size FROM variants WHERE product_id = ? ORDER BY id', [pid]).map((x) => x.size).filter(Boolean))];
+      patch.sizes_json = JSON.stringify(sizes); // قايمة مقاسات المنتج بتتبع الفعلي دايمًا
+      if (!q.val('SELECT COUNT(*) FROM variants WHERE product_id = ?', [pid])) patch.stock = body.stock !== undefined ? body.stock : 0;
+    }
     // Handle variant stocks or single stock
     const hasVariants = q.val('SELECT COUNT(*) FROM variants WHERE product_id = ?', [pid]) > 0;
-    if (body.variants_stock?.length && hasVariants) {
-      for (const vs of body.variants_stock) {
+    if ((body.variants_stock?.length || variantsEdited) && hasVariants) {
+      for (const vs of body.variants_stock || []) {
         q.run('UPDATE variants SET stock = ? WHERE id = ? AND product_id = ?', [vs.stock, vs.id, pid]);
       }
       patch.stock = q.val('SELECT COALESCE(SUM(stock), 0) FROM variants WHERE product_id = ?', [pid]) || 0;

@@ -84,8 +84,8 @@ export function rescueSearch(messages, rows, { K = loadKnowledge(), limit = 3 } 
 export function rescueReply(found, K = loadKnowledge(), base = {}) {
   const { hits, facts } = found;
   const items = hits.map((p) => ({ id: p.id, key: p.key, label: String(K.items.get(p.key)?.ar || '').replace(/\s*\(.*?\)\s*/g, '').split(' / ')[0].trim() || (p.cat_text || '').split(' ')[0] || p.dept_name || 'منتج', name: p.name_ar || p.name_en, price: p.price, store: p.store_slug || null, image: p.image || p.image_url || p.thumb || null, colors: p.colorKeys || [], alts: [] }));
-  const age = facts?.months != null ? ageLabel({ minAgeMonths: facts.months, maxAgeMonths: facts.months }) : null;
-  const say = facts ? `دي قطع من المتاح مناسبة${age ? ` لسن ${age}` : ' للأطفال'}، لقيتها بالبحث في المحلات (مش طقم كامل):` : 'دي أقرب القطع اللي لقيتها لطلبك في المحلات:';
+  const age = facts?.months == null ? null : facts.months <= 1 || facts.who === 'newborn' ? 'حديثي الولادة' : facts.months < 24 ? `${facts.months} شهور` : `${Math.round(facts.months / 12)} سنين`;
+  const say = facts ? `دي قطع من المتاح مناسبة${age ? (facts.months <= 1 || facts.who === 'newborn' ? ' لحديثي الولادة' : ` لسن ${age}`) : ' للأطفال'}، لقيتها بالبحث في المحلات (مش طقم كامل):` : 'دي أقرب القطع اللي لقيتها لطلبك في المحلات:';
   return { ...base, state: 'full', intent: 'shop', say, tips: [], styleTips: [], questions: [], missing: [], relaxed: [], rescued: true,
     blocks: { tabs: [{ id: 'search', label: 'النتايج', look: null, items, subtotal: items.reduce((t, i) => t + (Number(i.price) || 0), 0), missing: [] }], total: 0, budget: null, over: 0, palette: [], couple: false } };
 }
