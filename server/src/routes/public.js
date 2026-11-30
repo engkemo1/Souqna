@@ -418,10 +418,15 @@ r.get('/search', h((req, res) => {
       : `p.department IN (${deptList.map(() => '?').join(',')})`;
     // a «سلوبيت» (romper) is babywear even when the store filed it under its own custom section with no kids audience
     const romper = !isNewborn ? " OR ((p.name_ar LIKE '%سلوبيت%' OR p.name_ar LIKE '%سالوبيت%') AND p.department NOT LIKE 'women%' AND p.department NOT LIKE 'men%' AND p.department NOT LIKE 'beauty%')" : " OR ((p.name_ar LIKE '%نيو بورن%' OR p.name_ar LIKE '%نيوبورن%' OR p.name_ar LIKE '%مواليد%') AND p.department NOT LIKE 'women%' AND p.department NOT LIKE 'men%' AND p.department NOT LIKE 'beauty%')";
-    deptIn = `(${assigned} OR (${audienceKid} AND (${sizeMatch} OR ${wordMatch}))${romper})`;
+    // حديثي الولادة بيشمل كمان لبس ومستلزمات الرضع (age=baby من خصائص المحل) اللي بتنفع للمولود: سالوبيت/بودي/جوانب سرير/بطانية/شيلة/جراب رضاعة... مش العربيات والمشايات والكراسي والمرجيحة
+    const NB_ESSENTIAL = ['سالوبيت', 'سلوبيت', 'بودي', 'جوانب سرير', 'بطانيه', 'بطانية', 'شيلة', 'شيله', 'جراب', 'بيبرونه', 'بيبرونة', 'مسند حمام', 'لفافه', 'لفافة'];
+    const NB_GEAR = ['عربية', 'عربيه', 'مشاية', 'مشايه', 'مرجيح', 'بونسر', 'هزاز', 'كرسي', 'كرسيت', 'كاديلو', 'شنطة', 'شنطه', 'G baby', 'G-baby'];
+    const essentials = isNewborn ? ` OR (p.department IN (${kidList.map(() => '?').join(',')}) AND EXISTS (SELECT 1 FROM json_each(p.attrs_json, '$.age') na WHERE na.value IN ('baby','newborn')) AND (${NB_ESSENTIAL.map(() => 'p.name_ar LIKE ?').join(' OR ')}) AND NOT (${NB_GEAR.map(() => 'p.name_ar LIKE ?').join(' OR ')}))` : '';
+    deptIn = `(${assigned} OR (${audienceKid} AND (${sizeMatch} OR ${wordMatch}))${romper}${essentials})`;
     deptParams = [
       ...deptList, ...(!isNewborn ? [] : [...sizeParams, ...words.flatMap((w) => [`%${w}%`, `%${w}%`, `%${w}%`, `%${w}%`])]),
       ...kidList, ...sizeParams, ...words.flatMap((w) => [`%${w}%`, `%${w}%`, `%${w}%`, `%${w}%`]),
+      ...(isNewborn ? [...kidList, ...NB_ESSENTIAL.map((w) => `%${w}%`), ...NB_GEAR.map((w) => `%${w}%`)] : []),
     ];
   }
   if (deptSlug) { where.push(deptIn); params.push(...deptParams); }

@@ -32,3 +32,10 @@ test('a baby + an age in the message only asks boy or girl (not the age again)',
   const r = await ask('طقم رضيع 6 شهور');
   assert.equal(r.state, 'clarify'); assert.ok(!/كام شهر/.test(r.say || ''), r.say);
 });
+
+test('«مولود جديد» وحدها أو «لمولود» أو «حديث الولادة» = طلب لرضيع (بيسأل ولد ولا بنت)، مش «قطعة مش متسجلة»', async () => {
+  for (const t of ['مولود جديد', 'عاوز لمولود جديد', 'هدية لمولود جديد', 'حديث الولادة', 'نيو بورن']) {
+    const r = await ask(t);
+    assert.equal(r.intent, 'shop', t); assert.ok(!/مش متسجلة|مش فاهمة|أحدث القطع/.test(r.say || ''), `${t}: ${r.say}`);
+  }
+});

@@ -272,6 +272,10 @@ export function enrichProduct(row, K = loadKnowledge()) {
   const explicitKey = explicitItem && !explicitItem.virtual ? row.moda_key : null;
   let key = explicitKey || inferKey(name, K);
   if (!explicitKey && !key && K.items.get('tshirt') && /\b(round|crew|square|wide|v|high|boat)\s*neck\b.*\b(short|long)\s*sleeves?\b|\b(short|long)\s*sleeves?\b.*\bneck\b/i.test(name) && !/\b(dress|jacket|coat|shirt\b.*button)/i.test(name)) key = 'tshirt'; // عنوان بيوصف الياقة والكم بس («Square Neck Long Sleeve»)
+  // «طقم ولادي / طقم أولادي / طقم بناتي / طقم أطفال»: طقم أطفال كامل (زي «سوت أولادي»)، مش منتج من غير نوع
+  if (!explicitKey && !key && K.items.get('two_piece_set') && /(^|\s)طقم\s+(?:ال)?(?:[اأإ]ولادي|[اأإ]ولادى|ولادي|ولادى|بناتي|بناتى|[اأإ]طفال|[اأإ]طفالي|للاطفال|للأطفال|كيدز)(\s|$)/.test(norm(String(name).replace(/[\u064B-\u0652]/g, '')))) key = 'two_piece_set';
+  // «كروكس / Crocs» (حذاء مطاط مفتوح): من فئة الشباشب لو مفيش نوع تاني اتعرف
+  if (!explicitKey && !key && K.items.get('slippers') && /(^|\s)(كروكس|كروكز|crocs?)(\s|$)/i.test(name)) key = 'slippers';
   if (!explicitKey && key === 'sweater' && K.items.get('hoodie') && /\bhood(ie|y|ed)?\b/i.test(name) && !/\b(women|womens)'?s?\s+hooded\b.*\b(coat|puffer)\b/i.test(name)) key = 'hoodie'; // «Pullover Hoodie» هودي مش سويتر
   if (!explicitKey && /\bskirts?\s*[.\-–]?\s*$/i.test(String(name).trim()) && K.items.get('skirt') && ['jeans', 'trousers', 'shorts', 'chinos'].includes(key)) key = 'skirt'; // «Jean Shorts Skirt»: آخر كلمة هي النوع
   // مطابقة مزدوجة: الاسم + النوع المحفوظ.

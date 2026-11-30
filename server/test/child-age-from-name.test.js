@@ -28,3 +28,12 @@ test('words that imply an age count when no number is written: رضيع 0-12, م
   assert.equal(school.ok, true, JSON.stringify(school.reasons)); assert.ok(school.common.minAgeMonths >= 72);
   assert.equal(gate([kid(1, 'tshirt', { name_ar: 'تيشيرت رضيع' }), kid(2, 'pants', { name_ar: 'بنطلون مدرسي' })]).ok, false);
 });
+
+test('the age group the shop picked in the product properties (attrs.age) counts as shop data', () => {
+  const baby = gate([kid(1, 'tshirt', { name_ar: 'تيشيرت اولادي', attrs_json: '{"age":"baby"}' }), kid(2, 'pants', { name_ar: 'بنطلون اولادي', attrs_json: { age: 'baby' } })]);
+  assert.equal(baby.ok, true, JSON.stringify(baby.reasons)); assert.equal(baby.common.maxAgeMonths, 24);
+  const teen = gate([kid(1, 'tshirt', { name_ar: 'تيشيرت اولادي', attrs_json: '{"age":"teen"}' }), kid(2, 'pants', { name_ar: 'بنطلون اولادي', attrs_json: '{"age":"baby"}' })]);
+  assert.equal(teen.ok, false); // a teen piece and a baby piece never form one outfit
+  const none = gate([kid(1, 'tshirt', { name_ar: 'تيشيرت بناتي' }), kid(2, 'pants', { name_ar: 'بنطلون بناتي', attrs_json: '{"season":"winter"}' })]);
+  assert.equal(none.ok, false);
+});

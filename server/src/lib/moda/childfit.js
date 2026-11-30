@@ -127,6 +127,10 @@ function bandsFromProduct(piece, isShoe) {
   if (out.length || isShoe) return out; // a shoe's size comes only from a shoe size, never from prose
   const desc = `${piece.name_ar || ''} . ${piece.name_en || ''} . ${piece.description_ar || ''} . ${piece.description_en || ''}`; // the age is often only in the NAME («سلوبيت مقاس 3/6 شهور»)
   for (const b of parseChildSizes(desc, { source: 'description', confidence: 'low' })) out.push({ min: b.minAgeMonths, max: b.maxAgeMonths, variantId: null, size: ageLabel(b), stock: null, source: 'description', confidence: 'low' });
+  // الفئة العمرية اللي المحل اختارها في خصائص المنتج (attrs.age): بيانات من المحل مش تخمين، لما ما فيش مقاس ولا سن مكتوب
+  if (!out.length) { let at = piece.attrs_json; if (typeof at === 'string') { try { at = JSON.parse(at); } catch { at = null; } }
+    const band = { newborn: [0, 3], baby: [0, 24], toddler: [24, 48], kid: [60, 119], kids: [60, 119], child: [60, 119], teen: [120, 179] }[String(at?.age || '').toLowerCase()];
+    if (band) out.push({ min: band[0], max: band[1], variantId: null, size: ageLabel({ minAgeMonths: band[0], maxAgeMonths: band[1] }), stock: null, source: 'attrs_age', confidence: 'medium' }); }
   if (!out.length) { const g = ageGuessFromText(desc); if (g) out.push({ min: g.min, max: g.max, variantId: null, size: ageLabel({ minAgeMonths: g.min, maxAgeMonths: g.max }), stock: null, source: 'guess', confidence: 'low' }); } // no number anywhere: a word that implies an age («نيو بورن» 0–3, «رضيع» 0–12, «بيبي» 0–24, «مدرسي» 6–11 سنة…), low confidence
   return out;
 }

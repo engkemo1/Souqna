@@ -213,6 +213,8 @@ export async function runModa(messages, opts = {}) {
     const noHas = raw0.replace(/(?:^|\s)(?:عنده|عندها|عمره|عمرها)\s+(?=(?:\d{1,2}\s*(?:سنه|سنين|سنوات|شهور|شهر)|سنتين|سنه|سنة)(?:\s|$))/g, ' ').replace(/\s+/g, ' ').trim(); // «عنده» is read as a shop question («هو المحل عنده؟»): «ولد عنده سنتين» = «ولد سنتين»
     if (cm) msgs0 = [...list0.slice(0, -1), { ...last0, content: `عاوز حاجة ${cm[1] === 'بنت' || cm[1] === 'طفله' ? 'لبنت' : cm[1] === 'ولد' ? 'لولد' : `ل${cm[1]}`} ${cm[2]}` }];
     else if (noHas !== raw0.replace(/\s+/g, ' ').trim()) msgs0 = [...list0.slice(0, -1), { ...last0, content: noHas }]; }
+  // «مولود جديد» / «لمولود» / «حديث الولادة» وحدها: طلب لرضيع حديث الولادة (بيسأل ولد ولا بنت)، مش اسم قطعة «مش متسجلة»
+  { const nb = raw0.replace(/[؟?!.،,]+/g, ' ').replace(/\s+/g, ' ').trim().match(/^(?:(?:عاوز|عايز|عاوزه|عايزه|محتاج|محتاجه)\s+)?(?:(?:حاجه|حاجة|لبس|هدوم|ملابس|هديه|هدية)\s+)?(?:ل)?(?:مولود[ه]?(?:\s+جديد[ه]?)?|حديث[يه]?\s+الولاد[ةه]|نيو\s*بورن|newborn)$/i); if (nb) msgs0 = [...list0.slice(0, -1), { ...last0, content: 'عاوز حاجة لرضيع حديث الولادة' }]; }
   if (hit) { const rest = raw0.replace(hit[0], ' ').replace(/\s+/g, ' ').trim(); if (rest.replace(/[^\u0600-\u06FFa-z0-9]/gi, '').length >= 5 && !/(?:الوان|لون|تناسب|ينفع|اليق|ايه|إيه)/.test(rest)) msgs0 = [...list0.slice(0, -1), { ...last0, content: rest }]; }
   const res0 = await runModaStage2(msgs0, skin ? { ...opts, profile: { ...(opts.profile || {}), skin } } : opts);
   if (res0 && typeof res0 === 'object') {
