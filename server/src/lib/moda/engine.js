@@ -11,6 +11,8 @@ import { planOutfit } from './plan.js';
 import { respond, pick } from './respond.js';
 import { guardResponse } from './guard.js';
 import { matchFaq, faqAnswer } from './faq.js';
+import { carryKid, simplifyKidRequest, canonicalKid, carryTopic } from './convo.js';
+import { learnedRewrite, contentTokens } from './rescue.js';
 import { isInfoQuestion, searchAdvice, adviceByPhrase, HONEST_FALLBACK } from './knowledgeQa.js';
 const STRONG_INFO = /(^| )(هل|ازاي|ليه|لية|يعني ايه|ايه الفرق|الفرق بين|الفرق ما بين|معني|معنى|بيتكرمش|بتتكرمش|بيصغر|بتصغر|بيكبر|بيبهت|بتبهت|بيتنفس|بيحك|بيسخن|بيشف|بيتوسع|بيدوم|بتدوم|بيفضل|هيصغر|هيكبر|هيبهت|هيتكرمش|بيتغسل|بتتغسل|بيتكوي|بتتكوي|يتغسل|تتغسل|بتوسع|بيوسع|بتضيق|بيضيق|بتتمدد|بيتمدد|بيصفر|بتصفر|خامه|خامة)( |$)/;
 import { keywordSearch } from './search.js';
@@ -201,6 +203,18 @@ const plainAr = (t) => String(t || '').replace(/[أإآ]/g, 'ا').replace(/ة/g,
 const SKIN_RE = /(?:لون )?(?:بشرتي|بشرتى|بشره|انا|وانا)(?: ال)? ?(?:لونها |لونه )?(?:ال)?(سمرا|سمراء|سمره|اسمر|داكنه|قمحي|قمحيه|قمحاوي|قمحاويه|حنطي|حنطيه|خمري|خمريه|بيضا|بيضاء|فاتحه)(?= |$)/;
 const SKIN_TONE = (w) => (/^(سمرا|سمراء|سمره|اسمر|داكنه)$/.test(w) ? 'dark' : /^(قمحي|قمحيه|قمحاوي|قمحاويه|حنطي|حنطيه|خمري|خمريه)$/.test(w) ? 'medium' : 'light');
 export async function runModa(messages, opts = {}) {
+  // ذاكرة المحادثة: الطفل (ولد/بنت/رضيع + السن) اللي اتذكر قبل كده بيتكمّل في الرسايل اللي بعده، و«عمرها شهر» = 1 شهر
+  if (Array.isArray(messages) && messages.length) {
+    const lastM = messages[messages.length - 1];
+    if (lastM?.role === 'user' && typeof lastM.content === 'string') {
+      let c = lastM.content.replace(/(عمره|عمرها|عنده|عندها)\s+(شهر|سنه|سنة|عام)(?=\s|$|[؟?!.،,])/g, '$1 1 $2');
+      { const tp = carryTopic([...messages.slice(0, -1), { ...lastM, content: c }]); if (tp) c = tp; }
+      const carried = carryKid([...messages.slice(0, -1), { ...lastM, content: c }]); if (carried) c = carried;
+      c = canonicalKid(simplifyKidRequest(c));
+      if (Array.isArray(opts.products) && opts.products.length) { try { c = learnedRewrite(c, ensureEnriched(opts.products, loadKnowledge()), loadKnowledge()); } catch { /* learning is best-effort */ } }
+      if (c !== lastM.content) messages = [...messages.slice(0, -1), { ...lastM, content: c }];
+    }
+  }
   const list0 = Array.isArray(messages) ? messages : [];
   const last0 = list0[list0.length - 1];
   const raw0 = last0?.role === 'user' && typeof last0.content === 'string' ? plainAr(last0.content) : '';
@@ -250,7 +264,13 @@ async function runModaStage2(messages, opts = {}) {
     return withMemory(withOccasion(res), opts);
   }
   if (lastText && prevShop && NEG_STYLE.test(lastText)) { composite = `${prevShop} ${last.content}`.slice(0, 400); msgs = [...list.slice(0, -1), { ...last, content: composite }]; }
-  const res = await runModaCore(msgs, opts);
+  let res = await runModaCore(msgs, opts);
+  // نفس السؤال مرتين ورا بعض = العميل مش بيجاوبه بالطريقة اللي المحرك مستنيها: بدل ما نكرره، نفترض الإجابة الافتراضية ونكمّل (مفيش لف)
+  if (res?.state === 'clarify' && prevAssistant && Array.isArray(res.questions) && res.questions.length && plainAr(res.say || '') === plainAr(prevAssistant)) {
+    const DEFAULT_ANSWER = { what_occasion: 'casual_outing', budget: 'flexible', color_preference: 'any', size_needed: 'unknown', time_if_dressy: 'evening' };
+    const dflt = {}; for (const qn of res.questions) if (qn?.id in DEFAULT_ANSWER) dflt[qn.id] = DEFAULT_ANSWER[qn.id];
+    if (Object.keys(dflt).length) { const again = await runModaCore(msgs, { ...opts, answers: { ...(opts.answers || {}), ...dflt } }); if (again && again.state !== 'clarify') res = again; }
+  }
   if (res?.session && typeof res.session === 'object' && res.blocks?.tabs?.length && (res.state === 'full' || res.state === 'partial') && lastText && !CONFUSED.test(lastText)) {
     const keep = composite || (last?.role === 'user' && typeof last.content === 'string' ? last.content : null);
     if (keep && !NEG_STYLE.test(plainAr(keep))) res.session = { ...res.session, lastShopText: keep.slice(0, 400) };
@@ -520,7 +540,7 @@ async function runModaCore(messages, opts = {}) {
         return reply(out.say, { storeCard: out.card });
       }
       if (m.ambiguous.length && aspects.length) return reply(`تقصد أنهي محل: ${m.ambiguous.slice(0, 5).map((s) => s.name_ar).join(' ولا ')}؟`);
-      const isStoreQuery = (asks.length > 0 || mentionsStoreWord(text)) && !parsed.garments.length;
+      const isStoreQuery = (asks.length > 0 || mentionsStoreWord(text)) && !parsed.garments.length && !(matchFaq(text) === 'support' && !mentionsStoreWord(text)); // سؤال خدمة معروف («اكلم حد بشري») مش اسم محل
       if (!m.store && isStoreQuery && asks.some((a) => a !== 'offers') && !/(^| )(لطفل|طفل|اطفال|رضيع|بنتي|ابني|ولد|بنت|ولادي|لبس|هدوم|ملابس|طقم|طلب|طلبي|اوردر|اوردري|شحنه|شحنتي)( |$)/.test(norm(text)) && !matchTrainedLesson(text, training?.lessons)) {
         if (asks.length === 1 && asks[0] === 'hours') {
           const h = allStoresHours(list, now);
@@ -1234,8 +1254,10 @@ async function runModaCore(messages, opts = {}) {
     return { ...res0, say: 'مش لاقية لبس رقص مخصوص في المحلات دلوقتي. لو تقصدي فستان أو طقم سهرة لفرح أو حفلة قوليلي لمين وأرشحلك من المتاح.', intent: 'chat', tips: [], styleTips: [], questions: [], blocks: null, session: { ...(session || {}), turn: (session?.turn || 0) + 1 }, parsed };
   }
   // بحث بالكلمات في المنتجات الحقيقية: لأي حاجة برا قاموس اللبس (مكياج، نظارات، بيجامات…)
-  if (!hasAnswers && !session?.pending && (parsed.intent === 'unknown' || (parsed.intent === 'shop' && !parsed.ownedPieces?.length && !parsed.garments.length && !parsed.context && !parsed.persons.length)) && text.trim().length >= 3) {
-    const hits = keywordSearch(text, ensureEnriched(products, K), { limit: 6 });
+  if (!hasAnswers && !session?.pending && (parsed.intent === 'unknown' || (parsed.intent === 'shop' && !parsed.ownedPieces?.length && !parsed.garments.length && !parsed.context && (!parsed.persons.length || (contentTokens(text).length > 0 && !parsed.advice && !matchFaq(text))))) && text.trim().length >= 3) { // كلمة منتج مش في القاموس («كروكس حريمي») بتتدور في الكتالوج حتى لو الجنس معروف
+    let hits = keywordSearch(text, ensureEnriched(products, K), { limit: 6 });
+    { const ALLOW = { men: ['men', 'unisex'], women: ['women', 'unisex'], women_hijab: ['women', 'unisex'], boys: ['boys', 'kids'], girls: ['girls', 'kids'] }; // الجنس المعروف بيفلتر نتايج البحث بالكلمات
+      if (parsed.persons.length && parsed.persons.every((x) => ALLOW[x])) { const ok = new Set(parsed.persons.flatMap((x) => ALLOW[x])); hits = hits.filter((p) => !p.gender || ok.has(p.gender)); } }
     if (hits.length) return searchReply(hits);
     if (parsed.intent === 'unknown' && typeof llmExtract !== 'function' && !/(^| )(حاجه|حاجات|حلوه|حلو|شيك|لقطه|حاجه حلوه|عندي|انا|ممكن|ليه|ازاي|فين|امتي|امتى|اقتراح|شكوي|شكوى|سؤال|للمحل|المحل|عندكم|عندك)( |$)/.test(` ${norm(text)} `) && text.trim().split(/\s+/).length <= 3 && /^[\u0600-\u06FFa-zA-Z ]+$/.test(text.trim()) && !session?.parsed && !/^(ايه|ايوه|ايوا|اه|لا|تمام|طب|طيب|هو|هي|بس|كمل|كمان|تاني|وبعدين|ممكن|ازاي|ليه|مين|فين|امتي|انتي|انت|انا|خلاص|ماشي|اوكي|يعني|هاتلي|ورينا|ورني|مش|ده|دي|دا|كده|كدا|حلو|وحش|غبي|غبيه|سيئ|سيء|مدير|خدمه)( |$)/.test(norm(text).trim()) && !/(غبي|غبيه|وحش|سيئ|سيء|بتفهمي|بتفهم|مدير|شكوي|شكوى)/.test(norm(text))) {
       const res0 = respond({ state: 'chat', intent: 'unknown' }, { seed, lang, profile, assistantName });

@@ -116,7 +116,7 @@ function bandsFromVariants(piece, variants, isShoe) {
   return out;
 }
 /** Product-level explicit data (the size list the shop filled in, or an explicit age in the description) when no variant label carries an age. */
-function bandsFromProduct(piece, isShoe) {
+export function bandsFromProduct(piece, isShoe) {
   const out = [];
   let sj = piece.sizes_json; if (typeof sj === 'string') { try { sj = JSON.parse(sj); } catch { sj = [sj]; } }
   for (const x of Array.isArray(sj) ? sj : []) {

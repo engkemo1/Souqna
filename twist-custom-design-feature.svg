@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="844" viewBox="0 0 390 844" role="img" aria-labelledby="title desc">
+  <title id="title">تصميم ميزة صمم لبسك في تويست</title>
+  <desc id="desc">شاشة موبايل لطلب تنفيذ تصميم ملابس مخصص</desc>
+  <defs>
+    <linearGradient id="banner" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#082d5a"/><stop offset="1" stop-color="#174f8b"/></linearGradient>
+    <filter id="s" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="6" stdDeviation="9" flood-color="#0a315e" flood-opacity=".15"/></filter>
+  </defs>
+  <rect width="390" height="844" rx="34" fill="#fffdf9"/>
+  <rect width="390" height="29" rx="34" fill="#092f5d"/>
+  <text x="195" y="19" fill="#fff" font-family="Arial" font-size="11" text-anchor="middle">Twist Store · نفّذ فكرتك مع محلات بنها</text>
+  <path d="M37 63h22M37 63l9-9M37 63l9 9" fill="none" stroke="#0b315d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="195" y="70" fill="#0b315d" font-family="Arial" font-size="20" font-weight="700" text-anchor="middle">صمّم لبسك</text>
+  <rect x="16" y="93" width="358" height="156" rx="23" fill="url(#banner)" filter="url(#s)"/>
+  <circle cx="321" cy="145" r="47" fill="#f47725"/><path d="M302 150l19-25 19 25M309 147v26h24v-26" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="35" y="128" fill="#ffd0aa" font-family="Arial" font-size="12">فكرة لبس في دماغك؟</text>
+  <text x="35" y="157" fill="#fff" font-family="Arial" font-size="25" font-weight="700">إحنا ننفّذهالك</text>
+  <text x="35" y="181" fill="#d7e8fb" font-family="Arial" font-size="12">من التيشيرتات والهوديز للزي الموحد والفساتين.</text>
+  <rect x="35" y="199" width="153" height="31" rx="10" fill="#f47725"/><text x="111" y="220" fill="#fff" font-family="Arial" font-size="12" font-weight="700" text-anchor="middle">من غير دفع أو التزام</text>
+  <text x="358" y="284" fill="#0b315d" font-family="Arial" font-size="17" font-weight="700" text-anchor="end">ابدأ بطريقتك</text>
+  <text x="358" y="303" fill="#718096" font-family="Arial" font-size="12" text-anchor="end">ارفع صورة، أو اكتب فكرتك باختصار.</text>
+  <rect x="16" y="319" width="172" height="121" rx="18" fill="#fff4eb" stroke="#f7d4bc"/>
+  <rect x="36" y="340" width="42" height="42" rx="13" fill="#f47725"/><rect x="47" y="351" width="20" height="16" rx="3" fill="none" stroke="#fff" stroke-width="2"/><circle cx="57" cy="359" r="4" fill="none" stroke="#fff" stroke-width="2"/>
+  <text x="169" y="366" fill="#0b315d" font-family="Arial" font-size="15" font-weight="700" text-anchor="end">ارفع صورة</text>
+  <text x="169" y="387" fill="#6c7b8d" font-family="Arial" font-size="11" text-anchor="end">ستايل، رسم، أو لوجو</text>
+  <text x="169" y="421" fill="#ef7620" font-family="Arial" font-size="12" font-weight="700" text-anchor="end">اختار صورة</text>
+  <rect x="202" y="319" width="172" height="121" rx="18" fill="#f0f5fb" stroke="#d8e5f2"/>
+  <rect x="222" y="340" width="42" height="42" rx="13" fill="#0b315d"/><path d="M233 351h20M233 358h16M233 365h12" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+  <text x="355" y="366" fill="#0b315d" font-family="Arial" font-size="15" font-weight="700" text-anchor="end">اكتب فكرتك</text>
+  <text x="355" y="387" fill="#6c7b8d" font-family="Arial" font-size="11" text-anchor="end">قولنا المناسبة والتفاصيل</text>
+  <text x="355" y="421" fill="#0b315d" font-family="Arial" font-size="12" font-weight="700" text-anchor="end">اكتب الآن</text>
+  <text x="358" y="477" fill="#0b315d" font-family="Arial" font-size="17" font-weight="700" text-anchor="end">هتعمله لإيه؟</text>
+  <text x="358" y="496" fill="#718096" font-family="Arial" font-size="12" text-anchor="end">اختيار واحد يكفي عشان نبدأ.</text>
+  <g font-family="Arial" font-size="11" font-weight="700" fill="#173c68" text-anchor="middle">
+    <g><rect x="16" y="512" width="82" height="72" rx="15" fill="#f0f5fb"/><text x="57" y="546" fill="#ef7620" font-size="22">🎓</text><text x="57" y="570">تخرّج</text></g>
+    <g><rect x="108" y="512" width="82" height="72" rx="15" fill="#f0f5fb"/><text x="149" y="546" fill="#ef7620" font-size="22">🏢</text><text x="149" y="570">شركة</text></g>
+    <g><rect x="200" y="512" width="82" height="72" rx="15" fill="#f0f5fb"/><text x="241" y="546" fill="#ef7620" font-size="22">☕</text><text x="241" y="570">مطعم</text></g>
+    <g><rect x="292" y="512" width="82" height="72" rx="15" fill="#f0f5fb"/><text x="333" y="546" fill="#ef7620" font-size="22">✦</text><text x="333" y="570">مناسبة</text></g>
+  </g>
+  <rect x="16" y="606" width="358" height="119" rx="19" fill="#fff" stroke="#e2eaf2"/>
+  <text x="357" y="635" fill="#0b315d" font-family="Arial" font-size="15" font-weight="700" text-anchor="end">إزاي الطلب بيمشي؟</text>
+  <g font-family="Arial" font-size="11" fill="#5c6e82" text-anchor="middle"><circle cx="311" cy="666" r="16" fill="#fff0e5"/><text x="311" y="670" fill="#ef7620" font-weight="700">١</text><text x="311" y="702">تبعت الفكرة</text><circle cx="195" cy="666" r="16" fill="#fff0e5"/><text x="195" y="670" fill="#ef7620" font-weight="700">٢</text><text x="195" y="702">نراجع معاك</text><circle cx="79" cy="666" r="16" fill="#fff0e5"/><text x="79" y="670" fill="#ef7620" font-weight="700">٣</text><text x="79" y="702">ننفّذ ونوصل</text></g><path d="M101 666h72m44 0h72" stroke="#d6e1ed" stroke-width="2" stroke-dasharray="4 5"/>
+  <rect x="16" y="744" width="358" height="52" rx="15" fill="#f47725" filter="url(#s)"/><text x="195" y="777" fill="#fff" font-family="Arial" font-size="16" font-weight="700" text-anchor="middle">ابدأ تصميمك الآن</text>
+  <text x="195" y="821" fill="#7a8795" font-family="Arial" font-size="11" text-anchor="middle">هنكلمك لتأكيد السعر والتفاصيل قبل أي تنفيذ</text>
+</svg>

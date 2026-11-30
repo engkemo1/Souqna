@@ -35,6 +35,7 @@ import { matchStore } from '../lib/moda/stores.js';
 import { contactFromEnv } from '../lib/moda/contact.js';
 import { logStylist } from '../lib/stylist-log.js';
 import { runModa } from '../lib/moda/engine.js';
+import { isFailure as modaFailed, rescueSearch, rescueReply, kidGuard } from '../lib/moda/rescue.js';
 import { childOutfitGate, isKidsPiece } from '../lib/moda/childfit.js';
 import { variantAvailability } from '../lib/moda/smartlook.js';
 import { smartLookText, acceptSmartLook, isFormalAnchor, reviewLook, minimumPiecesForLook, SOFT_MIN_SCORE } from '../lib/moda/smartlook.js';
@@ -850,6 +851,9 @@ r.post('/stylist', h(async (req, res) => {
     let result = await runModa(messages, { products: rows, profile: modaProfile, session: body.session, answers: body.answers, assistantName: stylistSettings().name, brain, curator, understand, verifier, offers: liveOffersForModa, stores: storesForModa, contact: contactFromEnv(), training: stylistTrainingSettings() });
     { const rv = reviewChatOutfits(result, rows, { wanted: body.sizes || null }); result = rv.rejected?.length ? { ...rv.result, rejected: rv.rejected.slice(0, 6).map((x) => ({ tab: x.tab, why: x.why })) } : rv.result; // `rejected`: reason codes only (no text), so a «مش لاقية» can be diagnosed from the outside
       if (rv.reviewed) logSmartLook(rv.rejected?.length ? 'chat_rejected' : 'chat_shown', null, { scores: rv.scores, rejected: rv.rejected }); /* no raw messages or personal data in telemetry */ }
+    // شبكة إنقاذ: لو المحرك فشل («ملقتش» / «مش لاقية طقم»)، نبحث في الكتالوج نفسه بسن وجنس الطفل من المحادثة بدل ما نقول «مفيش»
+    try { result = kidGuard(result, body.messages, enrichModaRows(rows, loadModaKnowledge())); } catch { /* guard is best-effort */ }
+    if (modaFailed(result)) { try { const found = rescueSearch(body.messages, rows, { K: loadModaKnowledge() }); if (found) { result = rescueReply(found, loadModaKnowledge(), { session: result.session, parsed: result.parsed }); logSmartLook('chat_rescued', null, { n: found.hits.length }); } } catch { /* the rescue is best-effort */ } }
     if (photoDown && result?.say) result = { ...result, say: `مش قادرة أشوف الصورة دلوقتي، فهساعدك من كلامك. ${result.say}` };
     logStylist(body.startLook ? '[start look]' : lastText, result, Date.now() - t0);
     return res.json(modaClientResponse(result));
