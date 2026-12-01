@@ -327,10 +327,10 @@ const DEFAULT_SIZES_BY_KIND = {
 const FABRIC_PHRASES = [
   { re: /قطيفه/, ar: 'بخامة قطيفة', en: 'Velvet' },
   { re: /جلد طبيعي/, ar: 'بخامة جلد طبيعي', en: 'Genuine Leather' },
-  { re: /\bجلد\b/, ar: 'بخامة جلد', en: 'Leather' },
+  { re: /(?:^|\s)جلد(?:\s|$)/, ar: 'بخامة جلد', en: 'Leather' },
   { re: /قطن/, ar: 'بخامة قطن', en: 'Cotton' },
   { re: /كتان/, ar: 'بخامة كتان', en: 'Linen' },
-  { re: /ستان|ساتان/, ar: 'بخامة ستان', en: 'Satin' },
+  { re: /(?:^|\s)(?:ستان|ساتان)/, ar: 'بخامة ستان', en: 'Satin' },
   { re: /شيفون/, ar: 'بخامة شيفون', en: 'Chiffon' },
   { re: /كريب/, ar: 'بخامة كريب', en: 'Crepe' },
   { re: /جينز|دنيم/, ar: 'بخامة جينز', en: 'Denim' },
@@ -411,14 +411,16 @@ export function buildSmartFixProposal(p, ctx, analysis) {
   }
 
   // 2) Moda key & audience enrichment (helps search & Twayila)
-  if (effectiveKey && !item?.virtual && effectiveKey !== p.moda_key) {
-    fields.moda_key = effectiveKey;
-    fields.moda_label = item?.ar || effectiveKey;
-    summary.push(`تحديد نوع القطعة: «${item?.ar || effectiveKey}»`);
+  // only facts found in the product itself: the type must be named in the product's own name (never guessed from its section), and the audience must come from its name/section, not from the shop's default
+  if (inferredKey && !item?.virtual && inferredKey !== p.moda_key) {
+    fields.moda_key = inferredKey;
+    fields.moda_label = item?.ar || inferredKey;
+    summary.push(`تحديد نوع القطعة: «${item?.ar || inferredKey}»`);
   }
-  if (effectiveGender && effectiveGender !== 'unisex' && effectiveGender !== p.audience) {
-    fields.audience = effectiveGender;
-    fields.audience_label = AUDIENCE_AR_LABEL.get(effectiveGender) || effectiveGender;
+  const evidenceGender = inferGender({ name_ar: p.name_ar, name_en: p.name_en, department: p.department, audience: null }, effectiveKey, ctx.K);
+  if (!p.audience && evidenceGender && evidenceGender !== 'unisex') {
+    fields.audience = evidenceGender;
+    fields.audience_label = AUDIENCE_AR_LABEL.get(evidenceGender) || evidenceGender;
   }
 
   // 3) Name cleanup & garment noun completion (when name is unclear or missing garment noun)
@@ -428,42 +430,27 @@ export function buildSmartFixProposal(p, ctx, analysis) {
     .trim();
 
   const pieceAr = item?.ar ? item.ar.split('/')[0].trim() : '';
-  const missingPieceInTitle = !inferredKey && Boolean(deptInferredKey && pieceAr && !normTitle.includes(normAr(pieceAr)));
 
-  if (nameProblem || missingPieceInTitle || cleanRawAr !== rawNameAr) {
-    let nextNameAr = cleanRawAr;
-    // Strip test words if any
-    nextNameAr = nextNameAr.replace(/\b(تست|تجربه|تجربة|test)\b/gi, '').replace(/\s{2,}/g, ' ').trim();
-
-    if (pieceAr && !normAr(nextNameAr).includes(normAr(pieceAr))) {
-      nextNameAr = nextNameAr ? `${pieceAr} ${nextNameAr}` : `${pieceAr}${audAr ? ` ${audAr}` : ''}`;
-    }
-    // If still a single short word, append audience or department leaf name
-    if (nextNameAr.split(/\s+/).filter(Boolean).length < 2) {
-      const deptLeaf = (fields.department ? ctx.deptsBySlug.get(fields.department) : ctx.deptsBySlug.get(p.department))?.name_ar || '';
-      if (audAr && !normAr(nextNameAr).includes(normAr(audAr))) {
-        nextNameAr = `${nextNameAr} ${audAr}`.trim();
-      } else if (deptLeaf && !normAr(nextNameAr).includes(normAr(deptLeaf))) {
-        nextNameAr = `${nextNameAr} - ${deptLeaf}`.trim();
-      } else {
-        nextNameAr = `${nextNameAr} موديل مميز`.trim();
-      }
-    }
-    if (nextNameAr && nextNameAr !== rawNameAr && nextNameAr.length >= 5) {
+  // the name is only cleaned (junk symbols / «test» words); no words are ever added to it (no garment noun, audience or «موديل مميز»)
+  if (cleanRawAr !== rawNameAr || /(?:^|\s)(?:تست|تجربه|تجربة|test)(?:\s|$)/i.test(rawNameAr)) {
+    const nextNameAr = cleanRawAr.replace(/(^|\s)(?:تست|تجربه|تجربة|test)(?=\s|$)/gi, '$1').replace(/\s{2,}/g, ' ').trim();
+    if (nextNameAr && nextNameAr !== rawNameAr && nextNameAr.length >= 3) {
       fields.name_ar = nextNameAr;
-      summary.push(`توضيح اسم المنتج: «${nextNameAr}»`);
+      summary.push(`تنضيف اسم المنتج: «${nextNameAr}»`);
     }
   }
 
   // Also generate clean English title if missing or identical to Arabic
   const finalNameAr = fields.name_ar || rawNameAr;
   const hasArabicInEn = /[\u0600-\u06FF]/.test(rawNameEn);
-  if ((!rawNameEn || hasArabicInEn || fields.name_ar) && item?.en) {
-    const audEn = effectiveGender === 'women'
+  if ((!rawNameEn || hasArabicInEn) && inferredKey && item?.en) {
+    // the audience in the English name comes only from the product's own evidence (name / its section / its saved audience), never from the shop's default
+    const g = evidenceGender && evidenceGender !== 'unisex' ? evidenceGender : (p.audience || null);
+    const audEn = g === 'women'
       ? "Women's"
-      : effectiveGender === 'men'
+      : g === 'men'
         ? "Men's"
-        : ['kids', 'boys', 'girls'].includes(effectiveGender)
+        : ['kids', 'boys', 'girls'].includes(g)
           ? "Kids'"
           : '';
     const normFull = normAr(finalNameAr);
@@ -476,15 +463,8 @@ export function buildSmartFixProposal(p, ctx, analysis) {
     }
   }
 
-  // 4) Standard Sizes suggestion when missing
+  // 4) sizes are never suggested: only the shop knows them (a default list would be a guess)
   const effectiveSizes = Array.isArray(sizes) && sizes.length > 0 ? sizes : null;
-  if (needsSizes) {
-    const defaultSizes = DEFAULT_SIZES_BY_KIND[sizeKind] || DEFAULT_SIZES_BY_KIND.letters;
-    if (defaultSizes.length > 0) {
-      fields.sizes = defaultSizes;
-      summary.push(`إضافة المقاسات القياسية المناسبة: (${defaultSizes.join(' - ')})`);
-    }
-  }
 
   // 5) Factual Arabic Description generation when missing or too short (< 15 chars)
   if (descLen < 15) {
@@ -492,9 +472,7 @@ export function buildSmartFixProposal(p, ctx, analysis) {
     const matchedFabrics = FABRIC_PHRASES.filter((f) => f.re.test(normFull)).map((f) => f.ar);
     const matchedFeatures = FEATURE_PHRASES.filter((f) => f.re.test(normFull)).map((f) => f.ar);
 
-    const leadTitle = pieceAr && !normAr(finalNameAr).startsWith(normAr(pieceAr))
-      ? `${pieceAr}${audAr ? ` ${audAr}` : ''} (${finalNameAr})`
-      : `${finalNameAr}${audAr && !normAr(finalNameAr).includes(normAr(audAr)) ? ` ${audAr}` : ''}`;
+    const leadTitle = finalNameAr; // the product's own name only: no garment noun or audience is added from a guess
 
     const descClauses = [leadTitle];
     if (matchedFabrics.length > 0) {
@@ -675,13 +653,18 @@ export function analyzeProduct(p, ctx = buildModerationContext()) {
     && suggestedDeptSlug
     && suggestedDeptSlug !== p.department
     && !currentChain.includes(suggestedDeptSlug)
+    // a section for one gender is never proposed when nothing in the product (or a single-gender shop) says which gender it is for
+    && !((!effectiveGender || effectiveGender === 'unisex') && ctx.deptGender(suggestedDeptSlug))
     ? { slug: suggestedDeptSlug, label: ctx.labelOf(suggestedDeptSlug) }
     : null;
 
   const inferredItem = effectiveKey ? ctx.K.items.get(effectiveKey) : null;
-  const suggestedModa = effectiveKey && !inferredItem?.virtual && effectiveKey !== p.moda_key
-    ? { key: effectiveKey, label: inferredItem?.ar || effectiveKey }
+  // only what the product itself says: the type must be named in its own name (never guessed from its section), the audience must come from its name/section (never from the shop's default)
+  const nameItem = inferredKey ? ctx.K.items.get(inferredKey) : null;
+  const suggestedModa = inferredKey && !nameItem?.virtual && inferredKey !== p.moda_key
+    ? { key: inferredKey, label: nameItem?.ar || inferredKey }
     : null;
+  const evidenceG = inferGender({ name_ar: p.name_ar, name_en: p.name_en, department: p.department, audience: null }, effectiveKey, ctx.K);
 
   const smartFix = buildSmartFixProposal(p, ctx, {
     inferredKey,
@@ -708,7 +691,7 @@ export function analyzeProduct(p, ctx = buildModerationContext()) {
     reviewStatus,
     suggestedDepartment,
     suggestedModa,
-    suggestedAudience: !p.audience && effectiveGender ? effectiveGender : null,
+    suggestedAudience: !p.audience && evidenceG && evidenceG !== 'unisex' ? evidenceG : null,
     smartFix,
   };
 }

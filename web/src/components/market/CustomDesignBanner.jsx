@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
-import { GraduationCap, Briefcase, UtensilsCrossed, Trophy, Baby, PartyPopper, Sparkles, ArrowLeft } from 'lucide-react';
+import { GraduationCap, Briefcase, UtensilsCrossed, Trophy, Baby, PartyPopper, Sparkles, ArrowLeft, Shirt } from 'lucide-react';
 
 const KINDS = [
   { k: 'graduation', label: 'تخرّج / مناقشة مشروع', Icon: GraduationCap },
@@ -8,7 +8,9 @@ const KINDS = [
   { k: 'restaurant', label: 'مطعم / كافيه', Icon: UtensilsCrossed },
   { k: 'team', label: 'مدرسة / فريق / نادي', Icon: Trophy },
   { k: 'baby', label: 'طقم سبوع للأطفال', Icon: Baby },
-  { k: 'event', label: 'مناسبة · فساتين وبدل', Icon: PartyPopper },
+  { k: 'dress', label: 'فستان بتصميمك', Icon: Sparkles },
+  { k: 'suit', label: 'بدلة بتصميمك', Icon: Shirt },
+  { k: 'event', label: 'لبس مناسبتك', Icon: PartyPopper },
   { k: 'other', label: 'أي حاجة تانية', Icon: Sparkles },
 ];
 

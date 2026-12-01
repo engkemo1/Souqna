@@ -607,14 +607,17 @@ const SWAGS = Array.from({ length: N_SWAG }, (_, k) => [-10 + k * SWAG_L, -10 + 
 
 /** the whole illustration — memoised so scrolling (arrow state, hint) never re-renders its ~2k nodes */
 const BANNER_GAP = 1100;
-const Art = memo(function Art({ lang, labels, counts, camp }) {
+const Art = memo(function Art({ lang, labels, counts, camp, min }) {
   const ar = lang === 'ar';
   const dc = camp?.discount || null; const sc = camp?.shipping || null;
   const dl = dc ? look(dc) : null; const sl = sc ? look(sc) : null;
   const colors = dl ? [dl.c2, dl.c1, '#FFFFFF'] : COLORS; const swags = SWAGS; // festive bunting while a discount campaign runs
+  const vis = SHOPS.filter((x) => !(typeof counts[x.dept] === 'number' && counts[x.dept] < min)).map((x, j) => ({ ...SHOPS[j], dept: x.dept, ar: x.ar, en: x.en, kind: x.kind, sale: x.sale })); // قسم من غير منتجات بيختفي من الشارع وبيرجع لوحده أول ما يتضاف ليه منتج
+  const usedW = W - (SHOPS.length - vis.length) * STEP; const at = (i) => vis[Math.min(i, vis.length - 1)];
   const bannersAt = (offset) => Array.from({ length: Math.max(1, Math.round(W / BANNER_GAP)) }, (_, k) => offset + k * BANNER_GAP).filter((x) => x < W - 140);
   return (
-        <div className="relative shrink-0 select-none overflow-hidden [--h:360px] sm:[--h:440px] lg:[--h:540px]" style={{ height: 'var(--h)', width: `calc(var(--h) * ${W / VB_H})`, background: 'linear-gradient(180deg,#F6F9FD 0%,#EEF3FA 50%,#F4F7FB 100%)' }}>
+        <div className="relative shrink-0 overflow-hidden [--h:360px] sm:[--h:440px] lg:[--h:540px]" style={{ height: 'var(--h)', width: `calc(var(--h) * ${usedW / VB_H})` }}>
+        <div className="absolute right-0 top-0 select-none overflow-hidden" style={{ height: 'var(--h)', width: `calc(var(--h) * ${W / VB_H})`, background: 'linear-gradient(180deg,#F6F9FD 0%,#EEF3FA 50%,#F4F7FB 100%)' }}>
         <Sky />
         <svg viewBox={`0 ${VB_Y0} ${W} ${VB_H}`} role="img" aria-label={ar ? 'شارع محلات الملابس في بنها' : 'A street of clothing shops in Banha'} className="st-main absolute inset-0 block h-full w-full">
           <defs>
@@ -622,7 +625,7 @@ const Art = memo(function Art({ lang, labels, counts, camp }) {
           </defs>
           <Skyline />
 
-          {SHOPS.map((shop, index) => <Shop key={shop.dept} index={index} shop={shop} label={labels[shop.dept] || (ar ? shop.ar : shop.en)} lang={lang} count={typeof counts[shop.dept] === 'number' ? counts[shop.dept] : undefined} deal={dc ? { pct: dc.depts?.[shop.dept] ?? dc.percent, c2: dl.c2 } : null} />)}
+          {vis.map((shop, index) => <Shop key={shop.dept} index={index} shop={shop} label={labels[shop.dept] || (ar ? shop.ar : shop.en)} lang={lang} count={typeof counts[shop.dept] === 'number' ? counts[shop.dept] : undefined} deal={dc ? { pct: dc.depts?.[shop.dept] ?? dc.percent, c2: dl.c2 } : null} />)}
 
           {swags.map(([x0, x1, y0, sag], si) => (
             <g key={si}>
@@ -641,30 +644,31 @@ const Art = memo(function Art({ lang, labels, counts, camp }) {
           <rect y="578" width={W} height="92" fill="#B7C0CE" />
           {Array.from({ length: Math.ceil(W / 112) }, (_, i) => <rect key={i} x={i * 112 + 24} y="618" width="58" height="5" rx="2.5" fill="#F1F4F9" />)}
 
-          {SHOPS.slice(0, -1).map((_, i) => (i % 2 === 0 ? <Tree key={`t${i}`} x={gapX(i)} /> : <Lamp key={`l${i}`} x={gapX(i)} name={i === 3} lang={lang} />))}
+          {vis.slice(0, -1).map((_, i) => (i % 2 === 0 ? <Tree key={`t${i}`} x={gapX(i)} /> : <Lamp key={`l${i}`} x={gapX(i)} name={i === 3} lang={lang} />))}
           <Plant x={W - 16} /><Plant x={16} />
-          {[2, 6, 10].map((i) => <Plant key={`p${i}`} x={SHOPS[i].x + 150} />)}
+          {[2, 6, 10].filter((i) => vis[i]).map((i) => <Plant key={`p${i}`} x={vis[i].x + 150} />)}
 
-          <Rack x={SHOPS[0].x + 92} />
-          {[3, 9].map((i) => <SaleBoard key={`s${i}`} x={SHOPS[i].x + 92} lang={lang} />)}
-          <Bench x={SHOPS[7].x + 100} /><Bin x={SHOPS[10].x + 96} /><Cat x={SHOPS[4].x + 104} />
+          {vis[0] && <Rack x={vis[0].x + 92} />}
+          {[3, 9].filter((i) => vis[i]).map((i) => <SaleBoard key={`s${i}`} x={vis[i].x + 92} lang={lang} />)}
+          {vis[7] && <Bench x={vis[7].x + 100} />}{vis[10] && <Bin x={vis[10].x + 96} />}{vis[4] && <Cat x={vis[4].x + 104} />}
 
-          {SHOPS.map((s, i) => (i % 3 === 2 ? null : <Person key={`pp${i}`} x={s.x + (i % 2 ? 122 : 150)} s={0.98 + ((i * 3) % 5) * 0.03} {...PEOPLE[i % PEOPLE.length]} />))}
+          {vis.map((s, i) => (i % 3 === 2 ? null : <Person key={`pp${i}`} x={s.x + (i % 2 ? 122 : 150)} s={0.98 + ((i * 3) % 5) * 0.03} {...PEOPLE[i % PEOPLE.length]} />))}
           <g className="st-walk" style={{ '--wd': '13s', '--wl': '-3s' }}>
-            <Person still x={SHOPS[2].x + 128} s={1.04} top="#FFFFFF" bottom="#6C7A99" hair="#6B3F2A" woman bag={ORANGE} />
-            <Person still x={SHOPS[2].x + 80} s={0.62} top={ORANGE} bottom={NAVY} hair="#2B2B33" woman />
-          <g className="st-bob"><path d={`M${SHOPS[2].x + 94} 482 Q${SHOPS[2].x + 98} 500 ${SHOPS[2].x + 88} 520`} stroke="#9AA3B2" strokeWidth="1" fill="none" /><ellipse cx={SHOPS[2].x + 94} cy="472" rx="9" ry="11" fill={ORANGE} /></g>
+            <Person still x={at(2).x + 128} s={1.04} top="#FFFFFF" bottom="#6C7A99" hair="#6B3F2A" woman bag={ORANGE} />
+            <Person still x={at(2).x + 80} s={0.62} top={ORANGE} bottom={NAVY} hair="#2B2B33" woman />
+          <g className="st-bob"><path d={`M${at(2).x + 94} 482 Q${at(2).x + 98} 500 ${at(2).x + 88} 520`} stroke="#9AA3B2" strokeWidth="1" fill="none" /><ellipse cx={at(2).x + 94} cy="472" rx="9" ry="11" fill={ORANGE} /></g>
           </g>
 
         </svg>
         <Vehicles ship={sl ? { c1: sl.c1, c2: sl.c2 } : null} lang={lang} />
         </div>
+        </div>
   );
-}, (p, n) => p.lang === n.lang && JSON.stringify(p.labels) === JSON.stringify(n.labels) && JSON.stringify(p.counts) === JSON.stringify(n.counts) && campKey(p.camp) === campKey(n.camp));
+}, (p, n) => p.lang === n.lang && p.min === n.min && JSON.stringify(p.labels) === JSON.stringify(n.labels) && JSON.stringify(p.counts) === JSON.stringify(n.counts) && campKey(p.camp) === campKey(n.camp));
 function campKey(c) { return JSON.stringify([c?.discount && [c.discount.id, c.discount.theme, c.discount.color1, c.discount.color2, c.discount.percent, c.discount.depts, c.discount.headline, c.discount.sub], c?.shipping && [c.shipping.id, c.shipping.theme, c.shipping.color1, c.shipping.color2, c.shipping.min, c.shipping.headline]]); }
 
 /** The whole street scrolls sideways (drag, swipe, arrows): every department has its own shop, and the shop shows how much is inside. */
-export default function StreetScene({ labels = {}, counts = {}, lang = 'ar', className = '' }) {
+export default function StreetScene({ labels = {}, counts = {}, lang = 'ar', className = '', min = 1 }) {
   const ar = lang === 'ar';
   const { discount, shipping } = useCampaigns(); // Twist sale campaigns: sale tags on the shops, banners over the street, free-delivery flags on the vehicles
   const camp = discount || shipping ? { discount, shipping } : null;
@@ -751,7 +755,7 @@ export default function StreetScene({ labels = {}, counts = {}, lang = 'ar', cla
         className="no-scrollbar scrollbar-none cursor-grab overflow-x-auto overscroll-x-contain active:cursor-grabbing"
         style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
       >
-        <Art lang={lang} labels={labels} counts={counts} camp={camp} />
+        <Art lang={lang} labels={labels} counts={counts} camp={camp} min={min} />
       </div>
 
       {/* edge fades + arrows */}
@@ -759,7 +763,7 @@ export default function StreetScene({ labels = {}, counts = {}, lang = 'ar', cla
       <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 end-0 w-12" style={{ background: 'linear-gradient(to left, rgba(246,249,253,.95), transparent)' }} />
       <button type="button" onClick={() => go(-1)} disabled={edge.end} aria-label={ar ? 'المحلات التالية' : 'Next shops'} className="absolute left-3 top-1/2 hidden h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-white text-[#03244D] shadow-lg ring-1 ring-black/5 transition hover:bg-brand hover:text-white disabled:pointer-events-none disabled:opacity-0 md:grid"><ChevronLeft className="h-5 w-5" /></button>
       <button type="button" onClick={() => go(1)} disabled={edge.start} aria-label={ar ? 'المحلات السابقة' : 'Previous shops'} className="absolute right-3 top-1/2 hidden h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-white text-[#03244D] shadow-lg ring-1 ring-black/5 transition hover:bg-brand hover:text-white disabled:pointer-events-none disabled:opacity-0 md:grid"><ChevronRight className="h-5 w-5" /></button>
-      <p className={cx('pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-white/95 px-4 py-2 text-xs font-bold text-brand shadow-md transition-opacity duration-500', moved && 'opacity-0')}>{ar ? `${SHOPS.length} محل في شارع واحد — اسحب واتمشّى` : `${SHOPS.length} shops on one street — drag to walk`}</p>
+      <p className={cx('pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-white/95 px-4 py-2 text-xs font-bold text-brand shadow-md transition-opacity duration-500', moved && 'opacity-0')}>{ar ? 'شارع المحلات — اسحب واتمشّى' : 'The shops street — drag to walk'}</p>
     </div>
   );
 }

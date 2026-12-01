@@ -34,6 +34,7 @@ const LookOfDayDetail = lazy(() => import('./pages/market/LookOfDayDetail.jsx'))
 const Legal = lazy(() => import('./pages/market/Legal.jsx'));
 const Request = lazy(() => import('./pages/market/Request.jsx'));
 const CustomDesign = lazy(() => import('./pages/market/CustomDesign.jsx'));
+const ServicesHub = lazy(() => import('./pages/market/ServicesHub.jsx'));
 const BanhaRunner = lazy(() => import('./pages/market/BanhaRunner.jsx'));
 const Pos = lazy(() => import('./pages/pos/Pos.jsx'));
 const RemoteScanner = lazy(() => import('./pages/pos/RemoteScanner.jsx'));
@@ -158,6 +159,7 @@ const router = createBrowserRouter([
       { path: '/legal/:doc', element: <Legal /> },
       { path: '/request', element: <Request /> },
       { path: '/custom-design', element: <CustomDesign /> },
+      { path: '/services', element: <ServicesHub /> },
       { path: '/request/:token', element: <Request /> },
       { path: '/play/banha', element: <BanhaRunner /> },
       { path: '/pos', element: <Pos /> },

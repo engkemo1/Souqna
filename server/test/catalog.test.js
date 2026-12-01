@@ -250,3 +250,24 @@ test('old category URLs: public section + product filter resolve through an admi
     assert.equal((await t.call('GET', `/departments/${encodeURIComponent('بالطوهات-قديم')}`)).status, 404);
   } finally { t.server.close(); }
 });
+
+test('thin sections (fewer than the minimum products) are flagged, not listed under their parent, and show_empty overrides', async () => {
+  const t = await setup();
+  try {
+    const mk = await t.admin('POST', '/departments', { name_ar: 'قسم رفيع', name_en: 'Thin one', parent: 'women', slug: 'thin_t1' });
+    assert.ok(mk.status < 300, JSON.stringify(mk.body));
+    t.q.run('UPDATE departments SET visibility=? WHERE slug=?', ['public', 'thin_t1']);
+    for (let i = 0; i < 3; i++) t.q.run("UPDATE products SET department='thin_t1' WHERE id=?", [prod(t, { department: 'thin_t1', status: 'active' })]);
+    const { listDepartments } = await import('../src/lib/departments.js');
+    const dep = (await t.call('GET', '/departments')).body;
+    const row = dep.departments.find((x) => x.slug === 'thin_t1');
+    if (row) assert.equal(row.thin, true); // present only so names resolve; the client never lists it
+    assert.ok(dep.min_products >= 2);
+    const kids = (await t.call('GET', '/departments/women')).body.children;
+    assert.equal(kids.some((x) => x.slug === 'thin_t1'), false);
+    t.q.run('UPDATE departments SET show_empty=1 WHERE slug=?', ['thin_t1']);
+    const again = (await t.call('GET', '/departments/women?fresh=1')).body.children; // the route is memo-cached per URL
+    assert.equal(again.some((x) => x.slug === 'thin_t1'), true);
+    assert.ok(listDepartments().length > 0);
+  } finally { t.server.close(); }
+});

@@ -17,6 +17,7 @@ import ModaAvatar from '../../components/market/ModaAvatar.jsx';
 import WearThis from '../../components/market/WearThis.jsx';
 import RequestBanner from '../../components/market/RequestBanner.jsx';
 import CustomDesignBanner from '../../components/market/CustomDesignBanner.jsx';
+import HomeShortcuts from '../../components/market/HomeShortcuts.jsx';
 import LookOfDay from '../../components/market/LookOfDay.jsx';
 // the illustrated street is heavy SVG: load it in its own chunk so the first paint of the page is not delayed
 const StreetScene = lazy(() => import('../../components/market/StreetScene.jsx'));
@@ -44,8 +45,8 @@ function HeroStats({ stats = {}, lang }) {
   const { t } = useI18n();
   const items = [
     [Package, stats.products ? `+${new Intl.NumberFormat(lang === 'ar' ? 'ar-EG' : 'en-US').format(stats.products)}` : '—', t('market.stat.products')],
-    [Store, stats.stores ? new Intl.NumberFormat(lang === 'ar' ? 'ar-EG' : 'en-US').format(stats.stores) : t('market.stat.storesValue'), t('market.stat.stores')],
-    [Truck, t('market.stat.deliveryValue'), t('market.stat.delivery')],
+    [Banknote, lang === 'ar' ? 'عند الاستلام' : 'On delivery', lang === 'ar' ? 'ادفع بعد ما تجرّب' : 'Pay after you try'],
+    [Truck, lang === 'ar' ? 'نفس اليوم' : 'Same day', lang === 'ar' ? 'توصيل داخل بنها' : 'Delivery in Banha'],
   ];
   return (
     <div className="grid grid-cols-3 divide-x divide-x-reverse divide-gray-100 rounded-2xl border border-line bg-white/95 py-3 shadow-[0_12px_35px_rgba(3,36,77,.06)] sm:py-5">
@@ -68,11 +69,12 @@ export default function MarketHome() {
   const { data: base } = useApi('/marketplace?q=&category=all&sort=featured');
   const { data: promptCfg } = useApi('/stylist/prompts'); // الأزرار السريعة بتتظبط من الأدمن؛ الافتراضي HERO_PROMPTS لو الطلب فشل
   const heroPrompts = promptCfg?.hero || HERO_PROMPTS;
-  const { label: deptLabel } = useDepartments();
+  const { label: deptLabel, min: minProducts } = useDepartments();
   const STREET_DEPTS = ['women', 'men', 'kids', 'shoes', 'bags', 'hijab', 'abaya', 'jalabiya', 'denim', 'sports', 'accessories', 'underwear', 'wedding_dress', 'wedding_suit'];
   const deptLabels = { ...Object.fromEntries(STREET_DEPTS.map((d) => [d, deptLabel(d)])), shoes: lang === 'ar' ? 'أحذية' : 'Shoes' }; // الأحذية للكل (حريمي ورجالي وأطفال) مش «أحذية رجالي» بس
-  const STREET_MAP = { bags: ['women_bags', 'men_bags'], hijab: ['women_hijab'], abaya: ['women_abaya'], jalabiya: ['men_jalabiya'], denim: ['women_pants', 'men_pants'], sports: ['women_sports', 'men_sports'], accessories: ['women_accessories', 'men_accessories'], underwear: ['women_underwear', 'men_underwear'], wedding_dress: ['women_wedding_dresses'], wedding_suit: ['men_wedding_suits'] };
-  const deptCounts = base ? Object.fromEntries(STREET_DEPTS.filter((d) => d !== 'shoes').map((d) => [d, (STREET_MAP[d] || [d]).reduce((n, sl) => n + (base.departments?.find((x) => x.slug === sl)?.products || 0), 0)])) : {};
+  const STREET_MAP = { bags: ['women_bags', 'men_bags'], hijab: ['women_hijab'], abaya: ['women_abaya'], jalabiya: ['men_jalabiya'], denim: ['women_pants', 'men_pants'], sports: ['women_sports', 'men_sports'], accessories: ['accessories'], underwear: ['women_underwear', 'men_underwear'], wedding_dress: ['women_wedding_dresses'], wedding_suit: ['men_wedding_suits'] };
+  const { data: kidsPage } = useApi('/search?department=kids&limit=1'); // صفحة الأطفال بتجمع كمان منتجات بسن أطفال خارج أقسامهم: العدد لازم يطابقها
+  const deptCounts = base ? Object.fromEntries(STREET_DEPTS.filter((d) => d !== 'shoes').map((d) => [d, d === 'kids' && typeof kidsPage?.total === 'number' ? kidsPage.total : (STREET_MAP[d] || [d]).reduce((n, sl) => n + (base.departments?.find((x) => x.slug === sl)?.products || 0), 0)])) : {};
   const showWearThis = base?.features?.stylist !== false;
 
   useEffect(() => { document.title = lang === 'ar' ? 'تويست بنها | Twist – تسوق ملابس من محلات بنها أونلاين' : `${t('app.name')} · ${t('app.tagline')}`; }, [t, lang]);
@@ -92,6 +94,7 @@ export default function MarketHome() {
   return (
     <div className="min-h-dvh bg-[#F6F8FB] ">
       <MarketHeader />
+      <MobileHomeSearch />
       <CampaignHero />
       <StoriesBar />
       <FeaturedSlot placement="market_top" />
@@ -105,7 +108,6 @@ export default function MarketHome() {
             <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="inline-flex items-center gap-2 rounded-full bg-[#EAF0F8] px-4 py-2 text-[13px] font-bold text-brand">
               <MapPin className="h-4 w-4" /><span>{lang === 'ar' ? 'تويست (Twist) بنها: اكتشف محلات الملابس' : 'Twist Banha: discover clothing stores'}</span>
             </motion.div>
-            <MobileHomeSearch />
             <h1 className="mt-3 font-display text-[1.75rem] sm:text-[clamp(2.25rem,1.4rem+3vw,4.15rem)] font-black leading-[1.18] tracking-tight text-[#101d3a] sm:mt-4">
               <span className="block">{t('market.heroTitle').split('\n')[0]}</span>
               <span className="relative mt-1 inline-block pb-2 text-primary">{t('market.heroTitle').split('\n')[1]}<svg aria-hidden="true" viewBox="0 0 180 10" preserveAspectRatio="none" className="absolute bottom-0 end-0 h-2 w-[42%] text-primary"><path d="M2 6 C28 1 46 9 72 5 S124 2 178 5" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" /></svg></span>
@@ -171,19 +173,20 @@ export default function MarketHome() {
         <div className="relative mt-2 md:mt-4" style={{ WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, #000 26%, #000 86%, transparent 100%)', maskImage: 'linear-gradient(to bottom, transparent 0%, #000 26%, #000 86%, transparent 100%)' }}>
           {weak
             ? <Link to="/search" aria-label="Twist" className="block"><img src="/street-lite.webp" width="1600" height="540" alt="" decoding="async" className="h-[230px] w-full object-cover sm:h-[360px] lg:h-[540px]" /></Link>
-            : <Suspense fallback={streetFallback}><StreetScene lang={lang} labels={deptLabels} counts={deptCounts} /></Suspense>}
+            : <Suspense fallback={streetFallback}><StreetScene lang={lang} labels={deptLabels} counts={deptCounts} min={minProducts} /></Suspense>}
         </div>
       </section>
 
-      {/* Put the two discovery helpers right after the hero so shoppers see them early. */}
-      <div className="container mt-5 grid gap-4 md:mt-7 md:grid-cols-2">
+      {/* Discovery helpers: one compact row of tiles on phones, the full banners from md up. */}
+      <div className="container mt-4"><HomeShortcuts showPhoto={false} showDesign={lang === 'ar'} /></div>
+      <div className="container mt-5 hidden gap-4 md:mt-7 md:grid md:grid-cols-2">
         {showWearThis && <WearThis className="h-full" />}
         <RequestBanner compact className={showWearThis ? 'h-full' : 'h-full md:col-span-2'} />
       </div>
-      {lang === 'ar' && <div className="container mt-5 sm:mt-7"><CustomDesignBanner /></div>}
+      {lang === 'ar' && <div className="container mt-5 hidden sm:mt-7 md:block"><CustomDesignBanner /></div>}
       <FeaturedSlot placement="market_hero" />
 
-      <div className="container mt-5 sm:mt-7">
+      <div className="mt-5 sm:mt-7">
       {/* Stats Row */}
       <section className="container mt-4 sm:mt-6">
         <HeroStats stats={base?.stats || {}} lang={lang} />

@@ -363,3 +363,65 @@ test('admin products: full size control — remove, rename and add sizes, stock 
   assert.equal(q.val('SELECT COUNT(*) FROM variants WHERE product_id = ?', [pid]), 0);
   assert.equal(q.get('SELECT stock FROM products WHERE id = ?', [pid]).stock, 7);
 });
+
+test('admin products: the smart-fix preview only proposes facts (no invented names, sizes or types)', async () => {
+  const { call, insert } = await setup();
+  const u = insert('users', { name: 'حقائق', email: `f-${randomUUID()}@test.com`, password_hash: 'x' });
+  const s = insert('stores', { owner_id: u, slug: `fs-${randomUUID().slice(0, 6)}`, code: 'FS', name_ar: 'محل حقائق', name_en: 'Facts', departments: ',men,women,' });
+  const a = insert('products', { store_id: s, slug: `fa-${randomUUID().slice(0, 6)}`, name_ar: 'قطعة', name_en: 'قطعة', price: 100, stock: 3 });
+  const b = insert('products', { store_id: s, slug: `fb-${randomUUID().slice(0, 6)}`, name_ar: 'هودي قطن', name_en: 'Hoodie', price: 300, stock: 3, department: 'men' });
+  for (const id of [a, b]) {
+    const r = await call('GET', `/admin/products/${id}`);
+    assert.equal(r.status, 200, JSON.stringify(r.body).slice(0, 200));
+    const f = r.body.product.moderation?.smartFix?.fields || {};
+    assert.ok(!f.sizes, 'sizes are never suggested');
+    assert.ok(!/موديل مميز/.test(f.name_ar || ''), 'no filler words in a suggested name');
+    if (f.name_ar) assert.ok(!/رجالي|حريمي|أطفال/.test(f.name_ar), `audience word added to name: ${f.name_ar}`);
+  }
+  const ra = await call('GET', `/admin/products/${a}`);
+  assert.ok(!ra.body.product.moderation?.smartFix?.fields?.moda_key, 'no type is guessed for a nameless product');
+});
+
+test('admin products: smart-fix never invents a fabric from a word fragment and cleans «تست»', async () => {
+  const { call, insert } = await setup();
+  const u = insert('users', { name: 'خامة', email: `fb-${randomUUID()}@test.com`, password_hash: 'x' });
+  const s = insert('stores', { owner_id: u, slug: `fb-${randomUUID().slice(0, 6)}`, code: 'FB', name_ar: 'محل', name_en: 'S', departments: ',women,' });
+  const a = insert('products', { store_id: s, slug: `fc-${randomUUID().slice(0, 6)}`, name_ar: 'فستان سهرة', name_en: '', price: 100, stock: 3, department: 'women' });
+  const b = insert('products', { store_id: s, slug: `fd-${randomUUID().slice(0, 6)}`, name_ar: 'تيشيرت تست قطن', name_en: '', price: 100, stock: 3, department: 'men' });
+  const fa = (await call('GET', `/admin/products/${a}`)).body.product.moderation?.smartFix?.fields || {};
+  assert.ok(!/ستان/.test(fa.description_ar || ''), `fabric invented from «فستان»: ${fa.description_ar}`);
+  const fb = (await call('GET', `/admin/products/${b}`)).body.product.moderation?.smartFix?.fields || {};
+  assert.equal(fb.name_ar, 'تيشيرت قطن');
+  assert.ok(!/تست/.test(fb.description_ar || ''));
+});
+
+test('admin products: the English name never takes its audience from the shop default', async () => {
+  const { call, insert } = await setup();
+  const u = insert('users', { name: 'en', email: `en-${randomUUID()}@test.com`, password_hash: 'x' });
+  const s = insert('stores', { owner_id: u, slug: `en-${randomUUID().slice(0, 6)}`, code: 'EN', name_ar: 'محل', name_en: 'S', departments: ',women,' });
+  const a = insert('products', { store_id: s, slug: `eq-${randomUUID().slice(0, 6)}`, name_ar: 'تيشيرت قطن', name_en: '', price: 100, stock: 3 });
+  const f = (await call('GET', `/admin/products/${a}`)).body.product.moderation?.smartFix?.fields || {};
+  assert.ok(!/Women|Men/.test(f.name_en || ''), `audience guessed from the shop: ${f.name_en}`);
+});
+
+test('admin products: suggestedModa / suggestedAudience come only from the product itself', async () => {
+  const { call, insert } = await setup();
+  const u = insert('users', { name: 'sg', email: `sg-${randomUUID()}@test.com`, password_hash: 'x' });
+  const s = insert('stores', { owner_id: u, slug: `sg-${randomUUID().slice(0, 6)}`, code: 'SG', name_ar: 'محل', name_en: 'S', departments: ',women,' });
+  const a = insert('products', { store_id: s, slug: `sa-${randomUUID().slice(0, 6)}`, name_ar: 'قطعة', name_en: '', price: 100, stock: 3, department: 'women_tops' });
+  const m = (await call('GET', `/admin/products/${a}`)).body.product.moderation;
+  assert.ok(!m.suggestedModa, 'no type guessed from the section');
+  assert.ok(!m.suggestedAudience || m.suggestedAudience === 'women', 'audience only from its own section');
+  const b = insert('products', { store_id: s, slug: `sb-${randomUUID().slice(0, 6)}`, name_ar: 'هودي', name_en: '', price: 100, stock: 3 });
+  const m2 = (await call('GET', `/admin/products/${b}`)).body.product.moderation;
+  assert.ok(!m2.suggestedAudience, 'audience not taken from the shop default');
+});
+
+test('admin products: no gender section is proposed when the gender is unknown in a mixed shop', async () => {
+  const { call, insert } = await setup();
+  const u = insert('users', { name: 'mx', email: `mx-${randomUUID()}@test.com`, password_hash: 'x' });
+  const s = insert('stores', { owner_id: u, slug: `mx-${randomUUID().slice(0, 6)}`, code: 'MX', name_ar: 'محل', name_en: 'S', departments: ',women,men,' });
+  const a = insert('products', { store_id: s, slug: `mq-${randomUUID().slice(0, 6)}`, name_ar: 'كوتشي ابيض', name_en: '', price: 100, stock: 3 });
+  const f = (await call('GET', `/admin/products/${a}`)).body.product.moderation?.smartFix?.fields || {};
+  assert.ok(!f.department, `department guessed without a gender: ${f.department}`);
+});

@@ -230,4 +230,9 @@ export const deptProfile = (slug) => inheritance().profile(slug);
 export const deptAttrDefs = (slug) => inheritance().attrs(slug);
 
 /** Sections customers may see: not hidden, and either something in them (products / shops) or the admin said "show when empty". */
+/** A section with only a handful of products looks abandoned (famous shops keep ~10+ per deepest category), so customers are not sent into it: it stays reachable by URL and search, just not listed or linked. The admin's "show when empty" overrides. */
+export const MIN_SECTION_PRODUCTS = Math.max(1, Number(process.env.MIN_SECTION_PRODUCTS) || 6);
+export const isThinDept = (d) => !d.show_empty && !(d.product_count >= MIN_SECTION_PRODUCTS);
 export const customerDepartments = () => listDepartments().filter((d) => d.visibility !== 'hidden' && (d.product_count > 0 || d.show_empty));
+/** What customers are shown and linked to: customerDepartments minus the thin ones. */
+export const browsableDepartments = () => customerDepartments().filter((d) => !isThinDept(d));

@@ -90,7 +90,7 @@ export default function MarketSearch() {
   // lingerie / dance wear only when the shopper is looking for them (a «فستان» search must not offer «لانجيري» tiles), and with plenty of results a section holding one stray match is noise, not a choice
   const wantsSoft = /لانج|لنج|رقص|lingerie|dance/i.test(q || '') || /lingerie|dance/.test(department || '');
   const minN = (data?.total || 0) >= 12 ? 2 : 1;
-  const typeTiles = withN.filter((d) => underSelected(d) && !withN.some((c) => c.parent === d.slug) && (wantsSoft || !softLast(d)) && !(wantsSoft && d.slug === 'games_gifts') && deptN.get(d.slug) >= minN).sort((x, y) => (softLast(x) - softLast(y)) || (deptN.get(y.slug) - deptN.get(x.slug))).slice(0, 12);
+  const typeTiles = withN.filter((d) => underSelected(d) && !withN.some((c) => c.parent === d.slug) && (wantsSoft || !softLast(d)) && !(wantsSoft && d.slug === 'games_gifts') && deptN.get(d.slug) >= minN).sort((x, y) => (softLast(x) - softLast(y)) || (deptN.get(y.slug) - deptN.get(x.slug))).slice(0, 8);
   const sameName = (d) => typeTiles.some((x) => x.slug !== d.slug && deptName(x, lang) === deptName(d, lang)); // «تيشيرتات» exists under رجالي and حريمي: say which one
   const resetAttrs = Object.fromEntries(attrKeys.map((k) => [k, '']));
   const oldCats = data?.facets?.categories || [];
@@ -111,12 +111,12 @@ export default function MarketSearch() {
         {typeTiles.length > 1 ? typeTiles.map((d) => (
           <button key={d.slug} type="button" onClick={() => set({ department: d.slug, category: '', ...resetAttrs })} className="group w-32 shrink-0 text-start sm:w-auto">
             <span className="relative block aspect-square overflow-hidden rounded-2xl bg-gradient-to-br from-[#EAF0F8] to-[#FFF3EB] ring-1 ring-line transition group-hover:ring-fg/40">
-              {covers[d.slug] ? <SmartImage media={covers[d.slug]} ratio="1 / 1" sizes="(min-width:1024px) 14vw, 40vw" className="w-full transition duration-500 group-hover:scale-105" />
-                : d.image || d.images?.card ? <CategoryImage dept={d} sizes="(min-width:1024px) 14vw, 40vw" className="transition duration-500 group-hover:scale-105" />
+              {d.image || d.images?.card ? <CategoryImage dept={d} sizes="(min-width:1024px) 14vw, 40vw" className="transition duration-500 group-hover:scale-105" />
+                : covers[d.slug] ? <SmartImage media={covers[d.slug]} ratio="1 / 1" sizes="(min-width:1024px) 14vw, 40vw" className="w-full transition duration-500 group-hover:scale-105" />
                   : <span className="grid h-full w-full place-items-center text-4xl" aria-hidden="true">{emojiFor(d)}</span>}
             </span>
             <span className="mt-2 block truncate text-sm font-semibold">{deptName(d, lang)}</span>
-            <span className="block truncate text-xs text-muted">{formatNumber(deptN.get(d.slug), lang)}{sameName(d) && rootOf(d.slug) ? ` · ${label(rootOf(d.slug))}` : ''}</span>
+            <span className="block truncate text-xs text-muted">{formatNumber(deptN.get(d.slug), lang)} {lang === 'ar' ? 'منتج' : 'items'}{sameName(d) && rootOf(d.slug) ? ` · ${label(rootOf(d.slug))}` : ''}</span>
           </button>
         )) : oldCats.slice(0, 12).map((c) => (
           <button key={c.key} type="button" onClick={() => set({ category: c.key })} className="group w-32 shrink-0 text-start sm:w-auto">

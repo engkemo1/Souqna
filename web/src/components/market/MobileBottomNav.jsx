@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Home, LayoutGrid, Camera, Heart, User } from 'lucide-react';
+import { Home, LayoutGrid, Camera, Search, Heart, User } from 'lucide-react';
 import { useI18n } from '../../lib/i18n.jsx';
 import { cx } from '../ui/cx.js';
 
@@ -20,7 +20,7 @@ export default function MobileBottomNav() {
   const items = [
     { to: '/', icon: Home, label: lang === 'ar' ? 'الرئيسية' : 'Home', on: pathname === '/' },
     { to: '/categories', icon: LayoutGrid, label: lang === 'ar' ? 'الأقسام' : 'Sections', on: pathname.startsWith('/categories') || pathname.startsWith('/c/') },
-    { to: '/visual', icon: Camera, label: lang === 'ar' ? 'بالصورة' : 'By photo', on: pathname.startsWith('/visual'), main: true },
+    { to: '/visual', icon: Camera, label: lang === 'ar' ? 'بحث بصورة' : 'Photo search', on: pathname.startsWith('/visual'), main: true },
     { to: '/favorites', icon: Heart, label: t('store.favorites'), on: pathname.startsWith('/favorites') },
     { to: '/account', icon: User, label: t('acc.title'), on: pathname.startsWith('/account') },
   ];
@@ -32,7 +32,11 @@ export default function MobileBottomNav() {
           <li key={to} className="flex justify-center">
             <Link to={to} aria-current={on ? 'page' : undefined} className="group flex w-full flex-col items-center gap-1 pb-2 text-[11px] font-semibold">
               {main ? (
-                <span className="-mt-6 grid h-14 w-14 place-items-center rounded-full bg-btn text-on-btn shadow-[0_10px_24px_-6px_rgba(3,36,77,.55)] ring-4 ring-white transition active:scale-95"><Icon className="h-6 w-6" strokeWidth={2} /></span>
+                <span className="relative -mt-6 grid h-14 w-14 place-items-center rounded-full bg-btn text-on-btn shadow-[0_10px_24px_-6px_rgba(3,36,77,.55)] ring-4 ring-white transition active:scale-95">
+                  <Icon className="h-6 w-6" strokeWidth={2} />
+                  {/* a small magnifier on the camera: it reads as «search with a photo», not «take a photo» */}
+                  <span aria-hidden="true" className="absolute -bottom-0.5 -end-0.5 grid h-[22px] w-[22px] place-items-center rounded-full bg-[#FF8A3D] text-white ring-2 ring-white"><Search className="h-3 w-3" strokeWidth={3} /></span>
+                </span>
               ) : (
                 <span className={cx('grid h-8 w-12 place-items-center rounded-full transition', on ? 'bg-[#EAF0F8] text-brand' : 'text-[#5b6679] group-active:bg-fg/5')}><Icon className="h-[22px] w-[22px]" strokeWidth={on ? 2.25 : 1.75} /></span>
               )}

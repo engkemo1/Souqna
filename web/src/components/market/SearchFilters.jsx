@@ -112,7 +112,7 @@ export default function SearchFilters({ params, set, facets, departments, label,
       {facets?.audiences?.length > 1 && (
         <Group title={lang === 'ar' ? 'لمين؟' : 'For'}>
           <div className="flex flex-wrap gap-1.5">
-            {facets.audiences.map((a) => {
+            {facets.audiences.filter((a) => params.get('audience') === a.key || (a.key !== 'unisex' && !(a.n < 20))).map((a) => { // «للجنسين» is a data label, not a shopper's choice; options with a handful of products look abandoned
               const on = params.get('audience') === a.key;
               return <button key={a.key} type="button" aria-pressed={on} onClick={() => set({ audience: on ? '' : a.key, category: '' })}
                 className={cx('inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-sm transition', on ? 'border-fg bg-fg font-semibold text-canvas' : 'border-line-strong hover:border-fg')}>{AUDIENCE_LABEL[a.key]?.[lang === 'ar' ? 0 : 1] || a.key}<span className={cx('text-xs', on ? 'text-canvas/70' : 'text-muted')}>{formatNumber(a.n, lang)}</span></button>;
@@ -140,8 +140,13 @@ export default function SearchFilters({ params, set, facets, departments, label,
         </Group>
       )}
       {(facets?.sizes?.length > 0 || chosenSizes.length > 0) && (() => {
-        const all = [...new Map([...(facets?.sizes || []), ...chosenSizes.filter((z) => !(facets?.sizes || []).some((x) => x.size === z)).map((z) => ({ size: z, grp: 'letters' }))].map((x) => [`${x.grp}:${x.size}`, x])).values()];
-        const grps = ['age', 'shoes', 'num', 'letters'].filter((g) => all.some((x) => x.grp === g));
+        const sane = (x) => { const v = Number(x.size); if (!Number.isFinite(v)) return true; return x.grp === 'shoes' ? v >= 16 && v <= 48 : x.grp === 'num' ? v <= 60 : true; }; // 250 / 90 / 66 are stray values from product data, not sizes
+        const all = [...new Map([...(facets?.sizes || []).filter((x) => sane(x) || chosenSizes.includes(x.size)), ...chosenSizes.filter((z) => !(facets?.sizes || []).some((x) => x.size === z)).map((z) => ({ size: z, grp: 'letters' }))].map((x) => [`${x.grp}:${x.size}`, x])).values()];
+        // only the size systems that belong to what is being browsed (like Amazon / Noon): shoes → shoe sizes, kids → ages, otherwise letters and clothing numbers — never all four stacked in one box
+        const isShoe = /shoe/.test(dept); const isKid = deptChain.has('kids') || ['kids', 'boys', 'girls'].includes(params.get('audience') || '');
+        const wanted = isShoe ? ['shoes'] : isKid ? ['age', 'num', 'letters'] : ['letters', 'num'];
+        const keep = (g) => wanted.includes(g) || chosenSizes.some((z) => all.some((x) => x.grp === g && x.size === z));
+        const grps = ['age', 'shoes', 'num', 'letters'].filter((g) => all.some((x) => x.grp === g) && keep(g));
         return (
           <Group title={t('search.size')} badge={chosenSizes.length}>
             {grps.map((g) => (
@@ -267,10 +272,10 @@ export default function SearchFilters({ params, set, facets, departments, label,
         <Toggle checked={flag('in_stock')} onChange={(v) => set({ in_stock: v ? '1' : '' })}>{t('search.inStock')}</Toggle>
       </Group>
 
-      {facets?.stores?.length > 0 && (
+      {facets?.stores?.filter((x) => x.n >= 5 || params.get('store') === x.slug).length > 1 && (
         <Group title={t('search.stores')} badge={params.get('store') ? 1 : 0}>
           <ul className="space-y-0.5">
-            <ShowMore items={facets.stores} limit={6} lang={lang} keepOpen={(x) => params.get('store') === x.slug} render={(x) => {
+            <ShowMore items={facets.stores.filter((x) => x.n >= 5 || params.get('store') === x.slug)} limit={6} lang={lang} keepOpen={(x) => params.get('store') === x.slug} render={(x) => {
               const on = params.get('store') === x.slug;
               return (
                 <li key={x.slug}>

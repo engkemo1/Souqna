@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import { Router } from 'express';
 import multer from 'multer';
 import sharp from 'sharp';
-import { listDepartments, customerDepartments, deptSubtree, deptAncestors, deptAttrDefs, deptProfile } from '../lib/departments.js';
+import { listDepartments, customerDepartments, browsableDepartments, isThinDept, MIN_SECTION_PRODUCTS, deptSubtree, deptAncestors, deptAttrDefs, deptProfile } from '../lib/departments.js';
 import { ageSizeFromText, ageGuessFromText } from '../lib/age-size.js';
 import { sizeFacets, sizeFilterSets, babySizes, newbornSizes, olderKidSizes, AGE_BUCKETS } from '../lib/size-normalize.js';
 import { z } from 'zod';
@@ -121,9 +121,9 @@ function loadStore(slug) {
 /* ---------------------------------------------------------- marketplace */
 
 /** Customer-facing tree: hidden sections and sections with nothing in them (no products, no shops) stay out unless the admin set "show when empty". */
-const publicDept = ({ slug, name, sizes, image, images, parent, level, profile_effective: profile, attrs_effective: attrs, description, icon, product_count, stores_count, seo }) => ({ slug, name, sizes, image, images, parent, level, profile, attrs, description, icon, product_count, stores_count, seo });
+const publicDept = ({ slug, name, sizes, image, images, parent, level, profile_effective: profile, attrs_effective: attrs, description, icon, product_count, stores_count, seo, show_empty }) => ({ slug, name, sizes, image, images, parent, level, profile, attrs, description, icon, product_count, stores_count, seo, ...(isThinDept({ product_count, show_empty }) ? { thin: true } : {}) });
 // ?all=1: every non-hidden section (store setup, product forms and labels need sections that have no products yet)
-r.get('/departments', h((req, res) => { cache(res, 60); const list = (req.query.all ? listDepartments().filter((d) => d.visibility !== 'hidden') : customerDepartments()).map(publicDept); res.json({ departments: req.query.attrs ? list : list.map(({ attrs, ...d }) => d) }); })); // attribute definitions are ~75% of the payload and only product pages / the product editor need them: ask with ?attrs=1
+r.get('/departments', h((req, res) => { cache(res, 60); const list = (req.query.all ? listDepartments().filter((d) => d.visibility !== 'hidden') : customerDepartments()).map(publicDept); res.json({ min_products: MIN_SECTION_PRODUCTS, departments: req.query.attrs ? list : list.map(({ attrs, ...d }) => d) }); })); // attribute definitions are ~75% of the payload and only product pages / the product editor need them: ask with ?attrs=1
 /** One real product picture per section (rolled up to its parents) — the round section pictures on /categories show it until the platform uploads its own. Lingerie never fronts a parent section. */
 /** One real product photo per section (its best-selling, well-photographed, in-stock product), cached 5 min. Sections without a stored picture show it instead of a placeholder. */
 let coversMemo = { at: 0, v: null };
@@ -158,9 +158,9 @@ r.get('/departments/:slug', h((req, res) => {
   const crumbs = []; for (let c = d, i = 0; c && i < 10; c = by.get(c.parent), i++) crumbs.unshift({ slug: publicSlug(c.slug), name: c.name });
   cache(res, 60);
   const covers = sectionCovers(); const withCover = (x) => { const o = publicDept(x); if (covers[x.slug]) o.cover = covers[x.slug]; return o; }; // a real product photo: shown when a section has no stored picture, and preferred on the small round tiles
-  res.json({ department: withCover(d), canonical: publicSlug(d.slug), redirected_from: redirectedFrom, breadcrumb: crumbs, children: all.filter((x) => x.parent === d.slug && visible.has(x.slug)).map(withCover),
+  res.json({ department: withCover(d), canonical: publicSlug(d.slug), redirected_from: redirectedFrom, breadcrumb: crumbs, children: all.filter((x) => x.parent === d.slug && visible.has(x.slug) && !isThinDept(x)).map(withCover),
     // the other sections under the same parent, so a leaf page can keep showing its siblings as the filter row
-    siblings: d.parent ? all.filter((x) => x.parent === d.parent && visible.has(x.slug)).map(withCover) : [] });
+    siblings: d.parent ? all.filter((x) => x.parent === d.parent && visible.has(x.slug) && !isThinDept(x)).map(withCover) : [] });
 }));
 
 r.get('/homepage-ads', h((_req, res) => {
@@ -1904,7 +1904,7 @@ r.post('/sourcing/:token/respond', h((req, res) => {
 }));
 
 /* ---------------------------------------------------------- custom clothing design requests (customer service calls back; no in-site chat) */
-const CUSTOM_KINDS = ['graduation', 'company', 'restaurant', 'team', 'baby', 'event', 'other'];
+const CUSTOM_KINDS = ['graduation', 'company', 'restaurant', 'team', 'baby', 'dress', 'suit', 'event', 'other'];
 r.post('/custom-requests', h((req, res) => {
   const ipBucket = `public:custom:${req.ip}`;
   checkRateLimit(ipBucket, { max: 6, windowMs: 3600e3, record: false, code: 'rate_limited', message: 'Too many requests, try again later.' });
