@@ -196,7 +196,7 @@ export default function MarketSearch() {
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <Link
-                  to={`/${data.matchedStore.slug}`}
+                  to={`/s/${encodeURIComponent(data.matchedStore.slug)}`}
                   className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-brand px-4 text-xs font-bold text-white shadow-sm transition hover:bg-brand/90"
                 >
                   <span>{lang === 'ar' ? 'تصفح منتجات المحل' : 'Browse Store'}</span>

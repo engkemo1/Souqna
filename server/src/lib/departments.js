@@ -99,7 +99,7 @@ const HINTS = [
   [['women_hijab', 'women'], ['طرحه', 'حجاب', 'ايشارب', 'hijab', 'scarf', 'shawl']],
   [['women_abaya', 'women'], ['عبايه', 'abaya']],
   [['men_jalabiya', 'men'], ['جلابيه', 'جلاليب', 'galabiya', 'jalabiya', 'kaftan']],
-  [['women_underwear', 'men_underwear'], ['ملابس داخليه', 'بوكسر', 'سوتيان', 'lingerie', 'underwear', 'boxer', 'bra ']],
+  [['women_lingerie', 'women_underwear', 'men_underwear'], ['ملابس داخليه', 'بوكسر', 'سوتيان', 'lingerie', 'underwear', 'boxer', 'bra ']],
   [['kids_girls', 'kids_boys', 'kids_baby', 'kids'], ['اطفال', 'طفل', 'ولادي', 'بناتي', 'كيدز', 'kids', 'toddler', 'baby', 'boys', 'girls']],
   [['women_sports', 'men_sports', 'sports'], ['رياضي', 'تراك', 'جيم', 'sport', 'training', 'gym', 'jersey', 'activewear']],
   [['women_pants', 'men_pants', 'denim'], ['جينز', 'denim', 'jeans', 'بنطلون', 'بنطال', 'pants']],

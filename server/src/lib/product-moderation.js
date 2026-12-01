@@ -175,7 +175,7 @@ function detectDeptMismatch(p, ctx, inferredKey, inferredGender, suggestedDeptSl
   const deptIsAbaya = chainStr.includes('abaya') || /عباي/.test(chainArNorm);
   const deptIsHijab = (chainStr.includes('hijab') || /(طرح|ايشارب)/.test(chainArNorm)) && !deptIsAbaya;
   const deptIsSuits = chainStr.includes('suit');
-  const deptIsUnderwear = chainStr.includes('underwear');
+  const deptIsUnderwear = chainStr.includes('underwear') || chainStr.includes('lingerie');
   const deptIsBeauty = root === 'perfume_makeup' || root === 'care' || root === 'beauty';
 
   if (family === 'shoes' && !/(دفايه|دفاية)/.test(nameNorm)) {
