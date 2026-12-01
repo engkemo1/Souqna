@@ -91,7 +91,7 @@ export default function MarketSearch() {
   const wantsSoft = /لانج|لنج|رقص|lingerie|dance/i.test(q || '') || /lingerie|dance/.test(department || '');
   const minN = (data?.total || 0) >= 12 ? 2 : 1;
   const typeTiles = withN.filter((d) => underSelected(d) && !withN.some((c) => c.parent === d.slug) && (wantsSoft || !softLast(d)) && !(wantsSoft && d.slug === 'games_gifts') && deptN.get(d.slug) >= minN).sort((x, y) => (softLast(x) - softLast(y)) || (deptN.get(y.slug) - deptN.get(x.slug))).slice(0, 8);
-  const sameName = (d) => typeTiles.some((x) => x.slug !== d.slug && deptName(x, lang) === deptName(d, lang)); // «تيشيرتات» exists under رجالي and حريمي: say which one
+  const sameName = (d) => !department && rootOf(d.slug) && rootOf(d.slug) !== d.slug; // with no section chosen every tile says whose it is («هودي · رجالي», «جاكيت · أطفال»): the name alone is ambiguous, like «تيشيرتات» under both رجالي and حريمي. Inside a section the context is already clear. // «تيشيرتات» exists under رجالي and حريمي: say which one
   const resetAttrs = Object.fromEntries(attrKeys.map((k) => [k, '']));
   const oldCats = data?.facets?.categories || [];
   // phones: one swipeable row of small chips (like Jumia / Amazon) so products start right under the search box; picture tiles are for bigger screens

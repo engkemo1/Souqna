@@ -269,6 +269,12 @@ test('admin products: detects unclear names, missing departments, department mis
   }, modCtx);
   assert.ok(sandalReport.issueCodes.includes('dept_mismatch'));
   assert.equal(sandalReport.suggestedDepartment?.slug, 'shoes_men_sandals');
+
+  // a shawl in the scarves / hijab branch is where it belongs (it used to be flagged because «شال» is classed as outerwear)
+  for (const name of ['شال حريمي توبيت كشمير', 'شال حريمي طرح قطن']) {
+    const shawlReport = analyzeProduct({ id: 260, name_ar: name, department: 'women_hijab', store_departments: ['women'], photo_count: 4, primary_quality: 80, description_ar: 'شال شتوي ناعم', variant_count: 1, price: 300 }, modCtx);
+    assert.ok(!shawlReport.issueCodes.includes('dept_mismatch'), `${name} in scarves must not be flagged`);
+  }
 });
 
 test('admin products: stale manual no_department flag is cleared once a department is set, and chips follow the open tab', async () => {

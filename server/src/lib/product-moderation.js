@@ -237,7 +237,8 @@ function detectDeptMismatch(p, ctx, inferredKey, inferredGender, suggestedDeptSl
     return `المنتج «${item?.ar || p.name_ar}» محطوط في قسم البناطيل «${dept.name_ar}»`;
   }
 
-  if (family === 'tops' || family === 'outerwear') {
+  // a shawl / stole is classed as outerwear but it belongs in the scarves branch (handled above), so the outerwear rule must not flag it there
+  if ((family === 'tops' || family === 'outerwear') && !(deptIsHijab && ['shawl', 'tarha', 'hijab_set'].includes(inferredKey))) {
     if (deptIsPants || deptIsDresses || deptIsShoes || deptIsBags || deptIsHijab || deptIsAbaya || deptIsUnderwear || deptIsBeauty) {
       return `المنتج «${item?.ar || p.name_ar}» محطوط في قسم «${dept.name_ar}»`;
     }
