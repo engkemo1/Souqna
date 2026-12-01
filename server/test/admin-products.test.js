@@ -275,6 +275,10 @@ test('admin products: detects unclear names, missing departments, department mis
     const shawlReport = analyzeProduct({ id: 260, name_ar: name, department: 'women_hijab', store_departments: ['women'], photo_count: 4, primary_quality: 80, description_ar: 'شال شتوي ناعم', variant_count: 1, price: 300 }, modCtx);
     assert.ok(!shawlReport.issueCodes.includes('dept_mismatch'), `${name} in scarves must not be flagged`);
   }
+
+  // a dress sold together with a jacket is still a dress (multi-piece names mention secondary items)
+  const setReport = analyzeProduct({ id: 261, name_ar: 'فستان بناتى مع جاكت فرو', department: 'women_dresses', store_departments: ['women'], photo_count: 4, primary_quality: 80, description_ar: 'فستان شتوي', variant_count: 1, price: 500 }, modCtx);
+  assert.ok(!setReport.issueCodes.includes('dept_mismatch'), 'dress with jacket must not be flagged');
 });
 
 test('admin products: stale manual no_department flag is cleared once a department is set, and chips follow the open tab', async () => {

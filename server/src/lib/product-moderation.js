@@ -127,8 +127,11 @@ function detectDeptMismatch(p, ctx, inferredKey, inferredGender, suggestedDeptSl
   const item = key ? ctx.K.items.get(key) : null;
   const family = item?.family || null;
 
+  // Multi-piece names (dress + jacket, set with bag, belted dress) mention secondary items; only gender checks apply.
+  const isSetName = /(\bمع\b|\+|\bطقم\b|\bسوت\b|\bسيت\b|\bset\b|بحزام|\bو\s?شنطه|\bو\s?جاكت)/i.test(nameNorm);
+
   // 1) Check explicit conflict between saved moda_key and inferredKey from name
-  if (p.moda_key && inferredKey && p.moda_key !== inferredKey) {
+  if (!isSetName && p.moda_key && inferredKey && p.moda_key !== inferredKey) {
     const savedItem = ctx.K.items.get(p.moda_key);
     const infItem = ctx.K.items.get(inferredKey);
     if (savedItem && infItem && savedItem.family !== infItem.family) {
@@ -146,7 +149,8 @@ function detectDeptMismatch(p, ctx, inferredKey, inferredGender, suggestedDeptSl
   const deptIsMen = dg === 'men' || root === 'men' || chain.some((s) => s.startsWith('men') || s === 'shoes_men');
   const deptIsKids = dg === 'kids' || root === 'kids' || chain.some((s) => s.startsWith('kids') || s === 'shoes_kids');
 
-  if ((hasExplicitMen || MEN_STRICT_KEYS.has(inferredKey)) && deptIsWomen) {
+  const menStrictHit = MEN_STRICT_KEYS.has(inferredKey) && !(inferredKey === 'waistcoat' && /(puffer|بافر|بوفر|فيست|vest)/i.test(nameNorm));
+  if ((hasExplicitMen || menStrictHit) && deptIsWomen) {
     return `المنتج رجالي («${item?.ar || p.name_ar}») لكنه محطوط في قسم حريمي «${dept.name_ar}»`;
   }
   if ((hasExplicitWomen || WOMEN_STRICT_KEYS.has(inferredKey)) && deptIsMen) {
@@ -159,6 +163,8 @@ function detectDeptMismatch(p, ctx, inferredKey, inferredGender, suggestedDeptSl
     return `المنتج للأطفال لكنه محطوط في قسم الكبار «${dept.name_ar}»`;
   }
 
+  if (isSetName) return null;
+
   // 3) Check garment family vs department branch conflict
   const chainArNorm = normAr(chain.map((s) => ctx.deptsBySlug.get(s)?.name_ar || '').join(' '));
   const deptIsShoes = root === 'shoes' || chainStr.includes('shoes') || /(احذيه|حذاء|جزم|كوتشي|صندل|صنادل|شباشب)/.test(chainArNorm);
@@ -170,9 +176,9 @@ function detectDeptMismatch(p, ctx, inferredKey, inferredGender, suggestedDeptSl
   const deptIsHijab = (chainStr.includes('hijab') || /(طرح|ايشارب)/.test(chainArNorm)) && !deptIsAbaya;
   const deptIsSuits = chainStr.includes('suit');
   const deptIsUnderwear = chainStr.includes('underwear');
-  const deptIsBeauty = root === 'perfume_makeup' || root === 'care';
+  const deptIsBeauty = root === 'perfume_makeup' || root === 'care' || root === 'beauty';
 
-  if (family === 'shoes') {
+  if (family === 'shoes' && !/(دفايه|دفاية)/.test(nameNorm)) {
     if (!deptIsShoes && !chainStr.includes('sport')) {
       return `المنتج حذاء/كوتشي («${item?.ar || p.name_ar}») لكنه محطوط في قسم «${dept.name_ar}»`;
     }
@@ -247,7 +253,7 @@ function detectDeptMismatch(p, ctx, inferredKey, inferredGender, suggestedDeptSl
   }
 
   if (inferredKey === 'perfume' || /\b(عطر|برفان|سبلاش|مكياج|روج|كريم|سيروم|شامبو)\b/i.test(nameNorm)) {
-    if (!deptIsBeauty && root !== 'perfume_makeup' && root !== 'care') {
+    if (!deptIsBeauty) {
       return `المنتج عطور/عناية لكنه محطوط في قسم «${dept.name_ar}»`;
     }
   } else if (deptIsBeauty && family && !['accessories'].includes(family)) {
