@@ -1,3 +1,4 @@
+import { ageLabel } from '../../lib/childSize.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useBlocker, useNavigate, useParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -386,8 +387,8 @@ function VariantsEditor({ f, set, sizeKind, typeChosen, mode = 'general', hasCol
           <p className="mb-2.5 text-sm font-medium">{mode === 'perfume' || mode === 'skincare' ? L('الحجم', 'Volume') : mode === 'beauty' ? L('الكمية أو العبوة', 'Quantity or pack') : t('editor.sizes')} {sizeKind?.ar && <span className="font-normal text-muted">· {sizeKind.ar}</span>}{(mode === 'perfume' || mode === 'beauty' || mode === 'skincare') && <span className="font-normal text-muted">· {mode === 'beauty' ? L('اختياري. لو فيه أكتر من عبوة بسعر أو كمية مختلفة، ضيف كل عبوة لوحدها (بتتسجل كاختيار مستقل)', 'optional. If you have several packs with a different price or stock, add each pack separately (each is its own option)') : mode === 'skincare' ? L('اختياري. اختار الأحجام المتاحة، أو اضغط «حجم تاني»', 'optional. Tick the sizes you have, or add another size') : L('اختار الأحجام المتاحة، أو اكتب حجم تاني', 'tick the volumes you have, or add another')}</span>}</p>
           {!typeChosen && <p className="mb-2 text-[13px] text-amber-700">{L('اختار نوع المنتج فوق عشان تظهرلك المقاسات المناسبة له.', 'Pick the product type above to see its sizes.')}</p>}
           <div className="flex flex-wrap gap-2">
-            {kindSizes.map((s) => { const on = f.sizes.includes(s); return <button key={s} type="button" onClick={() => toggleSize(s)} aria-pressed={on} className={cx('h-10 min-w-[3rem] rounded-xl border px-3 text-sm font-semibold transition active:scale-95', on ? 'border-fg bg-fg text-canvas' : 'border-line-strong hover:border-fg')}>{s}</button>; })}
-            {extra.map((s) => <button key={s} type="button" onClick={() => toggleSize(s)} className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-fg bg-fg px-3 text-sm font-semibold text-canvas">{s}<X className="h-3.5 w-3.5" /></button>)}
+            {kindSizes.map((s) => { const on = f.sizes.includes(s); return <button key={s} type="button" onClick={() => toggleSize(s)} aria-pressed={on} className={cx('h-10 min-w-[3rem] rounded-xl border px-3 text-sm font-semibold transition active:scale-95', on ? 'border-fg bg-fg text-canvas' : 'border-line-strong hover:border-fg')}>{ageLabel(s, lang)}</button>; })}
+            {extra.map((s) => <button key={s} type="button" onClick={() => toggleSize(s)} className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-fg bg-fg px-3 text-sm font-semibold text-canvas">{ageLabel(s, lang)}<X className="h-3.5 w-3.5" /></button>)}
           </div>
           <form className={cx('mt-2.5 flex gap-2', mode === 'beauty' ? 'max-w-md' : 'max-w-sm')} onSubmit={(e) => { e.preventDefault(); const ageMode = baseSizes.some((z) => /^\d+(-\d+)?[YM]$/.test(z)); const fix = (x) => (ageMode ? normKidSize(x) : mode === 'general' || mode === 'accessories' ? x.trim() : normPack(x)); const add = []; const tooLong = []; for (const raw of splitList(customSize)) { const v = fix(raw); if (!v) continue; if (v.length > 12) { tooLong.push(raw); continue; } if (!f.sizes.includes(v) && !add.includes(v)) add.push(v); } if (add.length) set({ sizes: [...f.sizes, ...add] }); setCustomSize(tooLong.join('، ')); if (tooLong.length) toast({ tone: 'error', title: L('المقاس لازم يبقى 12 حرف أو أقل', 'A size can be at most 12 characters') }); }}>
             <Input size="sm" value={customSize} onChange={(e) => setCustomSize(e.target.value)} placeholder={mode === 'perfume' || mode === 'skincare' ? L('حجم تاني (مثلًا 25 مل)', 'Other volume (e.g. 25 ml)') : mode === 'beauty' ? L('مثال: علبة 50 جم، تيوب 30 مل، زجاجة 100 مل، 3 قطع', 'e.g. box 50 g, tube 30 ml, bottle 100 ml, 3 pieces') : t('editor.customSize')} maxLength={mode === 'beauty' ? 80 : 60} />
@@ -416,7 +417,7 @@ function VariantsEditor({ f, set, sizeKind, typeChosen, mode = 'general', hasCol
               <thead><tr className="bg-surface">
                 <th className="sticky start-0 z-10 bg-surface px-3 py-2.5 text-start font-medium text-muted" />
                 {showRowFill && <th className="px-2 py-2.5 text-center text-[11.5px] font-medium leading-tight text-muted">{L('نفس الكمية لكل المقاسات', 'Same for all sizes')}</th>}
-                {cols.map((s) => <th key={s ?? '-'} className="px-2 py-2.5 text-center font-semibold">{s ?? t('editor.stock')}</th>)}
+                {cols.map((s) => <th key={s ?? '-'} className="px-2 py-2.5 text-center font-semibold">{s == null ? t('editor.stock') : ageLabel(s, lang)}</th>)}
               </tr></thead>
               <tbody>
                 {rows.map((c) => (
@@ -1092,7 +1093,7 @@ export default function ProductEditor() {
             <div>
               <span className="text-muted block text-[11px]">{L('المقاسات', 'Sizes')}</span>
               <span className="font-semibold text-fg mt-0.5 block truncate">
-                {f.sizes.length > 0 ? f.sizes.join('، ') : L('بدون مقاسات', 'Free size')}
+                {f.sizes.length > 0 ? f.sizes.map((z) => ageLabel(z, lang)).join('، ') : L('بدون مقاسات', 'Free size')}
               </span>
             </div>
             <div>

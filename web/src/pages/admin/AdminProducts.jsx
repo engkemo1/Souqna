@@ -1,3 +1,4 @@
+import { ageLabel } from '../../lib/childSize.js';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -632,7 +633,7 @@ function VariantsAdmin({ p, varStocks, setVarStocks, vEdit, setVEdit, colorName,
             <li key={a.k} className="flex items-center justify-between gap-2 bg-emerald-50/60 px-3 py-2 text-sm">
               <span className="flex items-center gap-2">
                 {a.color && <span className="h-3.5 w-3.5 rounded-full ring-1 ring-black/15" style={{ background: a.color }} />}
-                <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-xs font-bold text-emerald-900">جديد · {a.size}</span>
+                <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-xs font-bold text-emerald-900">جديد · {ageLabel(a.size, 'ar')}</span>
               </span>
               <span className="flex items-center gap-2">
                 <QtyStepper size="sm" min={0} max={9999} value={a.stock} onChange={(n) => setVEdit((e) => ({ ...e, added: e.added.map((x) => (x.k === a.k ? { ...x, stock: n } : x)) }))} />

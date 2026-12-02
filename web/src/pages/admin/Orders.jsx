@@ -1,3 +1,4 @@
+import { ageLabel } from '../../lib/childSize.js';
 import OrderCommentsView from '../../components/OrderCommentsView.jsx';
 import { useState } from 'react';
 import { Truck, Phone, MessageCircle, MapPin, Store as StoreIcon, Pencil, Undo2 } from 'lucide-react';
@@ -66,7 +67,7 @@ function AdminControls({ o, items, reload, onChanged }) {
         <div className="space-y-2 border-t border-line pt-3">
           <p className="text-sm font-semibold">مرتجع</p>
           {items.map((i) => { const left = i.qty - (i.returned_qty || 0); return (
-            <div key={i.id} className="flex items-center justify-between gap-3 text-sm"><span>{i.name_ar}{i.size ? ` · ${i.size}` : ''} <span className="text-muted">(متاح {fmtNum(left)})</span></span>
+            <div key={i.id} className="flex items-center justify-between gap-3 text-sm"><span>{i.name_ar}{i.size ? ` · ${ageLabel(i.size, 'ar')}` : ''} <span className="text-muted">(متاح {fmtNum(left)})</span></span>
               <Input type="number" min={0} max={left} disabled={left < 1} value={ret.qty[i.id] || 0} onChange={(e) => { setPreview(null); setRet({ ...ret, qty: { ...ret.qty, [i.id]: Math.max(0, Math.min(left, Number(e.target.value) || 0)) } }); }} className="w-20" aria-label="الكمية" /></div>); })}
           <Input value={ret.reason} onChange={(e) => setRet({ ...ret, reason: e.target.value })} placeholder="سبب المرتجع" maxLength={300} />
           <Checkbox checked={ret.restock} onChange={(v) => { setPreview(null); setRet({ ...ret, restock: v }); }} label="رجّع الكمية للمخزون" />
@@ -145,7 +146,7 @@ function OrderSheet({ id, onClose, onChanged }) {
           </div>
           <div className="rounded-2xl border border-line p-4">
             <p className="mb-2 text-sm font-semibold">المنتجات</p>
-            <ul className="divide-y divide-line">{data.items.map((i, k) => <li key={k} className="flex justify-between gap-3 py-2 text-sm"><span>{fmtNum(i.qty)}× {i.name_ar}{i.size ? ` · ${i.size}` : ''}{i.returned_qty > 0 && <span className="text-danger"> (مرتجع {fmtNum(i.returned_qty)})</span>}</span><span className="tabular">{fmtMoney(i.price * i.qty)}</span></li>)}</ul>
+            <ul className="divide-y divide-line">{data.items.map((i, k) => <li key={k} className="flex justify-between gap-3 py-2 text-sm"><span>{fmtNum(i.qty)}× {i.name_ar}{i.size ? ` · ${ageLabel(i.size, 'ar')}` : ''}{i.returned_qty > 0 && <span className="text-danger"> (مرتجع {fmtNum(i.returned_qty)})</span>}</span><span className="tabular">{fmtMoney(i.price * i.qty)}</span></li>)}</ul>
             <div className="mt-2 space-y-1 border-t border-line pt-2 text-sm"><div className="flex justify-between text-muted"><span>الشحن</span><span>{o.shipping_free ? 'مجاني للعميل' : o.shipping ? fmtMoney(o.shipping) : 'ضمن رسوم السلة المشتركة'}</span></div>{o.discount > 0 && <div className="flex justify-between text-muted"><span>خصم</span><span>−{fmtMoney(o.discount)}</span></div>}<div className="flex justify-between text-base font-semibold"><span>الإجمالي من العميل</span><span>{fmtMoney(o.total)}</span></div></div>
           </div>
           {data.payout && (

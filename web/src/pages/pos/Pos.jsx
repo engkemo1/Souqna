@@ -1,3 +1,4 @@
+import { ageLabel } from '../../lib/childSize.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { Wifi, WifiOff, Search, Plus, Minus, Trash2, Receipt, RotateCcw, CalendarDays, CloudUpload, ShoppingCart, Printer, X, ArrowRight, AlertTriangle, ScanBarcode, Check, CalendarCheck, Phone, Camera, PackagePlus, Sparkles, LoaderCircle, Smartphone, Unlink } from 'lucide-react';
@@ -147,7 +148,7 @@ function VariantPicker({ product, onPick, onClose }) {
         {product.variants.map((v) => (
           <button key={v.id} type="button" onClick={() => onPick(v)}
             className={cx('rounded-2xl border p-3 text-start transition active:scale-[.97]', v.stock <= 0 && product.track ? 'border-sale/40 bg-sale/5' : 'border-line bg-surface hover:border-primary')}>
-            <div className="font-semibold">{[v.color, v.size].filter(Boolean).join(' · ') || 'موديل'}</div>
+            <div className="font-semibold">{[v.color, ageLabel(v.size, 'ar')].filter(Boolean).join(' · ') || 'موديل'}</div>
             <div className={cx('mt-0.5 text-xs', v.stock <= 0 && product.track ? 'text-sale' : 'text-muted')}>{product.track ? (v.stock > 0 ? `متاح ${v.stock}` : 'نفد من المخزون') : 'بدون متابعة مخزون'}{v.held ? ` · محجوز ${v.held}` : ''}</div>
           </button>
         ))}
@@ -340,7 +341,7 @@ function ReceiveStockModal({ products, initialProduct = null, online, onClose, o
       <label className="block"><span className="mb-1 block text-sm font-semibold">دور على الصنف</span><input autoFocus value={query} onChange={(e) => { setQuery(e.target.value); setProductId(''); setVariantId(''); }} placeholder="اسم أو باركود" className="h-12 w-full rounded-xl border border-line px-3" /></label>
       {!product && <div className="max-h-52 space-y-1 overflow-y-auto">{matches.map((p) => <button key={p.id} type="button" onClick={() => { setProductId(String(p.id)); setQuery(p.name); setVariantId(''); }} className="flex w-full items-center justify-between rounded-xl border border-line px-3 py-2.5 text-start hover:border-primary"><span className="min-w-0 truncate font-medium">{p.name}</span><span className="ms-3 shrink-0 text-xs text-muted">رصيد {productStock(p)}</span></button>)}{!matches.length && <p className="p-3 text-sm text-muted">مش لاقيين صنف بيتابع المخزون.</p>}</div>}
       {product && <div className="rounded-xl bg-surface p-3"><div className="font-semibold">{product.name}</div><div className="text-sm text-muted">الرصيد الحالي: {productStock(product)}</div></div>}
-      {product?.variants.length > 0 && <label className="block"><span className="mb-1 block text-sm font-semibold">اللون / المقاس</span><select value={variantId} onChange={(e) => setVariantId(e.target.value)} className="h-12 w-full rounded-xl border border-line bg-elevated px-3"><option value="">اختار التركيبة</option>{product.variants.map((v) => <option key={v.id} value={v.id}>{[v.color, v.size].filter(Boolean).join(' · ')} — رصيد {v.stock}</option>)}</select></label>}
+      {product?.variants.length > 0 && <label className="block"><span className="mb-1 block text-sm font-semibold">اللون / المقاس</span><select value={variantId} onChange={(e) => setVariantId(e.target.value)} className="h-12 w-full rounded-xl border border-line bg-elevated px-3"><option value="">اختار التركيبة</option>{product.variants.map((v) => <option key={v.id} value={v.id}>{[v.color, ageLabel(v.size, 'ar')].filter(Boolean).join(' · ')} — رصيد {v.stock}</option>)}</select></label>}
       <label className="block"><span className="mb-1 block text-sm font-semibold">الكمية اللي وصلت</span><input inputMode="numeric" value={quantity} onChange={(e) => setQuantity(e.target.value)} placeholder="مثال: 12" className="h-14 w-full rounded-xl border border-line px-3 text-xl font-bold tabular-nums" /></label>
       <label className="block"><span className="mb-1 block text-sm font-semibold">ملاحظة <span className="font-normal text-muted">اختياري</span></span><input value={note} onChange={(e) => setNote(e.target.value)} placeholder="مثال: استلام فاتورة المورد ١٢٤" className="h-11 w-full rounded-xl border border-line px-3" /></label>
       {!online && <p className="text-sm text-amber-800">استلام البضاعة يحتاج إنترنت عشان رصيد المتجر يتحدّث فورًا.</p>}{error && <p role="alert" className="rounded-xl bg-sale/10 p-3 text-sm text-sale">{error}</p>}
@@ -457,7 +458,7 @@ function InvoiceModal({ target: refSale, store, shiftId, onClose, onChanged }) {
             return (
               <li key={it.id} className="flex items-center gap-3 p-3">
                 <div className="min-w-0 flex-1"><div className="truncate font-medium">{it.name}</div>
-                  <div className="text-xs text-muted">{[it.color, it.size].filter(Boolean).join(' · ')} {it.qty} × {egp(it.price)}{it.returnedQty ? ` · اترجّع ${it.returnedQty}` : ''}{it.oversold ? ' · اتباع بدون رصيد' : ''}{it.noReturn ? ' · غير قابل للاسترجاع' : it.returnUntil ? ` · آخر يوم للاسترجاع ${it.returnUntil}` : ''}</div>
+                  <div className="text-xs text-muted">{[it.color, ageLabel(it.size, 'ar')].filter(Boolean).join(' · ')} {it.qty} × {egp(it.price)}{it.returnedQty ? ` · اترجّع ${it.returnedQty}` : ''}{it.oversold ? ' · اتباع بدون رصيد' : ''}{it.noReturn ? ' · غير قابل للاسترجاع' : it.returnUntil ? ` · آخر يوم للاسترجاع ${it.returnUntil}` : ''}</div>
                   {(back[it.id] || 0) > 0 && <label className="mt-1 flex items-center gap-1 text-xs text-amber-800"><input type="checkbox" checked={!!defective[it.id]} onChange={(e) => setDefective((d) => ({ ...d, [it.id]: e.target.checked }))} />القطعة دي فيها عيب؛ لا ترجع للمخزون</label>}</div>
                 {left > 0 ? (
                   <div className="flex items-center gap-1.5">
@@ -531,7 +532,7 @@ function ReservationsModal({ list, onClose, onPick }) {
                   {r.status === 'confirmed' ? `محجوز لحد ${timeOf(r.until)}` : 'لسه مستني تأكيد'}
                 </span>
               </div>
-              <ul className="mt-2 text-sm text-muted">{r.items.map((i, j) => <li key={j}>{i.qty > 1 ? `${i.qty} × ` : ''}{i.name}{[i.color, i.size].filter(Boolean).length ? ` · ${[i.color, i.size].filter(Boolean).join(' · ')}` : ''}</li>)}</ul>
+              <ul className="mt-2 text-sm text-muted">{r.items.map((i, j) => <li key={j}>{i.qty > 1 ? `${i.qty} × ` : ''}{i.name}{[i.color, i.size].filter(Boolean).length ? ` · ${[i.color, ageLabel(i.size, 'ar')].filter(Boolean).join(' · ')}` : ''}</li>)}</ul>
               <div className="mt-2.5 flex items-center justify-between gap-2"><span className="font-semibold tabular-nums">{egp(r.total)}</span><Button size="sm" icon={ShoppingCart} onClick={() => onPick(r)}>العميل وصل — حمّل في السلة</Button></div>
             </li>))}
         </ul>)}
@@ -647,7 +648,7 @@ export default function Pos() {
     if (r.ambiguous) return { ok: false, text: 'الكود مكرر على أكتر من صنف، اختار من الكمبيوتر' };
     const { product, variant } = r.hit;
     if (!variant && product.variants.length) return { ok: true, text: `${product.name} — اختار المقاس على الكمبيوتر` };
-    return { ok: true, text: `اتضاف: ${product.name}${variant ? ` · ${[variant.color, variant.size].filter(Boolean).join(' ')}` : ''}` };
+    return { ok: true, text: `اتضاف: ${product.name}${variant ? ` · ${[variant.color, ageLabel(variant.size, 'ar')].filter(Boolean).join(' ')}` : ''}` };
   };
   useEffect(() => {
     if (!remote?.token || !online || typeof EventSource === 'undefined') return undefined;
@@ -797,7 +798,7 @@ export default function Pos() {
               <ul className="divide-y divide-line">
                 {cart.map((l) => (
                   <li key={l.key} data-testid="cart-line" className="p-3"><div className="flex items-start gap-2"><div className="min-w-0 flex-1"><div className="truncate font-medium">{l.name}</div>
-                    <div className="text-xs text-muted">{[l.color, l.size].filter(Boolean).join(' · ')} {egp(l.price)}{l.track && l.qty > l.stock ? ' · أكتر من الرصيد' : ''}</div></div>
+                    <div className="text-xs text-muted">{[l.color, ageLabel(l.size, 'ar')].filter(Boolean).join(' · ')} {egp(l.price)}{l.track && l.qty > l.stock ? ' · أكتر من الرصيد' : ''}</div></div>
                     <div className="font-semibold tabular-nums">{egp(l.price * l.qty)}</div></div>
                     <div className="mt-2 flex items-center gap-1.5">
                       <button type="button" aria-label="أقل" onClick={() => setCart((c) => setQty(c, l.key, l.qty - 1))} className="grid h-9 w-9 place-items-center rounded-full border border-line"><Minus className="h-4 w-4" /></button>

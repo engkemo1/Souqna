@@ -1,3 +1,4 @@
+import { ageLabel } from '../../lib/childSize.js';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Plus, Package, LayoutGrid, List, Pencil, Zap, Trash2, ExternalLink, ShoppingBag, QrCode, Camera, Hourglass, CheckSquare, Check, X, Percent, Tag, Eye, EyeOff } from 'lucide-react';
@@ -113,7 +114,7 @@ function QuickEdit({ product, onClose, onSaved, onDelete }) {
                   <span className="flex min-w-0 items-center gap-2.5 text-sm">
                     {v.color && <span className="h-4 w-4 shrink-0 rounded-full ring-1 ring-inset ring-black/10" style={{ background: v.color }} />}
                     <span className="truncate">{colorName(v.color)}</span>
-                    {v.size && <span className="rounded-md bg-fg/[0.06] px-1.5 py-0.5 text-xs font-semibold">{v.size}</span>}
+                    {v.size && <span className="rounded-md bg-fg/[0.06] px-1.5 py-0.5 text-xs font-semibold">{ageLabel(v.size, lang)}</span>}
                   </span>
                   <QtyStepper size="sm" min={0} max={9999} value={stocks[v.id] ?? 0} onChange={(n) => setStocks((s) => ({ ...s, [v.id]: n }))} />
                 </li>
@@ -171,7 +172,7 @@ function SellSheet({ product, onClose, onSold }) {
                   <span className="flex min-w-0 items-center gap-2.5 text-sm">
                     {v.color && <span className="h-4 w-4 shrink-0 rounded-full ring-1 ring-inset ring-black/10" style={{ background: v.color }} />}
                     <span className="truncate">{colorName(v.color)}</span>
-                    {v.size && <span className="rounded-md bg-fg/[0.06] px-1.5 py-0.5 text-xs font-semibold">{v.size}</span>}
+                    {v.size && <span className="rounded-md bg-fg/[0.06] px-1.5 py-0.5 text-xs font-semibold">{ageLabel(v.size, lang)}</span>}
                     {full.trackStock && <span className="text-xs text-muted tabular">× {formatNumber(left, lang)}</span>}
                   </span>
                   <Button size="sm" icon={ShoppingBag} disabled={empty} loading={busyId === v.id} onClick={() => sell(v.id)}>{t('products.sellOne')}</Button>

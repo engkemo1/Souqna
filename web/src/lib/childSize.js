@@ -12,9 +12,21 @@ export function ageFromText(text, ar = true) {
   const m = t.match(SINGLE); const n = m && (m[1] || m[2]); if (n && +n <= 16) return ar ? `${n} سنين` : `${n} years`;
   return '';
 }
+/** Kids' age sizes are stored in one compact spelling ("3Y", "2-5Y", "6-12M"); shoppers must see words: "3 سنين", "2–5 سنين", "6–12 شهور". Anything else (S, M, 42…) passes through untouched. */
+const AGE = /^(\d{1,2})(?:\s*[-–]\s*(\d{1,2}))?\s*([YM])$/i;
+export function ageLabel(size, lang = 'ar') {
+  const m = AGE.exec(toAscii(size).trim()); if (!m) return size;
+  const a = +m[1]; const b = m[2] ? +m[2] : null; const year = m[3].toUpperCase() === 'Y'; const n = b ?? a;
+  const num = b ? `${a}–${b}` : String(a);
+  if (lang !== 'ar') return `${num} ${year ? (n === 1 && !b ? 'yr' : 'yrs') : 'mo'}`;
+  if (!b && a === 1) return year ? 'سنة' : 'شهر';
+  if (!b && a === 2) return year ? 'سنتين' : 'شهرين';
+  return `${num} ${year ? (n <= 10 ? 'سنين' : 'سنة') : (n <= 10 ? 'شهور' : 'شهر')}`;
+}
+
 /** The label to show for a size button / message. Generic words are replaced by the explicit age when the product states one, else by a neutral "size not specified". */
 export function displaySize(product, size, lang = 'ar') {
-  if (!isGenericSizeLabel(size)) return size;
+  if (!isGenericSizeLabel(size)) return ageLabel(size, lang);
   const ar = lang === 'ar';
   const desc = [product?.description?.ar, product?.description?.en, typeof product?.description === 'string' ? product.description : ''].filter(Boolean).join(' . ');
   return ageFromText(desc, ar) || (ar ? 'مقاس غير محدد' : 'Size not specified');
@@ -24,5 +36,5 @@ export function displaySize(product, size, lang = 'ar') {
 export function cartSizeText(line, lang = 'ar') {
   if (line?.sizeLabel) return line.sizeLabel;
   if (isGenericSizeLabel(line?.size)) return lang === 'ar' ? 'مقاس غير محدد' : 'Size not specified';
-  return line?.size || '';
+  return ageLabel(line?.size || '', lang);
 }

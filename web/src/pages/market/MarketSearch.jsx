@@ -1,3 +1,4 @@
+import { ageLabel } from '../../lib/childSize.js';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { SearchX, SlidersHorizontal, X, Store, MapPin, MessageCircle, Sparkles } from 'lucide-react';
@@ -77,7 +78,7 @@ export default function MarketSearch() {
     ...[['sale', 'search.onSale'], ['in_stock', 'search.inStock']].filter(([k]) => params.get(k) === '1').map(([k, m]) => ({ id: k, label: t(m), remove: () => set({ [k]: '' }) })),
     params.get('new') && { id: 'new', label: t('search.lastDays', { n: formatNumber(Number(params.get('new')) > 1 ? Number(params.get('new')) : 30, lang) }), remove: () => set({ new: '' }) },
     params.get('store') && { id: 'store', label: (data?.facets?.stores || []).find((x) => x.slug === params.get('store'))?.name?.[lang] || params.get('store'), remove: () => set({ store: '' }) },
-    ...csv('sizes').map((z) => ({ id: `size-${z}`, label: `${t('search.size')}: ${z}`, remove: () => without('sizes', z) })),
+    ...csv('sizes').map((z) => ({ id: `size-${z}`, label: `${t('search.size')}: ${ageLabel(z, lang)}`, remove: () => without('sizes', z) })),
     ...csv('colors').map((h) => ({ id: `color-${h}`, label: t('search.color'), swatch: h, remove: () => without('colors', h) })),
   ].filter(Boolean);
   const clearFilters = () => { const n = new URLSearchParams(); if (q) n.set('q', q); if (sort !== 'relevance') n.set('sort', sort); setParams(n, { replace: true }); };
@@ -196,7 +197,7 @@ export default function MarketSearch() {
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <Link
-                  to={`/s/${encodeURIComponent(data.matchedStore.slug)}`}
+                  to={`/${data.matchedStore.slug}`}
                   className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-brand px-4 text-xs font-bold text-white shadow-sm transition hover:bg-brand/90"
                 >
                   <span>{lang === 'ar' ? 'تصفح منتجات المحل' : 'Browse Store'}</span>

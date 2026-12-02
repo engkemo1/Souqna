@@ -1,3 +1,4 @@
+import { ageLabel } from '../../lib/childSize.js';
 import { useMemo, useState } from 'react';
 import { Ruler } from 'lucide-react';
 import { useI18n } from '../../lib/i18n.jsx';
@@ -135,9 +136,9 @@ export default function SizeAdvisor({ product, onPick, compact = false }) {
             <div aria-live="polite" className="rounded-2xl bg-secondary p-4 text-on-secondary">
               {res.size ? (
                 <>
-                  <p className="text-lg font-bold">{t('size.result', { size: res.size })}</p>
-                  {res.alt && res.alt !== res.size && <p className="mt-1 text-sm">{t('size.loose', { size: res.alt })}</p>}
-                  <Button type="button" size="sm" className="mt-3" onClick={() => { onPick?.(res.size); setOpen(false); }}>{t('size.pick', { size: res.size })}</Button>
+                  <p className="text-lg font-bold">{t('size.result', { size: ageLabel(res.size, lang) })}</p>
+                  {res.alt && res.alt !== res.size && <p className="mt-1 text-sm">{t('size.loose', { size: ageLabel(res.alt, lang) })}</p>}
+                  <Button type="button" size="sm" className="mt-3" onClick={() => { onPick?.(res.size); setOpen(false); }}>{t('size.pick', { size: ageLabel(res.size, lang) })}</Button>
                 </>
               ) : <p className="text-sm">{t('size.none')}</p>}
             </div>

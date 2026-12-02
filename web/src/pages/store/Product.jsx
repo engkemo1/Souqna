@@ -35,7 +35,7 @@ import PageTransition from '../../components/PageTransition.jsx';
 import { cx } from '../../components/ui/cx.js';
 import { rememberViewed } from '../../lib/recentlyViewed.js';
 import SmartLookCard from '../../components/market/SmartLookCard.jsx';
-import { displaySize } from '../../lib/childSize.js';
+import { displaySize, ageLabel } from '../../lib/childSize.js';
 
 function Accordion({ title, children, defaultOpen }) {
   const [open, setOpen] = useState(!!defaultOpen);
@@ -318,7 +318,7 @@ export default function Product() {
               <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
                 {p.sku && <><dt>{t('product.sku')}</dt><dd className="font-medium text-fg" dir="ltr">{p.sku}</dd></>}
                 {p.category && <><dt>{t('editor.category')}</dt><dd className="font-medium text-fg">{tr(p.category.name)}</dd></>}
-                {p.sizes.length > 0 && <><dt>{t('product.size')}</dt><dd className="font-medium text-fg">{p.sizes.join(' · ')}</dd></>}
+                {p.sizes.length > 0 && <><dt>{t('product.size')}</dt><dd className="font-medium text-fg">{p.sizes.map((z) => ageLabel(z, lang)).join(' · ')}</dd></>}
                 {specRows.map((r) => <Fragment key={r.key}><dt>{r.label}</dt><dd className="font-medium text-fg">{r.value}</dd></Fragment>)}
               </dl>
             </Accordion>

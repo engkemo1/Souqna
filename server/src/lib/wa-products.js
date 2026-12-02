@@ -7,6 +7,7 @@
  *  - Replying to our "published" message: «خلص» hides it, «لسه» brings it back for another LIFE_DAYS, a number changes the price.
  * Everything is dormant unless WA_ENABLED=1 (the webhook answers 404 otherwise).
  */
+import { ageLabel, ageLabels } from './age-label.js';
 import { q } from '../db/index.js';
 import { onWhatsAppMessage } from '../routes/wa.js';
 import sharp from 'sharp';
@@ -41,7 +42,7 @@ const clean = (s) => toLatin(s).trim().replace(/[.!؟?،,]+$/g, '').trim();
 export function parseCaption(text) {
   const t = toLatin(text).replace(/,/g, '');
   const nums = [...t.matchAll(/\d{2,7}/g)].map((m) => Number(m[0])).filter((n) => n >= 10 && n <= 1_000_000);
-  const words = t.replace(/\d+/g, ' ').replace(/(^|\s)(ج\.?م|جنيه|جنية|ج|le|egp|pounds?)(?=\s|$)/gi, ' ').replace(/[^\p{L}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+  const words = t.replace(/\d+/g, ' ').replace(/(ج\.?م|جنيه|جنية|ج|le|egp|pound)s?/gi, ' ').replace(/[^\p{L}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
   return { price: nums.length ? nums[nums.length - 1] : null, words };
 }
 
@@ -115,7 +116,7 @@ export function parseDetails(text) {
   const loose = parseCaption(rest);
   if (!d.price) d.price = both ? Number(both[1]) : loose.price;
   if (!d.oldPrice && both && both[2]) d.oldPrice = Number(both[2]);
-  if (!d.name) d.name = (d.labeled ? free[0] || '' : loose.words).replace(/\d+/g, ' ').replace(/(^|\s)(ج\.?م|جنيه|جنية|ج)(?=\s|$)/g, ' ').replace(/(^|\s)(بدل|كان|قبل)(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+  if (!d.name) d.name = (d.labeled ? free[0] || '' : loose.words).replace(/\d+/g, ' ').replace(/(ج\.?م|جنيه|جنية)/g, ' ').replace(/(^|\s)(بدل|كان|قبل)(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
   if (d.oldPrice && (!d.price || d.oldPrice <= d.price)) d.oldPrice = null;
   return d;
 }
@@ -162,7 +163,7 @@ async function plausiblePhoto(buffer) {
 const summary = (p) => {
   const j = (x) => { try { const v = JSON.parse(x || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
   const colors = j(p.colors_json).map((c) => c.name_ar).filter(Boolean).join('، ');
-  const sizes = j(p.sizes_json).join(' ');
+  const sizes = ageLabels(j(p.sizes_json)).join(' ');
   return [`استلمنا ✓ «${p.name_ar}»`, `السعر: ${fmt(p.price)}${p.compare_at_price ? ` (قبل الخصم ${fmt(p.compare_at_price)})` : ''}`, colors && `الألوان: ${colors}`, sizes && `المقاسات: ${sizes}`, p.material_ar && `الخامة: ${p.material_ar}`, p.no_return ? 'مفيش استبدال' : '', quotaLeft(p.store_id) <= 5 ? `(باقي لك ${quotaLeft(p.store_id)} قطعة الشهر ده بواتساب)` : ''].filter(Boolean).join('\n');
 };
 /** Ask the owner to decide. The product stays a hidden draft until «نشر الآن» is pressed. */
@@ -327,7 +328,7 @@ async function handleMessage(m) {
     if (m.type === 'image' || m.type === 'text') await reply(m.from, `أهلاً بيك في تويست 👋\nالرقم ده لأصحاب المحلات المسجّلين بس.\nلو عندك محل وعايز تنضم: سجّل من الموقع twistegy.com أو كلّم فريقنا على واتساب: https://wa.me/${COMPANY_NUMBER}\nولو بتدوّر على منتج، ادخل الموقع وهتلاقي مساعد تويستا يساعدك.`, m.id);
     return;
   }
-  if (!productsEnabled() || !storeEnabled(store.id)) { if (m.type === 'image' || m.type === 'text' || /^wp:/.test(m.interactive?.button_reply?.id || m.button?.payload || '')) await reply(m.from, messageFor('off'), m.id); return; }
+  if (!productsEnabled() || !storeEnabled(store.id)) { if (m.type === 'image' || m.type === 'text') await reply(m.from, messageFor('off'), m.id); return; }
   const btn = m.interactive?.button_reply?.id || m.button?.payload || '';
   if (/^wp:/.test(btn)) { await handleProductButton(store, m, btn).catch((e) => console.error(`[wa] product button failed: ${e.message}`)); return; }
   if (m.type === 'image') {

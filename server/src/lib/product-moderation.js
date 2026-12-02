@@ -1,4 +1,5 @@
 import { decodeDepartments } from '@souqna/shared';
+import { ageLabel, ageLabels } from './age-label.js';
 import { q, json } from '../db/index.js';
 import { inferDepartment } from './departments.js';
 import { deriveDepartment, sizeKindFor, SIZE_KINDS, AUDIENCES } from './product-types.js';
@@ -175,7 +176,7 @@ function detectDeptMismatch(p, ctx, inferredKey, inferredGender, suggestedDeptSl
   const deptIsAbaya = chainStr.includes('abaya') || /عباي/.test(chainArNorm);
   const deptIsHijab = (chainStr.includes('hijab') || /(طرح|ايشارب)/.test(chainArNorm)) && !deptIsAbaya;
   const deptIsSuits = chainStr.includes('suit');
-  const deptIsUnderwear = chainStr.includes('underwear') || chainStr.includes('lingerie');
+  const deptIsUnderwear = chainStr.includes('underwear');
   const deptIsBeauty = root === 'perfume_makeup' || root === 'care' || root === 'beauty';
 
   if (family === 'shoes' && !/(دفايه|دفاية)/.test(nameNorm)) {
@@ -494,7 +495,7 @@ export function buildSmartFixProposal(p, ctx, analysis) {
 
     const sizeList = effectiveSizes || []; // real sizes only: a suggested default list is never written into the description
     const sizeSentence = sizeList.length > 0 && sizeList[0] !== 'Free size'
-      ? ` متوفر بمقاسات (${sizeList.join('، ')}).`
+      ? ` متوفر بمقاسات (${ageLabels(sizeList).join('، ')}).`
       : sizeList[0] === 'Free size'
         ? ' متوفر بمقاس موحد (Free Size).'
         : '';

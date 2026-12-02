@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import { Router } from 'express';
 import multer from 'multer';
 import sharp from 'sharp';
-import { listDepartments, customerDepartments, browsableDepartments, isThinDept, MIN_SECTION_PRODUCTS, deptSubtree, deptAncestors, deptAttrDefs, deptProfile } from '../lib/departments.js';
+import { listDepartments, customerDepartments, deptSubtree, deptAncestors, deptAttrDefs, deptProfile } from '../lib/departments.js';
 import { ageSizeFromText, ageGuessFromText } from '../lib/age-size.js';
 import { sizeFacets, sizeFilterSets, babySizes, newbornSizes, olderKidSizes, AGE_BUCKETS } from '../lib/size-normalize.js';
 import { z } from 'zod';
@@ -121,9 +121,9 @@ function loadStore(slug) {
 /* ---------------------------------------------------------- marketplace */
 
 /** Customer-facing tree: hidden sections and sections with nothing in them (no products, no shops) stay out unless the admin set "show when empty". */
-const publicDept = ({ slug, name, sizes, image, images, parent, level, profile_effective: profile, attrs_effective: attrs, description, icon, product_count, stores_count, seo, show_empty }) => ({ slug, name, sizes, image, images, parent, level, profile, attrs, description, icon, product_count, stores_count, seo, ...(isThinDept({ product_count, show_empty }) ? { thin: true } : {}) });
+const publicDept = ({ slug, name, sizes, image, images, parent, level, profile_effective: profile, attrs_effective: attrs, description, icon, product_count, stores_count, seo }) => ({ slug, name, sizes, image, images, parent, level, profile, attrs, description, icon, product_count, stores_count, seo });
 // ?all=1: every non-hidden section (store setup, product forms and labels need sections that have no products yet)
-r.get('/departments', h((req, res) => { cache(res, 60); const list = (req.query.all ? listDepartments().filter((d) => d.visibility !== 'hidden') : customerDepartments()).map(publicDept); res.json({ min_products: MIN_SECTION_PRODUCTS, departments: req.query.attrs ? list : list.map(({ attrs, ...d }) => d) }); })); // attribute definitions are ~75% of the payload and only product pages / the product editor need them: ask with ?attrs=1
+r.get('/departments', h((req, res) => { cache(res, 60); const list = (req.query.all ? listDepartments().filter((d) => d.visibility !== 'hidden') : customerDepartments()).map(publicDept); res.json({ departments: req.query.attrs ? list : list.map(({ attrs, ...d }) => d) }); })); // attribute definitions are ~75% of the payload and only product pages / the product editor need them: ask with ?attrs=1
 /** One real product picture per section (rolled up to its parents) — the round section pictures on /categories show it until the platform uploads its own. Lingerie never fronts a parent section. */
 /** One real product photo per section (its best-selling, well-photographed, in-stock product), cached 5 min. Sections without a stored picture show it instead of a placeholder. */
 let coversMemo = { at: 0, v: null };
@@ -158,9 +158,9 @@ r.get('/departments/:slug', h((req, res) => {
   const crumbs = []; for (let c = d, i = 0; c && i < 10; c = by.get(c.parent), i++) crumbs.unshift({ slug: publicSlug(c.slug), name: c.name });
   cache(res, 60);
   const covers = sectionCovers(); const withCover = (x) => { const o = publicDept(x); if (covers[x.slug]) o.cover = covers[x.slug]; return o; }; // a real product photo: shown when a section has no stored picture, and preferred on the small round tiles
-  res.json({ department: withCover(d), canonical: publicSlug(d.slug), redirected_from: redirectedFrom, breadcrumb: crumbs, children: all.filter((x) => x.parent === d.slug && visible.has(x.slug) && !isThinDept(x)).map(withCover),
+  res.json({ department: withCover(d), canonical: publicSlug(d.slug), redirected_from: redirectedFrom, breadcrumb: crumbs, children: all.filter((x) => x.parent === d.slug && visible.has(x.slug)).map(withCover),
     // the other sections under the same parent, so a leaf page can keep showing its siblings as the filter row
-    siblings: d.parent ? all.filter((x) => x.parent === d.parent && visible.has(x.slug) && !isThinDept(x)).map(withCover) : [] });
+    siblings: d.parent ? all.filter((x) => x.parent === d.parent && visible.has(x.slug)).map(withCover) : [] });
 }));
 
 r.get('/homepage-ads', h((_req, res) => {
@@ -1068,12 +1068,17 @@ r.get('/marketplace', h((req, res) => {
   // Home order: men → women → kids → cosmetics (fixed, not by product count). A section with no products simply renders nothing.
   // Home order: men → women → kids → cosmetics (fixed, not by product count). A section with no products simply renders nothing.
   // "Cosmetics" is one shelf that gathers every beauty section (makeup, skincare, perfumes…) even if they are separate top-level departments.
+  const bagsByGender = ['women_bags', 'men_bags'].every((sl) => departments.some((d) => d.slug === sl && d.products >= 1));
   const DEPT_GROUPS = [
     { re: /^men(_|$)|رجالي/i, name: null },
     { re: /^women(_|$)|حريمي/i, name: null },
     { re: /^kids(_|$)|أطفال|اطفال/i, name: null },
+    // الشنط: لو فيه شنط حريمي ورجالي (كل واحد فيهم فيه منتجات) كل نوع ليه صفه، وإلا صف واحد «شنط ومحافظ». بعد الأطفال وقبل الإكسسوارات والتجميل
+    ...(bagsByGender
+      ? [{ re: /^women_bags$/, name: { ar: 'شنط حريمي', en: "Women's bags" }, sub: true }, { re: /^men_bags$/, name: { ar: 'شنط رجالي', en: "Men's bags" }, sub: true }]
+      : [{ re: /^bags?(\s|$)|شنط|حقائب/i, name: null }]),
+    { re: /^accessories(\s|$)/i, name: null }, // إكسسوارات: صف مستقل بعد الشنط وقبل التجميل
     { re: /cosmetic|beauty|make-?up|skin|perfume|fragrance|تجميل|مكياج|ماك ?اب|ميك ?اب|عطور|عطر|برفان|بيرفيوم|عناية|بشرة/i, name: { ar: 'مستحضرات تجميل', en: 'Cosmetics' } },
-    { re: /^accessories(\s|$)/i, name: null }, // إكسسوارات: صف مستقل بعد التجميل
     { re: /^shoes_women(\s|$)|(أحذية|احذية|جزم|كوتش)\s*(حريمي|نسائي|بناتي)/i, name: { ar: 'أحذية حريمي', en: "Women's shoes" }, all: true, shoes: true }, // الأحذية زي نون ونمشي: قسم لكل فئة (حريمي/رجالي)، وأحذية الأطفال تفضل في رف الأطفال
     { re: /^shoes(_men)?(\s|$)|(أحذية|احذية|جزم|كوتش)\s*(رجالي|رجالى)/i, name: { ar: 'أحذية رجالي', en: "Men's shoes" }, all: true, shoes: true },
     { re: /^women_lingerie$/, name: { ar: 'لانجيري', en: 'Lingerie' }, sub: true, lingerie: true }, // اللانجيري: صفه الخاص في آخر الرئيسية (مش بيزحم حريمي)
@@ -1904,7 +1909,7 @@ r.post('/sourcing/:token/respond', h((req, res) => {
 }));
 
 /* ---------------------------------------------------------- custom clothing design requests (customer service calls back; no in-site chat) */
-const CUSTOM_KINDS = ['graduation', 'company', 'restaurant', 'team', 'baby', 'dress', 'suit', 'event', 'other'];
+const CUSTOM_KINDS = ['graduation', 'company', 'restaurant', 'team', 'baby', 'event', 'other'];
 r.post('/custom-requests', h((req, res) => {
   const ipBucket = `public:custom:${req.ip}`;
   checkRateLimit(ipBucket, { max: 6, windowMs: 3600e3, record: false, code: 'rate_limited', message: 'Too many requests, try again later.' });

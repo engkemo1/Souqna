@@ -1,3 +1,4 @@
+import { ageLabel } from '../../lib/childSize.js';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import { User, LogOut, Bell, Shirt, ShoppingBag, Sparkles, BellRing, BellOff, MessageCircle } from 'lucide-react';
@@ -136,7 +137,7 @@ function Wardrobe() {
         {data.items.map((it, i) => (
           <li key={i} className="overflow-hidden rounded-2xl border border-line bg-elevated">
             {it.slug ? <Link to={`/s/${it.store.slug}/p/${it.slug}`}><SmartImage media={it.image} ratio="4 / 5" sizes="200px" /></Link> : <SmartImage media={it.image} ratio="4 / 5" sizes="200px" />}
-            <div className="p-3"><p className="line-clamp-1 text-sm font-semibold">{tr(it.name)}</p><p className="text-xs text-muted">{[it.color, it.size].filter(Boolean).join(' · ')}</p>
+            <div className="p-3"><p className="line-clamp-1 text-sm font-semibold">{tr(it.name)}</p><p className="text-xs text-muted">{[it.color, ageLabel(it.size, lang)].filter(Boolean).join(' · ')}</p>
               <button type="button" onClick={() => ask(it)} className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-semibold text-brand"><Sparkles className="h-3.5 w-3.5" />{t('acc.wardAsk')}</button></div>
           </li>
         ))}

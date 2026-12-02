@@ -6,6 +6,7 @@ import { useStore } from '../../lib/store.jsx';
 import { useApi } from '../../lib/hooks.js';
 import { api } from '../../lib/api.js';
 import { useI18n } from '../../lib/i18n.jsx';
+import { ageLabel } from '../../lib/childSize.js';
 import { formatNumber } from '../../lib/format.js';
 import { onColor } from '@souqna/shared/theme';
 import ProductCard, { ProductCardSkeleton, ProductGrid } from '../../components/store/ProductCard.jsx';
@@ -56,7 +57,7 @@ function FilterPanel({ value, onChange, facets, categories }) {
           <div className="flex flex-wrap gap-2">
             {facets.sizes.map((s) => (
               <button key={s} type="button" onClick={() => toggleList('sizes', s)} aria-pressed={has('sizes', s)}
-                className={cx('h-10 min-w-[3rem] rounded-xl border px-3 text-sm font-semibold transition', has('sizes', s) ? 'border-fg bg-fg text-canvas' : 'border-line-strong hover:border-fg')}>{s}</button>
+                className={cx('h-10 min-w-[3rem] rounded-xl border px-3 text-sm font-semibold transition', has('sizes', s) ? 'border-fg bg-fg text-canvas' : 'border-line-strong hover:border-fg')}>{ageLabel(s, lang)}</button>
             ))}
           </div>
         </section>
@@ -172,7 +173,7 @@ export default function Shop() {
   const title = q ? `“${q}”` : params.get('sale') === '1' ? t('store.onSale') : cat ? tr(cat.name) : t('shop.title');
 
   const chips = [];
-  for (const s of (current.sizes || '').split(',').filter(Boolean)) chips.push({ key: `size-${s}`, label: s, remove: () => apply({ ...current, sizes: current.sizes.split(',').filter((x) => x !== s).join(',') }) });
+  for (const s of (current.sizes || '').split(',').filter(Boolean)) chips.push({ key: `size-${s}`, label: ageLabel(s, lang), remove: () => apply({ ...current, sizes: current.sizes.split(',').filter((x) => x !== s).join(',') }) });
   for (const c of (current.colors || '').split(',').filter(Boolean)) {
     const col = data?.facets?.colors?.find((x) => x.hex.toUpperCase() === c);
     chips.push({ key: `color-${c}`, label: col ? tr({ ar: col.name_ar, en: col.name_en }) : c, swatch: c, remove: () => apply({ ...current, colors: current.colors.split(',').filter((x) => x !== c).join(',') }) });

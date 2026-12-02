@@ -1,3 +1,4 @@
+import { ageLabel } from '../../lib/childSize.js';
 import OrderCommentsView from '../../components/OrderCommentsView.jsx';
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
@@ -152,7 +153,7 @@ export default function OrderDetail() {
       store: store ? tr(store.name) : '', number: o.number,
       date: `${formatDate(o.createdAt, lang, { day: 'numeric', month: 'long', year: 'numeric' })} · ${formatTime(o.createdAt, lang)}`,
       customer: { name: o.customer.name, phone: o.customer.phone, address: [o.customer.address, o.customer.city, o.customer.governorate].filter(Boolean).join('، ') },
-      items: o.items.map((i) => ({ name: tr(i.name), variant: i.size ? `${t('product.size')}: ${i.size}` : '', qty: i.qty, total: fm(i.price * i.qty) })),
+      items: o.items.map((i) => ({ name: tr(i.name), variant: i.size ? `${t('product.size')}: ${ageLabel(i.size, lang)}` : '', qty: i.qty, total: fm(i.price * i.qty) })),
       totals: [[t('cart.subtotal'), fm(o.subtotal)], ...(o.discount ? [[t('cart.discount'), `-${fm(o.discount)}`]] : []), [t('cart.shipping'), o.shippingFree ? t('qr.free') : o.deliveryGroup ? t('cart.sharedDelivery') : o.shipping ? fm(o.shipping) : t('cart.sharedDelivery')], [t('qr.total'), fm(o.total), true]],
       payment: t('checkout.cod'), notes: [o.notes, o.storeNote].filter(Boolean).join(' | '), url: orderUrl(o.id),
       labels: { order: t('qr.order'), items: t('qr.item'), qty: t('qr.qty'), total: t('qr.total'), notes: t('qr.notes'), scan: t('qr.orderScan') },
@@ -223,7 +224,7 @@ export default function OrderDetail() {
             {!pickup && !o.next.length && o.status !== 'cancelled' && <p className="mt-4 text-center text-sm text-muted">{t('orders.final')}</p>}
           </Panel>
 
-          {o.hasTry && (() => { const sizes = o.items.filter((i) => i.tryRole).map((i) => i.size).filter(Boolean); return (
+          {o.hasTry && (() => { const sizes = o.items.filter((i) => i.tryRole).map((i) => ageLabel(i.size, lang)).filter(Boolean); return (
             <div className="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-900">
               <p className="font-bold">{lang === 'ar' ? `تجربة مقاسين: جهّز ${sizes.join(' و ')}` : `Two-size try: prepare ${sizes.join(' and ')}`}</p>
               <p className="mt-1 text-xs">{o.tryOutcome ? (o.tryOutcome === 'none' ? (lang === 'ar' ? 'الزبون رجّع المقاسين، ورجعوا للمخزون.' : 'The shopper returned both sizes; stock was restored.') : (lang === 'ar' ? 'الزبون أخد مقاس واحد، والتاني رجع للمخزون.' : 'The shopper kept one size; the other went back to stock.')) : (lang === 'ar' ? 'المندوب هياخد المقاسين، والزبون هيدفع حق المقاس اللي ياخده بس. المقاس التاني بيرجعلك.' : 'The courier takes both. The shopper pays only for the size kept; the other comes back to you.')}</p>
@@ -237,7 +238,7 @@ export default function OrderDetail() {
                     <p className="font-medium leading-snug">{tr(it.name)}</p>
                     <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted">
                       {it.color && <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3 rounded-full ring-1 ring-inset ring-black/10" style={{ background: it.color }} /></span>}
-                      {it.size && <span>{t('product.size')}: <b className="font-semibold text-fg">{it.size}</b></span>}
+                      {it.size && <span>{t('product.size')}: <b className="font-semibold text-fg">{ageLabel(it.size, lang)}</b></span>}
                       {it.isGift ? <span className="rounded-full bg-success/10 px-2 py-0.5 text-[11px] font-bold text-success">{lang === 'ar' ? 'هدية مجانية' : 'Free gift'}</span> : <span className="tabular">{formatMoney(it.price, lang)} × {it.qty}</span>}
                       {it.tryRole && <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[11px] font-bold text-sky-800">{it.tryRole === 'alt' ? (lang === 'ar' ? 'مقاس للتجربة' : 'Try size') : (lang === 'ar' ? 'المقاس المطلوب' : 'Ordered size')}{it.tryResult === 'returned' ? (lang === 'ar' ? ' · رجع' : ' · returned') : ''}</span>}
                       {it.returnedQty > 0 && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">{lang === 'ar' ? `مرتجع ${it.returnedQty}` : `Returned ${it.returnedQty}`}</span>}
@@ -353,7 +354,7 @@ export default function OrderDetail() {
         <ul className="space-y-3">
           {o.items.map((it) => { const n = qtys[it.id] ?? it.qty; return (
             <li key={it.id} className="flex items-center justify-between gap-3 rounded-xl border border-line p-3">
-              <div className="min-w-0 text-sm"><p className="truncate font-medium">{tr(it.name)}</p><p className="text-xs text-muted">{[it.size && `${t('product.size')}: ${it.size}`, formatMoney(it.price, lang)].filter(Boolean).join(' · ')}</p></div>
+              <div className="min-w-0 text-sm"><p className="truncate font-medium">{tr(it.name)}</p><p className="text-xs text-muted">{[it.size && `${t('product.size')}: ${ageLabel(it.size, lang)}`, formatMoney(it.price, lang)].filter(Boolean).join(' · ')}</p></div>
               <div className="flex shrink-0 items-center gap-2">
                 <button type="button" aria-label="-" className="h-10 w-10 rounded-lg border border-line-strong text-lg" onClick={() => setQtys({ ...qtys, [it.id]: Math.max(0, n - 1) })}>−</button>
                 <span className="w-6 text-center tabular">{n}</span>

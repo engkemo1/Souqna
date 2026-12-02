@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Ruler } from 'lucide-react';
 import { api } from '../../lib/api.js';
 import { useI18n } from '../../lib/i18n.jsx';
+import { ageLabel } from '../../lib/childSize.js';
 
 /**
  * Checkout option "not sure about the size?": the courier brings two sizes of one piece,
@@ -62,7 +63,7 @@ export default function TrySizes({ items, phone, pick, onPick, version = 0 }) {
                       <button key={a.variantId} type="button" aria-pressed={on}
                         onClick={() => onPick(on ? null : { key, altVariantId: a.variantId, size: a.size })}
                         className={`rounded-full border px-3.5 py-1.5 text-sm font-semibold transition ${on ? 'border-fg bg-btn text-on-btn' : 'border-line bg-canvas text-fg'}`}>
-                        {ar ? `ابعتلي ${a.size} كمان` : `Also send ${a.size}`}
+                        {ar ? `ابعتلي ${ageLabel(a.size, 'ar')} كمان` : `Also send ${ageLabel(a.size, 'en')}`}
                       </button>
                     );
                   })}

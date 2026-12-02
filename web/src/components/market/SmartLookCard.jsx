@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Sparkles, ShoppingBag, X, RotateCcw } from 'lucide-react';
 import { api } from '../../lib/api.js';
 import { useI18n } from '../../lib/i18n.jsx';
+import { ageLabel } from '../../lib/childSize.js';
 import { formatMoney } from '../../lib/format.js';
 import QuickAddSheet from '../store/QuickAddSheet.jsx';
 import SmartImage from '../ui/SmartImage.jsx';
@@ -51,7 +52,7 @@ export default function SmartLookCard({ productId, fallback = null }) {
     setBusy(false);
   };
   // children's pieces carry the recommended size the look was verified for (never the generic word "أطفال")
-  const sizeText = (rec) => (rec?.size ? `${ar ? 'المقاس المتاح' : 'Available size'}: ${rec.size}${Number(rec.left) === 1 ? (ar ? ' · متبقي قطعة واحدة' : ' · 1 left') : ''}` : '');
+  const sizeText = (rec) => (rec?.size ? `${ar ? 'المقاس المتاح' : 'Available size'}: ${ageLabel(rec.size, ar ? 'ar' : 'en')}${Number(rec.left) === 1 ? (ar ? ' · متبقي قطعة واحدة' : ' · 1 left') : ''}` : '');
   const nextAdd = () => { if (!quick) return; if (quick.i + 1 < quick.queue.length) setQuick({ ...quick, i: quick.i + 1 }); else setQuick(null); };
 
   return (

@@ -12,6 +12,8 @@ import { EmptyState, ErrorState } from '../../components/ui/States.jsx';
 import { useApi, useDebounced } from '../../lib/hooks.js';
 import { api } from '../../lib/api.js';
 import { useI18n } from '../../lib/i18n.jsx';
+import { useDepartments } from '../../lib/departments.js';
+import { ageLabel } from '../../lib/childSize.js';
 import { PROFILES } from '@souqna/shared/catalog';
 import NotFound from '../NotFound.jsx';
 import StylistChat from '../../components/market/StylistChat.jsx';
@@ -45,6 +47,7 @@ export default function CategoryPage() {
   const navigate = useNavigate();
   useEffect(() => { if (data?.canonical && data.redirected_from === slug && data.canonical !== slug) navigate(`/c/${data.canonical}`, { replace: true }); }, [data?.canonical, data?.redirected_from, slug, navigate]); // an old link lands on the canonical section — only for the answer to THIS url (while the next section loads, the previous answer is still on screen and must not bounce the click back)
   const dept = data?.department;
+  const { tops, list } = useDepartments();
   const trail = useMemo(() => data?.breadcrumb || [], [data]);
   const children = data?.children || [];
   const [term, setTerm] = useState('');
@@ -61,6 +64,23 @@ export default function CategoryPage() {
   useSeo({ dept, trail, lang, canonical: data?.canonical });
   useEffect(() => { window.scrollTo(0, 0); setTerm(''); setSort('relevance'); setSelectedChild(''); setAge(''); }, [slug]);
 
+  // «قد يهمك أيضًا»: الشنط قسم مستقل، فنوصّل لها من الإكسسوارات ومن حريمي/رجالي (والعكس) من غير ما ننقل المنتجات ولا نكرّرها
+  const related = useMemo(() => {
+    const root = trail[0] || dept;
+    if (!root || !tops.length) return [];
+    const hay = (d) => `${d.slug || ''} ${d.name?.ar || ''} ${d.name?.en || ''}`.toLowerCase();
+    const BAG = /\bbags?\b|شنط|حقائب/; const ACC = /accessor|إكسسوار|اكسسوار/; const WOM = /women|حريمي|نسائي/; const MEN = /\bmen\b|رجالي/;
+    const has = (d) => (d.product_count || 0) > 0;
+    const bagsTop = tops.find((d) => BAG.test(hay(d)) && d.slug !== root.slug && has(d));
+    const r = hay(root);
+    if (ACC.test(r)) return bagsTop ? [bagsTop] : [];
+    if (BAG.test(r)) return tops.filter((d) => ACC.test(hay(d)) && has(d)).slice(0, 1);
+    if (!bagsTop) return [];
+    const kids = list.filter((d) => d.parent === bagsTop.slug && has(d));
+    const gender = WOM.test(r) ? WOM : MEN.test(r) ? MEN : null;
+    const mine = gender ? kids.find((d) => gender.test(hay(d)) && BAG.test(hay(d))) : null;
+    return mine ? [mine] : [];
+  }, [trail, dept, tops, list]);
   if (error?.status === 404) return <NotFound />;
   const prof = PROFILES[dept?.profile];
   const ratio = (prof?.ratio || '4/5').replace('/', ' / ');
@@ -131,6 +151,7 @@ export default function CategoryPage() {
 
             <div className="container py-6 sm:py-8">
               {circles.length > 0 && <section aria-label={lang === 'ar' ? 'الأقسام' : 'Sections'} className="mb-6"><CircleRail items={circles} active={selectedChild} onPick={setSelectedChild} label={lang === 'ar' ? 'الأقسام' : 'Sections'} /></section>}
+              {related.length > 0 && <section aria-label={lang === 'ar' ? 'قد يهمك أيضًا' : 'You may also like'} className="mb-5 flex flex-wrap items-center gap-2"><span className="text-sm font-bold text-fg">{lang === 'ar' ? 'قد يهمك أيضًا:' : 'You may also like:'}</span>{related.map((d) => <Link key={d.slug} to={`/c/${d.slug}`} className="inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-elevated px-4 py-2 text-sm font-semibold transition hover:border-brand hover:text-brand">{deptName(d, lang)}<ChevronLeft className="h-3.5 w-3.5 ltr:rotate-180" aria-hidden="true" /></Link>)}</section>}
 
               {(ageOptions.length > 1 || age) && (
                 <section aria-label={lang === 'ar' ? 'تسوّق بالعمر' : 'Shop by age'} className="mb-5">
@@ -140,7 +161,7 @@ export default function CategoryPage() {
                       const on = age === o.size;
                       return (
                         <button key={o.size || 'all'} type="button" aria-pressed={on} onClick={() => setAge(o.size)} className={`shrink-0 whitespace-nowrap rounded-full border px-4 py-2 text-sm font-semibold transition ${on ? 'border-fg bg-fg text-canvas' : 'border-line-strong bg-elevated hover:border-fg'}`}>
-                          {o.size || (lang === 'ar' ? 'كل الأعمار' : 'All ages')}{o.n != null && <span className={`ms-1.5 text-xs ${on ? 'opacity-80' : 'text-muted'}`}>{o.n}</span>}
+                          {o.size ? ageLabel(o.size, lang) : (lang === 'ar' ? 'كل الأعمار' : 'All ages')}{o.n != null && <span className={`ms-1.5 text-xs ${on ? 'opacity-80' : 'text-muted'}`}>{o.n}</span>}
                         </button>
                       );
                     })}

@@ -7,6 +7,7 @@ import { useStore, sp } from '../../lib/store.jsx';
 import { SALES_WHATSAPP } from '../../config/contact.js';
 import { useApi } from '../../lib/hooks.js';
 import { useI18n } from '../../lib/i18n.jsx';
+import { ageLabel } from '../../lib/childSize.js';
 import { formatMoney } from '../../lib/format.js';
 import SmartImage from '../../components/ui/SmartImage.jsx';
 import Skeleton from '../../components/ui/Skeleton.jsx';
@@ -33,7 +34,7 @@ export default function OrderSuccess() {
   const manualWa = !state?.waAuto;
   const rawWa = store?.whatsapp || store?.phone;
   const targetWa = rawWa ? (rawWa.replace(/\D/g, '').startsWith('20') ? rawWa.replace(/\D/g, '') : `20${rawWa.replace(/\D/g, '').replace(/^0/, '')}`) : SALES_WHATSAPP;
-  const itemsText = (o?.items || []).map((it) => `• ${it.qty}× ${tr(it.name)}${it.size ? ` (${it.size})` : ''}`).join('\n');
+  const itemsText = (o?.items || []).map((it) => `• ${it.qty}× ${tr(it.name)}${it.size ? ` (${ageLabel(it.size, lang)})` : ''}`).join('\n');
   const waMsg = [
     `طلب جديد من المتجر 🛍️`,
     `رقم الطلب: ${number}`,
@@ -129,7 +130,7 @@ export default function OrderSuccess() {
                 {o.items.map((it, i) => (
                   <li key={i} className="flex items-center gap-3">
                     <SmartImage media={it.image} ratio="4 / 5" sizes="56px" className="w-14 shrink-0 rounded-lg" />
-                    <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{tr(it.name)}</p><p className="text-xs text-muted">{[it.size, `× ${it.qty}`].filter(Boolean).join(' · ')}</p></div>
+                    <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{tr(it.name)}</p><p className="text-xs text-muted">{[ageLabel(it.size, lang), `× ${it.qty}`].filter(Boolean).join(' · ')}</p></div>
                     <span className="text-sm font-semibold tabular">{formatMoney(it.price * it.qty, lang)}</span>
                   </li>
                 ))}

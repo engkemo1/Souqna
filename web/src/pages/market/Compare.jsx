@@ -1,3 +1,4 @@
+import { ageLabel } from '../../lib/childSize.js';
 import { useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeftRight, Star, X } from 'lucide-react';
@@ -51,7 +52,7 @@ export default function Compare() {
       ? <span className="flex flex-wrap gap-1.5">{p.colors.map((c) => <span key={c.hex} title={tr({ ar: c.name_ar || c.name, en: c.name_en || c.name }) || c.hex} className="h-5 w-5 rounded-full ring-1 ring-inset ring-black/15" style={{ backgroundColor: c.hex }} />)}</span>
       : <span className="text-muted">—</span>) },
     { key: 'sizes', label: ar ? 'المقاسات المتاحة' : 'Sizes in stock', cell: (p) => (p.sizes?.length
-      ? <span className="flex flex-wrap gap-1">{p.sizes.map((z) => <span key={z} className="rounded-md border border-line-strong px-1.5 py-0.5 text-xs font-semibold">{z}</span>)}</span>
+      ? <span className="flex flex-wrap gap-1">{p.sizes.map((z) => <span key={z} className="rounded-md border border-line-strong px-1.5 py-0.5 text-xs font-semibold">{ageLabel(z, lang)}</span>)}</span>
       : <span className="text-muted">—</span>) },
     { key: 'stock', label: ar ? 'التوفر' : 'Availability', cell: (p) => (p.stock === 'out' ? <span className="font-semibold text-sale">{ar ? 'خلصان' : 'Out of stock'}</span> : p.stock === 'low' ? <span className="font-semibold text-amber-700">{ar ? 'كمية قليلة' : 'Low stock'}</span> : <span className="font-semibold text-emerald-700">{ar ? 'متوفر' : 'In stock'}</span>) },
   ];
