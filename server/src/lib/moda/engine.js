@@ -599,7 +599,7 @@ async function runModaCore(messages, opts = {}) {
       const r1 = respond({ state: 'chat', intent: 'unknown' }, { seed, lang: parsed.lang === 'en' ? 'en' : 'ar', profile, assistantName });
       return { ...r1, say: `مفيش في الطلب ده حاجة بأقل من ${max} جنيه دلوقتي${cheap2 ? `. أرخص حاجة «${cheap2.name_ar || cheap2.name_en}» بـ ${Number(cheap2.price).toLocaleString('en-US')} جنيه` : ''}. تحبي أرفع الميزانية؟`, tips: [], styleTips: [], questions: [], blocks: null, intent: 'chat', session: { ...(session || {}), turn: (session?.turn || 0) + 1, lastSearch: { ...session.lastSearch, turn: (session?.turn || 0) + 1 } }, parsed };
     }
-    if (numTxt && !(session?.parsed?.context || session?.parsed?.garments?.length) && /(ارخص|اقل|تحت|لحد|بحد|حدود|ميزاني|جنيه|ج\b|بسعر|سعر)/.test(n) && n.split(' ').length <= 8) {
+    if (numTxt && !(session?.parsed?.context || session?.parsed?.garments?.length) && !(parsed?.context || parsed?.garments?.length || parsed?.season || parsed?.ages?.length) && !/(^| )(هدي[هة]|هديه|هدايا|gift)( |$)/.test(n) && /(ارخص|اقل|تحت|لحد|بحد|حدود|ميزاني|جنيه|ج\b|بسعر|سعر)/.test(n) && n.split(' ').length <= 8) {
       const max = Number(numTxt);
       // «لبس لراجل/لبنتي… ميزانيتي X»: القائمة للجمهور المذكور بس (مش منديل جيب رجالي لبنت)
       const GEN = { men: ['men'], women: ['women'], women_hijab: ['women'], boys: ['boys', 'kids'], girls: ['girls', 'kids'], kids: ['boys', 'girls', 'kids'] };
@@ -1210,7 +1210,7 @@ async function runModaCore(messages, opts = {}) {
       return { ...res, say: `تمام، مقاسك ${sz}. عاوز أدورلك على إيه بالظبط؟ (قميص، بنطلون، فستان، جزمة…)`, intent: 'chat', session: { ...(session || {}), turn: (session?.turn || 0) + 1, parsed: { ...parsed, intent: 'shop', flags: { ...parsed.flags, size: sz } }, pending: false }, parsed };
     } }
   // موسم من غير قطعة ولا مناسبة («لبس شتوي»): نفترض خروجة عادية وبنسأل لمين لو مش معروف
-  if (!hasAnswers && !parsed.garments.length && !parsed.context && /(^| )(شتوي|شتويه|صيفي|صيفيه|للشتا|للصيف|الشتا|الصيف)( |$)/.test(norm(text)) && norm(text).split(' ').length <= 5) {
+  if (!hasAnswers && !parsed.garments.length && !parsed.context && (!(parsed.persons || []).some((x) => x === 'girls' || x === 'boys' || x === 'kids') || parsed.season === 'winter') && /(^| )(شتوي|شتويه|صيفي|صيفيه|للشتا|للصيف|الشتا|الصيف)( |$)/.test(norm(text)) && norm(text).split(' ').length <= (parsed.season === 'winter' ? 9 : 5)) {
     parsed = { ...parsed, intent: 'shop', context: 'casual_outing', contextEffective: 'casual_outing', flags: { ...parsed.flags, colorFlexible: true } };
   }
   // هدية من غير ما يقول لمين: نسأل بدل ما نقول «مفهمتش»

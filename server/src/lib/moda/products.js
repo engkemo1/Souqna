@@ -314,7 +314,9 @@ export function enrichProduct(row, K = loadKnowledge()) {
   }
   if (/(^|\s)(رقص|راقصه|راقصة)(\s|$)|belly\s?dance/i.test(norm(name))) typeConflict = true; // أزياء الرقص مش للتنسيق
   // ألعاب الكروت («كوتشينة» / قسم ألعاب وهدايا) مش لبس: مفيش نوع، فمتدخلش في أي تنسيق ولا تتفهم على إنها «كوتشي».
-  const notFashion = row.department === 'games_gifts' || /(^|\s)كوتشين[ةه](\s|$)/.test(norm(name));
+  const notFashion = row.department === 'games_gifts' || /(^|\s)كوتشين[ةه](\s|$)/.test(norm(name))
+    // مستلزمات الرضع واللعب مش لبس ولا إكسسوار موضة: «طقم الأكل / رضاعة / حفاضات / كرسي نط / hoverboard»
+    || /(^|\s)(طقم\s*(ال)?اك[لا]|اكل\s*(ال)?(بيبي|اطفال)|رضاع[هة]|بيبرون|حفاض|لعب[هة]|كرسي\s*نط|hoverboard)/i.test(norm(name));
   if (notFashion) { key = null; typeConflict = false; }
   if (Number(row.photo_mismatch) === 1) typeConflict = true; // صورة المنتج (CLIP) نوعها مختلف عن اسمه/قسمه
   const desc = `${row.description_ar || ''}`;

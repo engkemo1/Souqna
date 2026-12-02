@@ -101,6 +101,9 @@ export function extractNumbers(tokens, { ageUnits = [], multipliers = {}, curren
     const t = tokens[i]; const next = tokens[i + 1]; const prev = tokens[i - 1];
     // أعمار
     if (isNumberToken(t) && next && ageSet.has(next)) { const n = Number(t); if (n <= 18) { ages.push(n); continue; } }
+    // «سنتين/عامين» (مثنى = 2) و«تلات سنين/خمس سنين» (رقم بالحروف + وحدة سن)
+    if (t === 'سنتين' || t === 'عامين' || t === 'سنتان') { ages.push(2); continue; }
+    if (!isNumberToken(t) && wordNums[t] && wordNums[t] <= 18 && next && ageSet.has(next)) { ages.push(wordNums[t]); continue; }
     // أرقام + ألف
     if (isNumberToken(t)) {
       let v = Number(t);

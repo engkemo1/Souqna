@@ -185,6 +185,7 @@ function scoreProduct(p, slot, ctx) {
   // العميل قال الموسم («صيفي/شتوي»): القطعة اللي اسمها بنفس الموسم أولى
   if (ctx.season === 'summer' && /(^|\s)صيف[يى]/.test(String(p.name_ar || ''))) s += 4;
   if (ctx.season === 'winter' && /(^|\s)شتو[يى]/.test(String(p.name_ar || ''))) s += 4;
+  if (ctx.season === 'winter') { const nmw = String(p.name_ar || ''); if (/(قطيفه|قطيفة|ميلتون|مبطن|فرو|صوف|بامب|فليس|بلوفر|تريكو|جوخ|هودي|هودى|كارديجان|سويت)/.test(nmw)) s += 3; else if (/(صيفي|صيفى|كتان|شيفون|شورت|بدون اكمام)/.test(nmw)) s -= 4; else if (/(^dress_|^tshirt$|^tank|^sandal)/.test(p.key || '') && !/(شتو)/.test(nmw)) s -= 2; }
   { const ki = slot.keys.indexOf(p.key); if (ki > 0) s -= ki * 1.5; else if (ki < 0) s -= 4; }
   // الموسم من اسم المنتج (قطيفه/ميلتون/مبطن... شتوي، وكتان/شيفون/صيفي... صيفي)
   { const nmz = String(p.name_ar || ''); const wb = adv?.band;
@@ -389,9 +390,9 @@ function lookCandidates(aud, context, K, parsed, role) {
   const taste = parsed.taste || [];
   const owned = new Set((parsed.ownedPieces || []).map((piece) => piece.key));
   const all = K.outfits.looks.filter((l) => l.status !== 'draft' && l.audience.includes(aud) && l.contexts.includes(context)
-    && (l.id !== 'm_owned_blazer' || owned.has('blazer')));
+    && (l.id !== 'm_owned_blazer' || owned.has('blazer')) && (!l.season || l.season === parsed.season));
   const ws = parsed.flags?.womenStyle;
-  let list = all;
+  let list = parsed.season === 'winter' && all.some((l) => l.season === 'winter') ? all.filter((l) => l.season === 'winter') : all;
   if ((aud === 'women' || aud === 'women_hijab') && (ws === 'dress' || ws === 'set')) {
     const hero = (l) => String(l.slots?.[0]?.[0] || '');
     const f = all.filter((l) => (ws === 'dress' ? /dress|abaya/.test(hero(l)) : /two_piece|jumpsuit|womens_suit|hijab_set|set/.test(hero(l))));

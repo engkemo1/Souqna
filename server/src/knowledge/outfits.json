@@ -2163,6 +2163,100 @@
       "src": [
         "ahram_eid"
       ]
+    },
+    {
+      "id": "g_winter",
+      "audience": [
+        "girls"
+      ],
+      "contexts": [
+        "casual_outing",
+        "university",
+        "travel",
+        "family_gathering"
+      ],
+      "season": "winter",
+      "name_ar": "بنوتة شتوي دافي",
+      "formality": 2,
+      "taste": [
+        "relaxed"
+      ],
+      "slots": [
+        [
+          "sweater|hoodie|cardigan|tracksuit|two_piece_set",
+          1,
+          40
+        ],
+        [
+          "trousers|jeans|leggings|skirt",
+          1,
+          28
+        ],
+        [
+          "jacket|waistcoat",
+          0,
+          17
+        ],
+        [
+          "sneakers|boots|shoes_any",
+          0,
+          15
+        ]
+      ],
+      "colors": [],
+      "avoid_colors": [],
+      "tip_ar": "طبقات دافية (سويت أو هودي + جاكت) أحسن من قطعة واحدة تقيلة، وتتشال لو الجو دفى.",
+      "status": "sourced",
+      "src": [
+        "ahram_eid"
+      ]
+    },
+    {
+      "id": "b_winter",
+      "audience": [
+        "boys"
+      ],
+      "contexts": [
+        "casual_outing",
+        "university",
+        "travel",
+        "family_gathering"
+      ],
+      "season": "winter",
+      "name_ar": "ولد شتوي دافي",
+      "formality": 2,
+      "taste": [
+        "relaxed"
+      ],
+      "slots": [
+        [
+          "sweater|hoodie|tracksuit|two_piece_set",
+          1,
+          40
+        ],
+        [
+          "trousers|jeans|joggers",
+          1,
+          28
+        ],
+        [
+          "jacket|waistcoat",
+          0,
+          17
+        ],
+        [
+          "sneakers|boots|shoes_any",
+          0,
+          15
+        ]
+      ],
+      "colors": [],
+      "avoid_colors": [],
+      "tip_ar": "طبقات دافية (سويت أو هودي + جاكت) أحسن من قطعة واحدة تقيلة، وتتشال لو الجو دفى.",
+      "status": "sourced",
+      "src": [
+        "ahram_eid"
+      ]
     }
   ],
   "couple_pairs": {
