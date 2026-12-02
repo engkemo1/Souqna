@@ -184,49 +184,52 @@ function Tiles({ end, offset, desk, lead = 'ينتهي بعد' }) {
   const cells = t.d > 0 ? [[t.d, 'يوم'], [t.h, 'ساعة'], [t.m, 'دقيقة']] : [[t.h, 'ساعة'], [t.m, 'دقيقة'], [t.s, 'ثانية']];
   const f = (cq, px) => (desk ? { fontSize: `${cq}cqw` } : { fontSize: px });
   const label0 = lead;
-  if (!desk) {
+  const pill = (fs, gap, pad) => (
+    <div dir="rtl" aria-label="الوقت المتبقي" className="flex w-fit items-center rounded-full" style={{ gap, padding: pad, background: 'linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.05))', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.2), 0 10px 24px -14px rgba(0,0,0,.7)' }}>
+      <span className="font-bold text-white/70" style={{ fontSize: fs.u }}>{label0}</span>
+      {cells.map(([n, label], i) => (
+        <Fragment key={label}>
+          {i > 0 && <span aria-hidden="true" className="w-px self-stretch bg-white/25" />}
+          <span className="flex items-baseline" style={{ gap: fs.g }}>
+            <span dir="ltr" className="font-display font-black leading-none tabular-nums" style={{ fontSize: fs.n, color: i === 0 && t.d > 0 ? '#fff' : CORAL }}>{p2(n)}</span>
+            <span className="font-bold text-white/80" style={{ fontSize: fs.u }}>{label}</span>
+          </span>
+        </Fragment>
+      ))}
+    </div>
+  );
+  if (desk) {
     return (
-      <div dir="rtl" aria-label="الوقت المتبقي" className="mx-auto flex w-fit items-center gap-2.5 rounded-full px-3.5 py-1.5" style={{ background: 'linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.05))', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.2), 0 10px 24px -14px rgba(0,0,0,.7)' }}>
-        <span className="text-[11px] font-bold text-white/70">{label0}</span>
+      <div dir="rtl" aria-label="الوقت المتبقي" className="flex h-full w-full items-center justify-center" style={{ background: 'linear-gradient(160deg, rgba(255,255,255,.17), rgba(255,255,255,.06))', backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)', borderRadius: '1.5cqw', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.22), inset 0 1px 0 rgba(255,255,255,.3), 0 20px 44px -20px rgba(0,0,0,.7)', gap: '0.5cqw' }}>
         {cells.map(([n, label], i) => (
           <Fragment key={label}>
-            {i > 0 && <span aria-hidden="true" className="h-3.5 w-px bg-white/25" />}
-            <span className="flex items-baseline gap-1">
-              <span dir="ltr" className="font-display text-[19px] font-black leading-none tabular-nums" style={{ color: i === 0 && t.d > 0 ? '#fff' : CORAL }}>{p2(n)}</span>
-              <span className="text-[10.5px] font-bold text-white/80">{label}</span>
-            </span>
+            {i > 0 && <span aria-hidden="true" className="font-display font-black leading-none text-white/90" style={{ fontSize: '2.6cqw', marginTop: '-1cqw' }}>:</span>}
+            <div className="text-center" style={{ width: '5.7cqw', padding: '0.55cqw 0 0.5cqw', borderRadius: '1.1cqw', background: 'linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.05))', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.16)' }}>
+              <div dir="ltr" className="font-display font-black leading-none tabular-nums" style={{ fontSize: '3.35cqw', color: i === 0 && t.d > 0 ? '#fff' : CORAL }}>{p2(n)}</div>
+              <div className="font-bold text-white/90" style={{ fontSize: '1.15cqw', marginTop: '0.35cqw' }}>{label}</div>
+            </div>
           </Fragment>
         ))}
       </div>
     );
   }
-  return (
-    <div dir="rtl" aria-label="الوقت المتبقي" className={`flex items-center justify-center ${desk ? 'h-full w-full' : 'gap-1 px-2 py-1'}`} style={{ background: 'linear-gradient(160deg, rgba(255,255,255,.17), rgba(255,255,255,.06))', backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)', borderRadius: desk ? '1.5cqw' : 20, boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.22), inset 0 1px 0 rgba(255,255,255,.3), 0 20px 44px -20px rgba(0,0,0,.7)', gap: desk ? '0.5cqw' : undefined }}>
-      {cells.map(([n, label], i) => (
-        <Fragment key={label}>
-          {i > 0 && <span aria-hidden="true" className="font-display font-black leading-none text-white/90" style={{ ...f(2.6, 16), marginTop: desk ? '-1cqw' : -7 }}>:</span>}
-          <div className="text-center" style={{ width: desk ? '5.7cqw' : 50, padding: desk ? '0.55cqw 0 0.5cqw' : '1px 0 2px', borderRadius: desk ? '1.1cqw' : 14, background: 'linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.05))', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.16)' }}>
-            <div dir="ltr" className="font-display font-black leading-none tabular-nums" style={{ ...f(3.35, 18), color: i === 0 && t.d > 0 ? '#fff' : CORAL }}>{p2(n)}</div>
-            <div className="font-bold text-white/90" style={{ ...f(1.15, 10), marginTop: desk ? '0.35cqw' : 1 }}>{label}</div>
-          </div>
-        </Fragment>
-      ))}
-    </div>
-  );
+  return <div className="flex justify-center">{pill({ n: 19, u: 10.5, g: 4 }, 10, '6px 14px')}</div>;
 }
 
 function TwiceHero({ c, l, offset, preview }) {
-  const { head, sub } = text(c);
+  const { head } = text(c);
+  const sub = c.sub || text({ ...c, phase: 'live' }).sub; // the campaign line stays visible before launch too; the countdown says «يبدأ بعد»
   const soon = c.phase === 'soon';
   const Cta = preview ? 'span' : Link;
   const to = (u) => (preview ? {} : { to: u });
-  const hype = soon ? <Hype c={c} offset={offset} /> : <p className="font-bold" style={{ color: '#F6A55F' }}>خصومات كبيرة تصل إلى 70%</p>;
+  const hype = <p className="font-bold" style={{ color: '#F6A55F' }}>خصومات كبيرة تصل إلى 70%</p>;
   const priBtn = 'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full font-bold text-white transition active:scale-95 hover:brightness-110';
   const pri = { background: 'linear-gradient(135deg, #FF6A3D, #FF8A4D)', boxShadow: '0 14px 30px -12px #FF6A3D' };
   const sec = { background: 'rgba(8,24,66,.55)', boxShadow: 'inset 0 0 0 1.5px rgba(255,255,255,.3)', backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)' };
   const gold = '#F6A55F';
   return (
     <section className="tw-anim relative isolate flex flex-1 flex-col overflow-hidden rounded-[22px] text-white lg:rounded-[30px]" style={{ containerType: 'inline-size', background: 'linear-gradient(90deg, #0A2456 0%, #0C2B62 42%, #0A2B63 58%, #06194A 100%)', boxShadow: '0 30px 70px -32px #051640, inset 0 0 0 1px rgba(255,255,255,.1)' }}>
+      {soon && <div className="absolute inset-x-0 top-0 z-10 flex justify-start ps-4 lg:justify-center lg:ps-0"><span className="inline-flex items-center gap-1.5 rounded-b-2xl px-4 py-1 font-display font-black text-white" style={{ fontSize: 'max(1.3cqw, 12px)', background: 'linear-gradient(135deg, #FF6A3D, #FF8A4D)', boxShadow: '0 8px 20px -8px #FF6A3D' }}><span aria-hidden="true" className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />قريباً</span></div>}
       {/* ───────── desktop: the exact layout ───────── */}
       <div className="relative hidden aspect-[1856/576] w-full lg:block">
         <svg aria-hidden="true" viewBox="0 0 1856 576" preserveAspectRatio="xMidYMid slice" className="pointer-events-none absolute inset-0 h-full w-full" fill="none">
@@ -243,14 +246,14 @@ function TwiceHero({ c, l, offset, preview }) {
         </svg>
         <img aria-hidden="true" alt="" src="/brand/twice-twyla.webp" fetchPriority="high" decoding="async" className="pointer-events-none absolute start-auto left-0 top-0 h-full w-[44.7%] max-w-none object-cover" style={{ WebkitMaskImage: 'linear-gradient(to right, #000 76%, transparent 100%)', maskImage: 'linear-gradient(to right, #000 76%, transparent 100%)' }} />
         <img src="/brand/twist-logo-dark.png" alt="Twist Store" draggable="false" className="absolute h-auto" style={{ right: '1.9%', top: '5.5%', width: '9.6%' }} />
-        <div className="absolute font-display font-black" style={{ right: '1.94%', top: '21.5%', fontSize: '2.2cqw', color: gold, textShadow: `0 0 26px ${gold}55` }}>{soon ? 'قريباً' : l.eyebrow}</div>
-        <h2 className="absolute text-start font-display font-black" style={{ right: '1.94%', top: '30.5%', fontSize: '3.3cqw', lineHeight: 1.12, color: '#FFF4E4', width: '34%', textShadow: '0 4px 24px rgba(0,0,0,.4)' }}>{head}</h2>
-        <p className="absolute text-start whitespace-nowrap" style={{ right: '1.94%', top: '65.4%', fontSize: '1.68cqw', color: '#fff', width: '50%' }}>{sub}</p>
-        <div className="absolute text-start" style={{ right: '1.94%', top: '74.5%', fontSize: '1.5cqw' }}>{hype}</div>
-        <div className="absolute" style={{ left: '46.8%', top: '39.6%', width: '19.3%', height: '24.3%' }}><Tiles end={soon ? c.startsAt : c.endsAt} offset={offset} desk /></div>
+        <div className="absolute font-display font-black" style={{ right: '1.94%', top: '21.5%', fontSize: '2.2cqw', color: gold, textShadow: `0 0 26px ${gold}55` }}>{l.eyebrow}</div>
+        <h2 className="absolute text-start font-display font-black" style={{ right: '1.94%', top: '30.5%', fontSize: '3.3cqw', lineHeight: 1.12, color: '#FFF4E4', width: '26%', textShadow: '0 4px 24px rgba(0,0,0,.4)' }}>{head}</h2>
+        <p className="absolute text-start whitespace-nowrap" style={{ right: '1.94%', top: '65.4%', fontSize: '1.68cqw', color: '#fff' }}>{sub}</p>
+        <div className="absolute text-start whitespace-nowrap" style={{ right: '1.94%', top: '74.5%', fontSize: '1.5cqw' }}>{hype}</div>
+        <div className="absolute" style={{ left: '46.8%', top: '39.6%', width: '19.3%', height: '24.3%' }}><Tiles end={soon ? c.startsAt : c.endsAt} offset={offset} desk lead={soon ? 'يبدأ بعد' : 'ينتهي بعد'} /></div>
         <div className="absolute flex items-center gap-[0.65cqw]" style={{ right: '1.94%', top: '83.2%', height: '10.4%' }}>
-          {!soon && <Cta {...to('/search')} className={`${priBtn} h-full`} style={{ ...pri, fontSize: '1.5cqw', padding: '0 2.1cqw', gap: '0.7cqw' }}>تسوق الآن<ChevronLeft style={{ width: '1.5cqw', height: '1.5cqw' }} aria-hidden="true" strokeWidth={3} /></Cta>}
-          <Cta {...to('/search?sale=1')} className={`${priBtn} h-full`} style={{ ...sec, fontSize: '1.5cqw', padding: '0 2.1cqw', gap: '0.7cqw' }}>{soon ? 'استعد' : 'اكتشف العروض'}<ChevronLeft style={{ width: '1.5cqw', height: '1.5cqw' }} aria-hidden="true" strokeWidth={3} /></Cta>
+          {<Cta {...to('/search')} className={`${priBtn} h-full`} style={{ ...pri, fontSize: 'max(1.5cqw, 11.5px)', padding: '0 2.1cqw', gap: '0.7cqw' }}>تسوق الآن<ChevronLeft style={{ width: '1.5cqw', height: '1.5cqw' }} aria-hidden="true" strokeWidth={3} /></Cta>}
+          <Cta {...to('/search?sale=1')} className={`${priBtn} h-full`} style={{ ...sec, fontSize: 'max(1.5cqw, 11.5px)', padding: '0 2.1cqw', gap: '0.7cqw' }}>اكتشف العروض<ChevronLeft style={{ width: '1.5cqw', height: '1.5cqw' }} aria-hidden="true" strokeWidth={3} /></Cta>
         </div>
       </div>
       {/* ───────── phones / tablets: same pieces, stacked ───────── */}
@@ -265,8 +268,8 @@ function TwiceHero({ c, l, offset, preview }) {
         </div>
                 <div className="mt-2 px-3.5"><Tiles end={soon ? c.startsAt : c.endsAt} offset={offset} lead={soon ? 'يبدأ بعد' : 'ينتهي بعد'} /></div>
         <div className="mt-2 flex gap-2 px-3.5">
-          {!soon && <Cta {...to('/search')} className={`${priBtn} flex-1 py-1.5 text-[14px]`} style={pri}>تسوق الآن<ChevronLeft className="h-4 w-4" aria-hidden="true" strokeWidth={3} /></Cta>}
-          <Cta {...to('/search?sale=1')} className={`${priBtn} flex-1 py-1.5 text-[14px]`} style={sec}>{soon ? 'استعد' : 'اكتشف العروض'}<ChevronLeft className="h-4 w-4" aria-hidden="true" strokeWidth={3} /></Cta>
+          {<Cta {...to('/search')} className={`${priBtn} flex-1 py-1.5 text-[14px]`} style={pri}>تسوق الآن<ChevronLeft className="h-4 w-4" aria-hidden="true" strokeWidth={3} /></Cta>}
+          <Cta {...to('/search?sale=1')} className={`${priBtn} flex-1 py-1.5 text-[14px]`} style={sec}>اكتشف العروض<ChevronLeft className="h-4 w-4" aria-hidden="true" strokeWidth={3} /></Cta>
         </div>
       </div>
     </section>

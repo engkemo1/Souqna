@@ -27,7 +27,7 @@ export default function MarketHeader() {
   const { user: owner } = useAuth() || {};
   const ar = lang === 'ar';
   const { tops } = useDepartments();
-  const TOP_CATEGORIES = tops.slice(0, 5).map((d) => ({ slug: d.slug, text: deptName(d, lang), href: deptHref(d.slug) })); // from the department tree, never hard-coded
+  const TOP_CATEGORIES = tops.slice(0, 9).map((d) => ({ slug: d.slug, text: deptName(d, lang), href: deptHref(d.slug) })); // from the department tree, never hard-coded
   const handleSectionLink = (id) => (event) => {
     setMobileMenuOpen(false);
     if (window.location.pathname !== '/') return;
@@ -94,11 +94,7 @@ export default function MarketHeader() {
         <div className="container relative pb-3 md:hidden">
           <Link to="/search" aria-label={t('search.placeholder')} className="flex h-12 w-full items-center gap-3 rounded-2xl border border-[#03244D]/15 bg-white ps-1.5 pe-14 shadow-[0_8px_20px_-12px_rgba(3,36,77,.45)] transition active:scale-[.99]">
             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#03244D] text-white"><Search className="h-[18px] w-[18px]" aria-hidden="true" /></span>
-            <span className="truncate text-[14.5px] font-medium text-[#6b7587]">
-              {/* narrow phones get the short text so it never gets cut off; wider ones also see examples */}
-              <span className="min-[400px]:hidden">{ar ? 'ابحث أو ارفع صورة لبس' : 'Search or upload a photo'}</span>
-              <span className="hidden min-[400px]:inline">{ar ? 'ابحث عن فستان، كوتشي… أو ارفع صورة' : 'Search dress, sneakers… or upload a photo'}</span>
-            </span>
+            <span className="truncate text-[14.5px] font-medium text-[#6b7587]">{ar ? 'ابحث عن فستان، كوتشي… أو ارفع صورة' : 'Search dress, sneakers… or upload a photo'}</span>
           </Link>
           <Link to="/visual" aria-label={ar ? 'البحث بصورة' : 'Search by photo'} className="absolute end-[22px] top-[calc(50%-6px)] grid h-9 w-9 -translate-y-1/2 place-items-center rounded-xl bg-[#FFF3EB] text-[#F8620A] transition active:scale-95"><Camera className="h-[18px] w-[18px]" /></Link>
         </div>
