@@ -24,6 +24,13 @@ export function ageLabel(size, lang = 'ar') {
   return `${num} ${year ? (n <= 10 ? 'سنين' : 'سنة') : (n <= 10 ? 'شهور' : 'شهر')}`;
 }
 
+/** Old free-text descriptions may still contain the compact spelling ("مقاس 3Y", "2-5Y"); show them as words too. Display only, nothing is saved. */
+const AGE_IN_TEXT = /(?<![\w\u0600-\u06FF.])(\d{1,2}(?:\s?[-–]\s?\d{1,2})?)\s?([YM])(?![\w])/g;
+export function ageText(text, lang = 'ar') {
+  if (!text || typeof text !== 'string') return text;
+  return text.replace(AGE_IN_TEXT, (all, n, u) => { const hi = Math.max(...n.match(/\d+/g).map(Number)); if (hi > (u === 'Y' ? 18 : 24)) return all; const out = ageLabel(`${n}${u}`, lang); return out === `${n}${u}` ? all : out; });
+}
+
 /** The label to show for a size button / message. Generic words are replaced by the explicit age when the product states one, else by a neutral "size not specified". */
 export function displaySize(product, size, lang = 'ar') {
   if (!isGenericSizeLabel(size)) return ageLabel(size, lang);

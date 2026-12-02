@@ -204,8 +204,8 @@ export default function MarketHome() {
         </div>
       ))}
       <ProductRail title={t('market.deals')} items={base?.deals} to="/search?sale=1" />
-      {/* best sellers: hidden entirely until products have actually sold (ProductRail renders nothing when empty) */}
-      {base?.trending?.length > 0 && <div className="border-y border-line bg-secondary/50">
+      {/* best sellers: hidden until at least 4 products have actually sold (ProductRail renders nothing when empty) */}
+      {base?.trending?.length >= 4 && <div className="border-y border-line bg-secondary/50">
         <ProductRail title={t('market.trending')} items={base.trending} to="/search?sort=best" />
       </div>}
       <ProductRail title={t('market.newArrivals')} items={base?.newest} to="/search?sort=newest" />

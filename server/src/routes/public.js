@@ -1083,7 +1083,7 @@ r.get('/marketplace', h((req, res) => {
     { re: /^shoes(_men)?(\s|$)|(أحذية|احذية|جزم|كوتش)\s*(رجالي|رجالى)/i, name: { ar: 'أحذية رجالي', en: "Men's shoes" }, all: true, shoes: true },
     // الشنط: كل نوع (حريمي/رجالي) ليه صفه لو فيه منتجات كفاية، ولو ولا واحد كفاية بس القسم الكبير كفاية يبقى صف واحد «شنط ومحافظ»
     ...(bagRows.length ? bagRows.map((sl) => BAG_GROUPS[sl]) : bagsTotal >= BAG_ROW_MIN ? [{ re: BAG_RE, name: null }] : []),
-    ...(hijabRow ? [{ re: /^women_hijab$/, name: { ar: 'طرح وإيشاربات', en: 'Hijabs & scarves' }, sub: true }] : []),
+    ...(hijabRow ? [{ re: /^women_hijab$/, name: { ar: 'طرح وإيشاربات', en: 'Hijabs & scarves' }, sub: true, hijab: true }] : []),
     { re: /^accessories(\s|$)/i, name: null }, // إكسسوارات: صف مستقل بعد الشنط وقبل التجميل
     { re: /cosmetic|beauty|make-?up|skin|perfume|fragrance|تجميل|مكياج|ماك ?اب|ميك ?اب|عطور|عطر|برفان|بيرفيوم|عناية|بشرة/i, name: { ar: 'مستحضرات تجميل', en: 'Cosmetics' } },
     { re: /^women_lingerie$/, name: { ar: 'لانجيري', en: 'Lingerie' }, sub: true, lingerie: true }, // اللانجيري: صفه الخاص في آخر الرئيسية (مش بيزحم حريمي)
@@ -1093,13 +1093,14 @@ r.get('/marketplace', h((req, res) => {
   const BEST_MIN = 10;
   // Per shelf: until it has 10 products that actually sold, show its regular products (newest first);
   // once it has 10 sellers, it turns into "الأكثر طلباً في <القسم>" (best sellers of that shelf only).
+  const hijabSet = new Set(hijabRow ? deptSubtree('women_hijab') : []); // الطرح لو ليه صفه الخاص مايتكررش في صف حريمي
   const shoeGroups = DEPT_GROUPS.filter((g) => g.shoes);
   const shoeSet = new Set(departments.filter((d) => shoeGroups.some((g) => g.re.test(deptKey(d)))).flatMap((d) => deptSubtree(d.slug))); // أقسام الأحذية ليها صفها الخاص، فمش بتتكرر في رجالي/حريمي/أطفال
   const deptRails = DEPT_GROUPS.map((g) => {
     const hits = ((g.sub || g.all) ? departments : tops).filter((x) => g.re.test(g.sub ? x.slug : deptKey(x))).sort((a, b) => b.products - a.products);
     if (!hits.length) return null;
     const noLingerie = new Set(deptSubtree('women_lingerie')); // اللانجيري ليه قسمه الخاص — مش بيزحم صف حريمي في الرئيسية
-    const sub = [...new Set(hits.flatMap((d) => deptSubtree(d.slug)))].filter((x) => (g.lingerie || !noLingerie.has(x)) && (g.shoes || !shoeSet.has(x))); const ph = sub.map(() => '?').join(',');
+    const sub = [...new Set(hits.flatMap((d) => deptSubtree(d.slug)))].filter((x) => (g.lingerie || !noLingerie.has(x)) && (g.shoes || !shoeSet.has(x)) && (g.hijab || !hijabSet.has(x))); const ph = sub.map(() => '?').join(',');
     const name = g.name || hits[0].name; // shelf title (cosmetics is always «مستحضرات تجميل»)
     // الصف بتاع اللانجيري بيشمل كمان بدل/أحزمة الرقص (أي قسم)، وباقي الصفوف مش بتعرضهم
     const scope = g.lingerie ? `AND (p.department IN (${ph}) OR ${LINGERIE_COND})` : `AND p.department IN (${ph}) AND NOT ${LINGERIE_COND}`;

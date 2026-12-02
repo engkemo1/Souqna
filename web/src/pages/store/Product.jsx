@@ -35,7 +35,7 @@ import PageTransition from '../../components/PageTransition.jsx';
 import { cx } from '../../components/ui/cx.js';
 import { rememberViewed } from '../../lib/recentlyViewed.js';
 import SmartLookCard from '../../components/market/SmartLookCard.jsx';
-import { displaySize, ageLabel } from '../../lib/childSize.js';
+import { displaySize, ageLabel, ageText } from '../../lib/childSize.js';
 
 function Accordion({ title, children, defaultOpen }) {
   const [open, setOpen] = useState(!!defaultOpen);
@@ -311,7 +311,7 @@ export default function Product() {
           <SmartLookCard productId={p.id} />
 
           <div className="mt-6 border-t border-line">
-            <Accordion title={t('product.description')} defaultOpen><p dir="auto" className="whitespace-pre-line text-start">{tr(p.description)}</p></Accordion>
+            <Accordion title={t('product.description')} defaultOpen><p dir="auto" className="whitespace-pre-line text-start">{ageText(tr(p.description), lang)}</p></Accordion>
             {p.material && <p className="mt-3 text-sm text-muted" dir="auto"><span className="font-semibold text-fg">{tr({ ar: 'الخامة: ', en: 'Material: ' })}</span>{p.material}</p>}
             {p.care && <Accordion title={tr({ ar: 'طريقة الغسيل والعناية', en: 'Care instructions' })}><p dir="auto" className="whitespace-pre-line text-start">{p.care}</p></Accordion>}
             <Accordion title={t('product.details')}>

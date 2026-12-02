@@ -17,7 +17,7 @@ export function norm(input) {
 }
 
 function normUncached(raw) {
-  let s = raw.toLowerCase();
+  let s = raw.toLowerCase().replace(/[\u00c0-\u024f]/g, (c) => c.normalize('NFD').replace(/[\u0300-\u036f]/g, '')); // é → e (Latin only: Arabic letters are untouched)
   s = s.replace(/[٠-٩]/g, (d) => String(ARABIC_INDIC.indexOf(d)))
     .replace(/[۰-۹]/g, (d) => String(EXT_INDIC.indexOf(d)))
     .replace(/٫/g, '.').replace(/٬/g, '')
