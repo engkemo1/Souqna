@@ -1067,16 +1067,19 @@ r.get('/marketplace', h((req, res) => {
   const departments = listDepartments().map((d) => ({ slug: d.slug, name: d.name, image: d.image, parent: d.parent, products: countBy.get(d.slug) || 0 }));
   // Home order: men → women → kids → cosmetics (fixed, not by product count). A section with no products simply renders nothing.
   // Home order: men → women → kids → cosmetics (fixed, not by product count). A section with no products simply renders nothing.
+  // صف الشنط ما يظهرش إلا لو القسم فيه منتجات كفاية (BAG_ROW_MIN): شنط رجالي بمنتجين مثلًا مش بتاخد صف في الرئيسية
+  const BAG_ROW_MIN = 6;
+  const BAG_RE = /^bags?(\s|$)|شنط|حقائب/i;
+  const bagRows = ['women_bags', 'men_bags'].filter((sl) => departments.some((d) => d.slug === sl && d.products >= BAG_ROW_MIN));
+  const bagsTotal = Math.max(0, ...departments.filter((d) => !d.parent && BAG_RE.test(`${d.slug || ''} ${d.name?.ar || ''} ${d.name?.en || ''}`)).map((d) => d.products || 0));
+  const BAG_GROUPS = { women_bags: { re: /^women_bags$/, name: { ar: 'شنط حريمي', en: "Women's bags" }, sub: true }, men_bags: { re: /^men_bags$/, name: { ar: 'شنط رجالي', en: "Men's bags" }, sub: true } };
   // "Cosmetics" is one shelf that gathers every beauty section (makeup, skincare, perfumes…) even if they are separate top-level departments.
-  const bagsByGender = ['women_bags', 'men_bags'].every((sl) => departments.some((d) => d.slug === sl && d.products >= 1));
   const DEPT_GROUPS = [
     { re: /^men(_|$)|رجالي/i, name: null },
     { re: /^women(_|$)|حريمي/i, name: null },
     { re: /^kids(_|$)|أطفال|اطفال/i, name: null },
-    // الشنط: لو فيه شنط حريمي ورجالي (كل واحد فيهم فيه منتجات) كل نوع ليه صفه، وإلا صف واحد «شنط ومحافظ». بعد الأطفال وقبل الإكسسوارات والتجميل
-    ...(bagsByGender
-      ? [{ re: /^women_bags$/, name: { ar: 'شنط حريمي', en: "Women's bags" }, sub: true }, { re: /^men_bags$/, name: { ar: 'شنط رجالي', en: "Men's bags" }, sub: true }]
-      : [{ re: /^bags?(\s|$)|شنط|حقائب/i, name: null }]),
+    // الشنط: كل نوع (حريمي/رجالي) ليه صفه لو فيه منتجات كفاية، ولو ولا واحد كفاية بس القسم الكبير كفاية يبقى صف واحد «شنط ومحافظ»
+    ...(bagRows.length ? bagRows.map((sl) => BAG_GROUPS[sl]) : bagsTotal >= BAG_ROW_MIN ? [{ re: BAG_RE, name: null }] : []),
     { re: /^accessories(\s|$)/i, name: null }, // إكسسوارات: صف مستقل بعد الشنط وقبل التجميل
     { re: /cosmetic|beauty|make-?up|skin|perfume|fragrance|تجميل|مكياج|ماك ?اب|ميك ?اب|عطور|عطر|برفان|بيرفيوم|عناية|بشرة/i, name: { ar: 'مستحضرات تجميل', en: 'Cosmetics' } },
     { re: /^shoes_women(\s|$)|(أحذية|احذية|جزم|كوتش)\s*(حريمي|نسائي|بناتي)/i, name: { ar: 'أحذية حريمي', en: "Women's shoes" }, all: true, shoes: true }, // الأحذية زي نون ونمشي: قسم لكل فئة (حريمي/رجالي)، وأحذية الأطفال تفضل في رف الأطفال
