@@ -14,7 +14,7 @@ import { config } from '../config.js';
 
 const APPLY = !!process.env.APPLY;
 const SLUG = 'ready_designs';
-const WORDS = ['باكدج', 'باكج', 'كتب كتاب', 'كتب الكتاب'];
+const WORDS = ['باكدج', 'باكج', 'كتب كتاب', 'كتب الكتاب', 'مروحة يد دانتيل', 'مروحه يد دانتيل'];
 const norm = (t) => String(t || '').toLowerCase().replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
 const hit = (p) => WORDS.some((w) => norm(`${p.name_ar} ${p.name_en}`).includes(norm(w)));
 
