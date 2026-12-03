@@ -1048,10 +1048,13 @@ r.get('/marketplace', h((req, res) => {
     stores: q.val("SELECT COUNT(*) FROM stores s WHERE status='active' AND hidden=0 AND (s.show_when_empty=1 OR (SELECT COUNT(*) FROM products px WHERE px.store_id=s.id AND px.status='active') > 0)"),
     products: q.val("SELECT COUNT(*) FROM products WHERE status='active'"),
   };
+  // «تصميمات جاهزة» (باكدج كتب الكتاب…): قسم مستقل بيظهر في البحث وصفحة القسم بس — مش في أي صف في الرئيسية
+  const readyDepts = deptSubtree('ready_designs').filter((x) => x === 'ready_designs' || deptAncestors(x).includes('ready_designs'));
+  const NOT_READY = readyDepts.length ? `AND (p.department IS NULL OR p.department NOT IN (${readyDepts.map((x) => `'${String(x).replace(/'/g, "''")}'`).join(',')}))` : '';
   // A few trending products across stores for the marketplace home
   const trendingRows = q.all(
     `SELECT p.*, s.slug AS store_slug, s.name_ar AS store_name_ar, s.name_en AS store_name_en FROM products p JOIN stores s ON s.id=p.store_id
-     WHERE p.status='active' AND s.status='active' AND s.hidden=0 AND p.sold_count > 0 AND (p.track_stock=0 OR p.stock>0) AND NOT ${SHABKA_COND} ORDER BY ${DEMOTE_LAST}, p.sold_count DESC LIMIT 18`,
+     WHERE p.status='active' AND s.status='active' AND s.hidden=0 AND p.sold_count > 0 AND (p.track_stock=0 OR p.stock>0) AND NOT ${SHABKA_COND} ${NOT_READY} ORDER BY ${DEMOTE_LAST}, p.sold_count DESC LIMIT 18`,
   );
   // home rails: skip sold-out items and exact repeats (same store + same name + same price), then cap the list
   const dedupe = (rows, cap) => { const seen = new Set(); const out = []; for (const r0 of rows) { const k = `${r0.store_slug}|${r0.name_ar}|${r0.price}`; if (seen.has(k)) continue; seen.add(k); out.push(r0); if (out.length >= cap) break; } return out; };
@@ -1059,7 +1062,7 @@ r.get('/marketplace', h((req, res) => {
   const trending = serializeCards(trendingDedup).map((c, i) => ({ ...c, store: { slug: trendingDedup[i].store_slug, name: bi(trendingDedup[i], 'store_name') } }));
   const railRows = (sql, params = [], cap = 12) => {
     const rs0 = q.all(`SELECT p.*, s.slug AS store_slug, s.name_ar AS store_name_ar, s.name_en AS store_name_en FROM products p JOIN stores s ON s.id=p.store_id
-      WHERE p.status='active' AND s.status='active' AND s.hidden=0 AND (p.track_stock=0 OR p.stock>0) AND NOT ${SHABKA_COND} ${sql}`, params); // «صنية شبكة» never shows on the home rails
+      WHERE p.status='active' AND s.status='active' AND s.hidden=0 AND (p.track_stock=0 OR p.stock>0) AND NOT ${SHABKA_COND} ${NOT_READY} ${sql}`, params); // «صنية شبكة» never shows on the home rails
     const rs = dedupe(rs0, cap);
     return serializeCards(rs).map((c, i) => ({ ...c, store: { slug: rs[i].store_slug, name: bi(rs[i], 'store_name') } }));
   };
