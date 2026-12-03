@@ -43,8 +43,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { waUsage, saveWaRates } from '../lib/wa-cost.js';
 import { quotaView, setQuota } from '../lib/wa-quota.js';
-import { listCampaigns, getCampaign, saveCampaign, setCampaignStatus, deleteCampaign, estimate as estimateCampaign, campaignReport } from '../lib/sale-campaigns.js';
-import { isWhatsAppConfigured, notifyPlatformDelivery, saveWaSettings, waSettingsView, sendWaTest, sendNewOrderAlert, sendCustomerOrderTest } from '../lib/whatsapp.js';
+import { listCampaigns, getCampaign, saveCampaign, setCampaignStatus, deleteCampaign, estimate as estimateCampaign, campaignReport, THEMES as CAMPAIGN_THEMES } from '../lib/sale-campaigns.js';
+import { isWhatsAppConfigured, sourcingAskReady, sendSourcingAsk, notifyPlatformDelivery, saveWaSettings, waSettingsView, sendWaTest, sendNewOrderAlert, sendCustomerOrderTest } from '../lib/whatsapp.js';
 import { mountCashierAdmin } from './admin-cashier.js';
 import { adminStoryStores, setStoriesAllowed, setAllStoriesAllowed, adminActiveStories, adminRemoveStory, addPlatformStory, searchStoryProducts, PLATFORM_MAX_ACTIVE, PLATFORM_HOURS } from '../lib/stories.js';
 import { saveStoryImage, saveStoryVideo, looksLikeVideo, deleteStoryVideo, HQ_VIDEO_MAX_SECONDS, HQ_VIDEO_MAX_BYTES } from '../lib/story-video.js';
@@ -944,7 +944,7 @@ r.put('/ai-usage', h((req, res) => {
 r.get('/whatsapp', h((_req, res) => res.json(waSettingsView())));
 r.put('/whatsapp', h((req, res) => {
   const s = z.string().trim().max(400).optional();
-  const b = z.object({ token: s, phoneId: z.string().trim().regex(/^\d{0,30}$/).optional(), template: s, customerTemplate: s, ownerBtnTemplate: s, customerBtnTemplate: s, authTemplate: s, platformTemplate: s, serviceTemplate: s, alertTemplate: s, lang: z.string().trim().max(10).optional() }).parse(req.body || {});
+  const b = z.object({ token: s, phoneId: z.string().trim().regex(/^\d{0,30}$/).optional(), template: s, customerTemplate: s, sourcingTemplate: s, ownerBtnTemplate: s, customerBtnTemplate: s, authTemplate: s, platformTemplate: s, serviceTemplate: s, alertTemplate: s, lang: z.string().trim().max(10).optional() }).parse(req.body || {});
   saveWaSettings(b);
   res.json(waSettingsView());
 }));
@@ -963,7 +963,7 @@ const campaignBody = z.object({
   allowCoupons: z.boolean().optional(), respectExcl: z.boolean().optional(), minSubtotal: z.number().min(0).optional(),
   storeIds: z.array(z.number()).max(500).optional(), excludeStoreIds: z.array(z.number()).max(500).optional(), budget: z.number().min(0).optional(),
   headline: z.string().max(80).optional(), sub: z.string().max(140).optional(),
-  theme: z.enum(['blackfriday', 'newyear', 'ramadan', 'eid', 'valentine', 'summer', 'sale']).optional(), color1: z.string().max(9).optional(), color2: z.string().max(9).optional(), fallGlyphs: z.string().max(40).optional(), fallDensity: z.enum(['off', 'low', 'medium', 'high']).optional(), fallSpeed: z.enum(['calm', 'normal', 'lively']).optional(),
+  theme: z.enum(CAMPAIGN_THEMES).optional(), // نفس قايمة الأشكال اللي بيقبلها المحرك (فيها «twice» بتاعة «وفّرها مرتين») color1: z.string().max(9).optional(), color2: z.string().max(9).optional(), fallGlyphs: z.string().max(40).optional(), fallDensity: z.enum(['off', 'low', 'medium', 'high']).optional(), fallSpeed: z.enum(['calm', 'normal', 'lively']).optional(),
   showBar: z.boolean().optional(), showFall: z.boolean().optional(), fallStyle: z.enum(['percent', 'tags', 'coins', 'stars', 'snow']).optional(), showHero: z.boolean().optional(),
 }).passthrough();
 const campErr = (r) => {
@@ -1298,7 +1298,30 @@ r.get('/sourcing', h((req, res) => {
   const items = q.all(`SELECT * FROM sourcing_requests ${status ? 'WHERE status=?' : ''} ORDER BY (status IN ('new','approved')) DESC, created_at DESC LIMIT 200`, status ? [status] : []);
   const counts = Object.fromEntries(q.all('SELECT status, COUNT(*) AS c FROM sourcing_requests GROUP BY status').map((x) => [x.status, x.c]));
   counts.all = Object.values(counts).reduce((a, b) => a + b, 0);
-  res.json({ items, counts });
+  res.json({ items: items.map((x) => ({ ...x, asked: (() => { try { return JSON.parse(x.asked_json || '[]'); } catch { return []; } })() })), counts, askReady: sourcingAskReady() });
+}));
+/** يبعت الطلب (بالصورة، من غير الميزانية ولا بيانات العميل) للمحلات المختارة من واتساب المنصة، ويسجّل مين اتبعتله. */
+r.post('/sourcing/:id/ask-stores', h(async (req, res) => {
+  if (!sourcingAskReady()) throw new AppError(409, 'wa_not_configured', 'قالب واتساب لطلبات من برّه مش مضبوط. اضبط WA_SOURCING_TEMPLATE.');
+  const { storeIds } = z.object({ storeIds: z.array(z.coerce.number().int().positive()).min(1).max(40) }).parse(req.body || {});
+  const row = q.get('SELECT * FROM sourcing_requests WHERE id=?', [Number(req.params.id)]);
+  if (!row) throw new AppError(404, 'not_found', 'Request not found.');
+  const imageUrl = row.photo ? `${config.siteUrl}/api/sourcing/${row.track_token}/photo` : `${config.siteUrl}/brand/twist-512.png`;
+  const details = [row.details, row.size && `المقاس: ${row.size}`, row.color && `اللون: ${row.color}`, row.link && `لينك: ${row.link}`].filter(Boolean).join(' | ');
+  let asked = []; try { asked = JSON.parse(row.asked_json || '[]'); } catch { asked = []; }
+  const results = [];
+  for (const id of [...new Set(storeIds)]) {
+    const s = q.get("SELECT id, name_ar, name_en, phone, whatsapp FROM stores WHERE id=? AND status='active'", [id]);
+    if (!s) { results.push({ id, ok: false, error: 'المحل مش موجود أو موقوف' }); continue; }
+    const name = s.name_ar || s.name_en;
+    try {
+      await sendSourcingAsk({ phone: s.whatsapp || s.phone, storeName: name, title: row.title, details, imageUrl });
+      asked = [...asked.filter((a) => a.id !== id), { id, name, at: new Date().toISOString() }];
+      results.push({ id, name, ok: true });
+    } catch (e) { results.push({ id, name, ok: false, error: String(e.message || e).slice(0, 200) }); }
+  }
+  q.run('UPDATE sourcing_requests SET asked_json=?, updated_at=? WHERE id=?', [JSON.stringify(asked), new Date().toISOString().slice(0, 19).replace('T', ' '), row.id]);
+  res.json({ results, asked });
 }));
 r.patch('/sourcing/:id', h((req, res) => {
   const b = z.object({ status: z.enum(SRC_STATUSES).optional(), quote_price: z.coerce.number().int().min(0).max(1e6).nullable().optional(), admin_note: z.string().max(600).optional() }).parse(req.body);

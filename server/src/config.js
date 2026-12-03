@@ -61,6 +61,7 @@ export function buildConfig(rawEnv = process.env) {
       serviceTemplate: parsed.WA_SERVICE_TEMPLATE,
       platformTemplate: parsed.WA_PLATFORM_TEMPLATE,
       alertTemplate: parsed.WA_ALERT_TEMPLATE,
+      sourcingTemplate: parsed.WA_SOURCING_TEMPLATE,
       lang: parsed.WA_TEMPLATE_LANG,
       apiBase: parsed.WA_API_BASE,
       enabled: parsed.WA_ENABLED === '1' && Boolean(parsed.WA_APP_SECRET.trim()),

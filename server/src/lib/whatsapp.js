@@ -19,7 +19,7 @@ export function toWaNumber(raw) {
 }
 
 /** Runtime overrides saved from the admin screen (app_settings wa_*) win over the .env values. */
-const WA_KEYS = { wa_token: 'token', wa_phone_id: 'phoneId', wa_template: 'template', wa_customer_template: 'customerTemplate', wa_platform_template: 'platformTemplate', wa_service_template: 'serviceTemplate', wa_alert_template: 'alertTemplate', wa_owner_btn_template: 'ownerBtnTemplate', wa_customer_btn_template: 'customerBtnTemplate', wa_auth_template: 'authTemplate', wa_lang: 'lang' };
+const WA_KEYS = { wa_token: 'token', wa_phone_id: 'phoneId', wa_template: 'template', wa_customer_template: 'customerTemplate', wa_platform_template: 'platformTemplate', wa_service_template: 'serviceTemplate', wa_alert_template: 'alertTemplate', wa_sourcing_template: 'sourcingTemplate', wa_owner_btn_template: 'ownerBtnTemplate', wa_customer_btn_template: 'customerBtnTemplate', wa_auth_template: 'authTemplate', wa_lang: 'lang' };
 export function applyWaSettings() {
   try {
     for (const r of q.all("SELECT key, value FROM app_settings WHERE key LIKE 'wa\\_%' ESCAPE '\\'")) {
@@ -30,13 +30,13 @@ export function applyWaSettings() {
 applyWaSettings();
 export function saveWaSettings(b) {
   const put = (k, v) => q.run('INSERT INTO app_settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value', [k, String(v).trim()]);
-  const map = { token: 'wa_token', phoneId: 'wa_phone_id', template: 'wa_template', customerTemplate: 'wa_customer_template', platformTemplate: 'wa_platform_template', serviceTemplate: 'wa_service_template', alertTemplate: 'wa_alert_template', ownerBtnTemplate: 'wa_owner_btn_template', customerBtnTemplate: 'wa_customer_btn_template', authTemplate: 'wa_auth_template', lang: 'wa_lang' };
+  const map = { token: 'wa_token', phoneId: 'wa_phone_id', template: 'wa_template', customerTemplate: 'wa_customer_template', platformTemplate: 'wa_platform_template', serviceTemplate: 'wa_service_template', alertTemplate: 'wa_alert_template', sourcingTemplate: 'wa_sourcing_template', ownerBtnTemplate: 'wa_owner_btn_template', customerBtnTemplate: 'wa_customer_btn_template', authTemplate: 'wa_auth_template', lang: 'wa_lang' };
   for (const [k, key] of Object.entries(map)) if (typeof b[k] === 'string' && (k !== 'token' || b[k].trim())) put(key, b[k]);
   applyWaSettings();
 }
 export function waSettingsView() {
   const w = config.wa;
-  return { configured: isWhatsAppConfigured(), tokenSet: !!w.token, tokenHint: w.token ? `…${w.token.slice(-4)}` : '', phoneId: w.phoneId, template: w.template, customerTemplate: w.customerTemplate, platformTemplate: w.platformTemplate, serviceTemplate: w.serviceTemplate, alertTemplate: w.alertTemplate, ownerBtnTemplate: w.ownerBtnTemplate || '', customerBtnTemplate: w.customerBtnTemplate || '', authTemplate: w.authTemplate || '', lang: w.lang, platformWa: config.platformWa };
+  return { configured: isWhatsAppConfigured(), tokenSet: !!w.token, tokenHint: w.token ? `…${w.token.slice(-4)}` : '', phoneId: w.phoneId, template: w.template, customerTemplate: w.customerTemplate, platformTemplate: w.platformTemplate, serviceTemplate: w.serviceTemplate, alertTemplate: w.alertTemplate, sourcingTemplate: w.sourcingTemplate || '', ownerBtnTemplate: w.ownerBtnTemplate || '', customerBtnTemplate: w.customerBtnTemplate || '', authTemplate: w.authTemplate || '', lang: w.lang, platformWa: config.platformWa };
 }
 /**
  * Admin "test send": uses the customer template (the real one the site sends) with sample values,
@@ -188,6 +188,32 @@ export async function sendPlatformAlert(text) {
   );
   if (!res.ok) throw new Error(`whatsapp ${res.status}: ${(await res.text().catch(() => '')).slice(0, 300)}`);
   return { sent: true, to: config.platformWa };
+}
+/** True when «اسأل المحلات» can be sent by the system itself (token + phone id + an approved sourcing template are set). */
+export const sourcingAskReady = () => isWhatsAppConfigured() && Boolean(config.wa.sourcingTemplate);
+/**
+ * «عندنا طلب من عميل، متاح عندكم؟» to ONE shop, sent by the platform's WhatsApp Business number (no budget, no customer data).
+ * Needs an approved template named in WA_SOURCING_TEMPLATE: header = IMAGE, body = {{1}} shop name, {{2}} product, {{3}} details. Throws on failure.
+ */
+export async function sendSourcingAsk({ phone, storeName, title, details, imageUrl }) {
+  const to = toWaNumber(phone);
+  if (!to) throw new Error('رقم المحل غير صالح');
+  if (!sourcingAskReady()) throw new Error('قالب واتساب لطلبات من برّه مش مضبوط (WA_SOURCING_TEMPLATE)');
+  const t = (v, n) => String(v || '').replace(/[\r\n\t]+/g, ' ').replace(/ {2,}/g, ' ').trim().slice(0, n) || '-';
+  const res = await fetchWithRetry(
+    `${config.wa.apiBase}/${config.wa.phoneId}/messages`,
+    {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${config.wa.token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messaging_product: 'whatsapp', to, type: 'template', template: { name: config.wa.sourcingTemplate, language: { code: config.wa.lang }, components: [
+        { type: 'header', parameters: [{ type: 'image', image: { link: imageUrl } }] },
+        { type: 'body', parameters: [t(storeName, 60), t(title, 120), t(details, 300)].map((text) => ({ type: 'text', text })) },
+      ] } }),
+    },
+    { timeoutMs: 10_000, retries: 0, circuitKey: 'meta-whatsapp' },
+  );
+  if (!res.ok) throw new Error(`whatsapp ${res.status}: ${(await res.text().catch(() => '')).slice(0, 300)}`);
+  return { sent: true };
 }
 export function notifyPlatformAlert(text) {
   sendPlatformAlert(text).catch((e) => console.error(`[whatsapp] team alert failed: ${e.message}`));

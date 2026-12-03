@@ -180,6 +180,8 @@ db.exec('CREATE TABLE IF NOT EXISTS store_slug_aliases (old_slug TEXT PRIMARY KE
              SELECT v.product_id, v.model, 'm' || v.media_id, v.media_id, v.vec, c.hist FROM product_vectors v LEFT JOIN product_colors c ON c.product_id = v.product_id`);
     db.exec('DELETE FROM product_vectors');
   }
+  { const srcCols = db.prepare('PRAGMA table_info(sourcing_requests)').all().map((c) => c.name); // المحلات اللي اتبعتلها الطلب (JSON)
+    if (srcCols.length && !srcCols.includes('asked_json')) db.exec("ALTER TABLE sourcing_requests ADD COLUMN asked_json TEXT NOT NULL DEFAULT '[]'"); }
   const ocols = db.prepare('PRAGMA table_info(orders)').all().map((c) => c.name);
   if (!ocols.includes('delivery_by')) db.exec("ALTER TABLE orders ADD COLUMN delivery_by TEXT NOT NULL DEFAULT 'store'");
   const pcmcols = db.prepare('PRAGMA table_info(pos_cash_movements)').all().map((c) => c.name);

@@ -56,6 +56,7 @@ export const envSchema = z.object({
   WA_SERVICE_TEMPLATE: z.string().default('service_request'),
   WA_PLATFORM_TEMPLATE: z.string().default('delivery_request'),
   WA_ALERT_TEMPLATE: z.string().default(''),
+  WA_SOURCING_TEMPLATE: z.string().default(''), // قالب «طلب من برّه» للمحلات: هيدر صورة + 3 متغيرات (اسم المحل، المنتج، التفاصيل)
   WA_TEMPLATE_LANG: z.string().default('ar'),
   WA_API_BASE: z.string().default('https://graph.facebook.com/v21.0'),
   WA_VERIFY_TOKEN: z.string().default(''),
