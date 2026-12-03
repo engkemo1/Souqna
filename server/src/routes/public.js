@@ -329,7 +329,11 @@ const LINGERIE_LAST = `(CASE WHEN ${LINGERIE_COND} THEN 1 ELSE 0 END) ASC`;
 // «صنية شبكة» (shabka trays): always at the very END of the home page, search and section listings — even when brand new.
 const SHABKA_HAS = (col) => `(${NORM(`COALESCE(${col},'')`)} LIKE '%شبك%' AND (${NORM(`COALESCE(${col},'')`)} LIKE '%صني%' OR ${NORM(`COALESCE(${col},'')`)} LIKE '%صين%' OR ${NORM(`COALESCE(${col},'')`)} LIKE '%صواني%'))`;
 const SHABKA_COND = `(${SHABKA_HAS('p.name_ar')} OR EXISTS (SELECT 1 FROM categories sc WHERE sc.id=p.category_id AND ${SHABKA_HAS('sc.name_ar')}))`;
-const DEMOTE_LAST = `(CASE WHEN ${SHABKA_COND} THEN 1 ELSE 0 END) ASC, ${LINGERIE_LAST}`;
+// Flower bouquets («بوكيه ورد» / bouquet / «باقة ورد») sink to the end of the home rails, search and section listings — they stay visible, just never first.
+// Deliberately NOT matching a bare «ورد» (a rose-print dress is not a bouquet) or «بوكس» (a box).
+const BOUQUET_HAS = (col) => { const t = `(' ' || ${NORM(`COALESCE(${col},'')`)} || ' ')`; return `(${t} LIKE '% بوكي%' OR ${t} LIKE '% باقه ورد%' OR ${t} LIKE '% باقات ورد%' OR ${t} LIKE '%bouquet%')`; };
+const BOUQUET_COND = `(${BOUQUET_HAS('p.name_ar')} OR ${BOUQUET_HAS('p.name_en')} OR EXISTS (SELECT 1 FROM categories bc WHERE bc.id=p.category_id AND ${BOUQUET_HAS('bc.name_ar')}))`;
+const DEMOTE_LAST = `(CASE WHEN ${SHABKA_COND} THEN 1 ELSE 0 END) ASC, (CASE WHEN ${BOUQUET_COND} THEN 1 ELSE 0 END) ASC, ${LINGERIE_LAST}`;
 
 const AUD_DEPT = { men: 'men', women: 'women', kids: 'kids', boys: 'kids', girls: 'kids' };
 
