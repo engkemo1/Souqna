@@ -335,6 +335,11 @@ const BOUQUET_HAS = (col) => { const t = `(' ' || ${NORM(`COALESCE(${col},'')`)}
 const BOUQUET_COND = `(${BOUQUET_HAS('p.name_ar')} OR ${BOUQUET_HAS('p.name_en')} OR EXISTS (SELECT 1 FROM categories bc WHERE bc.id=p.category_id AND ${BOUQUET_HAS('bc.name_ar')}))`;
 const DEMOTE_LAST = `(CASE WHEN ${SHABKA_COND} THEN 1 ELSE 0 END) ASC, (CASE WHEN ${BOUQUET_COND} THEN 1 ELSE 0 END) ASC, ${LINGERIE_LAST}`;
 
+// العطور: صف مستقل في الرئيسية (بعد مستحضرات التجميل). بنعرفها بالقسم (perfumes…) أو باسم المنتج، لأن القسم القديم «عطور ومكياج» فيه الاتنين.
+const PERFUME_WORDS = ['عطر', 'عطور', 'برفيوم', 'برفان', 'بارفان', 'بيرفيوم', 'بخور', 'perfume', 'parfum', 'cologne', 'eau de', 'body mist', 'بودي ميست', 'بودي سبراي'];
+const PERFUME_HAS = (col) => `(${PERFUME_WORDS.map((w) => `${NORM(`COALESCE(${col},'')`)} LIKE '%${normText(w)}%'`).join(' OR ')})`;
+const PERFUME_NAME_COND = `(${PERFUME_HAS('p.name_ar')} OR LOWER(COALESCE(p.name_en,'')) LIKE '%perfume%' OR LOWER(COALESCE(p.name_en,'')) LIKE '%parfum%' OR LOWER(COALESCE(p.name_en,'')) LIKE '%eau de%')`;
+
 const AUD_DEPT = { men: 'men', women: 'women', kids: 'kids', boys: 'kids', girls: 'kids' };
 
 /** Side-by-side comparison: up to 4 products with everything a shopper compares (price, material, colours, sizes in stock, store, rating). Public data only. */
@@ -1081,6 +1086,14 @@ r.get('/marketplace', h((req, res) => {
   const bagRows = ['women_bags', 'men_bags'].filter((sl) => departments.some((d) => d.slug === sl && d.products >= BAG_ROW_MIN));
   const bagsTotal = Math.max(0, ...departments.filter((d) => !d.parent && BAG_RE.test(`${d.slug || ''} ${d.name?.ar || ''} ${d.name?.en || ''}`)).map((d) => d.products || 0));
   const BAG_GROUPS = { women_bags: { re: /^women_bags$/, name: { ar: 'شنط حريمي', en: "Women's bags" }, sub: true }, men_bags: { re: /^men_bags$/, name: { ar: 'شنط رجالي', en: "Men's bags" }, sub: true } };
+  const COSM_RE = /cosmetic|beauty|make-?up|skin|perfume|fragrance|تجميل|مكياج|ماك ?اب|ميك ?اب|عطور|عطر|برفان|بيرفيوم|عناية|بشرة/i;
+  const PERFUME_ROW_MIN = 6; // رف العطور ما يظهرش إلا لو فيه منتجات كفاية
+  const perfumeDepts = deptSubtree('perfumes');
+  const perfumePh = perfumeDepts.map(() => '?').join(',');
+  const PERFUME_SCOPE = `(p.department IN (${perfumePh}) OR ${PERFUME_NAME_COND})`;
+  const perfumeCount = q.val(`SELECT COUNT(*) FROM products p JOIN stores s ON s.id=p.store_id WHERE p.status='active' AND s.status='active' AND s.hidden=0 AND (p.track_stock=0 OR p.stock>0) AND ${PERFUME_SCOPE} ${NOT_READY}`, perfumeDepts) || 0;
+  const perfumeRow = perfumeCount >= PERFUME_ROW_MIN;
+  const perfumeHref = departments.some((d) => d.slug === 'perfumes' && d.products >= PERFUME_ROW_MIN) ? '/search?department=perfumes' : `/search?q=${encodeURIComponent('عطور')}`;
   // "Cosmetics" is one shelf that gathers every beauty section (makeup, skincare, perfumes…) even if they are separate top-level departments.
   const DEPT_GROUPS = [
     { re: /^men(_|$)|رجالي/i, name: null },
@@ -1092,7 +1105,8 @@ r.get('/marketplace', h((req, res) => {
     ...(bagRows.length ? bagRows.map((sl) => BAG_GROUPS[sl]) : bagsTotal >= BAG_ROW_MIN ? [{ re: BAG_RE, name: null }] : []),
     ...(hijabRow ? [{ re: /^women_hijab$/, name: { ar: 'طرح وإيشاربات', en: 'Hijabs & scarves' }, sub: true, hijab: true }] : []),
     { re: /^accessories(\s|$)/i, name: null }, // إكسسوارات: صف مستقل بعد الشنط وقبل التجميل
-    { re: /cosmetic|beauty|make-?up|skin|perfume|fragrance|تجميل|مكياج|ماك ?اب|ميك ?اب|عطور|عطر|برفان|بيرفيوم|عناية|بشرة/i, name: { ar: 'مستحضرات تجميل', en: 'Cosmetics' } },
+    { re: COSM_RE, name: { ar: 'مستحضرات تجميل', en: 'Cosmetics' }, cosmetics: true },
+    ...(perfumeRow ? [{ re: COSM_RE, name: { ar: 'عطور', en: 'Perfumes' }, perfume: true, href: perfumeHref }] : []),
     { re: /^women_lingerie$/, name: { ar: 'لانجيري', en: 'Lingerie' }, sub: true, lingerie: true }, // اللانجيري: صفه الخاص في آخر الرئيسية (مش بيزحم حريمي)
   ];
   const deptKey = (d) => `${d.slug || ''} ${d.name?.ar || ''} ${d.name?.en || ''}`;
@@ -1110,10 +1124,13 @@ r.get('/marketplace', h((req, res) => {
     const sub = [...new Set(hits.flatMap((d) => deptSubtree(d.slug)))].filter((x) => (g.lingerie || !noLingerie.has(x)) && (g.shoes || !shoeSet.has(x)) && (g.hijab || !hijabSet.has(x))); const ph = sub.map(() => '?').join(',');
     const name = g.name || hits[0].name; // shelf title (cosmetics is always «مستحضرات تجميل»)
     // الصف بتاع اللانجيري بيشمل كمان بدل/أحزمة الرقص (أي قسم)، وباقي الصفوف مش بتعرضهم
-    const scope = g.lingerie ? `AND (p.department IN (${ph}) OR ${LINGERIE_COND})` : `AND p.department IN (${ph}) AND NOT ${LINGERIE_COND}`;
-    const sold = railRows(`AND p.sold_count > 0 ${scope} ORDER BY ${DEMOTE_LAST}, p.sold_count DESC, p.id DESC LIMIT 40`, sub, BEST_MIN);
+    let scope = g.lingerie ? `AND (p.department IN (${ph}) OR ${LINGERIE_COND})` : `AND p.department IN (${ph}) AND NOT ${LINGERIE_COND}`;
+    let scopeParams = sub;
+    if (g.perfume) { scope = `AND ${PERFUME_SCOPE}`; scopeParams = perfumeDepts; } // العطور: القسم أو الاسم، من أي قسم
+    else if (g.cosmetics && perfumeRow) { scope += ` AND NOT ${PERFUME_NAME_COND} AND p.department NOT IN (${perfumePh})`; scopeParams = [...sub, ...perfumeDepts]; } // والتجميل من غير العطور
+    const sold = railRows(`AND p.sold_count > 0 ${scope} ORDER BY ${DEMOTE_LAST}, p.sold_count DESC, p.id DESC LIMIT 40`, scopeParams, BEST_MIN);
     if (sold.length >= BEST_MIN) return { slug: hits[0].slug, href: g.href || `/search?department=${encodeURIComponent(hits[0].slug)}`, name, bestSellers: true, items: sold };
-    return { slug: hits[0].slug, href: g.href || `/search?department=${encodeURIComponent(hits[0].slug)}`, name, bestSellers: false, items: railRows(`${scope} ORDER BY ${DEMOTE_LAST}, p.created_at DESC, p.id DESC LIMIT 40`, sub, BEST_MIN) };
+    return { slug: hits[0].slug, href: g.href || `/search?department=${encodeURIComponent(hits[0].slug)}`, name, bestSellers: false, items: railRows(`${scope} ORDER BY ${DEMOTE_LAST}, p.created_at DESC, p.id DESC LIMIT 40`, scopeParams, BEST_MIN) };
   }).filter(Boolean);
   cache(res, 60);
   res.json({ stores: rows.map((s) => slimStore(serializeStore(s))), categories, stats, trending, newest, deals, departments, deptRails, features: { visual: visualSettings().enabled, stylist: stylistSettings().enabled, stylistName: stylistSettings().name, stylistAvatar: stylistSettings().avatar || null } });
