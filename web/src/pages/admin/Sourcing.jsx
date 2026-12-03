@@ -100,7 +100,7 @@ function Details({ r, open, onClose, trackLink }) {
     <Sheet open={open} onClose={onClose} title={r.title} description={`${r.number} · ${fmtDateTime(r.created_at)}`} size="lg">
       <div className="space-y-4">
         <div className="flex items-center gap-2"><Badge tone={TONE[r.status]} dot>{SRC_STATUS_AR[r.status]}</Badge>{r.source === 'moda' ? <span className="text-xs text-muted">من المساعد الذكي</span> : r.source === 'search' ? <span className="text-xs text-muted">من البحث</span> : null}</div>
-        {r.photo && <a href={r.photo} target="_blank" rel="noreferrer"><img src={r.photo} alt="" className="max-h-96 w-full rounded-2xl object-contain bg-sunken" /></a>}
+        {r.photo && <a href={`/api/sourcing/${r.track_token}/photo`} target="_blank" rel="noreferrer"><img src={r.photo} alt="" className="max-h-96 w-full rounded-2xl object-contain bg-sunken" /></a>}
         <dl>
           <DetailLine label="الطلب">{r.title}</DetailLine>
           <DetailLine label="التفاصيل"><span className="whitespace-pre-line">{r.details}</span></DetailLine>
@@ -147,7 +147,7 @@ function Row({ r, onChanged }) {
       </div>
       <p className="mt-1 text-sm text-muted"><span dir="ltr">{r.number}</span> · {fmtDateTime(r.created_at)}{r.source === 'moda' ? ' · من المساعد الذكي' : r.source === 'search' ? ' · من البحث' : ''}</p>
       <div className="mt-3 flex flex-wrap gap-3">
-        {r.photo && <a href={r.photo} target="_blank" rel="noreferrer"><img src={r.photo} alt="" className="h-24 w-24 rounded-xl object-cover" /></a>}
+        {r.photo && <a href={`/api/sourcing/${r.track_token}/photo`} target="_blank" rel="noreferrer"><img src={r.photo} alt="" className="h-24 w-24 rounded-xl object-cover" /></a>}
         <div className="min-w-0 flex-1 space-y-1 text-sm">
           {r.details && <p className="whitespace-pre-line">{r.details}</p>}
           <p className="text-muted">{[r.size && `المقاس: ${r.size}`, r.color && `اللون: ${r.color}`, r.budget != null && `الميزانية: ${fmtNum(r.budget)} ج.م`].filter(Boolean).join(' · ')}</p>
