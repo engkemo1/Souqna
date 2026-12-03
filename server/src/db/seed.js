@@ -121,6 +121,17 @@ const STORES = [
     cats: { tee: ['tees', 'تيشيرتات', 'Tees'], jeans: ['jeans', 'جينز', 'Jeans'], shorts: ['shorts', 'شورتات', 'Shorts'], cap: ['beanies', 'طواقي', 'Beanies'] },
     sizes: ['S', 'M', 'L', 'XL'], volume: 0.5,
   },
+  {
+    slug: 'comfort-shoes', code: 'CS', email: 'comfort@banhalook.app', owner: 'Comfort Shoes Owner',
+    name: ['كمفورت شوز', 'Comfort Shoes'], tagline: ['شباشب وكوتشيات مريحة وأنيقة', 'Comfortable and stylish shoes and sneakers'],
+    description: ['متجر متخصص في الشباشب والكوتشيات الحريمي والرجالي بخامات مريحة وتصميمات عصرية.', 'Specialized store for mens and womens shoes and sneakers in comfortable fabrics and modern designs.'],
+    address: ['شارع مصطفى كامل، بنها، القليوبية', 'Mustafa Kamel St, Banha, Qalyubia'],
+    category: 'shoes', rating: 4.8, ratingCount: 215, featured: 1, badge: ['خصم 15٪', '15% OFF'],
+    phone: '01645678901', instagram: 'comfortshoes.eg', facebook: 'ComfortShoesEG',
+    theme: { primary: '#8B4513', secondary: '#F5EBE0', accent: '#D4A574', background: '#FFFFFF', text: '#0F172A', button: '#8B4513', header: '#FFFFFF', footer: '#0F172A' },
+    cats: { msh: ['slippers_men', 'شباشب رجالي', 'Mens Slippers'], wsh: ['slippers_women', 'شباشب نسائي', 'Womens Slippers'], ksh: ['slippers_kids', 'شباشب أطفال', 'Kids Slippers'] },
+    sizes: ['35', '36', '37', '38', '39', '40', '41', '42', '43', '44', '45'], volume: 0.9,
+  },
 ];
 
 const OFFERS = (s) => [

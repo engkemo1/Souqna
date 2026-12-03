@@ -1100,6 +1100,9 @@ r.get('/marketplace', h((req, res) => {
     { re: /^men(_|$)|رجالي/i, name: null },
     { re: /^women(_|$)|حريمي/i, name: null },
     { re: /^kids(_|$)|أطفال|اطفال/i, name: null },
+    { re: /^slippers_men(\s|$)|(شباشب|بشبوشة)\s*(رجالي|رجالى)/i, name: { ar: 'شباشب رجالي', en: "Men's Slippers" }, all: true, shoes: true },
+    { re: /^slippers_women(\s|$)|(شباشب|بشبوشة)\s*(حريمي|نسائي|بناتي)/i, name: { ar: 'شباشب نسائي', en: "Women's Slippers" }, all: true, shoes: true },
+    { re: /^slippers_kids(\s|$)|(شباشب|بشبوشة)\s*(أطفال|اطفال|أطفالي)/i, name: { ar: 'شباشب أطفال', en: "Kids' Slippers" }, all: true, shoes: true },
     { re: /^shoes_women(\s|$)|(أحذية|احذية|جزم|كوتش)\s*(حريمي|نسائي|بناتي)/i, name: { ar: 'أحذية حريمي', en: "Women's shoes" }, all: true, shoes: true }, // الأحذية زي نون ونمشي: قسم لكل فئة (حريمي/رجالي)، وأحذية الأطفال تفضل في رف الأطفال
     { re: /^shoes(_men)?(\s|$)|(أحذية|احذية|جزم|كوتش)\s*(رجالي|رجالى)/i, name: { ar: 'أحذية رجالي', en: "Men's shoes" }, all: true, shoes: true },
     // الشنط: كل نوع (حريمي/رجالي) ليه صفه لو فيه منتجات كفاية، ولو ولا واحد كفاية بس القسم الكبير كفاية يبقى صف واحد «شنط ومحافظ»
