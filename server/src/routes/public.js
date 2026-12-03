@@ -50,6 +50,7 @@ import { computeBasketDelivery, splitSharedDeliveryFee, platformFreeApplies, shi
 import { publicCampaigns as publicSaleCampaigns, onSaleSql } from '../lib/sale-campaigns.js';
 import { notifyStore } from '../lib/push.js';
 import { sendNewOrderAlert, notifyPlatformAlert, notifyCustomerOrderPlaced, isWhatsAppConfigured, customerWaReady } from '../lib/whatsapp.js';
+import { config } from '../config.js';
 import { confirmDeadline, reserveRecord } from '../lib/reserve.js';
 import { prepareTry, attachTry, tryAlternatives, tryRecord } from '../lib/try-sizes.js';
 import { storeHours } from '../lib/hours.js';
@@ -1917,6 +1918,7 @@ r.post('/sourcing', sourcingUpload.single('photo'), h(async (req, res) => {
   const now = nowIso();
   insert('sourcing_requests', { number, track_token: track, title: b.title, details: b.details || null, link: b.link || null, size: b.size || null, color: b.color || null, budget: b.budget ?? null, photo,
     name: b.name, phone: normPhone(b.phone), governorate: b.governorate || null, city: b.city || null, address: b.address, source: b.source || null, created_at: now, updated_at: now });
+  try { notifyPlatformAlert(`📦 طلب من برّه بنها جديد ${number}\n${b.title}${b.budget != null ? `\nالميزانية: ${b.budget} ج.م` : ''}\nالعميل: ${b.name} (${normPhone(b.phone)})\n${[b.city, b.governorate].filter(Boolean).join('، ')}\nالتفاصيل: ${config.siteUrl}/admin/sourcing`); } catch { /* alert is best-effort */ }
   res.status(201).json({ number, token: track });
 }));
 
@@ -1925,6 +1927,15 @@ r.get('/sourcing/:token', h((req, res) => {
   const x = /^[A-Za-z0-9_-]{10,40}$/.test(req.params.token) ? q.get('SELECT * FROM sourcing_requests WHERE track_token=?', [req.params.token]) : null;
   if (!x) trackMiss(req, recent);
   res.json({ request: sourcingOut(x) });
+}));
+
+/** The request's photo as a plain image URL (so it can be shared in a WhatsApp message to shops). The token is an unguessable secret, like the tracking link. */
+r.get('/sourcing/:token/photo', h((req, res) => {
+  const recent = trackGuard(req);
+  const x = /^[A-Za-z0-9_-]{10,40}$/.test(req.params.token) ? q.get('SELECT photo FROM sourcing_requests WHERE track_token=?', [req.params.token]) : null;
+  const m = x?.photo ? /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec(x.photo) : null;
+  if (!m) trackMiss(req, recent);
+  res.set('Content-Type', m[1]).set('Cache-Control', 'private, max-age=3600').send(Buffer.from(m[2], 'base64'));
 }));
 
 /** The customer accepts or declines the price we quoted. */

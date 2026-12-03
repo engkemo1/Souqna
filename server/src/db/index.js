@@ -220,6 +220,7 @@ db.exec('CREATE TABLE IF NOT EXISTS store_slug_aliases (old_slug TEXT PRIMARY KE
   { const sc = db.prepare('PRAGMA table_info(sale_campaigns)').all().map((c) => c.name); // look & feel columns added after the first release of the table
     for (const [n, d] of [['theme', "'blackfriday'"], ['color1', "''"], ['color2', "''"], ['fall_glyphs', "''"], ['fall_density', "'low'"], ['fall_speed', "'calm'"]]) if (!sc.includes(n)) db.exec(`ALTER TABLE sale_campaigns ADD COLUMN ${n} TEXT NOT NULL DEFAULT ${d}`);
     if (!sc.includes('announce_at')) db.exec('ALTER TABLE sale_campaigns ADD COLUMN announce_at INTEGER');
+    if (!sc.includes('exclude_store_ids_json')) db.exec("ALTER TABLE sale_campaigns ADD COLUMN exclude_store_ids_json TEXT NOT NULL DEFAULT '[]'"); // محلات مستثناة من الحملة
     if (!sc.includes('show_hype')) db.exec('ALTER TABLE sale_campaigns ADD COLUMN show_hype INTEGER NOT NULL DEFAULT 1'); // the short hype line on the banner (colloquial Arabic)
     if (!sc.includes('hype_json')) db.exec("ALTER TABLE sale_campaigns ADD COLUMN hype_json TEXT NOT NULL DEFAULT '{}'");
     if (!sc.includes('badge_json')) db.exec("ALTER TABLE sale_campaigns ADD COLUMN badge_json TEXT NOT NULL DEFAULT '{}'"); } // badge_json = the banner's round badge (percent / all products / custom / none) + optional highlight chips // announce_at = when the "coming soon" teaser starts (null = only at start) · hype_json = admin overrides of the banner hype line per time stage

@@ -961,7 +961,7 @@ const campaignBody = z.object({
   startsAt: z.number().optional(), endsAt: z.number().optional(), announceAt: z.number().nullable().optional(), showHype: z.boolean().optional(), hype: z.record(z.string().max(20), z.string().max(100)).optional(), badge: z.object({ mode: z.enum(['all', 'percent', 'custom', 'none']).optional(), title: z.string().max(10).optional(), sub: z.string().max(24).optional(), chips: z.array(z.string().max(40)).max(4).optional() }).optional(), percent: z.number().min(0).max(90).optional(),
   deptPercent: z.record(z.string().max(40), z.number().min(0).max(90)).optional(), mode: z.enum(['best', 'skip', 'override', 'stack']).optional(),
   allowCoupons: z.boolean().optional(), respectExcl: z.boolean().optional(), minSubtotal: z.number().min(0).optional(),
-  storeIds: z.array(z.number()).max(500).optional(), budget: z.number().min(0).optional(),
+  storeIds: z.array(z.number()).max(500).optional(), excludeStoreIds: z.array(z.number()).max(500).optional(), budget: z.number().min(0).optional(),
   headline: z.string().max(80).optional(), sub: z.string().max(140).optional(),
   theme: z.enum(['blackfriday', 'newyear', 'ramadan', 'eid', 'valentine', 'summer', 'sale']).optional(), color1: z.string().max(9).optional(), color2: z.string().max(9).optional(), fallGlyphs: z.string().max(40).optional(), fallDensity: z.enum(['off', 'low', 'medium', 'high']).optional(), fallSpeed: z.enum(['calm', 'normal', 'lively']).optional(),
   showBar: z.boolean().optional(), showFall: z.boolean().optional(), fallStyle: z.enum(['percent', 'tags', 'coins', 'stars', 'snow']).optional(), showHero: z.boolean().optional(),

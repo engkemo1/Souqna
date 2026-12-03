@@ -39,6 +39,7 @@ function hydrate(r) {
     ...r,
     deptPercent: parse(r.dept_percent_json, {}),
     storeIds: parse(r.store_ids_json, []),
+    excludeStoreIds: parse(r.exclude_store_ids_json, []), // محلات مستثناة من الحملة (حتى لو «كل المحلات»)
     allowCoupons: !!r.allow_coupons,
     respectExcl: !!r.respect_excl,
   };
@@ -74,7 +75,7 @@ export function activeCampaigns() {
 
 const discountCampaign = () => activeCampaigns().find((c) => c.kind === 'discount') || null;
 const shippingCampaign = () => activeCampaigns().find((c) => c.kind === 'shipping') || null;
-const inScope = (c, storeId) => !c.storeIds.length || c.storeIds.includes(storeId);
+const inScope = (c, storeId) => !(c.excludeStoreIds || []).includes(storeId) && (!c.storeIds.length || c.storeIds.includes(storeId));
 
 /** Pure math: how much one unit of product `p` is reduced by campaign `c` (EGP, integer, never below 1 EGP left). */
 export function unitDiscount(p, c) {
@@ -123,6 +124,7 @@ export function onSaleSql(a = 'p') {
     parts.push(`${a}.department IN (${slugs.map((s) => `'${s}'`).join(',')})`);
   }
   if (c.storeIds.length) parts.push(`${a}.store_id IN (${c.storeIds.map((i) => int(i)).join(',')})`);
+  if ((c.excludeStoreIds || []).length) parts.push(`${a}.store_id NOT IN (${c.excludeStoreIds.map((i) => int(i)).join(',')})`);
   if (c.respectExcl) parts.push(`${a}.exclude_from_promotions=0`);
   return `(${own} OR (${parts.join(' AND ')}))`;
 }
@@ -145,6 +147,7 @@ export function shippingCampaignFor(net, storeIds = []) {
   const c = shippingCampaign();
   if (!c) return null;
   if (c.storeIds.length && storeIds.some((id) => !c.storeIds.includes(id))) return null;
+  if ((c.excludeStoreIds || []).length && storeIds.some((id) => c.excludeStoreIds.includes(id))) return null;
   if (net < (c.min_subtotal || 0)) return null;
   return c;
 }
@@ -158,7 +161,7 @@ function pub(c) {
       theme: c.theme || 'blackfriday', color1: c.color1 || '', color2: c.color2 || '', glyphs: c.fall_glyphs || '', density: c.fall_density || 'low', speed: c.fall_speed || 'calm',
       allowCoupons: c.allowCoupons,
       depts: Object.keys(c.deptPercent || {}).length ? c.deptPercent : null,
-      scoped: c.storeIds.length > 0,
+      scoped: c.storeIds.length > 0 || (c.excludeStoreIds || []).length > 0,
   };
 }
 
@@ -187,7 +190,7 @@ export function publicCampaigns() {
 
 /* -------------------------------------------------------------------- admin CRUD */
 
-const COLS = ['kind', 'name', 'status', 'starts_at', 'ends_at', 'percent', 'dept_percent_json', 'mode', 'allow_coupons', 'respect_excl', 'min_subtotal', 'store_ids_json', 'budget', 'headline', 'sub', 'show_bar', 'show_fall', 'fall_style', 'show_hero', 'theme', 'color1', 'color2', 'fall_glyphs', 'fall_density', 'fall_speed', 'announce_at', 'show_hype', 'hype_json', 'badge_json'];
+const COLS = ['kind', 'name', 'status', 'starts_at', 'ends_at', 'percent', 'dept_percent_json', 'mode', 'allow_coupons', 'respect_excl', 'min_subtotal', 'store_ids_json', 'exclude_store_ids_json', 'budget', 'headline', 'sub', 'show_bar', 'show_fall', 'fall_style', 'show_hero', 'theme', 'color1', 'color2', 'fall_glyphs', 'fall_density', 'fall_speed', 'announce_at', 'show_hype', 'hype_json', 'badge_json'];
 
 /** Hype-line overrides keyed by time stage (see the storefront's HYPE_STAGES); unknown keys and empty texts are dropped. */
 export const HYPE_KEYS = ['s_far', 's_days', 's_day', 's_hour', 's_min', 'l_start', 'l_mid', 'l_last', 'l_hour', 'l_min'];
@@ -218,6 +221,7 @@ function clean(b, cur = {}) {
   const dept = {};
   for (const [k, v] of Object.entries(b.deptPercent ?? cur.deptPercent ?? {})) { const n = pctOf(v); if (n && /^[a-z0-9_-]{1,40}$/i.test(k)) dept[k] = n; }
   const ids = [...new Set((b.storeIds ?? cur.storeIds ?? []).map((x) => int(x)).filter((x) => x > 0))];
+  const exIds = [...new Set((b.excludeStoreIds ?? cur.excludeStoreIds ?? []).map((x) => int(x)).filter((x) => x > 0 && !ids.includes(x)))];
   return {
     kind: kind === 'shipping' ? 'shipping' : 'discount',
     name: String(b.name ?? cur.name ?? '').trim().slice(0, 80) || (kind === 'shipping' ? 'شحن مجاني' : 'حملة تخفيضات'),
@@ -232,6 +236,7 @@ function clean(b, cur = {}) {
     respect_excl: (b.respectExcl ?? cur.respectExcl ?? true) ? 1 : 0,
     min_subtotal: Math.max(0, int(b.minSubtotal ?? cur.min_subtotal)),
     store_ids_json: JSON.stringify(ids),
+    exclude_store_ids_json: JSON.stringify(exIds),
     budget: Math.max(0, int(b.budget ?? cur.budget)),
     headline: String(b.headline ?? cur.headline ?? '').trim().slice(0, 80),
     sub: String(b.sub ?? cur.sub ?? '').trim().slice(0, 140),
@@ -270,7 +275,7 @@ function view(r) {
   return {
     id: c.id, kind: c.kind, name: c.name, status: c.status, endedReason: c.ended_reason || null,
     startsAt: c.starts_at, endsAt: c.ends_at, percent: c.percent, deptPercent: c.deptPercent, mode: c.mode,
-    allowCoupons: c.allowCoupons, respectExcl: c.respectExcl, minSubtotal: c.min_subtotal, storeIds: c.storeIds, budget: c.budget,
+    allowCoupons: c.allowCoupons, respectExcl: c.respectExcl, minSubtotal: c.min_subtotal, storeIds: c.storeIds, excludeStoreIds: c.excludeStoreIds || [], budget: c.budget,
     headline: c.headline, sub: c.sub, showHype: c.show_hype == null ? true : !!c.show_hype, hype: parse(c.hype_json, {}), badge: badgeMap(parse(c.badge_json, {})), showBar: !!c.show_bar, showFall: !!c.show_fall, fallStyle: c.fall_style, showHero: !!c.show_hero,
     theme: c.theme || 'blackfriday', color1: c.color1 || '', color2: c.color2 || '', fallGlyphs: c.fall_glyphs || '', fallDensity: c.fall_density || 'low', fallSpeed: c.fall_speed || 'calm',
     announceAt: c.announce_at || null,

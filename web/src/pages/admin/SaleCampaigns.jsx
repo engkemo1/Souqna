@@ -30,7 +30,7 @@ function blank(kind = 'discount') {
   const s = Date.now();
   return {
     kind, name: kind === 'shipping' ? 'شحن مجاني' : 'حملة تخفيضات', startsAt: s, endsAt: s + 24 * 3600e3, percent: 30, deptPercent: {}, mode: 'best',
-    allowCoupons: false, respectExcl: true, minSubtotal: 0, storeIds: [], budget: 0, headline: '', sub: '',
+    allowCoupons: false, respectExcl: true, minSubtotal: 0, storeIds: [], excludeStoreIds: [], budget: 0, headline: '', sub: '',
     announceAt: null, showHype: true, hype: {}, badge: { mode: 'all', title: '', sub: '', chips: [] }, showBar: true, showFall: true, showHero: true, status: 'draft', theme: 'blackfriday', color1: '', color2: '', fallGlyphs: '', fallDensity: 'low', fallSpeed: 'calm',
   };
 }
@@ -131,7 +131,7 @@ function LossCalculator({ draft }) {
   const [est, setEst] = useState(null);
   const [err, setErr] = useState('');
   const [all, setAll] = useState(false);
-  const key = JSON.stringify([draft.kind, draft.percent, draft.deptPercent, draft.mode, draft.respectExcl, draft.minSubtotal, draft.storeIds, draft.startsAt, draft.endsAt, draft.budget]);
+  const key = JSON.stringify([draft.kind, draft.percent, draft.deptPercent, draft.mode, draft.respectExcl, draft.minSubtotal, draft.storeIds, draft.excludeStoreIds, draft.startsAt, draft.endsAt, draft.budget]);
   useEffect(() => {
     let live = true;
     const t = setTimeout(() => {
@@ -250,6 +250,7 @@ function Editor({ init, meta, onClose, onSaved }) {
   const [confirm, setConfirm] = useState(false);
   const [deptOpen, setDeptOpen] = useState(Object.keys(init.deptPercent || {}).length > 0);
   const [scoped, setScoped] = useState((init.storeIds || []).length > 0);
+  const [excl, setExcl] = useState((init.excludeStoreIds || []).length > 0);
   const [annMode, setAnnMode] = useState(init.announceAt ? 'at' : 'start'); // start = only when it starts · now = teaser from now · at = teaser from a chosen time
   const set = (p) => setD((x) => ({ ...x, ...p }));
   const ship = d.kind === 'shipping';
@@ -260,7 +261,7 @@ function Editor({ init, meta, onClose, onSaved }) {
     try {
       const announceAt = !upcoming ? null : annMode === 'now' ? Date.now() - 1000 : annMode === 'at' ? d.announceAt : null;
       if (annMode === 'at' && upcoming && !announceAt) throw new Error('حدد وقت ظهور الإعلان');
-      const body = { ...d, status, announceAt, storeIds: scoped ? d.storeIds : [] };
+      const body = { ...d, status, announceAt, storeIds: scoped ? d.storeIds : [], excludeStoreIds: excl ? (d.excludeStoreIds || []).filter((i) => !(scoped && d.storeIds.includes(i))) : [] };
       const r = d.id ? await adminApi(`/sale-campaigns/${d.id}`, { method: 'PUT', body }) : await adminApi('/sale-campaigns', { method: 'POST', body });
       toast({ title: status === 'active' ? (upcoming ? 'الحملة اتجدولت' : 'الحملة شغالة دلوقتي') : 'اتحفظت' });
       onSaved(r.campaign);
@@ -353,6 +354,10 @@ function Editor({ init, meta, onClose, onSaved }) {
           <div>
             <Switch on={scoped} onChange={(v) => setScoped(v)} label="محلات محددة بس" hint="مقفول = كل المحلات." />
             {scoped && <StorePicker stores={meta.stores || []} value={d.storeIds || []} onChange={(v) => set({ storeIds: v })} />}
+          </div>
+          <div>
+            <Switch on={excl} onChange={(v) => setExcl(v)} label="استثناء محلات" hint="المحلات اللي هتختارها مش هتدخل الحملة (لا خصم ولا شحن مجاني) والباقي يدخل." />
+            {excl && <StorePicker stores={meta.stores || []} value={d.excludeStoreIds || []} onChange={(v) => set({ excludeStoreIds: v })} />}
           </div>
           <Field label="ميزانية الحملة (جنيه) — اختياري" hint="لما إجمالي الخسارة الفعلي يوصل للرقم ده الحملة بتقفل لوحدها. 0 = من غير حد."><input type="number" min={0} className={inp} value={d.budget} onChange={(e) => set({ budget: Number(e.target.value) })} /></Field>
 
@@ -505,7 +510,7 @@ export default function SaleCampaigns() {
                 </div>
                 <div className="mt-2 text-sm text-muted">
                   {c.kind === 'shipping' ? (c.minSubtotal ? `شحن مجاني من ${egp(c.minSubtotal)}` : 'شحن مجاني على كل الطلبات') : `${c.percent ? `${c.percent}%` : 'نسب أقسام'}${Object.keys(c.deptPercent || {}).length ? ' + نسب أقسام' : ''} — ${MODES.find((m) => m.id === c.mode)?.t}`}
-                  {c.storeIds.length ? ` · ${c.storeIds.length} محل` : ' · كل المحلات'}
+                  {c.storeIds.length ? ` · ${c.storeIds.length} محل` : ' · كل المحلات'}{(c.excludeStoreIds || []).length ? ` · ماعدا ${c.excludeStoreIds.length}` : ''}
                 </div>
                 {(c.spent.orders > 0 || c.budget > 0) && <div className="mt-1 text-xs">طلبات: <b>{fmtNum(c.spent.orders)}</b> · خسارة فعلية: <b className="text-sale">{egp(c.spent.total)}</b>{c.budget > 0 && ` من ${egp(c.budget)}`}</div>}
                 {c.status === 'ended' && c.endedReason && <div className="mt-1 text-xs text-muted">{REASON[c.endedReason]}</div>}
