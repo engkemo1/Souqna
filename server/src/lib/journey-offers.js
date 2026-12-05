@@ -16,7 +16,10 @@ const randCode = () => 'BACK' + Array.from(crypto.randomBytes(4), (b) => ALPHA[b
 let pushSender = null; // tests replace it
 export const _setVisitorPushSender = (fn) => { pushSender = fn; };
 /** A visitor (no account) allowed notifications on their device: remember the subscription against their anonymous id. */
+const PUSH_HOSTS = /^(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|([a-z0-9-]+\.)*push\.apple\.com|([a-z0-9-]+\.)*notify\.windows\.com|([a-z0-9-]+\.)*push\.services\.mozilla\.com)$/i;
 export function subscribeVisitor(vid, sub) {
+  let host = ''; try { const u = new URL(sub.endpoint); host = u.protocol === 'https:' ? u.hostname : ''; } catch { /* bad url */ }
+  if (!PUSH_HOSTS.test(host)) throw new AppError(422, 'validation_failed', 'bad push endpoint'); // only the browsers' own push services: the server never posts to an arbitrary address
   const id = hashVid(String(vid || ''));
   if (!/^[A-Za-z0-9_-]{8,40}$/.test(String(vid || ''))) throw new AppError(422, 'validation_failed', 'bad vid');
   q.run('INSERT OR REPLACE INTO visitor_push (vid, endpoint, p256dh, auth, created_at) VALUES (?,?,?,?,?)', [id, sub.endpoint, sub.keys.p256dh, sub.keys.auth, new Date().toISOString()]);
@@ -47,7 +50,7 @@ export function discountText(kind, value) {
   return '';
 }
 
-export function sendOffer(sid, { kind = 'none', value = 0, days = 3, message = '', min_subtotal = 0, push = true } = {}) {
+export function sendOffer(sid, { kind = 'none', value = 0, days = 3, message = '', min_subtotal = 0, push = true, channel = 'manual' } = {}) {
   const s = q.get('SELECT id, vid, buyer_id, contact_phone, orders FROM visit_sessions WHERE id=?', [String(sid || '')]);
   if (!s) throw new AppError(404, 'not_found', 'visit not found');
   if (!['none', 'percentage', 'fixed', 'free_shipping'].includes(kind)) throw new AppError(422, 'validation_failed', 'bad kind');
@@ -75,7 +78,7 @@ export function sendOffer(sid, { kind = 'none', value = 0, days = 3, message = '
     }
     try { if (pushVisitor(s.vid, { title: 'سلتك لسه مستنياك على Twist', body: text.replace(/https?:\/\/\S+/g, '').trim().slice(0, 180), url, tag: `offer-${s.vid}` })) pushed = true; } catch { /* best effort */ }
   }
-  const channel = [pushed ? 'push' : null, 'manual'].filter(Boolean).join('+');
-  q.run('UPDATE visit_sessions SET offer_code=?, offer_at=?, offer_channel=? WHERE id=?', [code, new Date().toISOString(), channel, s.id]);
+  const chan = [pushed ? 'push' : null, channel].filter(Boolean).join('+');
+  q.run('UPDATE visit_sessions SET offer_code=?, offer_at=?, offer_channel=? WHERE id=?', [code, new Date().toISOString(), chan, s.id]);
   return { ok: true, code, text, pushed, phone: s.contact_phone || null, expires: code ? dayStr(days) : null };
 }

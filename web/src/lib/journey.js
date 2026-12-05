@@ -58,6 +58,11 @@ function sourceOf() {
     if (/tiktok/.test(s)) return 'tiktok';
     if (/youtube|youtu\.be/.test(s)) return 'youtube';
     if (/google|bing|duckduckgo|yahoo/.test(s)) return 'google';
+    // links opened inside another app's own browser usually carry no referrer: the app names itself in the user agent
+    const ua = navigator.userAgent || '';
+    if (/Instagram/i.test(ua)) return 'instagram';
+    if (/FBAN|FBAV|FB_IAB|FBIOS/i.test(ua)) return 'facebook';
+    if (/TikTok|musical_ly|BytedanceWebview|Bytedance/i.test(ua)) return 'tiktok';
     if (!ref || ref.includes(window.location.host)) return 'direct';
   } catch { /* ignore */ }
   return 'other';
@@ -207,7 +212,7 @@ let lastContact = '';
 export function journeyContact(name, phone) {
   try {
     const ph = String(phone || '').replace(/[\s-]/g, '');
-    if (off() || !/^(\+?20|0)?1[0125]\d{8}$/.test(ph)) return;
+    if (off() || !/^01[0125]\d{8}$/.test(ph)) return;
     const nm = String(name || '').replace(/\|/g, ' ').trim().slice(0, 40);
     const key = `${nm}|${ph}`;
     if (key === lastContact) return;

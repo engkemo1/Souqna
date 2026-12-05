@@ -30,6 +30,7 @@ import { visitorsList, visitorsStats, visitorDetail } from '../lib/journeys.js';
 import { insights as journeyInsights, liveFeed, visitByOrder } from '../lib/journey-insights.js';
 import { alertsView, markAlertsSeen } from '../lib/journey-alerts.js';
 import { sendOffer } from '../lib/journey-offers.js';
+import { extras as journeyExtras, autoSettings, saveAutoSettings, sweepAuto } from '../lib/journey-extras.js';
 import { auditMiddleware } from '../lib/insights.js';
 import insightsRoutes from './admin-insights.js';
 import { commissionSettings, saveCommissionSettings, commissionReport, payoutState, markShopPaid } from '../lib/commission.js';
@@ -781,6 +782,14 @@ r.get('/visitors', h((req, res) => {
   res.json({ ...list, page, pages: Math.max(1, Math.ceil(list.total / 30)), stats: page === 1 ? visitorsStats({ range }) : undefined, alerts: page === 1 ? alertsView() : undefined });
 }));
 r.get('/visitors/insights', h((req, res) => { res.json(journeyInsights({ range: ['today', 'yesterday', '7d', '30d'].includes(String(req.query.range)) ? String(req.query.range) : '7d' })); }));
+r.get('/visitors/extras', h((req, res) => { res.json(journeyExtras({ range: ['today', 'yesterday', '7d', '30d'].includes(String(req.query.range)) ? String(req.query.range) : '7d' })); }));
+r.get('/visitors/auto', h((_req, res) => { res.json(autoSettings()); }));
+r.put('/visitors/auto', h((req, res) => {
+  const d = z.object({ auto_on: z.boolean().optional(), auto1_min: z.coerce.number().optional(), auto2_on: z.boolean().optional(), auto2_hours: z.coerce.number().optional(), auto2_kind: z.enum(['percentage', 'fixed', 'free_shipping']).optional(), auto2_value: z.coerce.number().optional(), auto2_days: z.coerce.number().optional() }).parse(req.body);
+  const out = saveAutoSettings(d);
+  if (d.auto_on) { try { sweepAuto(); } catch { /* the 5-minute sweep retries */ } }
+  res.json(out);
+}));
 r.get('/visitors/feed', h((_req, res) => { res.json(liveFeed()); }));
 r.get('/visitors/alerts', h((_req, res) => { res.json(alertsView()); }));
 r.post('/visitors/alerts/seen', h((_req, res) => { markAlertsSeen(); res.json({ ok: true }); }));

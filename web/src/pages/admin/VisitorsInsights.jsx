@@ -7,6 +7,7 @@ import { ErrorState } from '../../components/ui/States.jsx';
 import { useToast } from '../../components/ui/Toast.jsx';
 import { adminApi, useAdminApi, fmtNum, fmtMoney, waLink } from './adminApi.js';
 import { pageLabel } from './Visitors.jsx';
+import ExtrasSection from './VisitorsExtras.jsx';
 
 const CAIRO = { timeZone: 'Africa/Cairo' };
 const ago = (s) => {
@@ -237,6 +238,8 @@ export function Insights({ range, onSearch, onOpen }) {
       <Panel title="سلات متروكة" subtitle="مين سايب إيه وبكام، وابعتله عرض يكمّل">
         <Abandoned ab={abandoned} reload={reload} onOpen={onOpen} />
       </Panel>
+
+      <ExtrasSection range={range} onOpen={onOpen} onSearch={onSearch} />
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Panel title="منتجات اتشافت ومحدش اشتراها" subtitle="ناس فتحتها كتير ونسبة الإضافة للسلة قليلة: راجع السعر أو الصور">

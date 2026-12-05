@@ -199,6 +199,7 @@ function SessionCard({ s, open, onToggle }) {
           {s.orders === 0 && s.cart_value > 0 && <Chip tone="amber">سلته {fmtMoney(s.cart_value)}</Chip>}
           {(s.contact_phone || s.contact_name) && <Chip tone="brand"><Phone className="h-3 w-3" />{s.contact_name || 'ليه رقم'}</Chip>}
           {s.offer_at && <Chip tone="sky">اتبعتله عرض</Chip>}
+          {s.heat === 'hot' && <Chip tone="red">سخن 🔥 {fmtNum(s.score)}</Chip>}{s.heat === 'warm' && <Chip tone="amber">دافي {fmtNum(s.score)}</Chip>}
           {s.orders === 0 && s.checkouts > 0 && <Chip tone="amber"><CreditCard className="h-3 w-3" />وصل للدفع ومكملش</Chip>}
           {s.orders === 0 && s.carts > 0 && s.checkouts === 0 && <Chip tone="amber"><ShoppingCart className="h-3 w-3" />حط في السلة ومشي</Chip>}
           {s.searches > 0 && <Chip tone={s.zero_searches ? 'red' : 'sky'}><SearchIcon className="h-3 w-3" /><span className="truncate">{s.queries}</span></Chip>}
@@ -321,6 +322,18 @@ export default function Visitors() {
                   ))}
                 </ul>
               )}
+            </Panel>
+            <Panel title="دخلوا الموقع منين؟" subtitle="واتساب، إنستجرام، فيسبوك، جوجل... (اضغط على مصدر تشوف زواره)">
+              {!st.sources?.length ? <p className="py-4 text-center text-sm text-muted">لسه مفيش بيانات.</p> : (
+                <ul className="divide-y divide-line">
+                  {st.sources.map((x) => { const tot = st.sources.reduce((a, b) => a + b.n, 0) || 1; return (
+                    <li key={x.source}><button type="button" onClick={() => { setTerm(x.source); setPage(1); }} className="block w-full py-2.5 text-start">
+                      <span className="flex items-center justify-between gap-3 text-sm"><span className="font-medium">{SOURCE_AR[x.source] || x.source}</span><span className="text-xs text-muted tabular">{fmtNum(x.n)} زيارة · {fmtNum(Math.round((x.n / tot) * 100))}٪</span></span>
+                      <span className="mt-1 block h-2 overflow-hidden rounded-full bg-fg/[0.07]"><span className="block h-full rounded-full bg-brand" style={{ width: `${Math.max(3, (x.n / tot) * 100)}%` }} /></span>
+                    </button></li>); })}
+                </ul>
+              )}
+              <p className="mt-3 text-xs text-muted">عشان المصدر يبقى دقيق، حط في اللينكات اللي بتنشرها <b dir="ltr">?src=whatsapp</b> أو <b dir="ltr">?src=instagram</b> (وللحملات <b dir="ltr">&camp=اسم</b>).</p>
             </Panel>
             <Panel title="بيسيبوا الموقع فين؟" subtitle="آخر صفحة كانوا فيها (من غير ما يطلبوا)">
               {!st.topExits.length ? <p className="py-4 text-center text-sm text-muted">لسه مفيش بيانات.</p> : (

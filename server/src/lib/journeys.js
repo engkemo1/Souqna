@@ -16,6 +16,7 @@ import { config } from '../config.js';
 import { cairoNow } from './sameDay.js';
 import { checkRateLimit } from './rate-limit.js';
 import { afterJourney } from './journey-alerts.js';
+import { scoreOf } from './journey-score.js';
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS visit_sessions (
@@ -322,7 +323,7 @@ export function visitorsList({ range = 'today', filter = 'all', term = '', limit
       (SELECT group_concat(label, ' ، ') FROM (SELECT label FROM visit_events WHERE sid = s.id AND type = 'search' ORDER BY id LIMIT 3)) AS queries,
       (SELECT label FROM visit_events WHERE sid = s.id AND type IN ('error','api_error') ORDER BY id LIMIT 1) AS first_error
     FROM visit_sessions s WHERE ${W} ORDER BY s.last_seen DESC LIMIT ? OFFSET ?`, [...p, Math.min(100, Math.max(1, limit)), Math.max(0, offset)])
-    .map((r) => ({ ...r, live: r.last_seen >= liveCut }));
+    .map((r) => ({ ...r, live: r.last_seen >= liveCut, ...scoreOf(r) }));
   return { range, from, to, total, sessions: rows };
 }
 
