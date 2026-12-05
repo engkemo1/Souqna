@@ -261,6 +261,34 @@ export const SHEET_V2_RATES = [
   ['الفاروقية', 70], ['عزبة أبو باشا', 65], ['ميت الحوفيين', 75], ['الشقر', 90],
 ];
 
+/**
+ * One-time (flag delivery_sheet_only_v1): the customer's area list = exactly the printed sheet.
+ * Removes every priced area whose name is not on SHEET_V2_RATES (old paper-list leftovers and spelling variants such as
+ * «كفر ابوزكري» / «كفر أبو زكري») and keeps a single row per name. Orders already placed keep their own city text.
+ * The wildcard row (city '*') and governorate-level rows (empty city) are left alone. Areas removed here can still be typed
+ * by a customer (then the Twist team quotes the shipping) or re-added later in the admin; the flag stops this from running again.
+ */
+export function keepSheetAreasOnly(db) {
+  if (db.prepare("SELECT 1 FROM app_settings WHERE key='delivery_sheet_only_v1'").get()) return;
+  if (!db.prepare("SELECT 1 FROM app_settings WHERE key='delivery_paper_rates_v2'").get()) return; // sheet not imported (failed): never wipe the list
+  db.exec('BEGIN');
+  try {
+    const allowed = new Set(SHEET_V2_RATES.map(([city]) => norm(city)));
+    const rows = db.prepare("SELECT id, city FROM delivery_rates WHERE city <> '*' AND city <> '' ORDER BY id").all();
+    const seen = new Set(); const del = db.prepare('DELETE FROM delivery_rates WHERE id=?'); let removed = 0;
+    for (const r of rows) {
+      const k = norm(r.city);
+      if (!allowed.has(k) || seen.has(k)) { del.run(r.id); removed += 1; } else seen.add(k);
+    }
+    db.prepare("INSERT INTO app_settings(key,value) VALUES('delivery_sheet_only_v1','1')").run();
+    db.exec('COMMIT');
+    console.log(`[delivery] area list limited to the price sheet: removed ${removed}, kept ${seen.size}`);
+  } catch (e) {
+    try { db.exec('ROLLBACK'); } catch { /* ignore */ }
+    console.error(`[delivery] sheet-only cleanup failed: ${e.message}`);
+  }
+}
+
 /** One-time (flag delivery_paper_rates_v2): apply SHEET_V2_RATES. Existing areas are repriced, new ones added; nothing is deleted. */
 export function importSheetRatesV2(db) {
   if (db.prepare("SELECT 1 FROM app_settings WHERE key='delivery_paper_rates_v2'").get()) return;

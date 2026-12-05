@@ -5,7 +5,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { DEFAULT_DEPARTMENTS, LEGACY_DEPARTMENTS } from '@souqna/shared';
 import { config } from '../config.js';
-import { importPaperRates, importSheetRatesV2, importPaperCoords } from '../lib/banhaRates.js';
+import { importPaperRates, importSheetRatesV2, importPaperCoords, keepSheetAreasOnly } from '../lib/banhaRates.js';
 import { runMigrations } from './migrations.js';
 
 fs.mkdirSync(path.dirname(config.dbFile), { recursive: true });
@@ -265,6 +265,7 @@ db.exec('CREATE TABLE IF NOT EXISTS store_slug_aliases (old_slug TEXT PRIMARY KE
   importPaperRates(db); // one-time: delivery prices from the printed price sheet (+5 per extra store)
   importSheetRatesV2(db); // one-time: newer price sheet (الطيار), prices win over the first sheet
   importPaperCoords(db); // one-time: map locations for the sheet areas
+  keepSheetAreasOnly(db); // one-time: the area list is exactly the printed sheet (no old duplicates)
   // one-time: the shipping company's courier (editable/removable later in «أفراد الدليفري»; the flag stops it coming back)
   if (!db.prepare("SELECT 1 FROM app_settings WHERE key='courier_01069023923_v1'").get()) {
     db.prepare("INSERT OR IGNORE INTO delivery_people(name, phone, active) VALUES('مندوب شركة الشحن','01069023923',1)").run();

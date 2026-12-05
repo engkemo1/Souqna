@@ -1562,6 +1562,12 @@ const orderSchema = z.object({
   idempotencyKey: z.string().trim().min(8).max(80).optional(),
 });
 
+function freshTrackToken() {
+  let t;
+  do t = crypto.randomBytes(12).toString('base64url'); while (q.val('SELECT 1 FROM orders WHERE track_token=?', [t]));
+  return t;
+}
+
 function nextOrderNumber(storeId, storeCode) {
   const prefix = `${storeCode}-`;
   const maxSeq = Number(
@@ -1624,7 +1630,7 @@ r.post('/stores/:slug/orders', h((req, res) => {
     q.run('UPDATE customers SET name=?, governorate=?, city=?, address=?, orders_count=orders_count+1, total_spent=total_spent+?, last_order_at=? WHERE id=?',
       [body.name, body.governorate, body.city, body.address, qt.total, now, customer.id]);
     const number = nextOrderNumber(s.id, s.code);
-    const trackToken = crypto.randomBytes(12).toString('base64url');
+    const trackToken = freshTrackToken();
     const orderId = insert('orders', {
       store_id: s.id, number, customer_id: customer.id, customer_name: body.name, phone: body.phone,
       governorate: body.governorate, city: body.city, address: body.address, notes: body.notes, store_note: body.storeNote || null,
@@ -1710,7 +1716,7 @@ r.post('/stores/:slug/reserve', h((req, res) => {
     if (!customer) customer = { id: insert('customers', { store_id: s.id, name: body.name, phone: body.phone, created_at: now }) };
     q.run('UPDATE customers SET name=?, orders_count=orders_count+1, total_spent=total_spent+?, last_order_at=? WHERE id=?', [body.name, qt.subtotal - (qt.promoDiscount || 0), now, customer.id]);
     const number = nextOrderNumber(s.id, s.code);
-    const trackToken = crypto.randomBytes(12).toString('base64url');
+    const trackToken = freshTrackToken();
     const orderId = insert('orders', {
       store_id: s.id, number, customer_id: customer.id, customer_name: body.name, phone: body.phone, notes: body.notes,
       status: 'pending', delivery_by: 'pickup', payment_method: 'in_store', reserve_until: until,
@@ -1793,7 +1799,7 @@ r.post('/marketplace/orders', h((req, res) => {
       q.run('UPDATE customers SET name=?, governorate=?, city=?, address=?, orders_count=orders_count+1, total_spent=total_spent+?, last_order_at=? WHERE id=?',
         [body.name, body.governorate, body.city, body.address, qt.subtotal, now, customer.id]);
       const number = nextOrderNumber(store.id, store.code);
-      const trackToken = crypto.randomBytes(12).toString('base64url');
+      const trackToken = freshTrackToken();
       const orderId = insert('orders', {
         store_id: store.id, number, customer_id: customer.id, customer_name: body.name, phone: body.phone,
         governorate: body.governorate, city: body.city, address: body.address, notes: body.notes, store_note: storeNote || null,
