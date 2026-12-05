@@ -4301,90 +4301,12 @@
    }
   ],
   "comfort-shoes": [
-   {
-    "code": "cs01",
-    "type": "msh",
-    "name_ar": "شباشب جلد رجالي فاخر",
-    "name_en": "Premium Leather Mens Slippers",
-    "description_ar": "شباشب جلد حقيقي 100% برسميات مريحة وقاعدة مبطنة. تصميم كلاسيكي أنيق مناسب للبيت والخروجات. متوفرة بأحجام من 40 إلى 45.",
-    "description_en": "100% genuine leather slippers with comfortable straps and padded base. Classic elegant design perfect for home and occasions. Available in sizes 40-45.",
-    "price": 450,
-    "colors": [
-     {
-      "hex": "#1C1C1E",
-      "name_ar": "أسود",
-      "name_en": "Black"
-     },
-     {
-      "hex": "#8B6F47",
-      "name_ar": "بني داكن",
-      "name_en": "Dark Brown"
-     }
-    ],
-    "images": [
-     "products/comfort-shoes/cs01/0.webp",
-     "products/comfort-shoes/cs01/1.webp",
-     "products/comfort-shoes/cs01/2.webp"
-    ]
-   },
-   {
-    "code": "cs02",
-    "type": "wsh",
-    "name_ar": "شباشب جلد نسائي مريحة",
-    "name_en": "Comfortable Leather Womens Slippers",
-    "description_ar": "شباشب جلد حقيقي بتصميم أنثوي أنيق وقاعدة مبطنة ناعمة. راحة عالية مع لمسة فاخرة. متوفرة بأحجام من 35 إلى 41.",
-    "description_en": "Premium leather slippers with elegant feminine design and soft padded base. High comfort with luxurious touch. Available in sizes 35-41.",
-    "price": 450,
-    "colors": [
-     {
-      "hex": "#1C1C1E",
-      "name_ar": "أسود",
-      "name_en": "Black"
-     },
-     {
-      "hex": "#D4A574",
-      "name_ar": "بني فاتح",
-      "name_en": "Tan"
-     },
-     {
-      "hex": "#E8A6B5",
-      "name_ar": "وردي فاتح",
-      "name_en": "Light Pink"
-     }
-    ],
-    "images": [
-     "products/comfort-shoes/cs02/0.webp"
-    ]
-   },
-   {
-    "code": "cs03",
-    "type": "ksh",
-    "name_ar": "شباشب أطفال ملونة مريحة",
-    "name_en": "Comfortable Kids Slippers",
-    "description_ar": "شباشب ناعمة وآمنة للأطفال بألوان زاهية مرحة. قاعدة مانعة للانزلاق وخامة ناعمة. متوفرة بأحجام من 25 إلى 35.",
-    "description_en": "Soft and safe slippers for kids with fun vibrant colors. Non-slip base and soft fabric. Available in sizes 25-35.",
-    "price": 350,
-    "colors": [
-     {
-      "hex": "#FF6B9D",
-      "name_ar": "وردي",
-      "name_en": "Pink"
-     },
-     {
-      "hex": "#4ECDC4",
-      "name_ar": "فيروزي",
-      "name_en": "Turquoise"
-     },
-     {
-      "hex": "#95E1D3",
-      "name_ar": "أخضر فاتح",
-      "name_en": "Light Green"
-     }
-    ],
-    "images": [
-     "products/comfort-shoes/cs03/0.webp"
-    ]
-   }
+   {"code": "cs01", "type": "msh", "name_ar": "شباشب جلد مع حزام - أسود", "name_en": "Premium Buckle Leather Slippers — Black", "description_ar": "شباشب جلد فاخر مع حزام وأزرار معدنية. راحة عالية وتصميم أنيق. متوفرة بأحجام من 41 إلى 45.", "description_en": "Premium leather slippers with elegant buckle design. High comfort and classic styling. Available in sizes 41-45.", "price": 295, "colors": [{"hex": "#1C1C1E", "name_ar": "أسود", "name_en": "Black"}], "images": ["products/comfort-shoes/cs01/0.webp"]},
+   {"code": "cs02", "type": "msh", "name_ar": "شباشب جلد مع حزام - بني فاتح", "name_en": "Premium Buckle Leather Slippers — Tan", "description_ar": "شباشب جلد فاخر مع حزام وأزرار معدنية. راحة عالية وتصميم أنيق. متوفرة بأحجام من 41 إلى 45.", "description_en": "Premium leather slippers with elegant buckle design. High comfort and classic styling. Available in sizes 41-45.", "price": 295, "colors": [{"hex": "#D4A574", "name_ar": "بني فاتح", "name_en": "Tan"}], "images": ["products/comfort-shoes/cs01/0.webp"]},
+   {"code": "cs03", "type": "msh", "name_ar": "شباشب جلد مع حزام - بني داكن", "name_en": "Premium Buckle Leather Slippers — Dark Brown", "description_ar": "شباشب جلد فاخر مع حزام وأزرار معدنية. راحة عالية وتصميم أنيق. متوفرة بأحجام من 41 إلى 45.", "description_en": "Premium leather slippers with elegant buckle design. High comfort and classic styling. Available in sizes 41-45.", "price": 295, "colors": [{"hex": "#8B6F47", "name_ar": "بني داكن", "name_en": "Dark Brown"}], "images": ["products/comfort-shoes/cs01/0.webp"]},
+   {"code": "cs04", "type": "msh", "name_ar": "شباشب جلد مع حزام - بيج", "name_en": "Premium Buckle Leather Slippers — Beige", "description_ar": "شباشب جلد فاخر مع حزام وأزرار معدنية. راحة عالية وتصميم أنيق. متوفرة بأحجام من 41 إلى 45.", "description_en": "Premium leather slippers with elegant buckle design. High comfort and classic styling. Available in sizes 41-45.", "price": 295, "colors": [{"hex": "#F5EBE0", "name_ar": "بيج", "name_en": "Beige"}], "images": ["products/comfort-shoes/cs01/0.webp"]},
+   {"code": "cs05", "type": "msh", "name_ar": "شباشب جلد مع حزام - رمادي", "name_en": "Premium Buckle Leather Slippers — Grey", "description_ar": "شباشب جلد فاخر مع حزام وأزرار معدنية. راحة عالية وتصميم أنيق. متوفرة بأحجام من 41 إلى 45.", "description_en": "Premium leather slippers with elegant buckle design. High comfort and classic styling. Available in sizes 41-45.", "price": 295, "colors": [{"hex": "#8E9096", "name_ar": "رمادي", "name_en": "Grey"}], "images": ["products/comfort-shoes/cs01/0.webp"]},
+   {"code": "cs06", "type": "msh", "name_ar": "شباشب جلد مع حزام - بني متوسط", "name_en": "Premium Buckle Leather Slippers — Medium Brown", "description_ar": "شباشب جلد فاخر مع حزام وأزرار معدنية. راحة عالية وتصميم أنيق. متوفرة بأحجام من 41 إلى 45.", "description_en": "Premium leather slippers with elegant buckle design. High comfort and classic styling. Available in sizes 41-45.", "price": 295, "colors": [{"hex": "#A0826D", "name_ar": "بني متوسط", "name_en": "Medium Brown"}], "images": ["products/comfort-shoes/cs01/0.webp"]}
   ],
   "town-style": [
    {

@@ -8,6 +8,7 @@ import { useI18n } from '../../lib/i18n.jsx';
 import { formatMoney } from '../../lib/format.js';
 import { api } from '../../lib/api.js';
 import { useLocalState } from '../../lib/hooks.js';
+import { syncOrderPush } from '../../lib/orderPush.js';
 import { rememberOrder } from '../../lib/recentOrders.js';
 import { Field, Input, Select, Textarea } from '../../components/ui/Field.jsx';
 import Button from '../../components/ui/Button.jsx';
@@ -136,6 +137,11 @@ export default function MarketCheckout() {
     return best;
   };
   const [pinnedArea, setPinnedArea] = useState('');
+  const [otherArea, setOtherArea] = useState(false);
+  const [showMap, setShowMap] = useState(false);
+  const listedArea = sortedAreas.some((a) => a.name === form.city);
+  const areaSelectValue = otherArea ? '__other' : (listedArea ? form.city : '');
+  const showTypedArea = !sortedAreas.length || otherArea || (!!form.city.trim() && !listedArea);
 
   const set = (key) => (event) => { setError(''); setForm((f) => ({ ...f, [key]: event.target.value })); };
 
@@ -179,7 +185,7 @@ export default function MarketCheckout() {
   const campSaved = quoteRows.reduce((sum, row) => sum + (row.quote?.campaignDiscount || 0), 0); // Twist sale campaign
   const codeSaved = discount - promoSaved - campSaved;
   const needsDeliveryFee = quoteRows.some(({ quote }) => (quote?.shipping || 0) > 0);
-  const feePending = deliveryQuote?.feeStatus === 'pending'; // area not on the price list: customer service quotes the shipping
+  const feePending = deliveryQuote?.feeStatus === 'pending' || groups.length > 1; // several shops = one courier trip; Twist team confirms the single fee with the customer (shops far apart may add a little) // area not on the price list: customer service quotes the shipping
   const shipping = needsDeliveryFee && !feePending ? (deliveryQuote?.fee || 0) : 0;
   const total = subtotal - discount + shipping;
 
@@ -209,6 +215,7 @@ export default function MarketCheckout() {
       if (result.rememberToken) { try { const m = JSON.parse(localStorage.getItem('souqna.rb') || '{}'); m[form.phone.trim()] = result.rememberToken; localStorage.setItem('souqna.rb', JSON.stringify(m)); } catch { /* private mode */ } }
       setSaved({ name: form.name, phone: form.phone, governorate: form.governorate, city: form.city, address: form.address });
       for (const order of result.orders) rememberOrder({ number: order.number, token: order.trackToken, store: order.store?.[lang] || order.store?.ar || order.storeSlug });
+      syncOrderPush(result.orders.map((order) => order.trackToken).filter(Boolean));
       cart.clear();
       navigate('/market-order-success', { replace: true, state: { orders: result.orders, name: form.name.split(' ')[0], phone: form.phone, autoOpenWa: true } });
     } catch (e) {
@@ -219,7 +226,7 @@ export default function MarketCheckout() {
         setBusy(false); return;
       }
       if (e.code === 'delivery_fee_changed' || e.code === 'cart_changed') setQuoteVersion((version) => version + 1);
-      setError(e.code === 'delivery_fee_changed' ? (ar ? 'الإجمالي اتغيّر بعد تحديث الأسعار. راجع المبلغ الجديد وأكّد تاني.' : 'The total changed after prices were updated. Review the new amount and confirm again.') : e.code === 'cart_changed' ? (ar ? 'في منتج خلص أو اتغيرت كميته. حدّث السلة وحاول تاني.' : 'An item sold out or its stock changed. Update your basket and try again.') : (ar ? 'الطلب ماكملش. راجع البيانات وحاول تاني.' : 'The order could not be completed. Please check your details and try again.'));
+      setError(e.code === 'delivery_fee_changed' ? (ar ? 'الإجمالي اتغيّر بعد تحديث الأسعار. راجع المبلغ الجديد وأكّد تاني.' : 'The total changed after prices were updated. Review the new amount and confirm again.') : e.code === 'cart_changed' ? (ar ? 'في منتج خلص أو اتغيرت كميته. حدّث السلة وحاول تاني.' : 'An item sold out or its stock changed. Update your basket and try again.') : (ar ? `الطلب ماكملش. راجع البيانات وحاول تاني.${e.code ? ` (${e.code}${e.fields && typeof e.fields === 'object' ? ': ' + Object.keys(e.fields).slice(0, 4).join(', ') : ''})` : ''}` : `The order could not be completed. Please check your details and try again.${e.code ? ` (${e.code}${e.fields && typeof e.fields === 'object' ? ': ' + Object.keys(e.fields).slice(0, 4).join(', ') : ''})` : ''}`));
       setBusy(false);
     }
   };
@@ -231,52 +238,50 @@ export default function MarketCheckout() {
     <h1 className="mb-7 font-display text-2xl font-bold sm:text-3xl">{groups.length > 1 ? (ar ? `إتمام الطلب من ${groups.length} محلات` : `Checkout from ${groups.length} stores`) : (ar ? 'إتمام الطلب' : 'Checkout')}</h1>
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
       <form onSubmit={placeOrder} className="min-w-0 space-y-7 lg:col-span-7">
-        <section className="rounded-3xl border border-line bg-elevated p-5 sm:p-6"><h2 className="mb-5 font-semibold">{ar ? 'بيانات التوصيل' : 'Delivery details'}</h2><div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <section className="rounded-3xl border border-line bg-elevated p-5 sm:p-6"><h2 className="mb-4 flex items-center gap-2 font-semibold"><span className="grid h-6 w-6 place-items-center rounded-full bg-brand text-xs text-white">1</span>{ar ? 'بياناتك' : 'Your details'}</h2><div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label={ar ? 'الاسم بالكامل' : 'Full name'}><Input autoComplete="name" value={form.name} onChange={set('name')} required minLength={2} /></Field>
           <Field label={ar ? 'رقم الموبايل' : 'Mobile number'}><Input dir="ltr" inputMode="tel" autoComplete="tel" value={form.phone} onChange={set('phone')} required placeholder="01xxxxxxxxx" />{returning && <span role="status" className="mt-1.5 block text-xs font-medium text-success">{returning.verified ? (ar ? `أهلاً بعودتك ${returning.firstName}! رجّعنا بياناتك من آخر طلب، راجعها وعدّلها لو اتغيّرت.` : `Welcome back ${returning.firstName}! We filled your details from your last order; review and edit if changed.`) : (ar ? `أهلاً ${returning.firstName}! كمّل عنوانك وهيوصلك طلبك.` : `Hi ${returning.firstName}! Add your address and your order is on its way.`)}</span>}</Field>
+        </div></section>
+        <section className="rounded-3xl border border-line bg-elevated p-5 sm:p-6"><h2 className="mb-4 flex items-center gap-2 font-semibold"><span className="grid h-6 w-6 place-items-center rounded-full bg-brand text-xs text-white">2</span>{ar ? 'عنوان التوصيل' : 'Delivery address'}</h2><div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label={ar ? 'المحافظة' : 'Governorate'}><Select value={form.governorate} onChange={set('governorate')}>{GOVERNORATES.map((g) => <option key={g} value={g}>{t(`gov.${g}`)}</option>)}</Select></Field>
-          {sortedAreas.length > 0 && (
-            <Field label={ar ? 'اختار منطقتك (أسرع)' : 'Pick your area (fastest)'} className="sm:col-span-2" hint={pinnedArea ? (ar ? `حددنا منطقتك من الدبوس: ${pinnedArea}. لو غلط غيّرها من القايمة.` : `Area set from your pin: ${pinnedArea}. Change it here if wrong.`) : (ar ? 'السعر بيظهر جنب كل منطقة. لو منطقتك مش موجودة اكتب اسمها تحت.' : 'The price is shown next to each area. If yours is missing, type it below.')}>
-              <Select value={sortedAreas.some((a) => a.name === form.city) ? form.city : ''} onChange={(e) => { const a = sortedAreas.find((x) => x.name === e.target.value); if (!a) return; setError(''); setPinnedArea(''); setForm((f) => ({ ...f, city: a.name })); if (a.lat != null && a.lng != null) setCoords({ lat: a.lat, lng: a.lng }); }}>
-                <option value="">{ar ? 'اختار من القايمة…' : 'Choose from the list…'}</option>
+          <Field label={ar ? 'المنطقة' : 'Area'} hint={pinnedArea ? (ar ? `حددنا منطقتك من الدبوس: ${pinnedArea}. لو غلط غيّرها.` : `Area set from your pin: ${pinnedArea}. Change it if wrong.`) : undefined}>
+            {sortedAreas.length > 0 && (
+              <Select value={areaSelectValue} onChange={(e) => {
+                const v = e.target.value; setError(''); setPinnedArea('');
+                if (v === '__other') { setOtherArea(true); setForm((f) => ({ ...f, city: '' })); return; }
+                const a = sortedAreas.find((x) => x.name === v); if (!a) return;
+                setOtherArea(false); setForm((f) => ({ ...f, city: a.name })); if (a.lat != null && a.lng != null) setCoords({ lat: a.lat, lng: a.lng });
+              }}>
+                <option value="">{ar ? 'اختار منطقتك…' : 'Choose your area…'}</option>
                 {sortedAreas.map((a) => <option key={a.name} value={a.name}>{a.name} — {formatMoney(a.fee, lang)}</option>)}
+                <option value="__other">{ar ? 'منطقتي مش في القايمة' : 'My area is not listed'}</option>
               </Select>
-            </Field>
-          )}
-          <Field label={sortedAreas.length ? (ar ? 'أو اكتب اسم منطقتك' : 'Or type your area') : (ar ? 'المدينة أو المنطقة' : 'City or area')} className="sm:col-span-2"><PlaceAutocomplete value={form.city} onChange={(v) => { setError(''); setForm((f) => ({ ...f, city: v })); }} onSelect={(place) => { if (place?.lat && place?.lng) setCoords({ lat: place.lat, lng: place.lng }); }} placeholder={ar ? 'اكتب اسم المدينة أو المنطقة…' : 'Type city or area name…'} />
+            )}
+            {showTypedArea && <div className={sortedAreas.length ? 'mt-2' : ''}><PlaceAutocomplete value={form.city} onChange={(v) => { setError(''); setForm((f) => ({ ...f, city: v })); }} onSelect={(place) => { if (place?.lat && place?.lng) setCoords({ lat: place.lat, lng: place.lng }); }} placeholder={ar ? 'اكتب اسم المنطقة أو المدينة…' : 'Type your area or city…'} /></div>}
             {deliveryQuote && (feePending
-              ? <p role="status" className="mt-1.5 text-xs font-medium leading-5 text-amber-700">{ar ? 'منطقتك مش في جدول التوصيل. كمّل الطلب وخدمة العملاء هتكلمك بمصاريف الشحن. لو في بنها اكتب اسم منطقتك (زي الفلل أو الموقف أو بطا) وهيتحسب السعر.' : 'Your area is not on our delivery list. Place the order and customer service will call you with the shipping cost.'}</p>
+              ? <p role="status" className="mt-1.5 text-xs font-medium leading-5 text-amber-700">{ar ? 'منطقتك مش في جدول التوصيل. كمّل الطلب وفريق تويست هيبلغك بمصاريف الشحن.' : 'Your area is not on our delivery list. Place the order and the Twist team will let you know the shipping cost.'}</p>
               : deliveryQuote.fee > 0 && <p role="status" className="mt-1.5 text-xs font-medium text-brand">{ar ? `التوصيل لمنطقتك: ${formatMoney(deliveryQuote.fee, lang)}` : `Delivery to your area: ${formatMoney(deliveryQuote.fee, lang)}`}</p>)}
           </Field>
-          <Field label={ar ? 'العنوان بالتفصيل' : 'Full address'} className="sm:col-span-2"><Textarea rows={2} autoComplete="street-address" value={form.address} onChange={set('address')} required minLength={6} /></Field>
-          <div className="sm:col-span-2 pt-1">
-            <div className="mb-2 flex items-center justify-between">
-              <span className="flex items-center gap-1.5 text-sm font-semibold">
-                <MapPin className="h-4 w-4 text-brand" />
-                {ar ? 'موقع التوصيل على الخريطة' : 'Delivery location on map'}
-              </span>
-              <span className="text-xs text-muted">
-                {coords ? (ar ? '✓ تم تحديد موقعك' : '✓ Location pinned') : (ar ? 'اضغط على مكانك أو استخدم موقعي الحالي' : 'Tap map or use GPS')}
-              </span>
-            </div>
-            <CheckoutLocationPicker
-              lat={coords?.lat}
-              lng={coords?.lng}
-              onChange={handleLocationChange}
-              height={220}
-              label={ar ? 'موقعي الحالي' : 'My location'}
-            />
+          <Field label={ar ? 'العنوان بالتفصيل' : 'Full address'} className="sm:col-span-2" hint={ar ? 'الشارع ورقم العمارة والدور وأقرب علامة مميزة' : 'Street, building, floor and a nearby landmark'}><Textarea rows={2} autoComplete="street-address" value={form.address} onChange={set('address')} required minLength={6} /></Field>
+          <div className="sm:col-span-2">
+            <button type="button" onClick={() => setShowMap((v) => !v)} className="flex w-full items-center justify-between rounded-xl border border-dashed border-line px-3 py-2.5 text-sm font-medium">
+              <span className="flex items-center gap-2"><MapPin className="h-4 w-4 text-brand" />{coords ? (ar ? '✓ تم تحديد موقعك على الخريطة' : '✓ Location pinned') : (ar ? 'حدد موقعك على الخريطة (اختياري)' : 'Pin your location on the map (optional)')}</span>
+              <span className="text-xs text-muted">{showMap ? (ar ? 'إخفاء' : 'Hide') : (ar ? 'فتح' : 'Open')}</span>
+            </button>
+            {showMap && <div className="mt-2"><CheckoutLocationPicker lat={coords?.lat} lng={coords?.lng} onChange={handleLocationChange} height={220} label={ar ? 'موقعي الحالي' : 'My location'} /></div>}
           </div>
         </div></section>
+        <details className="group"><summary className="cursor-pointer list-none rounded-2xl border border-dashed border-line px-4 py-3 text-sm font-medium text-muted">+ {ar ? 'ملاحظات على الطلب (اختياري)' : 'Order notes (optional)'}</summary><div className="mt-3">
         <OrderComments ar={ar} general={form.notes} onGeneral={(v) => { setError(''); setForm((f) => ({ ...f, notes: v })); }}
           stores={groups.map((g) => ({ slug: g.slug, name: g.name?.[lang] || g.name?.ar || g.slug, value: storeNotes[g.slug] || '' }))}
           onStore={(slug, v) => setStoreNotes((m) => ({ ...m, [slug]: v }))} />
+        </div></details>
         <section className="rounded-3xl border-2 border-fg bg-elevated p-4">
           <div className="flex items-center gap-4">
             <Banknote className="h-6 w-6 shrink-0" />
             <span>
               <strong className="block">{ar ? 'الدفع عند الاستلام' : 'Cash on delivery'}</strong>
-              <span className="text-sm text-muted">{feePending ? (ar ? 'منطقتك مش في جدول التوصيل. خدمة العملاء هتكلمك بمصاريف الشحن قبل ما المندوب يتحرك.' : 'Delivery is not priced yet. Twist will contact you with the final fee before dispatch.') : (ar ? 'هتدفعي إجمالي طلبك مرة واحدة لمندوب Twist.' : 'Pay the order total once to the Twist courier.')}</span>
+              <span className="text-sm text-muted">{feePending ? (ar ? 'فريق تويست هيبلغك بمصاريف الشحن قبل ما المندوب يتحرك.' : 'The Twist team will tell you the shipping cost before the courier moves.') : (ar ? 'هتدفعي إجمالي طلبك مرة واحدة لمندوب Twist.' : 'Pay the order total once to the Twist courier.')}</span>
             </span>
           </div>
           <div className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800">
@@ -306,8 +311,8 @@ export default function MarketCheckout() {
           )}
           {couponMsg && <p role="alert" className="mt-2 text-[13px] font-medium text-sale">{couponMsg}</p>}
         </div>
-        <div className="mt-4 space-y-2 border-t border-line pt-4 text-sm"><div className="flex justify-between"><span className="text-muted">{ar ? 'المنتجات' : 'Items'}</span><span>{quotes ? formatMoney(subtotal, lang) : '…'}</span></div>{campSaved > 0 && <div className="flex justify-between text-success"><span>{ar ? 'خصم الحملة' : 'Sale discount'}</span><span>- {formatMoney(campSaved, lang)}</span></div>}{promoSaved > 0 && <div className="flex justify-between text-success"><span>{ar ? 'خصم العروض' : 'Offers discount'}</span><span>- {formatMoney(promoSaved, lang)}</span></div>}{codeSaved > 0 && <div className="flex justify-between text-success"><span>{ar ? 'خصم الكود' : 'Code discount'}</span><span>- {formatMoney(codeSaved, lang)}</span></div>}<div className="flex justify-between"><span className="text-muted">{ar ? `توصيل Twist إلى ${form.city || 'منطقتك'}` : `Twist delivery to ${form.city || 'your area'}`}</span><span className={feePending ? 'text-right text-xs font-semibold text-amber-700' : ''}>{quotes && deliveryQuote ? (feePending ? (ar ? 'خدمة العملاء هتكلمك بالسعر' : 'Customer service will call you') : shipping ? formatMoney(shipping, lang) : (ar ? 'مجاني' : 'Free')) : '…'}</span></div><div className="flex justify-between text-lg font-bold"><span>{ar ? (feePending ? 'الإجمالي (بدون الشحن)' : 'الإجمالي') : (feePending ? 'Total (excl. shipping)' : 'Total')}</span><span>{quotes && deliveryQuote ? formatMoney(total, lang) : '…'}</span></div></div>
-        {deliveryQuote?.breakdown && !feePending && <DeliveryBreakdown breakdown={deliveryQuote.breakdown} dest={coords} lang={lang} />}
+        <div className="mt-4 space-y-2 border-t border-line pt-4 text-sm"><div className="flex justify-between"><span className="text-muted">{ar ? 'المنتجات' : 'Items'}</span><span>{quotes ? formatMoney(subtotal, lang) : '…'}</span></div>{campSaved > 0 && <div className="flex justify-between text-success"><span>{ar ? 'خصم الحملة' : 'Sale discount'}</span><span>- {formatMoney(campSaved, lang)}</span></div>}{promoSaved > 0 && <div className="flex justify-between text-success"><span>{ar ? 'خصم العروض' : 'Offers discount'}</span><span>- {formatMoney(promoSaved, lang)}</span></div>}{codeSaved > 0 && <div className="flex justify-between text-success"><span>{ar ? 'خصم الكود' : 'Code discount'}</span><span>- {formatMoney(codeSaved, lang)}</span></div>}<div className="flex justify-between"><span className="text-muted">{ar ? `توصيل Twist إلى ${form.city || 'منطقتك'}` : `Twist delivery to ${form.city || 'your area'}`}</span><span className={feePending ? 'text-right text-xs font-semibold text-amber-700' : ''}>{quotes && deliveryQuote ? (feePending ? (ar ? 'فريق تويست هيبلغك بالسعر' : 'The Twist team will tell you') : shipping ? formatMoney(shipping, lang) : (ar ? 'مجاني' : 'Free')) : '…'}</span></div><div className="flex justify-between text-lg font-bold"><span>{ar ? (feePending ? 'الإجمالي (بدون الشحن)' : 'الإجمالي') : (feePending ? 'Total (excl. shipping)' : 'Total')}</span><span>{quotes && deliveryQuote ? formatMoney(total, lang) : '…'}</span></div></div>
+        {deliveryQuote?.breakdown && !feePending && <details className="mt-4"><summary className="cursor-pointer list-none text-xs font-medium text-muted">{ar ? 'تفاصيل مسار التوصيل' : 'Delivery route details'}</summary><div className="mt-3"><DeliveryBreakdown breakdown={deliveryQuote.breakdown} dest={coords} lang={lang} /></div></details>}
       </aside>
     </div>
   </main></div>;

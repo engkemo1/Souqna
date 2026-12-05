@@ -1,10 +1,11 @@
 import { Router } from 'express';
+import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { ORDER_STATUSES } from '@souqna/shared';
 import { q, tx, insert } from '../db/index.js';
 import { h, AppError } from '../lib/errors.js';
 import { nowIso } from '../lib/util.js';
-import { notifyBuyer, notifyOrderStatus } from '../lib/buyers.js';
+import { notifyBuyer, notifyOrderStatus, notifyOrderDevices } from '../lib/buyers.js';
 import { computeReturn } from '../lib/promotions/returns.js';
 import { refreshAfterReturn } from '../lib/commission.js';
 
@@ -43,7 +44,7 @@ function cancelBasketEffects(o, now) {
 }
 
 /** One status change by an admin. Throws AppError on a refused change. */
-export function adminSetStatus(id, status, note) {
+export function adminSetStatus(id, status, note, source = 'admin') {
   const o = q.get('SELECT * FROM orders WHERE id=?', [Number(id)]); if (!o) throw notFound();
   if (o.status === 'cancelled') throw new AppError(409, 'order_cancelled', 'A cancelled order is final: its stock already went back.');
   if (status === o.status) throw new AppError(409, 'same_status', 'The order is already in this status.');
@@ -52,7 +53,7 @@ export function adminSetStatus(id, status, note) {
   tx(() => {
     q.run('UPDATE orders SET status=?, updated_at=? WHERE id=?', [status, now, o.id]);
     if (o.delivery_by === 'pickup' && status === 'confirmed') q.run('UPDATE orders SET reserve_until=? WHERE id=?', [new Date(Date.now() + (q.val('SELECT reserve_hours FROM stores WHERE id=?', [o.store_id]) || 24) * 3600e3).toISOString(), o.id]);
-    insert('order_events', { order_id: o.id, status, note: `@admin${note ? `: ${note}` : ''}`.slice(0, 300), created_at: now });
+    insert('order_events', { order_id: o.id, status, note: `@${source}${note ? `: ${note}` : ''}`.slice(0, 300), created_at: now });
     if (status === 'cancelled') {
       returnStock(o);
       if (o.customer_id) q.run('UPDATE customers SET orders_count=MAX(0,orders_count-1),total_spent=MAX(0,total_spent-?) WHERE id=?', [o.delivery_group ? o.subtotal - o.discount : o.total, o.customer_id]);
@@ -78,6 +79,132 @@ r.post('/orders/bulk', h((req, res) => {
   const done = []; const failed = [];
   for (const id of [...new Set(b.ids)]) { try { done.push(adminSetStatus(id, b.status, b.note)); } catch (e) { failed.push({ id, code: e.code || 'error', message: e.message }); } }
   res.json({ done: done.length, failed, ids: done.map((x) => x.id) });
+}));
+
+/** Merge several of one customer's Twist-delivery orders into ONE delivery (one courier trip, one shipping fee, one collection). Whole baskets move together; the fee goes back to "Twist confirms it" so it is set once for the merged trip. */
+r.post('/orders/merge', h((req, res) => {
+  const { ids } = z.object({ ids: z.array(z.coerce.number().int().positive()).min(2).max(30) }).parse(req.body);
+  const picked = q.all(`SELECT * FROM orders WHERE id IN (${ids.map(() => '?').join(',')})`, ids);
+  if (picked.length !== new Set(ids).size) throw notFound();
+  if (picked.some((o) => o.delivery_by !== 'platform')) throw new AppError(422, 'not_platform_delivery', 'Only orders delivered by Twist can be merged.');
+  if (picked.some((o) => !['pending', 'confirmed', 'processing'].includes(o.status))) throw new AppError(409, 'order_not_mergeable', 'Only orders that the courier has not picked up yet can be merged.');
+  const phones = new Set(picked.map((o) => String(o.phone || '').replace(/\D/g, '').slice(-10)));
+  if (phones.size !== 1) throw new AppError(422, 'different_customers', 'These orders belong to different customers.');
+  const groups = [...new Set(picked.map((o) => o.delivery_group).filter(Boolean))];
+  const target = groups[0] || randomUUID();
+  const now = nowIso();
+  tx(() => {
+    // pull in every live order of the groups being merged (a basket is never split)
+    const all = [...picked];
+    for (const g of groups) for (const o of q.all("SELECT * FROM orders WHERE delivery_group=? AND status<>'cancelled'", [g])) if (!all.some((x) => x.id === o.id)) all.push(o);
+    if (all.some((o) => ['shipped', 'delivered'].includes(o.status))) throw new AppError(409, 'order_not_mergeable', 'One of the baskets is already on its way.');
+    const personId = all.map((o) => o.delivery_person_id).find((x) => x) || null;
+    const cost = all.map((o) => o.courier_cost).find((x) => x != null) ?? null;
+    for (const o of all) {
+      const was = JSON.stringify({ g: o.delivery_group || null, r: o.delivery_route_id || null, m: o.delivery_mode || 'pooled', s: o.shipping || 0, fs: o.delivery_fee_status || 'confirmed', fq: o.delivery_fee_quote ?? null });
+      q.run("UPDATE orders SET delivery_group=?, delivery_route_id=?, delivery_mode='pooled', delivery_fee_status='pending', delivery_fee_quote=NULL, shipping=0, total=subtotal-discount, delivery_person_id=NULL, courier_cost=NULL, updated_at=? WHERE id=?", [target, target, now, o.id]);
+      insert('order_events', { order_id: o.id, status: o.status, note: `@admin: merged ${was}`, created_at: now });
+    }
+    const lead = all.slice().sort((x, y) => x.id - y.id)[0];
+    q.run('UPDATE orders SET delivery_person_id=?, courier_cost=? WHERE id=?', [personId, cost, lead.id]);
+  });
+  res.json({ merged: true, group: target });
+}));
+
+/** Tell the customer the delivery slips past the normal next-day promise (or put it back). Applies to the whole basket; the customer gets a phone notification. */
+r.patch('/orders/:id/eta', h((req, res) => {
+  const b = z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(), note: z.string().trim().max(160).optional() }).parse(req.body);
+  const o = q.get('SELECT * FROM orders WHERE id=?', [Number(req.params.id)]); if (!o) throw notFound();
+  if (['delivered', 'cancelled'].includes(o.status)) throw new AppError(409, 'order_closed', 'This order is already closed.');
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date());
+  if (b.date && b.date < today) throw new AppError(422, 'validation_failed', 'The date is in the past.', { date: 'past' });
+  const ids = (o.delivery_group ? q.all("SELECT id, buyer_id, phone, track_token, number FROM orders WHERE delivery_group=? AND status NOT IN ('delivered','cancelled')", [o.delivery_group]) : [q.get('SELECT id, buyer_id, phone, track_token, number FROM orders WHERE id=?', [o.id])]);
+  const now = nowIso();
+  tx(() => {
+    for (const x of ids) {
+      q.run('UPDATE orders SET expected_delivery=?, delay_note=?, updated_at=? WHERE id=?', [b.date, b.date ? (b.note || null) : null, now, x.id]);
+      insert('order_events', { order_id: x.id, status: o.status, note: b.date ? `@admin: delivery delayed to ${b.date}${b.note ? ` — ${b.note}` : ''}`.slice(0, 300) : '@admin: delivery date back to normal', created_at: now });
+    }
+  });
+  if (b.date) {
+    const nice = new Intl.DateTimeFormat('ar-EG', { timeZone: 'Africa/Cairo', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(`${b.date}T12:00:00Z`));
+    const body = `موعد التوصيل اتغيّر لـ ${nice}${b.note ? ` — ${b.note}` : ''}. آسفين على التأخير.`;
+    const told = new Set();
+    for (const x of ids) {
+      if (x.buyer_id) { if (!told.has(x.buyer_id)) { told.add(x.buyer_id); notifyBuyer(x.buyer_id, { kind: 'order', title: 'تعديل موعد التوصيل', body, url: `/track/${x.track_token}` }); } }
+      else notifyOrderDevices(x.track_token, { title: 'تعديل موعد التوصيل', body, url: `/track/${x.track_token}`, tag: `eta-${x.number}` });
+    }
+  }
+  res.json({ ok: true, date: b.date, orders: ids.length });
+}));
+
+/** Take one order back out of a merged delivery: it returns to the basket / shipping it had before the merge. */
+r.post('/orders/:id/unmerge', h((req, res) => {
+  const id = Number(req.params.id);
+  const o = q.get('SELECT * FROM orders WHERE id=?', [id]); if (!o) throw notFound();
+  if (!['pending', 'confirmed', 'processing'].includes(o.status)) throw new AppError(409, 'order_not_mergeable', 'The courier already picked this order up.');
+  const ev = q.get("SELECT id, note FROM order_events WHERE order_id=? AND note LIKE '@admin: merged {%' ORDER BY id DESC LIMIT 1", [id]);
+  const undone = q.get("SELECT 1 AS x FROM order_events WHERE order_id=? AND note LIKE '@admin: unmerged%' AND id>?", [id, ev?.id || 0]);
+  if (!ev || undone) throw new AppError(409, 'not_merged', 'This order was not merged.');
+  let was; try { was = JSON.parse(ev.note.slice('@admin: merged '.length)); } catch { throw new AppError(409, 'not_merged', 'Cannot read the previous delivery state.'); }
+  const now = nowIso();
+  tx(() => {
+    q.run("UPDATE orders SET delivery_group=?, delivery_route_id=?, delivery_mode=?, shipping=?, total=subtotal-discount+?, delivery_fee_status=?, delivery_fee_quote=?, delivery_person_id=NULL, courier_cost=NULL, updated_at=? WHERE id=?",
+      [was.g, was.r || was.g || `order:${id}`, was.m || 'pooled', was.s || 0, was.s || 0, was.fs || 'confirmed', was.fq ?? null, now, id]);
+    insert('order_events', { order_id: id, status: o.status, note: '@admin: unmerged', created_at: now });
+    // the merged trip's fee is no longer valid for the remaining orders: back to "Twist confirms it"
+    if (o.delivery_group) q.run("UPDATE orders SET delivery_fee_status='pending', delivery_fee_quote=NULL, shipping=0, total=subtotal-discount, updated_at=? WHERE delivery_group=? AND id<>? AND status<>'cancelled'", [now, o.delivery_group, id]);
+  });
+  res.json({ unmerged: true, id });
+}));
+
+/** Bring a cancelled order back (cancelled by mistake): takes the stock again, restores the customer's counters and the basket's shipping, and sets the status the admin picks. */
+r.post('/orders/:id/reopen', h((req, res) => {
+  const b = z.object({ status: z.enum(['pending', 'confirmed', 'processing']).default('processing'), force: z.boolean().optional() }).parse(req.body || {});
+  const id = Number(req.params.id);
+  const o = q.get('SELECT * FROM orders WHERE id=?', [id]); if (!o) throw notFound();
+  if (o.status !== 'cancelled') throw new AppError(409, 'not_cancelled', 'Only a cancelled order can be brought back.');
+  if (q.get('SELECT 1 AS x FROM order_returns WHERE order_id=?', [id])) throw new AppError(409, 'has_returns', 'This order has returns recorded and cannot be reopened.');
+  const items = q.all('SELECT * FROM order_items WHERE order_id=? AND qty>0', [id]);
+  const short = [];
+  for (const i of items) {
+    const stock = i.variant_id ? q.val('SELECT stock FROM variants WHERE id=?', [i.variant_id]) : q.val('SELECT stock FROM products WHERE id=?', [i.product_id]);
+    if (stock != null && stock < i.qty) short.push(i.name_ar || i.name || `#${i.product_id}`);
+  }
+  if (short.length && !b.force) throw new AppError(409, 'insufficient_stock', `Not enough stock for: ${short.join('، ')}`, { items: short });
+  const now = nowIso();
+  tx(() => {
+    for (const i of items) {
+      if (i.variant_id) q.run('UPDATE variants SET stock=MAX(0,stock-?) WHERE id=?', [i.qty, i.variant_id]);
+      q.run('UPDATE products SET stock=MAX(0,stock-?), sold_count=sold_count+? WHERE id=?', [i.qty, i.qty, i.product_id]);
+    }
+    q.run('UPDATE orders SET status=?, updated_at=? WHERE id=?', [b.status, now, id]);
+    if (o.customer_id) q.run('UPDATE customers SET orders_count=orders_count+1,total_spent=total_spent+? WHERE id=?', [o.delivery_group ? o.subtotal - o.discount : o.total, o.customer_id]);
+    // a basket with a settled delivery fee: the fee goes back to the first active paying order, the others carry none
+    if (o.delivery_group && !['pending', 'offered', 'rejected'].includes(o.delivery_fee_status || 'confirmed')) {
+      const group = q.all('SELECT id, shipping, shipping_free, subtotal, discount, total, status FROM orders WHERE delivery_group=? ORDER BY id', [o.delivery_group]);
+      const fee = Math.max(0, ...group.map((x) => x.shipping || 0));
+      const payers = group.filter((x) => x.status !== 'cancelled' && !x.shipping_free);
+      const feeOrderId = fee > 0 ? payers[0]?.id : undefined;
+      for (const it of group.filter((x) => x.status !== 'cancelled')) {
+        const shipping = it.id === feeOrderId ? fee : 0; const total = it.subtotal - (it.discount || 0) + shipping;
+        if (shipping !== it.shipping || total !== it.total) q.run('UPDATE orders SET shipping=?, total=? WHERE id=?', [shipping, total, it.id]);
+      }
+    }
+    insert('order_events', { order_id: id, status: b.status, note: '@admin: reopened', created_at: now });
+  });
+  notifyOrderStatus(id, b.status);
+  res.json({ id, status: b.status, stockShort: short });
+}));
+
+/** Delete an order for good (test / duplicate / mistaken orders). Live orders are cancelled first so stock goes back and the basket's shipping is recalculated; delivered orders stay (they are money history). */
+r.delete('/orders/:id', h((req, res) => {
+  const id = Number(req.params.id);
+  const o = q.get('SELECT * FROM orders WHERE id=?', [id]); if (!o) throw notFound();
+  if (o.status === 'delivered') throw new AppError(409, 'order_delivered', 'A delivered order cannot be deleted. Use a return instead.');
+  if (o.status !== 'cancelled') adminSetStatus(id, 'cancelled', 'deleted by admin');
+  tx(() => { q.run('DELETE FROM orders WHERE id=?', [id]); });
+  res.json({ deleted: true, id });
 }));
 
 const PHONE = /^[0-9+\s-]{6,20}$/;

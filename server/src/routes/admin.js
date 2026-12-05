@@ -13,7 +13,7 @@ import { h, AppError, badRequest } from '../lib/errors.js';
 import { listDepartments, assertDepartments, ensureDeptCategories, deptAncestors, PENDING_RE } from '../lib/departments.js';
 import { notifyStore } from '../lib/push.js';
 import ownerRoutes from './owner.js';
-import { purgeMediaFiles, serializeMedia } from '../lib/media.js';
+import { purgeMediaFiles, serializeMedia, mediaMap } from '../lib/media.js';
 import { visualStatus, saveVisualSettings, triggerReindex } from '../lib/visual.js';
 import { unmetDemand, demandTotals, demandForOwnersEnabled, setDemandForOwners } from '../lib/visual-demand.js';
 import { testProvider, stylistStatus, saveStylistSettings, providerReady, stylistTrainingSettings, saveStylistTrainingGuidance, addStylistTrainingExample, deleteStylistTrainingExample, addStylistTrainingLesson, deleteStylistTrainingLesson, approveStylistTrainingLesson, stylistFeedback, deleteStylistFeedback, teachFromStylistFeedback, lookOfDayAdminSettings, saveLookOfDayAdminSettings, searchLookOfDayProducts, generateLookOfDayProposal, approveLookOfDayProposal, discardLookOfDayProposal, modaLabSettings, saveModaLabScenario, deleteModaLabScenario, runModaLabScenario, runAllModaLabScenarios, kbStatus, kbDownload, saveKb, resetKb } from '../lib/stylist.js';
@@ -363,6 +363,9 @@ r.get('/deliveries', h((_req, res) => {
     if (row.delivery_group) { if (!baskets.has(row.delivery_group)) baskets.set(row.delivery_group, []); baskets.get(row.delivery_group).push(row); }
   }
   const tryInfo = tryInfoFor(rows.filter((x) => x.has_try).map((x) => x.id));
+  const allItems = q.all(`SELECT id, order_id, name_ar, qty, price, color, size, media_id FROM order_items WHERE qty>0 AND order_id IN (${rows.length ? rows.map(() => '?').join(',') : 'NULL'}) ORDER BY id`, rows.map((x) => x.id));
+  const itemImages = mediaMap(allItems.map((i) => i.media_id));
+  const itemsFor = (orderId) => allItems.filter((i) => i.order_id === orderId).map(({ media_id, order_id, ...i }) => ({ ...i, image: itemImages.get(media_id) || null }));
   const orders = rows.map((row) => {
     const siblings = grouped.get(routeKey(row));
     const basket = row.delivery_group ? (baskets.get(row.delivery_group) || []) : [row];
@@ -370,7 +373,11 @@ r.get('/deliveries', h((_req, res) => {
     const leaderRoute = collectionLeader ? grouped.get(routeKey(collectionLeader)) : siblings;
     const owner = [...siblings].sort((a,b) => a.id-b.id)[0];
     const cost = row.delivery_courier_cost == null ? null : Number(row.delivery_courier_cost);
+    // What the courier pays this shop at pickup: products after the shop's own discount, minus Twist's commission (never shown to the courier as a "discount").
+    const full = q.get('SELECT * FROM orders WHERE id=?', [row.id]);
     return { ...row, try_sizes: tryInfo.get(row.id) || null,
+      shop_due: full ? payoutState(full).due : 0, expected_delivery: full?.expected_delivery ?? null, delay_note: full?.delay_note ?? null, shop_paid: !!full?.shop_paid_at, shop_paid_at: full?.shop_paid_at || null, shop_paid_amount: full?.shop_paid_amount ?? null,
+      items: itemsFor(row.id), events: q.all('SELECT status, note, created_at FROM order_events WHERE order_id=? ORDER BY id', [row.id]).filter((e) => e.note !== 'reserve'), can_unmerge: !!q.get("SELECT 1 AS x FROM order_events WHERE order_id=? AND note LIKE '@admin: merged {%' AND id>COALESCE((SELECT MAX(id) FROM order_events WHERE order_id=? AND note LIKE '@admin: unmerged%'),0)", [row.id, row.id]),
       delivery_route_id: routeKey(row), delivery_run_owner_id: owner.id,
       delivery_route_count: siblings.length, delivery_route_ready_count: siblings.filter((x) => x.status === 'processing').length,
       delivery_route_shipped_count: siblings.filter((x) => x.status === 'shipped').length,
@@ -1442,7 +1449,10 @@ r.get('/orders/:id', h((req, res) => {
   const storeNotes = o.delivery_group
     ? q.all("SELECT o2.number, s2.name_ar AS store_name, o2.store_note AS note FROM orders o2 JOIN stores s2 ON s2.id=o2.store_id WHERE o2.delivery_group=? AND o2.store_note IS NOT NULL AND o2.store_note<>'' ORDER BY o2.id", [o.delivery_group])
     : (o.store_note ? [{ number: o.number, store_name: o.store_name, note: o.store_note }] : []);
-  res.json({ order: o, payout: payoutState(o), storeNotes, items: q.all('SELECT id, name_ar, color, size, price, qty, returned_qty, is_gift FROM order_items WHERE order_id=?', [o.id]), returns: q.all('SELECT order_item_id, qty, refund, restocked, reason, created_at FROM order_returns WHERE order_id=? ORDER BY id', [o.id]), customerBlocked: isPhoneBlocked(o.phone), events: q.all('SELECT status, note, created_at FROM order_events WHERE order_id=? ORDER BY id', [o.id]) });
+  const basketSum = o.delivery_group ? q.get("SELECT COUNT(*) AS count, COALESCE(SUM(shipping),0) AS shipping, COALESCE(SUM(total),0) AS total FROM orders WHERE delivery_group=? AND status<>'cancelled'", [o.delivery_group]) : null;
+  const orderItems = q.all('SELECT id, name_ar, color, size, price, qty, returned_qty, is_gift, media_id FROM order_items WHERE order_id=?', [o.id]);
+  const itemMedia = mediaMap(orderItems.map((i) => i.media_id));
+  res.json({ order: o, basket: basketSum && basketSum.count > 1 ? basketSum : null, payout: payoutState(o), storeNotes, items: orderItems.map(({ media_id, ...i }) => ({ ...i, image: itemMedia.get(media_id) || null })), returns: q.all('SELECT order_item_id, qty, refund, restocked, reason, created_at FROM order_returns WHERE order_id=? ORDER BY id', [o.id]), customerBlocked: isPhoneBlocked(o.phone), events: q.all('SELECT status, note, created_at FROM order_events WHERE order_id=? ORDER BY id', [o.id]) });
 }));
 
 r.patch('/orders/:id/delivery', h((req, res) => {

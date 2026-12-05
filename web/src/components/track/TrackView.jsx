@@ -113,6 +113,18 @@ function DeliveryView({ o }) {
           </span>
         </div>
 
+        {!cancelled && o.expectedDelivery && (() => {
+          const L = (a, e) => (lang === 'ar' ? a : e);
+          const d = new Date(`${o.expectedDelivery}T12:00:00Z`);
+          const nice = new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG' : 'en-GB', { timeZone: 'Africa/Cairo', weekday: 'long', day: 'numeric', month: 'long' }).format(d);
+          const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date());
+          const tomorrow = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date(Date.now() + 24 * 3600e3));
+          const word = o.expectedDelivery <= today ? L('النهارده', 'today') : o.expectedDelivery === tomorrow ? L('بكرة', 'tomorrow') : nice;
+          return o.deliveryDelayed
+            ? <p className="mt-5 rounded-2xl bg-amber-50 p-4 text-sm leading-6 text-amber-900"><strong>{L(`اتأخر شوية: هيوصل ${nice}.`, `Slightly delayed: arriving ${nice}.`)}</strong>{o.delayNote ? ` ${o.delayNote}.` : ''} {L('آسفين على التأخير.', 'Sorry for the delay.')}</p>
+            : <p className="mt-5 rounded-2xl bg-secondary p-4 text-sm font-medium">{L(`التوصيل المتوقع: ${word}`, `Expected delivery: ${word}`)}</p>;
+        })()}
+
         {cancelled ? (
           <p className="mt-5 rounded-2xl bg-red-50 p-4 text-sm text-red-800">{t('track.cancelledBody')}</p>
         ) : (
@@ -152,8 +164,9 @@ function DeliveryView({ o }) {
           <div className="flex justify-between"><dt className="text-muted">{t('cart.subtotal')}</dt><dd className="tabular">{formatMoney(o.subtotal, lang)}</dd></div>
           {o.promoDiscount > 0 && <div className="flex justify-between text-success"><dt>{lang === 'ar' ? 'خصم العروض' : 'Offers discount'}<span className="block text-xs font-normal opacity-80">{(o.promotions || []).map((p) => tr(p.name)).join(' · ')}</span></dt><dd className="tabular">−{formatMoney(o.promoDiscount, lang)}</dd></div>}
           {o.discount - (o.promoDiscount || 0) > 0 && <div className="flex justify-between text-success"><dt>{t('cart.discount')}</dt><dd className="tabular">−{formatMoney(o.discount - (o.promoDiscount || 0), lang)}</dd></div>}
-          {!feeRejected && <div className="flex justify-between"><dt className="text-muted">{t('cart.shipping')}</dt><dd className="tabular">{o.shippingFree ? t('common.free') : o.shipping ? formatMoney(o.shipping, lang) : t('cart.sharedDelivery')}</dd></div>}
-          <div className="flex justify-between text-base font-semibold"><dt>{feeRejected ? (lang === 'ar' ? 'قيمة المنتجات' : 'Items total') : t('cart.total')}</dt><dd className="tabular">{formatMoney(feeRejected ? o.subtotal - o.discount : o.total, lang)}</dd></div>
+          {!feeRejected && !(o.deliveryGroupCount > 1) && <div className="flex justify-between"><dt className="text-muted">{t('cart.shipping')}</dt><dd className="tabular">{o.shippingFree ? t('common.free') : o.shipping ? formatMoney(o.shipping, lang) : t('cart.sharedDelivery')}</dd></div>}
+          <div className="flex justify-between text-base font-semibold"><dt>{feeRejected || o.deliveryGroupCount > 1 ? (lang === 'ar' ? 'قيمة منتجات هذا الأوردر' : 'Items in this order') : t('cart.total')}</dt><dd className="tabular">{formatMoney(feeRejected || o.deliveryGroupCount > 1 ? o.subtotal - o.discount : o.total, lang)}</dd></div>
+          {o.deliveryGroupCount > 1 && !feeRejected && <div className="flex justify-between"><dt className="text-muted">{lang === 'ar' ? 'الشحن (مرة واحدة لكل السلة)' : 'Shipping (once for the whole basket)'}</dt><dd className="tabular">{o.deliveryGroupShipping ? formatMoney(o.deliveryGroupShipping, lang) : t('common.free')}</dd></div>}
           {o.deliveryGroupTotal != null && <div className="flex justify-between border-t border-line pt-2 font-semibold text-brand"><dt>{t('cart.marketTotal')} · {o.deliveryGroupCount} {lang === 'ar' ? 'محلات' : 'stores'}</dt><dd className="tabular">{formatMoney(o.deliveryGroupTotal, lang)}</dd></div>}
         </dl>
         <p className="mt-4 rounded-xl bg-surface px-4 py-3 text-sm text-muted">{t('track.payCod')} · {o.city}{o.governorate ? ` — ${t(`gov.${o.governorate}`)}` : ''}</p>

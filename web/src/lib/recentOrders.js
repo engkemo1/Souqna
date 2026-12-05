@@ -8,7 +8,7 @@ export function rememberOrder({ number, token, store }) {
   try {
     const list = getRecentOrders().filter((o) => o.token !== token);
     list.unshift({ number, token, store, at: Date.now() });
-    localStorage.setItem(KEY, JSON.stringify(list.slice(0, 10)));
+    localStorage.setItem(KEY, JSON.stringify(list.slice(0, 40)));
   } catch { /* private mode: tracking still works via the link */ }
 }
 export const trackUrl = (token) => `${window.location.origin}/track/${token}`;

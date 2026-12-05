@@ -236,3 +236,51 @@ export function importPaperCoords(db) {
     console.error(`[delivery] map locations import failed: ${e.message}`);
   }
 }
+
+
+/**
+ * Price list of "الطيار" (second printed sheet, read from the photo). Newer than PAPER_RATES, so where the same area appears
+ * the price here wins. Combined cells ("مساكن بطا - عزبة السلام") are split so a customer can pick either name.
+ * Two cells on the sheet have NO price (كفر منصور in the second block, منشية العمار): they are left out on purpose,
+ * so those areas stay "the Twist team will tell you the shipping cost".
+ */
+export const SHEET_V2_RATES = [
+  // inside Banha
+  ['الفلل', 25], ['أهرام', 25], ['بعد الفحص', 25], ['علوم', 25],
+  ['مساكن الموالح', 30], ['وسط البلد', 30], ['المحطة', 30], ['المنشية', 30], ['فنون تطبيقية', 30], ['تمريض', 30], ['حاسبات ومعلومات', 30], ['حقوق', 30], ['كفر الجزار', 30],
+  ['كفر مناقر', 35], ['عزبة الزراعة', 35], ['الحرس', 35], ['عزبة السوق', 35], ['البرنس', 35], ['بطا', 35],
+  ['ورورة', 40], ['مساكن بطا', 40], ['عزبة السلام', 40], ['الرملة', 40], ['الوكالة', 40], ['عزبة المتيني', 40],
+  ['دملو', 55], ['كفر بطا', 60], ['كفر أبو ذكرى', 60], ['بقيرة', 70],
+  // outside
+  ['قويسنا', 80], ['أجهور', 60], ['بلتان', 80], ['طوخ', 80], ['سندنهور', 60], ['كفر سندنهور', 70], ['مول العابد', 75], ['ميت عاصم', 60], ['الشموت', 60],
+  ['ميت السباع', 45], ['نقباس', 65], ['شبلنجة', 75], ['كفر الشيخ إبراهيم', 100], ['العزيزية', 100], ['كفر شكر', 90], ['اسنيت', 80], ['كفر منصور', 75],
+  ['ميت راضي', 45], ['جمجرة', 60], ['طحلة', 90], ['كفر طحلة', 100], ['ميت العطار', 70], ['اسطنها', 75], ['عرب الرمل', 65],
+  // villages / far
+  ['كفر سعد', 35], ['فرسيس', 90], ['كفر مويس', 75], ['المنطقة الصناعية', 70], ['كفر العرب', 100], ['كفر عامر', 75], ['كفر علي', 80], ['ميت برة', 95], ['مسجد الخضر', 90],
+  ['مشتهر', 100], ['شبين القناطر', 350], ['كفر فرسيس', 90], ['مرصفا', 120], ['عطا الله', 90], ['قها', 150], ['تصفا', 150], ['كفر تصفا', 130],
+  ['الفاروقية', 70], ['عزبة أبو باشا', 65], ['ميت الحوفيين', 75], ['الشقر', 90],
+];
+
+/** One-time (flag delivery_paper_rates_v2): apply SHEET_V2_RATES. Existing areas are repriced, new ones added; nothing is deleted. */
+export function importSheetRatesV2(db) {
+  if (db.prepare("SELECT 1 FROM app_settings WHERE key='delivery_paper_rates_v2'").get()) return;
+  db.exec('BEGIN');
+  try {
+    const rows = db.prepare('SELECT id, city FROM delivery_rates').all();
+    const byNorm = new Map();
+    for (const r of rows) { const k = norm(r.city); if (!byNorm.has(k)) byNorm.set(k, []); byNorm.get(k).push(r.id); }
+    const upd = db.prepare('UPDATE delivery_rates SET fee=?, distance_km=NULL WHERE id=?');
+    const ins = db.prepare("INSERT OR IGNORE INTO delivery_rates(governorate, city, fee, distance_km) VALUES('*', ?, ?, NULL)");
+    let changed = 0; let added = 0;
+    for (const [city, fee] of SHEET_V2_RATES) {
+      const ids = byNorm.get(norm(city));
+      if (ids?.length) { for (const id of ids) upd.run(fee, id); changed += ids.length; } else { ins.run(city, fee); added += 1; }
+    }
+    db.prepare("INSERT INTO app_settings(key,value) VALUES('delivery_paper_rates_v2','1')").run();
+    db.exec('COMMIT');
+    console.log(`[delivery] price sheet v2: repriced ${changed}, added ${added} areas`);
+  } catch (e) {
+    try { db.exec('ROLLBACK'); } catch { /* ignore */ }
+    console.error(`[delivery] price sheet v2 import failed: ${e.message}`);
+  }
+}

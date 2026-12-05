@@ -1,10 +1,11 @@
 import { ageLabel } from '../../lib/childSize.js';
 import OrderCommentsView from '../../components/OrderCommentsView.jsx';
 import { useState } from 'react';
-import { Truck, Phone, MessageCircle, MapPin, Store as StoreIcon, Pencil, Undo2 } from 'lucide-react';
+import { Truck, Phone, MessageCircle, MapPin, Store as StoreIcon, Pencil, Undo2, Trash2 } from 'lucide-react';
 import { PageHeader, FilterTabs, SearchInput, Pagination } from '../../components/dash/Kit.jsx';
 import Button from '../../components/ui/Button.jsx';
 import Badge from '../../components/ui/Badge.jsx';
+import SmartImage from '../../components/ui/SmartImage.jsx';
 import Sheet from '../../components/ui/Sheet.jsx';
 import { Select, Input, Textarea, Checkbox } from '../../components/ui/Field.jsx';
 import { ErrorState, EmptyState } from '../../components/ui/States.jsx';
@@ -17,7 +18,9 @@ import { StatusPill } from './Overview.jsx';
 const EDIT_FIELDS = [['customer_name', 'اسم العميل'], ['phone', 'التليفون'], ['governorate', 'المحافظة'], ['city', 'المدينة'], ['address', 'العنوان'], ['notes', 'ملاحظات']];
 
 /** Admin controls: status override (cancel needs a confirm), edit customer details, record returns. */
-function AdminControls({ o, items, reload, onChanged }) {
+function AdminControls({ o, items, reload, onChanged, onClose }) {
+  const [delSure, setDelSure] = useState(false);
+  const [reopenTo, setReopenTo] = useState('processing');
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
@@ -44,7 +47,15 @@ function AdminControls({ o, items, reload, onChanged }) {
   return (
     <div className="space-y-4 rounded-2xl border border-brand/30 bg-brand/[0.03] p-4">
       <p className="text-sm font-semibold">تحكم الأدمن</p>
-      {cancelled ? <p className="text-sm text-muted">الطلب ملغي والمخزون رجع. الإلغاء نهائي ومينفعش يتغيّر.</p> : (
+      {cancelled ? (
+        <div className="space-y-2">
+          <p className="text-sm text-muted">الطلب ملغي والمخزون رجع. لو اتلغى بالغلط رجّعه من هنا.</p>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Select value={reopenTo} onChange={(e) => setReopenTo(e.target.value)} className="sm:w-48" aria-label="رجّعه على حالة"><option value="processing">جاري التجهيز</option><option value="confirmed">متأكد</option><option value="pending">جديد</option></Select>
+            <Button loading={busy} icon={Undo2} onClick={() => run(async () => { try { await adminApi(`/orders/${o.id}/reopen`, { method: 'POST', body: { status: reopenTo } }); done('الأوردر رجع شغّال'); } catch (x) { if (x.code === 'insufficient_stock' && window.confirm(`${x.message}\nالمخزون مش كفاية. ترجّعه برضه؟`)) { await adminApi(`/orders/${o.id}/reopen`, { method: 'POST', body: { status: reopenTo, force: true } }); done('الأوردر رجع شغّال'); } else throw x; } })}>رجّع الأوردر</Button>
+          </div>
+        </div>
+      ) : (
         <div className="space-y-2">
           <div className="flex flex-col gap-2 sm:flex-row">
             <Select value={status} onChange={(e) => { setStatus(e.target.value); setSure(false); }} className="sm:w-48" aria-label="الحالة الجديدة"><option value="">غيّر الحالة…</option>{options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select>
@@ -75,6 +86,17 @@ function AdminControls({ o, items, reload, onChanged }) {
           <div className="flex gap-2">{preview ? <Button loading={busy} onClick={doReturn}>تأكيد المرتجع</Button> : <Button loading={busy} disabled={!Object.values(ret.qty).some((n) => n > 0)} onClick={previewReturn}>احسب المبلغ</Button>}<Button variant="outline" onClick={() => { setRet(null); setPreview(null); }}>إلغاء</Button></div>
         </div>
       ) : <Button size="sm" variant="outline" icon={Undo2} onClick={() => setRet({ qty: {}, reason: '', restock: true })}>سجّل مرتجع</Button>)}
+      {o.status !== 'delivered' && (
+        <div className="border-t border-line pt-3">
+          {delSure ? (
+            <div className="space-y-2 rounded-xl bg-red-50 p-3 text-sm text-red-800">
+              <p className="font-semibold">حذف الأوردر #{o.number} نهائيًا؟</p>
+              <p className="text-xs">{o.status === 'cancelled' ? 'هيتمسح من النظام ومش هيرجع.' : 'الأوردر هيتلغي الأول (المخزون يرجع والشحن يتعدّل على باقي السلة) وبعدين يتمسح نهائي.'}</p>
+              <div className="flex gap-2"><Button size="sm" variant="danger" loading={busy} onClick={() => run(async () => { await adminApi(`/orders/${o.id}`, { method: 'DELETE' }); toast({ title: 'اتحذف الأوردر' }); onChanged(); onClose?.(); })}>أيوه، احذف نهائي</Button><Button size="sm" variant="outline" onClick={() => setDelSure(false)}>لأ</Button></div>
+            </div>
+          ) : <Button size="sm" variant="outline" icon={Trash2} onClick={() => setDelSure(true)}>حذف الأوردر</Button>}
+        </div>
+      )}
     </div>
   );
 }
@@ -102,6 +124,7 @@ function BlockCustomer({ o, blocked, reload, onChanged }) {
 
 function adminNote(n) {
   if (n.startsWith('@edit:')) return `الأدمن عدّل: ${n.slice(6).trim()}`;
+  if (n.startsWith('@customer')) return `العميل${n.slice(9) ? `: ${n.slice(9).replace(/^[\s:]+/, '')}` : ''}`;
   if (n.startsWith('@admin return:')) return `الأدمن سجّل مرتجع (${n.slice(14)} ج)`;
   if (n.startsWith('@admin')) return `الأدمن${n.slice(6) ? `: ${n.slice(6).replace(/^[\s:]+/, '')}` : ''}`;
   return n;
@@ -142,12 +165,21 @@ function OrderSheet({ id, onClose, onChanged }) {
             <p className="text-sm text-muted">{[o.address, o.city, o.governorate].filter(Boolean).join('، ')}</p>
             <div className="mt-2"><OrderCommentsView ar general={o.notes} stores={(data.storeNotes || []).map((n) => ({ name: n.store_name, text: n.note }))} /></div>
             <div className="mt-2 flex gap-2"><Button size="xs" variant="outline" icon={Phone} href={`tel:${o.phone}`}><span dir="ltr">{o.phone}</span></Button><Button size="xs" variant="outline" icon={MessageCircle} href={waLink(o.phone, `أهلاً ${o.customer_name}، بخصوص طلبك ${o.number} من ${o.store_name}`)} target="_blank" rel="noreferrer">واتساب</Button></div>
-            <BlockCustomer o={o} blocked={!!data.customerBlocked} reload={reload} onChanged={onChanged} />
+            <BlockCustomer o={o} blocked={!!data.customerBlocked} reload={reload} onChanged={onChanged} onClose={onClose} />
           </div>
           <div className="rounded-2xl border border-line p-4">
             <p className="mb-2 text-sm font-semibold">المنتجات</p>
-            <ul className="divide-y divide-line">{data.items.map((i, k) => <li key={k} className="flex justify-between gap-3 py-2 text-sm"><span>{fmtNum(i.qty)}× {i.name_ar}{i.size ? ` · ${ageLabel(i.size, 'ar')}` : ''}{i.returned_qty > 0 && <span className="text-danger"> (مرتجع {fmtNum(i.returned_qty)})</span>}</span><span className="tabular">{fmtMoney(i.price * i.qty)}</span></li>)}</ul>
-            <div className="mt-2 space-y-1 border-t border-line pt-2 text-sm"><div className="flex justify-between text-muted"><span>الشحن</span><span>{o.shipping_free ? 'مجاني للعميل' : o.shipping ? fmtMoney(o.shipping) : 'ضمن رسوم السلة المشتركة'}</span></div>{o.discount > 0 && <div className="flex justify-between text-muted"><span>خصم</span><span>−{fmtMoney(o.discount)}</span></div>}<div className="flex justify-between text-base font-semibold"><span>الإجمالي من العميل</span><span>{fmtMoney(o.total)}</span></div></div>
+            <ul className="divide-y divide-line">{data.items.map((i, k) => <li key={k} className="flex items-start gap-3 py-3 text-sm">
+              {i.image ? <SmartImage media={i.image} ratio="4 / 5" sizes="64px" className="w-16 shrink-0 rounded-lg" /> : <span className="grid h-20 w-16 shrink-0 place-items-center rounded-lg bg-secondary text-[10px] text-muted">بدون صورة</span>}
+              <div className="min-w-0 flex-1">
+                <p className="font-medium leading-5">{i.name_ar}{i.is_gift ? ' 🎁' : ''}</p>
+                <p className="mt-1 text-xs text-muted">{[i.color && `اللون: ${i.color}`, i.size && `المقاس: ${ageLabel(i.size, 'ar')}`, `الكمية: ${fmtNum(i.qty)}`].filter(Boolean).join(' · ')}</p>
+                <p className="mt-0.5 text-xs text-muted">سعر القطعة: {fmtMoney(i.price)}</p>
+                {i.returned_qty > 0 && <p className="mt-0.5 text-xs text-danger">مرتجع {fmtNum(i.returned_qty)}</p>}
+              </div>
+              <span className="tabular shrink-0 font-semibold">{fmtMoney(i.price * i.qty)}</span>
+            </li>)}</ul>
+            <div className="mt-2 space-y-1 border-t border-line pt-2 text-sm">{o.discount > 0 && <div className="flex justify-between text-muted"><span>خصم</span><span>−{fmtMoney(o.discount)}</span></div>}<div className="flex justify-between font-semibold"><span>{data.basket ? 'منتجات هذا الأوردر' : 'إجمالي المنتجات'}</span><span>{fmtMoney((o.subtotal || 0) - (o.discount || 0))}</span></div>{data.basket ? <><div className="flex justify-between text-muted"><span>+ الشحن (مرة واحدة لكل السلة)</span><span>{data.basket.shipping ? fmtMoney(data.basket.shipping) : 'مجاني للعميل'}</span></div><div className="flex justify-between border-t border-line pt-1 text-base font-semibold"><span>إجمالي السلة ({fmtNum(data.basket.count)} محلات) من العميل</span><span>{fmtMoney(data.basket.total)}</span></div></> : <><div className="flex justify-between text-muted"><span>+ الشحن</span><span>{o.shipping_free ? 'مجاني للعميل' : o.shipping ? fmtMoney(o.shipping) : 'ضمن رسوم السلة المشتركة'}</span></div><div className="flex justify-between border-t border-line pt-1 text-base font-semibold"><span>الإجمالي من العميل (بالشحن)</span><span>{fmtMoney(o.total)}</span></div></>}</div>
           </div>
           {data.payout && (
             <div className="rounded-2xl border border-line p-4">
@@ -192,6 +224,8 @@ export default function Orders() {
   const [to, setTo] = useState('');
   const [min, setMin] = useState('');
   const [max, setMax] = useState('');
+  const [showCancelled, setShowCancelled] = useState(false);
+  const [showAdv, setShowAdv] = useState(false);
   const [picked, setPicked] = useState([]);
   const [bulkStatus, setBulkStatus] = useState('');
   const [bulkNote, setBulkNote] = useState('');
@@ -207,6 +241,13 @@ export default function Orders() {
   const pageIds = (data?.items || []).map((o) => o.id);
   // late = still waiting for a next step for more than a day
   const lateIds = (data?.items || []).filter((o) => ['pending', 'confirmed', 'processing'].includes(o.status) && Date.now() - new Date(/T|Z$/.test(String(o.created_at)) ? o.created_at : `${String(o.created_at).replace(' ', 'T')}Z`).getTime() > 24 * 3600 * 1000).map((o) => o.id);
+  const shownItems = (data?.items || []).filter((o) => showCancelled || status === 'cancelled' || o.status !== 'cancelled');
+  const hiddenCancelled = (data?.items || []).length - shownItems.length;
+  const groups = []; const seenGroup = new Map();
+  for (const o of shownItems) {
+    if (o.delivery_group && seenGroup.has(o.delivery_group)) { seenGroup.get(o.delivery_group).push(o); continue; }
+    const g = [o]; groups.push(g); if (o.delivery_group) seenGroup.set(o.delivery_group, g);
+  }
   const allPicked = pageIds.length > 0 && pageIds.every((id) => picked.includes(id));
   const refilter = (fn) => (v) => { fn(v); setPage(1); resetPick(); };
   const runBulk = async () => {
@@ -221,15 +262,28 @@ export default function Orders() {
   return (
     <div>
       <PageHeader title="الطلبات" subtitle="كل طلبات كل المحلات" />
+      <section className="mb-5 rounded-2xl border border-brand/20 bg-brand/[0.04] p-4">
+        <h2 className="mb-2 text-base font-bold">إزاي تستخدم الصفحة دي؟</h2>
+        <ul className="grid gap-2 text-[13px] leading-6 text-muted sm:grid-cols-2 lg:grid-cols-4">
+          <li><strong className="text-fg">١. اختار الحالة من فوق</strong> زي «جاهز / قيد التجهيز» أو «متأكد» عشان تشوف اللي محتاج متابعة بس.</li>
+          <li><strong className="text-fg">٢. السلة الواحدة في كارت واحد.</strong> لو العميل طلب من أكتر من محل، أوردراته متجمعة تحت بعض وإجماليها فوق.</li>
+          <li><strong className="text-fg">٣. اضغط على أي أوردر</strong> تشوف المنتجات بصورها، العنوان، السجل، وتغيّر الحالة أو تلغي أو تحذف أو ترجّع.</li>
+          <li><strong className="text-fg">٤. الملغي مخفي</strong> عشان ميزحمش الشاشة. اضغط «اعرض الملغي» لو عايزه.</li>
+        </ul>
+        <p className="mt-2 text-xs text-muted">للتوصيل والمندوبين والدمج: روح صفحة «التوصيل».</p>
+      </section>
       <div className="mb-4 space-y-3">
         <div className="flex flex-col gap-2 sm:flex-row"><SearchInput className="flex-1" value={term} onChange={(v) => { setTerm(v); setPage(1); }} placeholder="رقم الطلب أو اسم/تليفون العميل" />
           <Select value={delivery} onChange={(e) => { setDelivery(e.target.value); setPage(1); }} className="sm:w-48" aria-label="التوصيل"><option value="all">كل التوصيل</option><option value="platform">توصيل Twist</option><option value="store">توصيل المحل</option></Select></div>
+        {status === 'all' && (hiddenCancelled > 0 || showCancelled) && <p className="text-xs text-muted">{showCancelled ? 'الملغي ظاهر.' : `${fmtNum(hiddenCancelled)} أوردر ملغي مخفي في الصفحة دي.`} <button type="button" className="font-semibold text-brand" onClick={() => setShowCancelled((v) => !v)}>{showCancelled ? 'إخفاء الملغي' : 'اعرض الملغي'}</button></p>}
         <FilterTabs value={status} onChange={(v) => { setStatus(v); setPage(1); resetPick(); }} options={[{ value: 'all', label: 'الكل', count: c.all }, ...Object.entries(ORDER_STATUS_AR).map(([v, label]) => ({ value: v, label, count: c[v] || 0 }))]} />
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div><button type="button" onClick={() => setShowAdv((v) => !v)} className="text-sm font-semibold text-brand">{showAdv || from || to || min || max ? 'إخفاء فلاتر التاريخ والمبلغ' : 'فلاتر أكتر (تاريخ ومبلغ)'}</button>
+          {(showAdv || from || to || min || max) && <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
           <Input type="date" value={from} onChange={(e) => refilter(setFrom)(e.target.value)} aria-label="من تاريخ" />
           <Input type="date" value={to} onChange={(e) => refilter(setTo)(e.target.value)} aria-label="إلى تاريخ" />
           <Input type="number" min={0} value={min} onChange={(e) => refilter(setMin)(e.target.value)} placeholder="أقل مبلغ" />
           <Input type="number" min={0} value={max} onChange={(e) => refilter(setMax)(e.target.value)} placeholder="أعلى مبلغ" />
+          </div>}
         </div>
       </div>
       {picked.length > 0 && (
@@ -250,15 +304,28 @@ export default function Orders() {
           <label className="flex items-center gap-3 px-4 py-2 text-sm text-muted"><input type="checkbox" checked={allPicked} onChange={() => setPicked(allPicked ? picked.filter((id) => !pageIds.includes(id)) : [...new Set([...picked, ...pageIds])])} className="h-4 w-4 accent-[rgb(var(--c-primary))]" />تحديد كل الصفحة</label>
             <button type="button" disabled={!lateIds.length} onClick={() => setPicked([...new Set([...picked, ...lateIds])])} className="shrink-0 rounded-full border border-line px-2.5 py-1 text-xs font-semibold hover:border-brand disabled:opacity-40">تحديد المتأخر ({fmtNum(lateIds.length)})</button>
           </div>
-          <ul className="divide-y divide-line">
-            {data.items.map((o) => (
-              <li key={o.id} className="flex items-center"><input type="checkbox" checked={picked.includes(o.id)} onChange={() => toggle(o.id)} aria-label={`تحديد طلب ${o.number}`} className="ms-4 h-4 w-4 shrink-0 accent-[rgb(var(--c-primary))]" /><button type="button" onClick={() => setOpen(o.id)} className="flex w-full flex-col gap-2 px-4 py-3.5 text-start hover:bg-fg/[0.025] sm:flex-row sm:items-center sm:gap-4 sm:px-5">
-                <div className="min-w-0 flex-1"><p className="font-semibold"><span dir="ltr">#{o.number}</span> · {o.customer_name}</p><p className="truncate text-[13px] text-muted">{o.store_name} · {o.city || ''} · {fmtDateTime(o.created_at)}</p></div>
-                <div className="flex items-center gap-2">{o.delivery_by === 'platform' && <Badge tone="info" size="sm">🚚 توصيلنا</Badge>}<StatusPill s={o.status} platform={o.delivery_by === 'platform'} /></div>
-                <span className="font-semibold tabular sm:w-28 sm:text-end">{fmtMoney(o.total)}</span>
-              </button></li>
-            ))}
-          </ul>
+          <div className="divide-y divide-line">
+            {groups.map((g) => {
+              const first = g[0];
+              const row = (o, nested) => (
+                <div key={o.id} className="flex items-center"><input type="checkbox" checked={picked.includes(o.id)} onChange={() => toggle(o.id)} aria-label={`تحديد طلب ${o.number}`} className="ms-4 h-4 w-4 shrink-0 accent-[rgb(var(--c-primary))]" /><button type="button" onClick={() => setOpen(o.id)} className="flex w-full flex-col gap-2 px-4 py-3.5 text-start hover:bg-fg/[0.025] sm:flex-row sm:items-center sm:gap-4 sm:px-5">
+                  <div className="min-w-0 flex-1"><p className="font-semibold">{nested ? <><span className="font-mono text-[13px]" dir="ltr">#{o.number}</span> · {o.store_name}</> : <><span dir="ltr">#{o.number}</span> · {o.customer_name}</>}</p><p className="truncate text-[13px] text-muted">{nested ? '' : `${o.store_name} · ${o.city || ''} · ${fmtDateTime(o.created_at)}`}</p></div>
+                  <div className="flex items-center gap-2">{!nested && o.delivery_by === 'platform' && <Badge tone="info" size="sm">🚚 توصيلنا</Badge>}<StatusPill s={o.status} platform={o.delivery_by === 'platform'} /></div>
+                  <span className="font-semibold tabular sm:w-28 sm:text-end">{fmtMoney(o.total)}</span>
+                </button></div>
+              );
+              if (g.length === 1) return <div key={first.id}>{row(first, false)}</div>;
+              return (
+                <div key={first.delivery_group} className="bg-fg/[0.015]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 sm:px-5">
+                    <p className="text-sm font-bold">سلة من {fmtNum(g.length)} محلات · {first.customer_name} <span className="font-normal text-muted">· {first.city || ''} · {fmtDateTime(first.created_at)}</span></p>
+                    <p className="text-sm font-bold tabular text-brand">الإجمالي {fmtMoney(g.reduce((a, x) => a + (x.total || 0), 0))}</p>
+                  </div>
+                  <div className="ms-4 border-s-2 border-brand/30 divide-y divide-line">{g.map((o) => row(o, true))}</div>
+                </div>
+              );
+            })}
+          </div>
         </div>
       )}
       <Pagination page={data?.page || 1} pages={data?.pages || 1} onChange={setPage} />

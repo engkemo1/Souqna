@@ -67,6 +67,20 @@ export function notifyBuyer(buyerId, { kind, title, body = '', url = '/account' 
   } catch (e) { console.error(`[buyer notify] ${e.message}`); }
 }
 
+/** Phone push to the devices that enabled notifications for this order (customer without an account). Never breaks the caller. */
+export function notifyOrderDevices(token, { title, body = '', url, tag }) {
+  try {
+    if (!token) return;
+    const subs = q.all('SELECT * FROM order_push WHERE track_token=?', [token]);
+    if (!subs.length) return;
+    vapidPublicKey();
+    for (const s of subs) {
+      webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify({ title, body, url, tag }), { TTL: 86400, urgency: 'normal' })
+        .catch((e) => { if (e.statusCode === 404 || e.statusCode === 410) q.run('DELETE FROM order_push WHERE endpoint=?', [s.endpoint]); else console.error(`[order push] ${e.statusCode || ''} ${e.message}`); });
+    }
+  } catch (e) { console.error(`[order push] ${e.message}`); }
+}
+
 const STATUS_TEXT = {
   confirmed: ['طلبك اتأكد ✅', (n, s) => `محل ${s} أكد طلب ${n}`],
   processing: ['طلبك بيتجهز 📦', (n, s) => `${s} بيجهّز طلب ${n}`],
@@ -86,6 +100,7 @@ export function notifyOrderStatus(orderId, status) {
   const t = (o?.delivery_by === 'pickup' ? PICKUP_TEXT : STATUS_TEXT)[status]; if (!t) return;
   if (!o) return;
   if (!o.buyer_id) { // ordered without an account: WhatsApp (when a customer template is configured)
+    notifyOrderDevices(o.track_token, { title: t[0], body: t[1](o.number, o.sname), url: `/track/${o.track_token}`, tag: `order-${o.number}` }); // free phone push for devices that enabled it
     notifyGuestOrderWhatsApp({ phone: o.phone, name: o.customer_name, number: o.number, text: `${t[0].replace(/[\u{1F300}-\u{1FAFF}\u2705\u2714]/gu, '').trim()} — ${t[1](o.number, o.sname)}`, token: o.track_token });
     return;
   }

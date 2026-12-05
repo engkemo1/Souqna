@@ -56,7 +56,7 @@ export default function MarketOrderSuccess() {
         {[
           ar ? 'المحل بيأكد طلبك ويجهّزه.' : 'The store confirms and prepares your order.',
           feePending
-            ? (ar ? 'خدمة العملاء هتكلمك بمصاريف الشحن قبل ما المندوب يتحرك.' : 'Customer service will call you with the shipping cost before the courier moves.')
+            ? (ar ? 'فريق تويست هيبلغك بمصاريف الشحن قبل ما المندوب يتحرك.' : 'The Twist team will tell you the shipping cost before the courier moves.')
             : (ar ? 'مندوب Twist بيستلم الطلب ويوصّله لحد باب بيتك، وغالبًا بيوصل خلال يوم.' : 'A Twist courier picks it up and brings it to your door, most often within a day.'),
           ar ? 'بتدفع كاش لما الطلب يوصلك. مفيش دفع مسبق.' : 'You pay cash when it arrives. Nothing is paid in advance.',
         ].map((text, i) => (

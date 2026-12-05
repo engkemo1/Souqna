@@ -7,6 +7,8 @@ import { useScrolled } from '../../lib/hooks.js';
 import { useI18n } from '../../lib/i18n.jsx';
 import Brand from './Brand.jsx';
 import MobileBottomNav from './MobileBottomNav.jsx';
+import ActiveOrdersStrip from './ActiveOrdersStrip.jsx';
+import { useActiveOrders } from '../../lib/activeOrders.js';
 import { cx } from '../ui/cx.js';
 import { useMarketCart } from '../../lib/cart.jsx';
 import { useAuth } from '../../lib/auth.jsx';
@@ -26,6 +28,8 @@ export default function MarketHeader() {
   const cart = useMarketCart();
   const { user: owner } = useAuth() || {};
   const ar = lang === 'ar';
+  const { count: activeOrders } = useActiveOrders();
+  const ordersBadge = activeOrders > 0 ? <span className="ms-1 inline-grid h-5 min-w-5 place-items-center rounded-full bg-sale px-1 text-[11px] font-bold text-white">{activeOrders}</span> : null;
   const { tops } = useDepartments();
   const TOP_CATEGORIES = tops.slice(0, 9).map((d) => ({ slug: d.slug, text: deptName(d, lang), href: deptHref(d.slug) })); // from the department tree, never hard-coded
   const handleSectionLink = (id) => (event) => {
@@ -105,7 +109,7 @@ export default function MarketHeader() {
         <div className="container flex items-center justify-start gap-6 overflow-x-auto px-2 text-[13px] font-medium text-fg/80 scrollbar-none 2xl:justify-center sm:gap-8">
           <Link to="/stores" className="shrink-0 font-bold text-brand transition hover:text-brand/80">{t('market.exploreStores')}</Link>
           <a href="/#products" onClick={handleSectionLink('products')} className="shrink-0 font-bold text-fg transition hover:text-brand">{t('market.browseProducts')}</a>
-          <Link to="/track" className="shrink-0 font-bold text-fg transition hover:text-brand">{ar ? 'تتبّع طلبي' : 'Track order'}</Link>
+          <Link to="/track" className="shrink-0 font-bold text-fg transition hover:text-brand">{ar ? 'طلباتي' : 'My orders'}{ordersBadge}</Link>
           {TOP_CATEGORIES.map((cat) => (
             <Link key={cat.slug} to={cat.href} className="shrink-0 transition hover:text-brand hover:font-semibold">
               {cat.text}
@@ -119,7 +123,7 @@ export default function MarketHeader() {
         <div className="container grid gap-2 py-4">
           <Link to="/stores" onClick={() => setMobileMenuOpen(false)} className="rounded-xl bg-btn px-4 py-3 text-center text-sm font-bold text-on-btn">{t('market.exploreStores')}</Link>
           <a href="/#products" onClick={handleSectionLink('products')} className="rounded-xl border border-line px-4 py-3 text-center text-sm font-bold text-fg">{t('market.browseProducts')}</a>
-          <Link to="/track" onClick={() => setMobileMenuOpen(false)} className="rounded-xl border border-line px-4 py-3 text-center text-sm font-bold text-fg">{ar ? 'تتبّع طلبي' : 'Track order'}</Link>
+          <Link to="/track" onClick={() => setMobileMenuOpen(false)} className="rounded-xl border border-line px-4 py-3 text-center text-sm font-bold text-fg">{ar ? 'طلباتي' : 'My orders'}{ordersBadge}</Link>
           <Link to="/join" onClick={() => setMobileMenuOpen(false)} className="rounded-xl border border-line px-4 py-3 text-center text-sm font-bold text-fg">{t('market.openStore')}</Link>
           <Link to={owner ? '/dashboard' : '/login'} onClick={() => setMobileMenuOpen(false)} className="rounded-xl bg-secondary px-4 py-3 text-center text-sm font-bold text-brand">{owner ? (ar ? 'لوحة المحل' : 'Dashboard') : (ar ? 'تسجيل دخول المحل' : 'Store login')}</Link>
           <div className="grid grid-cols-2 gap-2 pt-1">
@@ -133,6 +137,7 @@ export default function MarketHeader() {
         </div>
       </div>}
     </header>
+    {!/^\/(track|order|market-checkout)/.test(pathname) && <ActiveOrdersStrip />}
     <MobileBottomNav />
     </>
   );

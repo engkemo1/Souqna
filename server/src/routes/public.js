@@ -12,6 +12,7 @@ import { resolveAlias } from '../lib/category-aliases.js';
 import { publicSlug, storedSlug } from '../lib/seo-slugs.js';
 import { randomBytes } from 'node:crypto';
 import { h, notFound, badRequest, AppError } from '../lib/errors.js';
+import { adminSetStatus } from './admin-orders.js';
 import { clampInt, nowIso } from '../lib/util.js';
 import { checkRateLimit, recordRateLimitHit } from '../lib/rate-limit.js';
 import { mediaMap, processImage } from '../lib/media.js';
@@ -48,7 +49,7 @@ import { loadKnowledge as loadModaKnowledge } from '../lib/moda/knowledge.js';
 import { quote } from '../lib/cart.js';
 import { computeBasketDelivery, splitSharedDeliveryFee, platformFreeApplies, shippingCampaignOnly, getPlatformFreeShipping } from '../lib/deliveryRates.js';
 import { publicCampaigns as publicSaleCampaigns, onSaleSql } from '../lib/sale-campaigns.js';
-import { notifyStore } from '../lib/push.js';
+import { notifyStore, vapidPublicKey } from '../lib/push.js';
 import { sendNewOrderAlert, notifyPlatformAlert, notifyCustomerOrderPlaced, isWhatsAppConfigured, customerWaReady } from '../lib/whatsapp.js';
 import { config } from '../config.js';
 import { confirmDeadline, reserveRecord } from '../lib/reserve.js';
@@ -1102,6 +1103,7 @@ r.get('/marketplace', h((req, res) => {
     { re: /^kids(_|$)|أطفال|اطفال/i, name: null },
     { re: /^slippers_men(\s|$)|(شباشب|بشبوشة)\s*(رجالي|رجالى)/i, name: { ar: 'شباشب رجالي', en: "Men's Slippers" }, all: true, shoes: true },
     { re: /^slippers_women(\s|$)|(شباشب|بشبوشة)\s*(حريمي|نسائي|بناتي)/i, name: { ar: 'شباشب نسائي', en: "Women's Slippers" }, all: true, shoes: true },
+    { re: /^kids_shoes(\s|$)|أحذية\s*أطفال|احذية\s*اطفال/i, name: { ar: 'أحذية أطفال', en: "Kids' Shoes" }, all: true, shoes: true },
     { re: /^slippers_kids(\s|$)|(شباشب|بشبوشة)\s*(أطفال|اطفال|أطفالي)/i, name: { ar: 'شباشب أطفال', en: "Kids' Slippers" }, all: true, shoes: true },
     { re: /^shoes_women(\s|$)|(أحذية|احذية|جزم|كوتش)\s*(حريمي|نسائي|بناتي)/i, name: { ar: 'أحذية حريمي', en: "Women's shoes" }, all: true, shoes: true }, // الأحذية زي نون ونمشي: قسم لكل فئة (حريمي/رجالي)، وأحذية الأطفال تفضل في رف الأطفال
     { re: /^shoes(_men)?(\s|$)|(أحذية|احذية|جزم|كوتش)\s*(رجالي|رجالى)/i, name: { ar: 'أحذية رجالي', en: "Men's shoes" }, all: true, shoes: true },
@@ -1844,6 +1846,18 @@ function trackGuard(req) {
 const trackMiss = (_req, bucket) => { recordRateLimitHit(bucket); throw notFound('Order'); };
 const normPhone = (v) => { const d = String(v || '').replace(/\D/g, ''); return d.startsWith('20') && d.length === 12 ? `0${d.slice(2)}` : d; };
 
+/** Normal promise: delivered by the next day (Cairo time). Admin can push one order / basket later and say why. */
+const cairoDate = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+function etaFields(o) {
+  if (o.status === 'delivered' || o.status === 'cancelled' || o.delivery_by === 'pickup') return { expectedDelivery: null, deliveryDelayed: false, delayNote: null };
+  const created = new Date(String(o.created_at || '').includes('T') ? o.created_at : `${String(o.created_at || '').replace(' ', 'T')}Z`);
+  const base = Number.isNaN(created.getTime()) ? new Date() : created;
+  const normal = cairoDate(new Date(base.getTime() + 24 * 3600e3));
+  const custom = o.expected_delivery || null;
+  const eta = custom && custom > normal ? custom : normal;
+  return { expectedDelivery: eta, deliveryDelayed: eta > normal, delayNote: eta > normal ? (o.delay_note || null) : null };
+}
+
 function trackPayload(o) {
   const s = q.get('SELECT name_ar, name_en, slug, phone, address_ar, address_en, map_url, lat, lng, reserve_hours FROM stores WHERE id=?', [o.store_id]);
   const bsRow = q.get('SELECT branches_json, map_url, lat, lng, phone, whatsapp FROM stores WHERE id=?', [o.store_id]);
@@ -1853,14 +1867,16 @@ function trackPayload(o) {
   const events = q.all('SELECT status, note, created_at FROM order_events WHERE order_id=? ORDER BY id', [o.id])
     .map((e) => ({ status: e.status, created_at: e.created_at, ...(['expired', 'unavailable', 'no_show', 'not_confirmed'].includes(e.note) ? { reason: e.note } : {}) }));
   const feeState = o.delivery_group ? q.get("SELECT delivery_fee_status,delivery_fee_quote FROM orders WHERE delivery_group=? AND status<>'cancelled' ORDER BY id LIMIT 1", [o.delivery_group]) : null;
-  const basket = o.delivery_group ? q.get("SELECT COUNT(*) AS count, COALESCE(SUM(total),0) AS total, COALESCE(SUM(subtotal-discount),0) AS items_total FROM orders WHERE delivery_group=? AND status<>'cancelled'", [o.delivery_group]) : null;
+  const basket = o.delivery_group ? q.get("SELECT COUNT(*) AS count, COALESCE(SUM(total),0) AS total, COALESCE(SUM(shipping),0) AS shipping, COALESCE(SUM(subtotal-discount),0) AS items_total FROM orders WHERE delivery_group=? AND status<>'cancelled'", [o.delivery_group]) : null;
   return {
     number: o.number, token: o.track_token, status: o.status, createdAt: o.created_at, updatedAt: o.updated_at, hasTry: !!o.has_try, tryOutcome: o.try_outcome || null,
     notes: o.notes || null, storeNote: o.store_note || null,
     deliveryBy: o.delivery_by, reserveUntil: o.reserve_until || null, firstName: String(o.customer_name || '').split(' ')[0],
     city: o.city, governorate: o.governorate, phone: o.phone.replace(/^(\d{3})\d{5}/, '$1•••••'),
     subtotal: o.subtotal, discount: o.discount, promoDiscount: o.promo_discount || 0, promotions: orderPromotions(o.id), shipping: o.shipping, shippingFree: !!o.shipping_free, total: o.total, payment: o.payment_method,
-    deliveryGroupCount: basket?.count ? basket.count : null, deliveryGroupTotal: basket?.count ? (feeState?.delivery_fee_status === 'rejected' ? basket.items_total : basket.total) : null,
+    deliveryGroup: o.delivery_group || null, deliveryBy: o.delivery_by, canCancel: ['pending', 'confirmed'].includes(o.status), canEdit: ['pending', 'confirmed', 'processing'].includes(o.status),
+    ...etaFields(o),
+    deliveryGroupCount: basket?.count ? basket.count : null, deliveryGroupShipping: basket?.count ? (feeState?.delivery_fee_status === 'rejected' ? 0 : basket.shipping) : null, deliveryGroupTotal: basket?.count ? (feeState?.delivery_fee_status === 'rejected' ? basket.items_total : basket.total) : null,
     deliveryFeeStatus: feeState?.delivery_fee_status || o.delivery_fee_status || 'confirmed', deliveryFeeQuote: feeState?.delivery_fee_quote ?? o.delivery_fee_quote ?? null,
     store: { name: { ar: s?.name_ar, en: s?.name_en }, slug: s?.slug, phone: s?.phone || null, ...(o.delivery_by === 'pickup' ? (() => { const bn = /^الفرع: (.+?)(?: — |$)/.exec(o.notes || '')?.[1]; const br = bn ? branchOf(bsRow, bn) : null; const p = pickupInfo({ ...(bsRow || {}), address_ar: s?.address_ar, address_en: s?.address_en }, br); return { address: br ? p.address : { ar: s?.address_ar || '', en: s?.address_en || '' }, mapUrl: p.mapUrl, lat: p.lat, lng: p.lng, reserveHours: s?.reserve_hours || 24, ...(br && p.phone ? { phone: p.phone } : {}) }; })() : {}) },
     items: items.filter((i) => i.qty > 0 || !i.try_role).map((i) => ({ tryRole: i.try_role || null, tryResult: i.try_result || null, isGift: !!i.is_gift, promoDiscount: i.promo_discount || 0, productId: i.product_id, reviewed: i.product_id ? !!q.get('SELECT 1 AS x FROM reviews WHERE order_id=? AND product_id=?', [o.id, i.product_id]) : true, name: bi(i, 'name'), price: i.price, qty: i.qty, color: i.color, size: i.size, image: media.get(i.media_id) || null })),
@@ -1886,12 +1902,76 @@ r.post('/track/:token/delivery-fee', h((req, res) => {
   res.json({ ok: true, deliveryFeeStatus: status });
 }));
 
+/** My orders on this device: the private tokens remembered in the browser, answered in one call (max 40). A token IS the proof of ownership, same as /track/:token. */
+r.get('/track/push/key', h((_req, res) => res.json({ key: vapidPublicKey() })));
+r.post('/track/push/subscribe', h((req, res) => {
+  checkRateLimit(`public:track-push:${req.ip}`, { max: 60, windowMs: 10 * 60e3, code: 'rate_limited', message: 'Too many requests. Please wait a few minutes.' });
+  const b = z.object({ tokens: z.array(z.string().regex(/^[A-Za-z0-9_-]{10,40}$/)).min(1).max(40), subscription: z.object({ endpoint: z.string().url().max(600), keys: z.object({ p256dh: z.string().max(200), auth: z.string().max(100) }) }) }).parse(req.body);
+  const known = q.all(`SELECT track_token FROM orders WHERE track_token IN (${b.tokens.map(() => '?').join(',')})`, b.tokens).map((x) => x.track_token);
+  for (const t of known) q.run('INSERT OR REPLACE INTO order_push (track_token, endpoint, p256dh, auth) VALUES (?,?,?,?)', [t, b.subscription.endpoint, b.subscription.keys.p256dh, b.subscription.keys.auth]);
+  res.status(201).json({ ok: true, orders: known.length });
+}));
+r.post('/track/push/unsubscribe', h((req, res) => {
+  const { endpoint } = z.object({ endpoint: z.string().max(600) }).parse(req.body);
+  q.run('DELETE FROM order_push WHERE endpoint=?', [endpoint]); res.json({ ok: true });
+}));
+r.post('/track/batch', h((req, res) => {
+  checkRateLimit(`public:track-batch:${req.ip}`, { max: 90, windowMs: 10 * 60e3, code: 'rate_limited', message: 'Too many requests. Please wait a few minutes.' });
+  const { tokens } = z.object({ tokens: z.array(z.string().regex(/^[A-Za-z0-9_-]{10,40}$/)).min(1).max(40) }).parse(req.body);
+  const rows = q.all(`SELECT * FROM orders WHERE track_token IN (${tokens.map(() => '?').join(',')}) ORDER BY id DESC`, tokens);
+  res.json({ orders: rows.map((o) => trackPayload(o)) });
+}));
+
+const trackOrderByToken = (req) => (/^[A-Za-z0-9_-]{10,40}$/.test(req.params.token) ? q.get('SELECT * FROM orders WHERE track_token=?', [req.params.token]) : null);
+
+/** The customer cancels their own order, only while the shop has not started preparing it (pending / confirmed). Stock goes back and a basket's delivery fee is recalculated. */
+r.post('/track/:token/cancel', h((req, res) => {
+  const bucket = trackGuard(req);
+  const o = trackOrderByToken(req);
+  if (!o) trackMiss(req, bucket);
+  if (!['pending', 'confirmed'].includes(o.status)) throw new AppError(409, 'cannot_cancel', 'This order can no longer be cancelled here. Please contact us.');
+  adminSetStatus(o.id, 'cancelled', 'العميل ألغى الطلب', 'customer');
+  res.json({ order: trackPayload(q.get('SELECT * FROM orders WHERE id=?', [o.id])) });
+}));
+
+/** The customer fixes their name / phone / address details / notes before the courier takes the order. The area is not editable (the delivery price depends on it). Applies to the whole basket. */
+r.patch('/track/:token/details', h((req, res) => {
+  const bucket = trackGuard(req);
+  const o = trackOrderByToken(req);
+  if (!o) trackMiss(req, bucket);
+  if (!['pending', 'confirmed', 'processing'].includes(o.status)) throw new AppError(409, 'cannot_edit', 'This order can no longer be edited. Please contact us.');
+  const b = z.object({
+    name: z.string().trim().min(2).max(80).optional(),
+    phone: z.string().trim().max(20).optional(),
+    address: z.string().trim().min(6).max(300).optional(),
+    notes: z.string().trim().max(500).optional(),
+  }).parse(req.body);
+  if (b.phone !== undefined && !/^01[0125][0-9]{8}$/.test(normPhone(b.phone))) throw new AppError(422, 'validation_failed', 'Enter a valid Egyptian mobile number.', { phone: 'phone_invalid' });
+  const sets = []; const vals = [];
+  if (b.name !== undefined) { sets.push('customer_name=?'); vals.push(b.name); }
+  if (b.phone !== undefined) { sets.push('phone=?'); vals.push(normPhone(b.phone)); }
+  if (b.address !== undefined) { sets.push('address=?'); vals.push(b.address); }
+  if (b.notes !== undefined) { sets.push('notes=?'); vals.push(b.notes); }
+  if (!sets.length) throw badRequest('nothing_to_change', 'Nothing to update.');
+  const now = nowIso();
+  tx(() => {
+    const ids = (o.delivery_group ? q.all("SELECT id FROM orders WHERE delivery_group=? AND status IN ('pending','confirmed','processing')", [o.delivery_group]) : [{ id: o.id }]).map((x) => x.id);
+    for (const id of ids) {
+      q.run(`UPDATE orders SET ${sets.join(', ')}, updated_at=? WHERE id=?`, [...vals, now, id]);
+      insert('order_events', { order_id: id, status: q.val('SELECT status FROM orders WHERE id=?', [id]), note: '@customer: عدّل بيانات التوصيل', created_at: now });
+    }
+  });
+  res.json({ order: trackPayload(q.get('SELECT * FROM orders WHERE id=?', [o.id])) });
+}));
+
 r.post('/track/lookup', h((req, res) => {
   const recent = trackGuard(req);
   const body = z.object({ number: z.string().trim().min(3).max(30), phone: z.string().trim().min(8).max(20) }).parse(req.body);
   const o = q.get('SELECT * FROM orders WHERE UPPER(number)=UPPER(?)', [body.number]);
   if (!o || normPhone(o.phone) !== normPhone(body.phone)) trackMiss(req, recent);
-  res.json({ order: trackPayload(o) });
+  // the other shops' orders of the same checkout (same phone) come along so the customer's list on this device is complete
+  const siblings = o.delivery_group ? q.all('SELECT x.number, x.track_token AS token, s.name_ar, s.name_en FROM orders x JOIN stores s ON s.id=x.store_id WHERE x.delivery_group=? AND x.id<>? AND x.phone=?', [o.delivery_group, o.id, o.phone]).map((x) => ({ number: x.number, token: x.token, store: { ar: x.name_ar, en: x.name_en } })) : [];
+  res.json({ order: trackPayload(o), siblings });
 }));
 
 /* ---------------------------------------------------------- "not in Banha? we get it for you" (platform sourcing, inspection before handover) */

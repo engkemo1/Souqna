@@ -5,7 +5,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { DEFAULT_DEPARTMENTS, LEGACY_DEPARTMENTS } from '@souqna/shared';
 import { config } from '../config.js';
-import { importPaperRates, importPaperCoords } from '../lib/banhaRates.js';
+import { importPaperRates, importSheetRatesV2, importPaperCoords } from '../lib/banhaRates.js';
 import { runMigrations } from './migrations.js';
 
 fs.mkdirSync(path.dirname(config.dbFile), { recursive: true });
@@ -180,8 +180,6 @@ db.exec('CREATE TABLE IF NOT EXISTS store_slug_aliases (old_slug TEXT PRIMARY KE
              SELECT v.product_id, v.model, 'm' || v.media_id, v.media_id, v.vec, c.hist FROM product_vectors v LEFT JOIN product_colors c ON c.product_id = v.product_id`);
     db.exec('DELETE FROM product_vectors');
   }
-  { const srcCols = db.prepare('PRAGMA table_info(sourcing_requests)').all().map((c) => c.name); // المحلات اللي اتبعتلها الطلب (JSON)
-    if (srcCols.length && !srcCols.includes('asked_json')) db.exec("ALTER TABLE sourcing_requests ADD COLUMN asked_json TEXT NOT NULL DEFAULT '[]'"); }
   const ocols = db.prepare('PRAGMA table_info(orders)').all().map((c) => c.name);
   if (!ocols.includes('delivery_by')) db.exec("ALTER TABLE orders ADD COLUMN delivery_by TEXT NOT NULL DEFAULT 'store'");
   const pcmcols = db.prepare('PRAGMA table_info(pos_cash_movements)').all().map((c) => c.name);
@@ -198,6 +196,8 @@ db.exec('CREATE TABLE IF NOT EXISTS store_slug_aliases (old_slug TEXT PRIMARY KE
   if (!ocols.includes('delivery_route_id')) db.exec('ALTER TABLE orders ADD COLUMN delivery_route_id TEXT');
   if (!ocols.includes('delivery_mode')) db.exec("ALTER TABLE orders ADD COLUMN delivery_mode TEXT NOT NULL DEFAULT 'pooled'");
   if (!ocols.includes('delivery_fee_status')) db.exec("ALTER TABLE orders ADD COLUMN delivery_fee_status TEXT NOT NULL DEFAULT 'confirmed'");
+  if (!ocols.includes('expected_delivery')) db.exec('ALTER TABLE orders ADD COLUMN expected_delivery TEXT'); // YYYY-MM-DD the customer is promised (set only when it slips past the normal next-day delivery)
+  if (!ocols.includes('delay_note')) db.exec('ALTER TABLE orders ADD COLUMN delay_note TEXT');
   if (!ocols.includes('handoff_at')) db.exec('ALTER TABLE orders ADD COLUMN handoff_at TEXT');
   if (!ocols.includes('commission_rate')) db.exec('ALTER TABLE orders ADD COLUMN commission_rate REAL'); // Twist commission %, frozen when the order is delivered
   if (!ocols.includes('commission_amount')) db.exec('ALTER TABLE orders ADD COLUMN commission_amount INTEGER');
@@ -263,8 +263,23 @@ db.exec('CREATE TABLE IF NOT EXISTS store_slug_aliases (old_slug TEXT PRIMARY KE
     ('Qalyubia','كفر الجزار',60,2.5), ('Qalyubia','كفر سعد',70,3.6), ('Qalyubia','كفر بطا',70,4.0),
     ('Qalyubia','بقيرة',80,5.0), ('Qalyubia','كفر الأربعين',90,5.4), ('Qalyubia','كفر فرسيس',90,5.7)`);
   importPaperRates(db); // one-time: delivery prices from the printed price sheet (+5 per extra store)
+  importSheetRatesV2(db); // one-time: newer price sheet (الطيار), prices win over the first sheet
   importPaperCoords(db); // one-time: map locations for the sheet areas
+  // one-time: the shipping company's courier (editable/removable later in «أفراد الدليفري»; the flag stops it coming back)
+  if (!db.prepare("SELECT 1 FROM app_settings WHERE key='courier_01069023923_v1'").get()) {
+    db.prepare("INSERT OR IGNORE INTO delivery_people(name, phone, active) VALUES('مندوب شركة الشحن','01069023923',1)").run();
+    db.prepare("INSERT INTO app_settings(key,value) VALUES('courier_01069023923_v1','1')").run();
+  }
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_track_token ON orders(track_token) WHERE track_token IS NOT NULL');
+  // phone notifications for customers without an account: a device subscribes per order (private tracking token)
+  db.exec(`CREATE TABLE IF NOT EXISTS order_push (
+    id INTEGER PRIMARY KEY,
+    track_token TEXT NOT NULL,
+    endpoint TEXT NOT NULL, p256dh TEXT NOT NULL, auth TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE (track_token, endpoint)
+  )`);
+  db.exec('CREATE INDEX IF NOT EXISTS idx_order_push_token ON order_push(track_token)');
   // Backfill tracking links for orders placed before this feature.
   for (const row of db.prepare('SELECT id FROM orders WHERE track_token IS NULL').all()) {
     db.prepare('UPDATE orders SET track_token=? WHERE id=?').run(crypto.randomBytes(12).toString('base64url'), row.id);
