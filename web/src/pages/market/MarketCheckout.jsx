@@ -22,6 +22,7 @@ import SmartImage from '../../components/ui/SmartImage.jsx';
 import AreaCombobox from '../../components/market/AreaCombobox.jsx';
 import { CheckoutLocationPicker, reverseGeocode } from '../../components/ui/MapView.jsx';
 import { useToast } from '../../components/ui/Toast.jsx';
+import { journeyPlace } from '../../lib/journey.js';
 
 const PHONE = /^01[0125][0-9]{8}$/;
 
@@ -202,6 +203,7 @@ export default function MarketCheckout() {
     }
     if (!quotes || !deliveryQuote || hasErrors) { setError(ar ? 'راجع توفر المنتجات ورسوم التوصيل للمنطقة، وحاول تاني.' : 'Review item availability and delivery fee for this area, then try again.'); return; }
     setBusy(true);
+    journeyPlace(`${form.city.trim()}${form.governorate ? `، ${t(`gov.${form.governorate}`)}` : ''}`, showMap && coords ? 'gps' : 'area'); // admin «رحلة الزوار»: confirmed location of this visitor
     try {
       const result = await api('/marketplace/orders', { method: 'POST', body: {
         name: form.name.trim(), phone: form.phone.trim(), governorate: form.governorate, city: form.city.trim(), address: form.address.trim(), notes: form.notes.trim(),

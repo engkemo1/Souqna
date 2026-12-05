@@ -1,4 +1,4 @@
-import { ListChecks, Percent, BarChart3, Ticket, Camera, Tags, LayoutDashboard, Store, ShoppingBag, Truck, MapPin, Wallet, PackagePlus, Package, Users, Megaphone, ScanSearch, Sparkles, CreditCard, Eye, TrendingUp, AlertTriangle, History, MessageCircle, Shirt, BookOpen, Wrench, Images, Film, Banknote, Bike, Activity, MessagesSquare, GraduationCap, Plug, Server } from 'lucide-react';
+import { ListChecks, Percent, BarChart3, Ticket, Camera, Tags, LayoutDashboard, Store, ShoppingBag, Truck, MapPin, Wallet, PackagePlus, Package, Users, Megaphone, ScanSearch, Sparkles, CreditCard, Eye, TrendingUp, AlertTriangle, History, MessageCircle, Shirt, BookOpen, Wrench, Images, Film, Banknote, Bike, Activity, MessagesSquare, GraduationCap, Plug, Server, Compass } from 'lucide-react';
 
 /**
  * Single source of truth for the admin sidebar AND the in-app guide (/admin/guide).
@@ -44,6 +44,7 @@ export const NAV_GROUPS = [
   { label: 'التحليلات والتقارير', items: [
     { to: '/admin/growth', icon: TrendingUp, label: 'النمو وصحة الكتالوج', desc: 'الأكثر طلباً، مشاكل SEO، المنتجات الناقصة، وشرائح العملاء مع تصدير CSV.' },
     { to: '/admin/traffic', icon: Eye, label: 'الزيارات', desc: 'مين دخل الموقع منين وإيه الصفحات الأكتر مشاهدة.' },
+    { to: '/admin/visitors', icon: Compass, label: 'رحلة الزوار', desc: 'كل زائر على حدة: فتح إيه، بحث عن إيه، حصلتله مشكلة إيه، خرج منين، وبيفتح من أنهي مدينة.' },
     { to: '/admin/insights', icon: Activity, label: 'تحليلات السوق', desc: 'المبيعات والمحلات الأفضل والاتجاهات في فترة تختارها.' },
     { to: '/admin/reports', icon: BarChart3, label: 'التقارير', desc: 'تقارير جاهزة للمبيعات والعمولات تراجعها وتصدّرها.' },
     { to: '/admin/audit', icon: History, label: 'سجل الحركات', desc: 'كل حركة إدارية اتعملت ومين عملها وإمتى.' },

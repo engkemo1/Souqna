@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { createBrowserRouter, RouterProvider, Outlet, ScrollRestoration, Navigate, useLocation, useParams } from 'react-router-dom';
 import { trackSiteVisit, trackPageEvents } from './lib/siteTracker.js';
+import { journeyPage } from './lib/journey.js';
 import { pxPageView } from './lib/pixel.js';
 import { MotionConfig } from 'framer-motion';
 import { I18nProvider } from './lib/i18n.jsx';
@@ -92,6 +93,7 @@ const AdminBuyers = lazy(() => import('./pages/admin/Buyers.jsx'));
 const AdminPhotos = lazy(() => import('./pages/admin/Photos.jsx'));
 const AdminReports = lazy(() => import('./pages/admin/Reports.jsx'));
 const AdminTraffic = lazy(() => import('./pages/admin/Traffic.jsx'));
+const AdminVisitors = lazy(() => import('./pages/admin/Visitors.jsx'));
 const AdminCouriers = lazy(() => import('./pages/admin/Couriers.jsx'));
 const AdminAlerts = lazy(() => import('./pages/admin/Alerts.jsx'));
 const AdminGrowth = lazy(() => import('./pages/admin/Growth.jsx'));
@@ -117,6 +119,7 @@ function Root() {
   useEffect(() => {
     trackSiteVisit(pathname);
     trackPageEvents(pathname);
+    journeyPage(pathname);
     pxPageView();
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
   }, [pathname]);
@@ -238,6 +241,7 @@ const router = createBrowserRouter([
           { path: 'featured', element: <AdminFeatured /> },
           { path: 'advertisers', element: <Navigate to="/admin/featured?tab=advertisers" replace /> },
           { path: 'traffic', element: <AdminTraffic /> },
+          { path: 'visitors', element: <AdminVisitors /> },
           { path: 'couriers', element: <AdminCouriers /> },
           { path: 'alerts', element: <AdminAlerts /> },
           { path: 'growth', element: <AdminGrowth /> },

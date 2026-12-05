@@ -25,6 +25,7 @@ import { errorMessage, fieldErrors } from '../../components/ui/States.jsx';
 import PageTransition from '../../components/PageTransition.jsx';
 import { cx } from '../../components/ui/cx.js';
 import { useBuyer } from '../../lib/buyer.jsx';
+import { journeyPlace } from '../../lib/journey.js';
 
 const PHONE = /^01[0125][0-9]{8}$/;
 
@@ -158,6 +159,7 @@ export default function Checkout() {
   const place = async (e) => {
     e?.preventDefault();
     if (!validate()) return;
+    journeyPlace(`${form.city.trim()}${form.governorate ? `، ${t(`gov.${form.governorate}`)}` : ''}`); // admin «رحلة الزوار»
     setPlacing(true);
     try {
       const { order } = await api(`/stores/${store.slug}/orders`, { method: 'POST', body: { ...form, phone: form.phone.trim(), coupon: coupon?.code || null, items: payload, gifts, expectedTotal: quote?.total } });

@@ -26,6 +26,7 @@ import { saveDeptImage, removeDeptImage, saveStylistAvatar, saveHomepageAdImage,
 import { notifyBuyer, notifyOrderStatus, adminBuyersList, adminBuyerDetail, adminCustomersList, adminCustomerDetail, setCustomerFlag, setBuyerBlocked, isPhoneBlocked } from '../lib/buyers.js';
 import { serializeStore } from '../lib/serialize.js';
 import { trafficStats } from '../lib/traffic.js';
+import { visitorsList, visitorsStats, visitorDetail } from '../lib/journeys.js';
 import { auditMiddleware } from '../lib/insights.js';
 import insightsRoutes from './admin-insights.js';
 import { commissionSettings, saveCommissionSettings, commissionReport, payoutState, markShopPaid } from '../lib/commission.js';
@@ -348,9 +349,63 @@ function applyPickupBranch(row) {
 }
 
 /** Orders Twist has to collect from stores and deliver. */
+/** Colour NAME (Arabic) for an order line: order_items keeps the swatch code (#F4F3EF); the product's own colour list holds the name the shop typed. Returns null when unknown. */
+function colorNameMap(productIds) {
+  const ids = [...new Set(productIds.filter(Boolean))];
+  const byProduct = new Map();
+  if (ids.length) {
+    for (const p of q.all(`SELECT id, colors_json FROM products WHERE id IN (${ids.map(() => '?').join(',')})`, ids)) {
+      let list = []; try { list = JSON.parse(p.colors_json || '[]'); } catch { /* bad json */ }
+      byProduct.set(p.id, new Map((Array.isArray(list) ? list : []).map((c) => [String(c.hex || '').toLowerCase(), c.name_ar || c.name_en || null])));
+    }
+  }
+  return (productId, color) => {
+    const c = String(color || '').trim(); if (!c) return null;
+    const hit = byProduct.get(productId)?.get(c.toLowerCase());
+    if (hit) return hit;
+    return /^#?[0-9a-f]{3,8}$/i.test(c) ? null : c; // already a name: keep it; an unknown code: say nothing rather than show a code
+  };
+}
+
+// Twist's cut of the courier's earnings (percent). Editable from the settlement panel.
+const courierPct = () => { const v = Number(q.val("SELECT value FROM app_settings WHERE key='courier_commission_pct'")); return Number.isFinite(v) && v >= 0 && v <= 50 ? v : 7; };
+r.put('/deliveries/commission', h((req, res) => {
+  const { pct } = z.object({ pct: z.coerce.number().min(0).max(50) }).parse(req.body);
+  q.run("INSERT INTO app_settings(key,value) VALUES('courier_commission_pct',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", [String(pct)]);
+  res.json({ pct: courierPct() });
+}));
+// End-of-day account of every courier: cash collected, cash they paid the shops, their wage, Twist's % of it, what they hand over.
+r.get('/deliveries/settlement', h((req, res) => {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date());
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.date || '')) ? String(req.query.date) : today;
+  const pct = courierPct();
+  const rows = q.all(`SELECT o.id FROM orders o WHERE o.delivery_by='platform' AND o.status='delivered' AND EXISTS (SELECT 1 FROM order_events e WHERE e.order_id=o.id AND e.status='delivered' AND date(e.created_at,'+2 hours')=?) ORDER BY o.id`, [date]);
+  const people = new Map(q.all('SELECT id,name,phone FROM delivery_people').map((p) => [p.id, p]));
+  const byPerson = new Map();
+  for (const { id } of rows) {
+    const o = q.get('SELECT o.*, s.name_ar AS store_name FROM orders o JOIN stores s ON s.id=o.store_id WHERE o.id=?', [id]);
+    const pid = o.delivery_person_id || 0;
+    if (!byPerson.has(pid)) byPerson.set(pid, []);
+    const due = payoutState(o).due || 0;
+    byPerson.get(pid).push({ id: o.id, number: o.number, customer: o.customer_name, store: o.store_name, collected: o.total || 0, paidShop: o.shop_paid_at ? 0 : due, wage: o.courier_cost || 0, settled: !!o.courier_settled_at });
+  }
+  const couriers = [...byPerson.entries()].map(([pid, orders]) => {
+    const collected = orders.reduce((a, x) => a + x.collected, 0); const paidShops = orders.reduce((a, x) => a + x.paidShop, 0); const wage = orders.reduce((a, x) => a + x.wage, 0);
+    const twistShare = Math.round(wage * pct) / 100;
+    return { id: pid, name: people.get(pid)?.name || (pid ? 'مندوب' : 'من غير مندوب'), phone: people.get(pid)?.phone || null, orders, collected, paidShops, wage, twistShare, handover: Math.round((collected - paidShops - wage + twistShare) * 100) / 100, settled: orders.length > 0 && orders.every((x) => x.settled) };
+  }).sort((a, b) => a.id - b.id);
+  res.json({ date, pct, couriers });
+}));
+r.post('/deliveries/settle', h((req, res) => {
+  const { orderIds, undo } = z.object({ orderIds: z.array(z.coerce.number().int().positive()).min(1).max(300), undo: z.boolean().optional() }).parse(req.body);
+  const now = new Date().toISOString();
+  tx(() => { for (const id of orderIds) q.run(undo ? 'UPDATE orders SET courier_settled_at=NULL WHERE id=?' : 'UPDATE orders SET courier_settled_at=? WHERE id=?', undo ? [id] : [now, id]); });
+  res.json({ ok: true, count: orderIds.length });
+}));
+
 r.get('/deliveries', h((_req, res) => {
   const rows = q.all(`SELECT o.id,o.number,o.status,o.total,o.subtotal,o.shipping,o.shipping_free,o.delivery_group,o.delivery_fee_status,o.delivery_fee_quote,o.track_token,o.delivery_sponsor_share,o.delivery_sponsor_collected,
-      o.delivery_route_id,o.delivery_mode,o.delivery_person_id,o.courier_cost,o.has_try,o.try_outcome,o.customer_name,o.phone,o.governorate,o.city,o.address,o.notes,o.created_at,o.handoff_at,o.pickup_branch,s.branches_json,
+      o.delivery_route_id,o.delivery_mode,o.delivery_person_id,o.courier_cost,o.delivery_attempts,o.has_try,o.try_outcome,o.customer_name,o.phone,o.governorate,o.city,o.address,o.notes,o.created_at,o.handoff_at,o.pickup_branch,s.branches_json,
       s.id AS store_id,s.slug,s.name_ar AS store_name,s.phone AS store_phone,s.whatsapp AS store_whatsapp,s.address_ar AS store_address,s.map_url AS store_map,s.delivery_zone
     FROM orders o JOIN stores s ON s.id=o.store_id
     WHERE o.delivery_by='platform' AND o.status NOT IN ('delivered','cancelled') ORDER BY o.created_at ASC,o.id ASC LIMIT 300`).map(applyPickupBranch);
@@ -363,9 +418,10 @@ r.get('/deliveries', h((_req, res) => {
     if (row.delivery_group) { if (!baskets.has(row.delivery_group)) baskets.set(row.delivery_group, []); baskets.get(row.delivery_group).push(row); }
   }
   const tryInfo = tryInfoFor(rows.filter((x) => x.has_try).map((x) => x.id));
-  const allItems = q.all(`SELECT id, order_id, name_ar, qty, price, color, size, media_id FROM order_items WHERE qty>0 AND order_id IN (${rows.length ? rows.map(() => '?').join(',') : 'NULL'}) ORDER BY id`, rows.map((x) => x.id));
+  const allItems = q.all(`SELECT id, order_id, product_id, name_ar, qty, price, color, size, media_id FROM order_items WHERE qty>0 AND order_id IN (${rows.length ? rows.map(() => '?').join(',') : 'NULL'}) ORDER BY id`, rows.map((x) => x.id));
   const itemImages = mediaMap(allItems.map((i) => i.media_id));
-  const itemsFor = (orderId) => allItems.filter((i) => i.order_id === orderId).map(({ media_id, order_id, ...i }) => ({ ...i, image: itemImages.get(media_id) || null }));
+  const itemColors = colorNameMap(allItems.map((i) => i.product_id));
+  const itemsFor = (orderId) => allItems.filter((i) => i.order_id === orderId).map(({ media_id, order_id, product_id, ...i }) => ({ ...i, color_name: itemColors(product_id, i.color), image: itemImages.get(media_id) || null }));
   const orders = rows.map((row) => {
     const siblings = grouped.get(routeKey(row));
     const basket = row.delivery_group ? (baskets.get(row.delivery_group) || []) : [row];
@@ -712,6 +768,20 @@ const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
 
 /** Site traffic: today / yesterday / last 7 days / all time, per-store visits, sources, peak hours. */
 r.get('/traffic', h((_req, res) => { res.json(trafficStats()); }));
+
+/** Visitor journeys: who came, what they opened / searched / hit, where they left. */
+r.get('/visitors', h((req, res) => {
+  const range = ['today', 'yesterday', '7d', '30d'].includes(String(req.query.range)) ? String(req.query.range) : 'today';
+  const filter = ['all', 'live', 'search', 'zero', 'error', 'abandoned', 'ordered'].includes(String(req.query.filter)) ? String(req.query.filter) : 'all';
+  const page = Math.max(1, Number(req.query.page) || 1);
+  const list = visitorsList({ range, filter, term: String(req.query.q || ''), limit: 30, offset: (page - 1) * 30 });
+  res.json({ ...list, page, pages: Math.max(1, Math.ceil(list.total / 30)), stats: page === 1 ? visitorsStats({ range }) : undefined });
+}));
+r.get('/visitors/:sid', h((req, res) => {
+  const d = visitorDetail(req.params.sid);
+  if (!d) throw new AppError(404, 'not_found', 'visit not found');
+  res.json(d);
+}));
 
 r.get('/reports/stores', h((req, res) => {
   const days = [7, 30, 90].includes(Number(req.query.days)) ? Number(req.query.days) : 30;
@@ -1427,18 +1497,33 @@ r.get('/orders', h((req, res) => {
   if (/^\d{4}-\d{2}-\d{2}$/.test(String(dTo))) { where.push('o.created_at <= ?'); params.push(`${dTo} 23:59:59`); }
   if (min !== '' && Number.isFinite(Number(min))) { where.push('o.total >= ?'); params.push(Number(min)); }
   if (max !== '' && Number.isFinite(Number(max))) { where.push('o.total <= ?'); params.push(Number(max)); }
-  if (status !== 'all' && ORDER_STATUSES.includes(String(status))) { where.push('o.status=?'); params.push(String(status)); }
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date());
+  // "needs follow-up": open orders whose shipping is still to be set, a failed delivery attempt, a delayed date, or untouched for a day
+  const ATTENTION = `(o.status NOT IN ('delivered','cancelled') AND ((o.delivery_by='platform' AND o.delivery_fee_status='pending') OR o.delivery_attempts>0 OR (o.expected_delivery IS NOT NULL AND o.expected_delivery < ?) OR (o.status IN ('pending','confirmed','processing') AND julianday(o.created_at) < julianday('now','-1 day'))))`;
+  if (status === 'attention') { where.push(ATTENTION); params.push(today); }
+  else if (status !== 'all' && ORDER_STATUSES.includes(String(status))) { where.push('o.status=?'); params.push(String(status)); }
   if (delivery === 'platform' || delivery === 'store') { where.push('o.delivery_by=?'); params.push(String(delivery)); }
   if (store) { where.push('s.slug=?'); params.push(String(store)); }
   if (term) { const like = `%${String(term).slice(0, 60)}%`; where.push('(o.number LIKE ? OR o.customer_name LIKE ? OR o.phone LIKE ?)'); params.push(like, like, like); }
   const limit = 25; const pg = Math.max(1, Math.min(1000, parseInt(page, 10) || 1));
   const from = `FROM orders o JOIN stores s ON s.id=o.store_id WHERE ${where.join(' AND ')}`;
   const total = q.val(`SELECT COUNT(*) ${from}`, params);
-  const items = q.all(`SELECT o.id, o.number, o.status, o.total, o.delivery_by, o.customer_name, o.phone, o.governorate, o.city, o.address, o.notes, o.store_note, o.delivery_group, o.created_at, o.handoff_at, s.name_ar AS store_name, s.slug, s.phone AS store_phone
+  const items = q.all(`SELECT o.id, o.number, o.status, o.total, o.delivery_by, o.customer_name, o.phone, o.governorate, o.city, o.address, o.notes, o.store_note, o.delivery_group, o.created_at, o.handoff_at, s.name_ar AS store_name, s.slug, s.phone AS store_phone,
+      o.delivery_fee_status, o.shipping, o.shipping_free, o.expected_delivery, o.delivery_attempts,
+      (SELECT COUNT(*) FROM order_events e WHERE e.order_id=o.id AND e.note LIKE '@note: %') AS note_count,
+      (SELECT substr(e.note, 8) FROM order_events e WHERE e.order_id=o.id AND e.note LIKE '@note: %' ORDER BY e.id DESC LIMIT 1) AS last_note
     ${from} ORDER BY o.created_at DESC LIMIT ? OFFSET ?`, [...params, limit, (pg - 1) * limit]);
   const counts = Object.fromEntries(q.all('SELECT status, COUNT(*) AS c FROM orders GROUP BY status').map((x) => [x.status, x.c]));
   counts.all = Object.values(counts).reduce((a, b) => a + b, 0);
-  res.json({ items, total, page: pg, pages: Math.max(1, Math.ceil(total / limit)), counts });
+  counts.attention = q.val(`SELECT COUNT(*) FROM orders o WHERE ${ATTENTION}`, [today]);
+  const day = "date(created_at,'+2 hours') = ?";
+  const stats = {
+    todayOrders: q.val(`SELECT COUNT(*) FROM orders WHERE ${day} AND status<>'cancelled'`, [today]),
+    todayCash: q.val(`SELECT COALESCE(SUM(total),0) FROM orders WHERE ${day} AND status<>'cancelled'`, [today]),
+    todayCancelled: q.val(`SELECT COUNT(*) FROM orders WHERE ${day} AND status='cancelled'`, [today]),
+    pendingShipping: q.val("SELECT COUNT(*) FROM orders WHERE delivery_by='platform' AND delivery_fee_status='pending' AND status NOT IN ('delivered','cancelled')"),
+  };
+  res.json({ items, total, page: pg, pages: Math.max(1, Math.ceil(total / limit)), counts, stats });
 }));
 
 r.get('/orders/:id', h((req, res) => {
@@ -1450,9 +1535,10 @@ r.get('/orders/:id', h((req, res) => {
     ? q.all("SELECT o2.number, s2.name_ar AS store_name, o2.store_note AS note FROM orders o2 JOIN stores s2 ON s2.id=o2.store_id WHERE o2.delivery_group=? AND o2.store_note IS NOT NULL AND o2.store_note<>'' ORDER BY o2.id", [o.delivery_group])
     : (o.store_note ? [{ number: o.number, store_name: o.store_name, note: o.store_note }] : []);
   const basketSum = o.delivery_group ? q.get("SELECT COUNT(*) AS count, COALESCE(SUM(shipping),0) AS shipping, COALESCE(SUM(total),0) AS total FROM orders WHERE delivery_group=? AND status<>'cancelled'", [o.delivery_group]) : null;
-  const orderItems = q.all('SELECT id, name_ar, color, size, price, qty, returned_qty, is_gift, media_id FROM order_items WHERE order_id=?', [o.id]);
+  const orderItems = q.all('SELECT id, product_id, name_ar, color, size, price, qty, returned_qty, is_gift, media_id FROM order_items WHERE order_id=?', [o.id]);
+  const orderItemColors = colorNameMap(orderItems.map((i) => i.product_id));
   const itemMedia = mediaMap(orderItems.map((i) => i.media_id));
-  res.json({ order: o, basket: basketSum && basketSum.count > 1 ? basketSum : null, payout: payoutState(o), storeNotes, items: orderItems.map(({ media_id, ...i }) => ({ ...i, image: itemMedia.get(media_id) || null })), returns: q.all('SELECT order_item_id, qty, refund, restocked, reason, created_at FROM order_returns WHERE order_id=? ORDER BY id', [o.id]), customerBlocked: isPhoneBlocked(o.phone), events: q.all('SELECT status, note, created_at FROM order_events WHERE order_id=? ORDER BY id', [o.id]) });
+  res.json({ order: o, basket: basketSum && basketSum.count > 1 ? basketSum : null, payout: payoutState(o), storeNotes, items: orderItems.map(({ media_id, product_id, ...i }) => ({ ...i, color_name: orderItemColors(product_id, i.color), image: itemMedia.get(media_id) || null })), returns: q.all('SELECT order_item_id, qty, refund, restocked, reason, created_at FROM order_returns WHERE order_id=? ORDER BY id', [o.id]), customerBlocked: isPhoneBlocked(o.phone), events: q.all('SELECT status, note, created_at FROM order_events WHERE order_id=? ORDER BY id', [o.id]) });
 }));
 
 r.patch('/orders/:id/delivery', h((req, res) => {

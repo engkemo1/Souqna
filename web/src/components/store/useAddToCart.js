@@ -6,6 +6,7 @@ import { pickSrc } from '../../lib/image.js';
 import { useNavigate } from 'react-router-dom';
 import { px } from '../../lib/pixel.js';
 import { trackSiteEvent } from '../../lib/siteTracker.js';
+import { journeyLog } from '../../lib/journey.js';
 import { displaySize } from '../../lib/childSize.js';
 
 /** Fly a thumbnail from `fromEl` to the cart icon — a subtle, fast confirmation. */
@@ -55,6 +56,7 @@ export function useAddToCart(slug) {
       qty,
     });
     trackSiteEvent('add_to_cart');
+    journeyLog('cart', tr(product.name));
     px('AddToCart', { content_ids: [String(product.id)], content_type: 'product', content_name: tr(product.name), value: (Number(product.price) || 0) * qty, currency: 'EGP' });
     flyToCart(fromEl, pickSrc(image, 400));
     // One basket for all of Twist: confirm in place and let the shopper keep browsing.

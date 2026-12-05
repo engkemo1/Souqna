@@ -1,3 +1,4 @@
+import { journeyApiError } from './journey.js';
 /** Thin fetch wrapper: JSON in/out, auth header, typed errors, upload progress. */
 const TOKEN_KEY = 'souqna.token';
 
@@ -75,6 +76,7 @@ async function apiRaw(rawPath, { method = 'GET', body, signal, headers: rawHeade
     });
   } catch (e) {
     if (e.name === 'AbortError') throw e;
+    journeyApiError(method, rawPath, 0, 'network', '');
     throw new ApiError(0, 'network', 'Network error');
   }
   if (res.status === 204) return null;
@@ -84,6 +86,7 @@ async function apiRaw(rawPath, { method = 'GET', body, signal, headers: rawHeade
     const err = data?.error || {};
     if (res.status === 401 && path.startsWith('/owner') && !scoped) onUnauthorized();
     if (res.status === 403 && err.code === 'password_change_required') onPasswordChangeRequired();
+    if (!(res.status === 401 || res.status === 403)) journeyApiError(method, rawPath, res.status, err.code || '', `${err.message || ''}${err.fields ? ` [${Object.entries(err.fields).slice(0, 4).map(([k, v]) => `${k}:${v}`).join(', ')}]` : ''}`);
     throw new ApiError(res.status, err.code || 'server_error', err.message || 'Request failed', err.fields);
   }
   return data;

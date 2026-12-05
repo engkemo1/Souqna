@@ -112,6 +112,65 @@ r.post('/orders/merge', h((req, res) => {
 }));
 
 /** Tell the customer the delivery slips past the normal next-day promise (or put it back). Applies to the whole basket; the customer gets a phone notification. */
+// Admin sets (or changes) the customer's shipping fee by hand: one fee for the whole basket, carried by its first open order. No customer approval and no automatic notification.
+r.patch('/orders/:id/shipping', h((req, res) => {
+  const b = z.object({ fee: z.coerce.number().int().min(0).max(5000) }).parse(req.body);
+  const o = q.get('SELECT * FROM orders WHERE id=?', [Number(req.params.id)]); if (!o) throw notFound();
+  if (['delivered', 'cancelled'].includes(o.status)) throw new AppError(409, 'order_closed', 'This order is already closed.');
+  const open = o.delivery_group
+    ? q.all("SELECT id, buyer_id, track_token, number, status FROM orders WHERE delivery_group=? AND status NOT IN ('delivered','cancelled') ORDER BY id", [o.delivery_group])
+    : [{ id: o.id, buyer_id: o.buyer_id, track_token: o.track_token, number: o.number, status: o.status }];
+  const now = nowIso();
+  tx(() => {
+    open.forEach((x, i) => {
+      const ship = i === 0 ? b.fee : 0;
+      q.run("UPDATE orders SET shipping=?, total=subtotal-discount+?, delivery_fee_status='confirmed', delivery_fee_quote=NULL, shipping_free=?, updated_at=? WHERE id=?", [ship, ship, b.fee === 0 ? 1 : 0, now, x.id]);
+      insert('order_events', { order_id: x.id, status: x.status, note: `@admin: shipping set to ${b.fee}`, created_at: now });
+    });
+  });
+  const total = q.val("SELECT COALESCE(SUM(total),0) FROM orders WHERE id IN (" + open.map(() => '?').join(',') + ')', open.map((x) => x.id));
+  // No automatic message: the Twist team calls the customer, or sends the price message from the admin page (WhatsApp button).
+  res.json({ ok: true, fee: b.fee, total });
+}));
+
+// Optional, on demand: push the shipping + total to the customer's phone (the admin presses «ابعت إشعار»). Never sent by itself.
+r.post('/orders/:id/notify-price', h((req, res) => {
+  const o = q.get('SELECT * FROM orders WHERE id=?', [Number(req.params.id)]); if (!o) throw notFound();
+  if (['delivered', 'cancelled'].includes(o.status)) throw new AppError(409, 'order_closed', 'This order is already closed.');
+  const open = o.delivery_group
+    ? q.all("SELECT id, buyer_id, track_token, number, total, shipping FROM orders WHERE delivery_group=? AND status NOT IN ('delivered','cancelled') ORDER BY id", [o.delivery_group])
+    : [{ id: o.id, buyer_id: o.buyer_id, track_token: o.track_token, number: o.number, total: o.total, shipping: o.shipping }];
+  const total = open.reduce((s, x) => s + x.total, 0); const ship = open.reduce((s, x) => s + x.shipping, 0);
+  const body = ship > 0 ? `مصاريف الشحن ${ship} ج.م، والمطلوب عند الاستلام ${total} ج.م.` : `التوصيل مجاني، والمطلوب عند الاستلام ${total} ج.م.`;
+  const told = new Set(); let sent = 0;
+  for (const x of open) {
+    if (x.buyer_id) { if (!told.has(x.buyer_id)) { told.add(x.buyer_id); notifyBuyer(x.buyer_id, { kind: 'order', title: 'تفاصيل طلبك من Twist', body, url: `/track/${x.track_token}` }); sent += 1; } }
+    else { notifyOrderDevices(x.track_token, { title: 'تفاصيل طلبك من Twist', body, url: `/track/${x.track_token}`, tag: `price-${x.number}` }); sent += 1; }
+  }
+  res.json({ ok: true, sent, total, shipping: ship });
+}));
+
+// Internal team note on an order (never shown to the customer or the shop).
+r.post('/orders/:id/note', h((req, res) => {
+  const { text } = z.object({ text: z.string().trim().min(1).max(280) }).parse(req.body);
+  const o = q.get('SELECT id, status FROM orders WHERE id=?', [Number(req.params.id)]); if (!o) throw notFound();
+  insert('order_events', { order_id: o.id, status: o.status, note: `@note: ${text}`, created_at: nowIso() });
+  res.json({ ok: true });
+}));
+
+// The courier could not deliver (customer did not answer / not there): back to the ready queue for another round, attempt counted. The customer is not messaged.
+r.post('/orders/:id/attempt-failed', h((req, res) => {
+  const { reason } = z.object({ reason: z.string().trim().max(120).optional() }).parse(req.body);
+  const o = q.get('SELECT id, status, delivery_attempts FROM orders WHERE id=?', [Number(req.params.id)]); if (!o) throw notFound();
+  if (o.status !== 'shipped') throw new AppError(409, 'not_on_the_way', 'Only an order that is on its way can be marked as a failed attempt.');
+  const n = (o.delivery_attempts || 0) + 1; const now = nowIso();
+  tx(() => {
+    q.run("UPDATE orders SET status='processing', delivery_attempts=?, updated_at=? WHERE id=?", [n, now, o.id]);
+    insert('order_events', { order_id: o.id, status: 'processing', note: `@admin: delivery attempt ${n} failed${reason ? ` — ${reason}` : ''}`.slice(0, 300), created_at: now });
+  });
+  res.json({ ok: true, attempts: n });
+}));
+
 r.patch('/orders/:id/eta', h((req, res) => {
   const b = z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(), note: z.string().trim().max(160).optional() }).parse(req.body);
   const o = q.get('SELECT * FROM orders WHERE id=?', [Number(req.params.id)]); if (!o) throw notFound();

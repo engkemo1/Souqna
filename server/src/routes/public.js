@@ -23,6 +23,7 @@ const WEAK_PHOTO = `(CASE WHEN COALESCE((SELECT m.quality FROM product_media pm 
 import { sameDaySql, cairoNow } from '../lib/sameDay.js';
 import { buyerFromReq, assertCustomerAllowed } from '../lib/buyers.js';
 import { recordSiteVisit, recordConversion, cairoDay } from '../lib/traffic.js';
+import { recordJourney } from '../lib/journeys.js';
 import { logSearch, trackEvent } from '../lib/insights.js';
 import { buildQuery, matchProducts, prepareRow, vocabFrom, suggestCorrection } from '../lib/search-text.js';
 import { recomputeRatings } from '../lib/reviews.js';
@@ -1420,6 +1421,12 @@ r.post('/track/:token/review', reviewPhotos.array('photos', 3), h(async (req, re
 r.post('/site/visit', h((req, res) => {
   const b = z.object({ vid: z.string().min(12).max(40), src: z.string().max(20).optional(), camp: z.string().max(40).optional() }).safeParse(req.body);
   if (b.success) recordSiteVisit({ vid: b.data.vid, src: b.data.src, camp: b.data.camp, ua: req.get('user-agent') });
+  res.status(204).end();
+}));
+
+/* Visitor journey beacon: pages, searches, cart/checkout steps, errors, leave. Sent in batches by web/src/lib/journey.js (sendBeacon on exit). Never fails the page. */
+r.post('/site/journey', h((req, res) => {
+  recordJourney(req.body, { ip: req.get('cf-connecting-ip') || req.ip || '', ua: req.get('user-agent') || '' });
   res.status(204).end();
 }));
 

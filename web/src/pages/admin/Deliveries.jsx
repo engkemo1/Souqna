@@ -8,6 +8,8 @@ import Skeleton from '../../components/ui/Skeleton.jsx';
 import { useToast } from '../../components/ui/Toast.jsx';
 import { adminApi, useAdminApi, fmtMoney, fmtNum, fmtDateTime, ORDER_STATUS_AR, waLink } from './adminApi.js';
 import SmartImage from '../../components/ui/SmartImage.jsx';
+import ZoomImage from '../../components/admin/ZoomImage.jsx';
+import ShippingEditor, { SendPriceButton, priceMessage } from '../../components/admin/ShippingEditor.jsx';
 
 const GROUPS = [
   { key: 'processing', title: 'جاهز للاستلام من المحل', hint: 'روح استلمه' },
@@ -27,6 +29,7 @@ export default function Deliveries() {
   const [confirmMerge, setConfirmMerge] = useState(false);
   const [fCity, setFCity] = useState('');
   const [fPerson, setFPerson] = useState('');
+  const [failEdit, setFailEdit] = useState(null);
   const act = async (o, status) => {
     setBusy(o.id);
     try { await adminApi(`/orders/${o.id}/status`, { method: 'PATCH', body: { status } }); toast({ title: status === 'shipped' ? 'تم الاستلام من المحل' : 'تم التسليم ✅' }); reload(); } catch (x) { toast({ tone: 'error', title: x.code === 'try_size_pending' ? 'سجّل الأول اللي الزبون أخده من المقاسين' : x.message }); }
@@ -59,6 +62,12 @@ export default function Deliveries() {
   const saveEta = async (o, date) => {
     setBusy(`eta:${o.id}`);
     try { await adminApi(`/orders/${o.id}/eta`, { method: 'PATCH', body: { date: date || null, note: etaEdit?.note || undefined } }); toast({ title: date ? 'اتغيّر موعد التوصيل والعميل اتبلّغ' : 'رجع الموعد العادي' }); setEtaEdit(null); reload(); }
+    catch (x) { toast({ tone: 'error', title: x.message }); }
+    setBusy(null);
+  };
+  const markFailed = async (o) => {
+    setBusy(`fail:${o.id}`);
+    try { await adminApi(`/orders/${o.id}/attempt-failed`, { method: 'POST', body: { reason: failEdit?.reason || undefined } }); toast({ title: 'اتسجّلت محاولة فاشلة، والأوردر رجع لـ «جاهز» لجولة تانية' }); setFailEdit(null); reload(); }
     catch (x) { toast({ tone: 'error', title: x.message }); }
     setBusy(null);
   };
@@ -147,21 +156,40 @@ export default function Deliveries() {
     }
     const person = (peopleData?.items || []).find((x) => x.id === pid);
     return { pid, name: person?.name || o0name(mine), person, count: mine.length, shops: new Set(mine.map((x) => x.store_name)).size,
-      pay: mine.filter((x) => x.status === 'processing').reduce((a, x) => a + (x.shop_due || 0), 0), collect, runs };
+      pay: mine.filter((x) => x.status === 'processing').reduce((a, x) => a + (x.shop_due || 0), 0), collect, runs, mine };
   });
   function o0name(list) { return list.find((x) => x.delivery_person_name)?.delivery_person_name || null; }
+  // One printable page per courier: every run's brief (shops, addresses, amounts) so the courier carries a paper.
+  const printSheet = (rd) => {
+    const w = window.open('', '_blank'); if (!w) { toast({ tone: 'error', title: 'المتصفح منع النافذة. اسمح بالنوافذ المنبثقة وجرّب تاني.' }); return; }
+    const esc = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+    const day = new Intl.DateTimeFormat('ar-EG', { timeZone: 'Africa/Cairo', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
+    w.document.write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>ورقة ${esc(rd.name || 'المندوب')}</title><style>body{font-family:Tahoma,Arial,sans-serif;margin:24px;color:#111}h1{font-size:20px;margin:0 0 4px}p.d{color:#555;margin:0 0 16px}.b{border:1px solid #999;border-radius:8px;padding:12px;margin:0 0 12px;white-space:pre-wrap;line-height:1.8;font-size:14px;page-break-inside:avoid}.t{margin-top:16px;font-weight:bold;font-size:15px}@media print{button{display:none}}</style></head><body><button onclick="window.print()" style="margin-bottom:12px;padding:8px 16px">اطبع</button><h1>ورقة المندوب: ${esc(rd.name || '—')}</h1><p class="d">${esc(day)} · ${rd.runs.length} مشوار</p>${rd.runs.map((o) => `<div class="b">${esc(courierMessage(o, rd.name))}</div>`).join('')}<p class="t">هيدفع للمحلات: ${esc(plain(rd.pay))} · هيحصّل من العملاء: ${esc(plain(rd.collect))}</p></body></html>`);
+    w.document.close();
+  };
+  // The whole round as one Google Maps route: pickups first, then the customers.
+  const roundMap = (rd) => {
+    const stops = [];
+    for (const o of rd.mine) { const s = [o.store_name, o.store_address, o.city].filter(Boolean).join(' '); if (s && !stops.includes(s)) stops.push(s); }
+    for (const o of rd.mine) { const s = [o.address, o.city, o.governorate].filter(Boolean).join('، '); if (s && !stops.includes(s)) stops.push(s); }
+    if (stops.length < 2) return null;
+    const p = new URLSearchParams({ api: '1', origin: stops[0], destination: stops[stops.length - 1], travelmode: 'driving' });
+    if (stops.length > 2) p.set('waypoints', stops.slice(1, -1).slice(0, 9).join('|'));
+    return `https://www.google.com/maps/dir/?${p}`;
+  };
   const sendAll = (rd) => rd.person && `https://wa.me/${String(rd.person.phone).replace(/^0/, '20')}?text=${encodeURIComponent(rd.runs.map((o) => courierMessage(o, rd.person.name)).join('\n\n━━━━━━━━\n\n'))}`;
   return (
     <div>
       <PageHeader title="التوصيل علينا" subtitle="طلبات Twist وطلبات المحلات اللي هنوصلها. المحل يجهّز الطلب ويضغط «جاهز للاستلام»، وساعتها يوصلك تنبيه." />
       <section className="mb-6 rounded-2xl border border-brand/20 bg-brand/[0.04] p-4 sm:p-5">
-        <h2 className="mb-3 text-base font-bold">الصفحة دي بتشتغل إزاي؟ (٤ خطوات)</h2>
-        <ol className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+        <h2 className="mb-3 text-base font-bold">الصفحة دي بتشتغل إزاي؟ (٥ خطوات)</h2>
+        <ol className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-5">
           {[
             ['١', 'المحل يجهّز', 'الطلب بيظهر في «جاهز للاستلام» لما المحل يضغط جاهز.'],
-            ['٢', 'اختار المندوب وابعتله', 'من الكارت اختار المندوب واضغط «ابعت للمندوب». الرسالة فيها المحلات والعنوان وكام يدفع وكام يحصّل.'],
-            ['٣', 'المندوب يستلم', 'اضغط «استلمناه من المحل». الأوردر ينتقل لـ«في الطريق».'],
-            ['٤', 'التسليم', 'لما المندوب يسلّم للعميل ويحصّل الفلوس اضغط «تم التسليم».'],
+            ['٢', 'حدّد الشحن وكلّم العميل', 'في الكارت اضغط «تعديل» جنب الشحن واكتب المبلغ، وابعتله الأسعار واتساب أو إشعار. مفيش حاجة بتتبعت لوحدها.'],
+            ['٣', 'اختار المندوب وابعتله', 'من الكارت اختار المندوب واضغط «ابعت للمندوب». الرسالة فيها المحلات والعنوان وكام يدفع وكام يحصّل.'],
+            ['٤', 'المندوب يستلم', 'اضغط «استلمناه من المحل». الأوردر ينتقل لـ«في الطريق».'],
+            ['٥', 'التسليم', 'لما المندوب يسلّم للعميل ويحصّل الفلوس اضغط «تم التسليم».'],
           ].map(([n, t, d]) => (
             <li key={n} className="flex gap-3"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-brand text-sm font-bold text-white">{n}</span><div><p className="font-semibold">{t}</p><p className="mt-0.5 text-[13px] leading-5 text-muted">{d}</p></div></li>
           ))}
@@ -183,13 +211,18 @@ export default function Deliveries() {
                 <div className="flex items-center justify-between gap-2"><p className="font-semibold">{rd.pid ? (rd.name || 'مندوب') : 'من غير مندوب'}</p><span className="text-xs text-muted">{fmtNum(rd.count)} أوردر · {fmtNum(rd.shops)} محل</span></div>
                 {!rd.pid && <p className="mt-1 text-xs text-amber-900">اختار مندوب للأوردرات دي من الكروت تحت.</p>}
                 <div className="mt-2 flex gap-5 text-sm"><div><p className="text-xs text-muted">هيدفع للمحلات</p><p className="font-bold tabular">{fmtMoney(rd.pay)}</p></div><div><p className="text-xs text-muted">هيحصّل من العملاء</p><p className="font-bold tabular text-brand">{fmtMoney(rd.collect)}</p></div></div>
-                {rd.person && <Button className="mt-3" size="sm" variant="brand" icon={MessageCircle} href={sendAll(rd)} target="_blank" rel="noreferrer">ابعت كل أوردراته واتساب</Button>}
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {rd.person && <Button size="sm" variant="brand" icon={MessageCircle} href={sendAll(rd)} target="_blank" rel="noreferrer">ابعت كل أوردراته واتساب</Button>}
+                  {rd.pid > 0 && <Button size="sm" variant="outline" onClick={() => printSheet(rd)}>اطبع ورقة المندوب</Button>}
+                  {rd.pid > 0 && roundMap(rd) && <Button size="sm" variant="outline" icon={MapPin} href={roundMap(rd)} target="_blank" rel="noreferrer">خريطة الجولة</Button>}
+                </div>
               </li>
             ))}
           </ul>
           <p className="mt-3 text-xs text-muted">«يدفع للمحلات» = أوردرات جاهزة لسه ما اتستلمتش. «يحصّل» = أوردرات معاه في الطريق للعميل.</p>
         </section>
       )}
+      <Settlement />
       {orders.length > 1 && (
         <div className="mb-5 flex flex-col gap-2 sm:flex-row">
           <Select value={fCity} onChange={(e) => setFCity(e.target.value)} aria-label="المنطقة" className="sm:w-52"><option value="">كل المناطق</option>{cities.map((c) => <option key={c} value={c}>{c}</option>)}</Select>
@@ -234,9 +267,21 @@ export default function Deliveries() {
                       </div>
                       {o.can_unmerge && <div className="mt-2 flex items-center justify-between gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900"><span>الأوردر ده متدمج مع أوردرات تانية</span><Button size="xs" variant="outline" loading={busy === `un:${o.id}`} onClick={() => unmerge(o)}>فك الدمج</Button></div>}
                       {o.delivery_group && <p className="mt-2 text-sm font-medium text-brand">سلة من {fmtNum(o.delivery_group_count)} محلات{o.delivery_mode === 'split' ? ` · المسار ده ${fmtNum(o.delivery_route_count)} محل` : ' · مندوب واحد لكل المحلات'}</p>}
+                      {o.delivery_attempts > 0 && <p className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-sale">المندوب راح {fmtNum(o.delivery_attempts)} {o.delivery_attempts === 1 ? 'مرة' : 'مرات'} ومعرفش يسلّم.{o.delivery_attempts >= 3 ? ' كلّم العميل الأول قبل ما تبعت تاني.' : ''}</p>}
                       {o.try_sizes && <div className="mt-2 rounded-lg bg-sky-50 px-3 py-3 text-sm"><p className="font-semibold">تجربة مقاسين: {o.try_sizes.main?.size} و {o.try_sizes.alt?.size}</p>{o.try_sizes.outcome ? <p className="mt-1 text-xs text-muted">{o.try_sizes.outcome === 'none' ? 'الزبون رجّع المقاسين — يتحصّل التوصيل بس.' : 'اتسجل المقاس اللي الزبون أخده.'}</p> : o.status === 'shipped' ? <><p className="mt-1 text-xs text-muted">بعد ما الزبون يقيس، سجّل اللي أخده قبل التسليم، والمقاس التاني يرجع للمحل.</p><div className="mt-2 flex flex-wrap gap-2"><Button size="sm" variant="secondary" loading={busy === `try:${o.id}`} onClick={() => settleTry(o, 'main')}>أخد {o.try_sizes.main?.size}</Button><Button size="sm" variant="secondary" loading={busy === `try:${o.id}`} onClick={() => settleTry(o, 'alt')}>أخد {o.try_sizes.alt?.size}</Button><Button size="sm" variant="secondary" loading={busy === `try:${o.id}`} onClick={() => settleTry(o, 'none')}>رجّع الاتنين</Button></div></> : <p className="mt-1 text-xs text-muted">المندوب ياخد المقاسين من المحل.</p>}</div>}
                       {o.delivery_group && o.delivery_fee_status !== 'confirmed' && <div className="mt-2 rounded-lg bg-amber-50 px-3 py-3 text-sm"><p className="font-semibold">{o.delivery_fee_status === 'offered' ? `مستنيين موافقة العميل على رسوم ${fmtMoney(o.delivery_fee_quote)}` : o.delivery_fee_status === 'rejected' ? 'العميل رفض الرسوم. تواصل معاه؛ تقدر تبعت سعرًا جديدًا أو تلغي السلة.' : 'رسوم التوصيل غير مؤكدة؛ المحلات تجهز الطلب ثم Twist تحدد السعر.'}</p>{['pending','rejected'].includes(o.delivery_fee_status) && <div className="mt-2 flex flex-wrap items-end gap-2"><Field label="رسوم التوصيل النهائية بعد مراجعة المسار"><Input inputMode="numeric" suffix="ج.م" value={runDraft[runKey(o)]?.fee ?? ''} onChange={(e) => setRunDraft((d) => ({ ...d, [runKey(o)]: { ...d[runKey(o)], fee: e.target.value.replace(/\D/g, '') } }))} /></Field><Button size="sm" disabled={!runDraft[runKey(o)]?.fee} loading={busy === `run:${runKey(o)}`} onClick={() => saveRun(o)}>{o.delivery_fee_status === 'rejected' ? 'إرسال سعر جديد للموافقة' : 'إرسال السعر للعميل للموافقة'}</Button></div>}{o.delivery_fee_status === 'offered' && <Button className="mt-2" size="sm" variant="outline" icon={MessageCircle} href={waLink(o.phone, `أهلاً ${o.customer_name}، رسوم توصيل طلباتك من Twist أصبحت ${o.delivery_fee_quote} ج.م. برجاء مراجعة الطلب والموافقة من هنا: ${window.location.origin}/track/${o.track_token}`)} target="_blank" rel="noreferrer">إرسال السعر ورابط الموافقة واتساب</Button>}{o.delivery_fee_status === 'rejected' && <Button className="mt-2" size="sm" variant="outline" loading={busy === `cancel:${o.delivery_group}`} onClick={() => cancelRejected(o)}>إلغاء السلة وإرجاع المنتجات للمخزون</Button>}</div>}
                       {o.shipping_free ? <div className="mt-2 rounded-lg bg-success/10 px-3 py-2 text-sm text-success"><p className="font-semibold">المحل مؤهل للشحن المجاني{o.delivery_courier_cost != null ? ` · حصته من تكلفة المسار ${fmtMoney(o.shop_delivery_sponsor_share)}` : ''}</p>{o.delivery_courier_cost != null && o.shop_delivery_sponsor_share > 0 && <label className="mt-2 flex items-center gap-2 font-medium"><input type="checkbox" checked={o.shop_delivery_sponsor_collected} disabled={busy === `sponsor:${o.id}`} onChange={(e) => setSponsorCollected(o,e.target.checked)} /> تم تحصيل الحصة من المحل فعليًا</label>}</div> : null}
+                      {(() => {
+                        const shipFee = o.delivery_group ? (o.delivery_customer_fee || 0) : (o.shipping || 0);
+                        const itemsTotal = (o.delivery_group ? (o.delivery_group_total || 0) : (o.total || 0)) - shipFee;
+                        const pendingFee = ['pending', 'offered'].includes(o.delivery_fee_status) && !shipFee;
+                        return <div className="mt-3 space-y-1.5 rounded-xl border border-line bg-canvas p-3 text-sm">
+                          <div className="flex justify-between font-semibold"><span>إجمالي المنتجات من العميل</span><span>{fmtMoney(itemsTotal)}</span></div>
+                          <ShippingEditor orderId={o.id} fee={shipFee} pending={pendingFee} onSaved={reload} />
+                          <div className="flex justify-between border-t border-line pt-1.5 font-semibold"><span>المطلوب من العميل عند الاستلام</span><span>{fmtMoney(itemsTotal + shipFee)}</span></div>
+                          <div className="pt-1"><SendPriceButton orderId={o.id} phone={o.phone} message={priceMessage({ name: o.customer_name, items: o.items || [], itemsTotal, shipFee, shops: o.delivery_group ? (o.delivery_group_count || 1) : 1 })} /></div>
+                        </div>;
+                      })()}
                       {o.id === o.delivery_run_owner_id && <div className="mt-3 rounded-xl border border-line bg-canvas p-3">
                         <p className="mb-2 text-sm font-semibold">المندوب</p>
                         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -267,8 +312,8 @@ export default function Deliveries() {
                           <ul className="space-y-2">
                             {o.items.map((i) => (
                               <li key={i.id} className="flex items-center gap-3">
-                                <SmartImage media={i.image} ratio="4 / 5" sizes="48px" className="w-12 shrink-0 rounded-lg" />
-                                <div className="min-w-0 flex-1 text-sm"><p className="truncate font-medium">{i.name_ar}</p><p className="text-xs text-muted">{[i.color, i.size && `مقاس ${i.size}`].filter(Boolean).join(' · ') || '—'}</p></div>
+                                <ZoomImage media={i.image} alt={i.name_ar} ratio="4 / 5" sizes="48px" className="w-12 rounded-lg" />
+                                <div className="min-w-0 flex-1 text-sm"><p className="truncate font-medium">{i.name_ar}</p><p className="text-xs text-muted">{[i.color_name && `اللون: ${i.color_name}`, i.size && `مقاس ${i.size}`].filter(Boolean).join(' · ') || '—'}</p></div>
                                 <div className="text-end text-sm tabular"><p className="font-semibold">×{fmtNum(i.qty)}</p><p className="text-xs text-muted">{fmtMoney(i.price)}</p></div>
                               </li>
                             ))}
@@ -291,6 +336,13 @@ export default function Deliveries() {
                         {o.status === 'processing' && o.delivery_group && o.delivery_route_ready_count < o.delivery_route_count && <span className="max-w-40 text-end text-xs text-muted">جاهز {fmtNum(o.delivery_route_ready_count)} من {fmtNum(o.delivery_route_count)} في المسار</span>}
                         {o.status === 'shipped' && o.delivery_mode === 'split' && runKey(o) !== o.delivery_collection_route_id && <span className="max-w-56 text-end text-xs text-muted">لا تحصّل من العميل؛ مندوب المسار الأساسي يجمع إجمالي السلة مرة واحدة بعد وصول كل المسارات.</span>}
                         {o.status === 'shipped' && o.delivery_mode === 'split' && runKey(o) === o.delivery_collection_route_id && !o.delivery_group_all_shipped && <span className="max-w-56 text-end text-xs text-muted">جاهز للتسليم {fmtNum(o.delivery_group_shipped_count)} من {fmtNum(o.delivery_group_count)} مسارات؛ ننتظر وصول الباقي للتحصيل مرة واحدة.</span>}
+                        {o.status === 'shipped' && (failEdit?.id === o.id ? (
+                          <div className="flex w-full flex-col gap-2 rounded-lg bg-red-50 p-2.5 sm:flex-row sm:items-center">
+                            <Select size="sm" value={failEdit.reason} onChange={(e) => setFailEdit({ id: o.id, reason: e.target.value })} aria-label="السبب" className="sm:flex-1"><option value="">السبب (اختياري)</option><option value="العميل مردّش">العميل مردّش</option><option value="العميل مش موجود">العميل مش موجود</option><option value="العميل طلب يأجّل">العميل طلب يأجّل</option><option value="العنوان مش واضح">العنوان مش واضح</option></Select>
+                            <Button size="sm" variant="danger" loading={busy === `fail:${o.id}`} onClick={() => markFailed(o)}>سجّل محاولة فاشلة</Button>
+                            <Button size="sm" variant="ghost" onClick={() => setFailEdit(null)}>إلغاء</Button>
+                          </div>
+                        ) : <Button variant="outline" onClick={() => setFailEdit({ id: o.id, reason: '' })}>العميل مردّش / مش موجود</Button>)}
                         {o.status === 'shipped' && (!o.delivery_group || (o.delivery_mode === 'split' ? runKey(o) === o.delivery_collection_route_id && o.delivery_group_all_shipped : o.delivery_route_shipped_count === o.delivery_route_count)) && <Button variant="brand" loading={busy === o.id} icon={PackageCheck} onClick={() => act(o, 'delivered')}>{o.delivery_mode === 'split' ? 'تسليم السلة والتحصيل مرة واحدة' : o.delivery_group ? 'تم تسليم المسار للعميل' : 'تم التسليم للعميل'}</Button>}
                         {(o.status === 'pending' || o.status === 'confirmed') && <span className="text-sm text-muted">{fmtDateTime(o.handoff_at || o.created_at)}</span>}
                       </div>
@@ -304,5 +356,48 @@ export default function Deliveries() {
       )}
       
     </div>
+  );
+}
+
+
+/** End-of-day account per courier: collected - paid to shops - their wage + Twist's % of that wage = what they hand over. */
+function Settlement() {
+  const toast = useToast();
+  const [date, setDate] = useState('');
+  const [pct, setPct] = useState(null);
+  const { data, error, reload } = useAdminApi(`/deliveries/settlement${date ? `?date=${date}` : ''}`);
+  const couriers = data?.couriers || [];
+  const run = async (fn, ok) => { try { await fn(); toast({ title: ok }); reload(); } catch (x) { toast({ tone: 'error', title: x.message }); } };
+  const settle = (c, undo) => run(() => adminApi('/deliveries/settle', { method: 'POST', body: { orderIds: c.orders.map((x) => x.id), undo } }), undo ? 'اتلغى تسجيل الاستلام' : 'اتسجّل إنك استلمت فلوس المندوب');
+  const savePct = () => run(async () => { await adminApi('/deliveries/commission', { method: 'PUT', body: { pct: Number(pct) } }); setPct(null); }, 'اتحفظت النسبة');
+  const money = (n) => fmtMoney(Math.round((n || 0) * 100) / 100);
+  return (
+    <section className="mb-6 rounded-2xl border border-line bg-elevated p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div><h2 className="text-base font-semibold">تسوية فلوس المناديب</h2><p className="text-xs text-muted">آخر اليوم: كل مندوب حصّل كام، دفع للمحلات كام، وهيسلّمك كام.</p></div>
+        <div className="flex items-center gap-2"><Input type="date" size="sm" value={date || data?.date || ''} onChange={(e) => setDate(e.target.value)} aria-label="اليوم" />
+          {pct === null ? <Button size="xs" variant="outline" onClick={() => setPct(String(data?.pct ?? 7))}>نسبتنا من أجرة المندوب: {data?.pct ?? 7}% · تغيير</Button> : <span className="flex items-center gap-1.5"><Input size="sm" inputMode="decimal" suffix="%" value={pct} onChange={(e) => setPct(e.target.value.replace(/[^\d.]/g, ''))} className="w-24" aria-label="النسبة" /><Button size="xs" onClick={savePct}>حفظ</Button><Button size="xs" variant="ghost" onClick={() => setPct(null)}>إلغاء</Button></span>}</div>
+      </div>
+      {error ? <p className="mt-3 text-sm text-sale">{error.message}</p> : !couriers.length ? <p className="mt-3 rounded-lg bg-canvas px-3 py-3 text-sm text-muted">مفيش أوردرات اتسلّمت في اليوم ده.</p> : (
+        <ul className="mt-3 grid gap-3 md:grid-cols-2">
+          {couriers.map((c) => (
+            <li key={c.id} className={`rounded-xl border p-3 ${c.settled ? 'border-success/40 bg-success/5' : 'border-line bg-canvas'}`}>
+              <div className="flex items-center justify-between gap-2"><p className="font-semibold">{c.name}</p><span className="text-xs text-muted">{fmtNum(c.orders.length)} أوردر{c.settled ? ' · اتسوّى ✅' : ''}</span></div>
+              <dl className="mt-2 space-y-1 text-sm">
+                <div className="flex justify-between"><dt className="text-muted">حصّل من العملاء</dt><dd className="tabular">{money(c.collected)}</dd></div>
+                <div className="flex justify-between"><dt className="text-muted">− دفعه للمحلات</dt><dd className="tabular">{money(c.paidShops)}</dd></div>
+                <div className="flex justify-between"><dt className="text-muted">− أجرته{!c.wage ? ' (لسه متسجلتش)' : ''}</dt><dd className="tabular">{money(c.wage)}</dd></div>
+                <div className="flex justify-between"><dt className="text-muted">+ نسبتنا ({data.pct}% من أجرته)</dt><dd className="tabular">{money(c.twistShare)}</dd></div>
+                <div className="flex justify-between border-t border-line pt-1.5 text-base font-bold"><dt>هيسلّمك</dt><dd className="tabular">{money(c.handover)}</dd></div>
+              </dl>
+              <details className="mt-2 text-xs text-muted"><summary className="cursor-pointer">الأوردرات</summary><ul className="mt-1 space-y-0.5">{c.orders.map((x) => <li key={x.id} className="flex justify-between gap-2"><span dir="ltr">#{x.number}</span><span className="truncate">{x.customer}</span><span className="tabular">{money(x.collected)}</span></li>)}</ul></details>
+              {c.id > 0 && (c.settled ? <Button className="mt-3" size="xs" variant="outline" onClick={() => settle(c, true)}>إلغاء تسجيل الاستلام</Button> : <Button className="mt-3" size="sm" onClick={() => settle(c, false)}>استلمت الفلوس من المندوب</Button>)}
+              {!c.id && <p className="mt-2 text-xs text-amber-800">أوردرات اتسلّمت من غير مندوب متسجّل: مش هتتسوّى.</p>}
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="mt-3 text-[12px] leading-5 text-muted">«أجرته» بتتسجل من «حساب الرحلة» في كارت الأوردر. «دفعه للمحلات» بيشمل بس الأوردرات اللي المحل ما اتدفعلوش فيها من تويست قبل كده.</p>
+    </section>
   );
 }

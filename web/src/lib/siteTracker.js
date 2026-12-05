@@ -1,5 +1,6 @@
 import { api } from './api.js';
 import { px } from './pixel.js';
+import { journeyLog } from './journey.js';
 
 /**
  * Anonymous, session-level beacons for the admin analytics (visits, campaigns, funnel). Nothing here can break the page.
@@ -80,10 +81,12 @@ export function trackPageEvents(pathname) {
       sessionStorage.setItem('souqna.ev.checkout', '1');
       px('InitiateCheckout');
       api('/site/event', { method: 'POST', body: { name: 'checkout_start' } }).catch(() => {});
+      journeyLog('checkout');
     }
     if (ORDER_DONE.test(pathname) && !sessionStorage.getItem('souqna.ev.order')) {
       sessionStorage.setItem('souqna.ev.order', '1');
       const a = recall();
+      journeyLog('order');
       api('/site/conversion', { method: 'POST', body: { src: a?.src || sourceOf(), camp: a?.camp || undefined } }).catch(() => {});
     }
   } catch { /* never break the page */ }

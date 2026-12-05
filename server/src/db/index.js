@@ -203,6 +203,8 @@ db.exec('CREATE TABLE IF NOT EXISTS store_slug_aliases (old_slug TEXT PRIMARY KE
   if (!ocols.includes('commission_amount')) db.exec('ALTER TABLE orders ADD COLUMN commission_amount INTEGER');
   if (!ocols.includes('shop_paid_at')) db.exec('ALTER TABLE orders ADD COLUMN shop_paid_at TEXT'); // Twist paid the shop for this order (before delivery)
   if (!ocols.includes('shop_paid_amount')) db.exec('ALTER TABLE orders ADD COLUMN shop_paid_amount INTEGER');
+  if (!ocols.includes('delivery_attempts')) db.exec('ALTER TABLE orders ADD COLUMN delivery_attempts INTEGER NOT NULL DEFAULT 0'); // failed delivery rounds
+  if (!ocols.includes('courier_settled_at')) db.exec('ALTER TABLE orders ADD COLUMN courier_settled_at TEXT'); // the courier handed this order's cash over
   if (!ocols.includes('platform_discount')) db.exec('ALTER TABLE orders ADD COLUMN platform_discount INTEGER NOT NULL DEFAULT 0');
   if (!ocols.includes('buyer_id')) db.exec('ALTER TABLE orders ADD COLUMN buyer_id INTEGER');
   // Twist-wide sale campaigns (Black Friday…): see lib/sale-campaigns.js

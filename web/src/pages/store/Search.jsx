@@ -9,6 +9,8 @@ import QuickAddSheet from '../../components/store/QuickAddSheet.jsx';
 import { EmptyState, ErrorState } from '../../components/ui/States.jsx';
 import PageTransition from '../../components/PageTransition.jsx';
 
+import { journeySearch } from '../../lib/journey.js';
+
 export default function Search() {
   const { store, categories } = useStore();
   const { t, tr, lang } = useI18n();
@@ -21,6 +23,7 @@ export default function Search() {
   const { data, error, loading, reload } = useApi(q.length >= 2 ? `/stores/${store.slug}/products?q=${encodeURIComponent(q)}&limit=24` : null);
 
   useEffect(() => { input.current?.focus(); }, []);
+  useEffect(() => { if (q.length >= 2 && data && !loading) journeySearch(q, data.total ?? data.items?.length ?? 0); }, [q, data, loading]); // admin «رحلة الزوار»
   useEffect(() => {
     setParams(q ? { q } : {}, { replace: true });
     if (q.length >= 3) setRecent((r) => [q, ...r.filter((x) => x !== q)].slice(0, 6));

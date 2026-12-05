@@ -26,6 +26,8 @@ import { CategoryImage, deptName } from '../../components/market/CategoryCards.j
 import { emojiFor } from '../../lib/deptIcons.js';
 import QuickAddSheet from '../../components/store/QuickAddSheet.jsx';
 
+import { journeySearch } from '../../lib/journey.js';
+
 export default function MarketSearch() {
   const { t, lang } = useI18n();
   const [params, setParams] = useSearchParams();
@@ -63,6 +65,7 @@ export default function MarketSearch() {
     setBusy(false);
   };
   const total = data?.total ?? 0;
+  useEffect(() => { if (q.trim() && data && !loading) journeySearch(q.trim(), data.total ?? 0); }, [q, data, loading]); // admin «رحلة الزوار»: what was searched and how many results it got
   const csv = (k) => (params.get(k) || '').split(',').filter(Boolean);
   const without = (k, v) => set({ [k]: csv(k).filter((x) => x !== v).join(',') });
   const rootOf = (slug) => { let c = bySlug.get(slug); for (let i = 0; c && c.parent && i < 8; i++) c = bySlug.get(c.parent); return c?.slug; };

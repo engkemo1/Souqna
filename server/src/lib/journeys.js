@@ -1,0 +1,344 @@
+/**
+ * Visitor journeys (platform admin → رحلة الزوار).
+ *
+ * One row per browser session in `visit_sessions` + a short timeline in `visit_events`:
+ * pages opened, searches (with how many results they returned), cart / checkout / order steps, errors the visitor hit, and when they left.
+ *
+ * Privacy / safety:
+ *  - the browser's random id is stored only as a salted hash; the IP is stored masked (last part zeroed) and used once for the city lookup;
+ *  - order-tracking links and other secret tokens inside URLs are replaced by «…»; query strings are dropped; long digit runs in text are hidden;
+ *  - hard caps (events per session / per request, text length) and a per-session + per-IP rate limit; rows older than RETAIN_DAYS are deleted.
+ * Nothing in here may throw into the public API: callers get `false` on any problem.
+ */
+import crypto from 'node:crypto';
+import { q, db, tx } from '../db/index.js';
+import { config } from '../config.js';
+import { cairoNow } from './sameDay.js';
+import { checkRateLimit } from './rate-limit.js';
+
+db.exec(`
+CREATE TABLE IF NOT EXISTS visit_sessions (
+  id TEXT PRIMARY KEY, vid TEXT NOT NULL, started_at TEXT NOT NULL, last_seen TEXT NOT NULL, day TEXT NOT NULL,
+  ip_mask TEXT, country TEXT, region TEXT, city TEXT, isp TEXT, geo_state TEXT,
+  device TEXT, os TEXT, browser TEXT, screen TEXT, lang TEXT,
+  source TEXT, camp TEXT, referrer TEXT, landing TEXT, last_path TEXT,
+  pages INTEGER NOT NULL DEFAULT 0, searches INTEGER NOT NULL DEFAULT 0, zero_searches INTEGER NOT NULL DEFAULT 0,
+  errors INTEGER NOT NULL DEFAULT 0, carts INTEGER NOT NULL DEFAULT 0, checkouts INTEGER NOT NULL DEFAULT 0,
+  orders INTEGER NOT NULL DEFAULT 0, events INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_vs_day ON visit_sessions(day, last_seen);
+CREATE INDEX IF NOT EXISTS idx_vs_seen ON visit_sessions(last_seen);
+CREATE INDEX IF NOT EXISTS idx_vs_vid ON visit_sessions(vid);
+CREATE TABLE IF NOT EXISTS visit_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, sid TEXT NOT NULL, ts TEXT NOT NULL, type TEXT NOT NULL,
+  path TEXT, label TEXT, n INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_ve_sid ON visit_events(sid, id);
+CREATE INDEX IF NOT EXISTS idx_ve_type ON visit_events(type, ts);
+`);
+// the place the visitor himself gave (area picked / pinned on the map at checkout) — far more reliable than the IP
+for (const [col, def] of [['declared_place', 'TEXT'], ['declared_via', 'TEXT'], ['geo_tries', 'INTEGER NOT NULL DEFAULT 0']]) {
+  if (!db.prepare('PRAGMA table_info(visit_sessions)').all().some((c) => c.name === col)) db.exec(`ALTER TABLE visit_sessions ADD COLUMN ${col} ${def}`);
+}
+
+export const RETAIN_DAYS = 45;
+const MAX_EVENTS_PER_SESSION = 400;
+const MAX_EVENTS_PER_REQUEST = 40;
+const LIVE_MS = 5 * 60e3;
+const TYPES = new Set(['page', 'search', 'stylist', 'place', 'cart', 'checkout', 'order', 'error', 'api_error', 'leave', 'return']);
+const BOT = /bot|crawl|spider|slurp|headless|lighthouse|preview|facebookexternalhit|whatsapp\/|telegram|python|curl|wget|monitor|uptime/i;
+const SKIP_PATH = /^\/(admin|dashboard|pos|scan|setup)(\/|$)/;
+const SOURCES = ['whatsapp', 'instagram', 'facebook', 'tiktok', 'youtube', 'google', 'direct', 'other'];
+
+const nowIso = () => new Date().toISOString();
+const clean = (v, n) => String(v ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+/** Hide anything that looks like a phone / card number a visitor typed into a search box. */
+const noDigits = (s) => s.replace(/\d[\d\s-]{7,}\d/g, '[رقم]');
+/** Path only (no query, no hash) with secret tokens in the URL replaced. */
+export function safePath(p) {
+  let s = String(p ?? '').split('#')[0].split('?')[0].slice(0, 200);
+  if (!s.startsWith('/')) s = `/${s}`;
+  return s.replace(/\/(track|request|look|setup|scan)\/[^/]+/gi, '/$1/…').slice(0, 160);
+}
+const redactTokens = (s) => s.replace(/\/(track|request|look|setup|scan)\/[A-Za-z0-9_-]{6,}/gi, '/$1/…');
+
+// ---------------------------------------------------------------- device
+export function parseUa(ua = '') {
+  const u = String(ua);
+  const device = /iPad|Tablet|PlayBook|Silk/i.test(u) || (/Android/i.test(u) && !/Mobile/i.test(u)) ? 'tablet' : /Mobi|iPhone|iPod|Android/i.test(u) ? 'mobile' : 'desktop';
+  const os = /Android/i.test(u) ? 'Android' : /iPhone|iPad|iPod/i.test(u) ? 'iOS' : /Windows/i.test(u) ? 'Windows' : /Mac OS X|Macintosh/i.test(u) ? 'macOS' : /Linux|X11/i.test(u) ? 'Linux' : '';
+  let browser = '';
+  if (/FBAN|FBAV|FB_IAB/i.test(u)) browser = 'تطبيق فيسبوك';
+  else if (/Instagram/i.test(u)) browser = 'تطبيق إنستجرام';
+  else if (/musical_ly|Bytedance|TikTok/i.test(u)) browser = 'تطبيق تيك توك';
+  else if (/Line\/|WhatsApp/i.test(u)) browser = 'تطبيق واتساب';
+  else if (/SamsungBrowser/i.test(u)) browser = 'Samsung Internet';
+  else if (/Edg\//i.test(u)) browser = 'Edge';
+  else if (/OPR\/|Opera/i.test(u)) browser = 'Opera';
+  else if (/Firefox|FxiOS/i.test(u)) browser = 'Firefox';
+  else if (/Chrome|CriOS/i.test(u)) browser = 'Chrome';
+  else if (/Safari/i.test(u)) browser = 'Safari';
+  return { device, os, browser };
+}
+
+// ---------------------------------------------------------------- location
+const GOV = {
+  cairo: 'القاهرة', giza: 'الجيزة', alexandria: 'الإسكندرية', qalyubia: 'القليوبية', 'al qalyubia': 'القليوبية', sharqia: 'الشرقية', 'ash sharqia': 'الشرقية',
+  dakahlia: 'الدقهلية', 'ad dakahliyah': 'الدقهلية', gharbia: 'الغربية', 'al gharbia': 'الغربية', menoufia: 'المنوفية', 'al minufiyah': 'المنوفية', monufia: 'المنوفية',
+  beheira: 'البحيرة', 'al buhayrah': 'البحيرة', 'kafr el-sheikh': 'كفر الشيخ', 'kafr el sheikh': 'كفر الشيخ', damietta: 'دمياط', 'port said': 'بورسعيد', ismailia: 'الإسماعيلية',
+  suez: 'السويس', fayoum: 'الفيوم', 'al fayyum': 'الفيوم', 'beni suef': 'بني سويف', 'bani suwayf': 'بني سويف', minya: 'المنيا', 'al minya': 'المنيا', asyut: 'أسيوط',
+  sohag: 'سوهاج', qena: 'قنا', luxor: 'الأقصر', aswan: 'أسوان', 'red sea': 'البحر الأحمر', 'matrouh': 'مطروح', 'north sinai': 'شمال سيناء', 'south sinai': 'جنوب سيناء', 'new valley': 'الوادي الجديد',
+};
+const CITY = {
+  banha: 'بنها', benha: 'بنها', tanta: 'طنطا', mansoura: 'المنصورة', 'al mansurah': 'المنصورة', zagazig: 'الزقازيق', shibin: 'شبين الكوم', 'shibin el kom': 'شبين الكوم', 'shebin el-kom': 'شبين الكوم',
+  'shubra': 'شبرا', 'shubra el-kheima': 'شبرا الخيمة', 'shubra al khaymah': 'شبرا الخيمة', 'nasr city': 'مدينة نصر', 'new cairo': 'القاهرة الجديدة', 'heliopolis': 'مصر الجديدة', maadi: 'المعادي', 'sixth of october city': '٦ أكتوبر', '6th of october city': '٦ أكتوبر',
+  'obour': 'العبور', 'al obour': 'العبور', 'qalyub': 'قليوب', 'khanka': 'الخانكة', 'el khanka': 'الخانكة', 'kafr shukr': 'كفر شكر', 'toukh': 'طوخ', 'qaha': 'قها', 'shibin al qanatir': 'شبين القناطر',
+  'damanhur': 'دمنهور', 'kafr el-dawwar': 'كفر الدوار', 'port said': 'بورسعيد', 'ismailia': 'الإسماعيلية', 'suez': 'السويس', 'damietta': 'دمياط', 'hurghada': 'الغردقة', 'sharm el-sheikh': 'شرم الشيخ',
+  'asyut': 'أسيوط', 'sohag': 'سوهاج', 'luxor': 'الأقصر', 'aswan': 'أسوان', 'minya': 'المنيا', 'fayoum': 'الفيوم', 'beni suef': 'بني سويف', cairo: 'القاهرة', giza: 'الجيزة', alexandria: 'الإسكندرية',
+};
+const key = (s) => String(s || '').toLowerCase().replace(/\bgovernorate\b/g, '').replace(/[^a-z\s'-]/g, '').replace(/\s+/g, ' ').trim();
+export const arGov = (s) => GOV[key(s)] || GOV[key(s).replace(/^(al|el|ad|ash) /, '')] || '';
+export const arCity = (s) => CITY[key(s)] || CITY[key(s).replace(/^(al|el|ad|ash) /, '')] || '';
+
+export function maskIp(ip) {
+  const s = String(ip || '').replace(/^::ffff:/i, '');
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(s)) return s.replace(/\.\d+$/, '.0');
+  if (s.includes(':')) return `${s.split(':').slice(0, 3).join(':')}::`;
+  return '';
+}
+const isPrivate = (ip) => {
+  const s = String(ip || '').replace(/^::ffff:/i, '').toLowerCase();
+  return !s || s === '::1' || /^(10\.|127\.|0\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(s) || /^(fc|fd|fe80)/.test(s);
+};
+
+const geoCache = new Map(); // ip -> { at, geo|null }
+const GEO_TTL = 12 * 3600e3;
+const NEG_TTL = 10 * 60e3;
+let geoFetch = (url) => fetch(url, { signal: AbortSignal.timeout(4000), headers: { accept: 'application/json' } }).then((r) => (r.ok ? r.json() : null));
+/** tests can swap the network call */
+export const _setGeoFetch = (fn) => { geoFetch = fn; geoCache.clear(); };
+
+export async function lookupGeo(ip) {
+  const clean_ = String(ip || '').replace(/^::ffff:/i, '');
+  if (isPrivate(clean_)) return { state: 'private' };
+  const hit = geoCache.get(clean_);
+  if (hit && Date.now() - hit.at < (hit.geo ? GEO_TTL : NEG_TTL)) return hit.geo ? { state: 'ok', ...hit.geo } : { state: 'fail' };
+  let geo = null;
+  const token = process.env.IPINFO_TOKEN; // optional: an ipinfo.io token gives the best city-level accuracy
+  if (token) {
+    try {
+      const c = await geoFetch(`https://ipinfo.io/${encodeURIComponent(clean_)}?token=${encodeURIComponent(token)}`);
+      if (c && !c.bogon && (c.city || c.region || c.country)) geo = { cc: c.country, country: c.country, region: c.region, city: c.city, isp: String(c.org || '').replace(/^AS\d+\s*/, '') };
+    } catch { /* fall back to the free providers */ }
+  }
+  if (!geo) try {
+    const a = await geoFetch(`https://ipwho.is/${encodeURIComponent(clean_)}?fields=success,country,country_code,region,city,connection`);
+    if (a?.success) geo = { cc: a.country_code, country: a.country, region: a.region, city: a.city, isp: a.connection?.isp || '' };
+  } catch { /* try the next provider */ }
+  if (!geo) {
+    try {
+      const b = await geoFetch(`https://ipapi.co/${encodeURIComponent(clean_)}/json/`);
+      if (b && !b.error && (b.city || b.region || b.country_name)) geo = { cc: b.country_code, country: b.country_name, region: b.region, city: b.city, isp: b.org || '' };
+    } catch { /* give up quietly */ }
+  }
+  if (geoCache.size > 5000) geoCache.clear();
+  geoCache.set(clean_, { at: Date.now(), geo });
+  return geo ? { state: 'ok', ...geo } : { state: 'fail' };
+}
+
+async function fillGeo(sid, ip) {
+  try {
+    q.run('UPDATE visit_sessions SET geo_tries = geo_tries + 1 WHERE id = ?', [sid]);
+    const g = await lookupGeo(ip);
+    if (g.state !== 'ok') { q.run('UPDATE visit_sessions SET geo_state=? WHERE id=?', [g.state, sid]); return; }
+    const eg = g.cc === 'EG';
+    const region = eg ? (arGov(g.region) || g.region || '') : (g.region || '');
+    const city = eg ? (arCity(g.city) || g.city || '') : (g.city || '');
+    const country = eg ? 'مصر' : (g.country || '');
+    q.run('UPDATE visit_sessions SET country=?, region=?, city=?, isp=?, geo_state=? WHERE id=?', [clean(country, 60), clean(region, 60), clean(city, 60), clean(g.isp, 80), 'ok', sid]);
+  } catch { /* location is a nice-to-have */ }
+}
+
+// ---------------------------------------------------------------- recording
+const hashVid = (vid) => crypto.createHash('sha256').update(`${vid}|${config.jwtSecret}|j`).digest('hex').slice(0, 12);
+const tsOf = (t) => { const n = Number(t); const now = Date.now(); return new Date(Number.isFinite(n) && n > now - 3600e3 && n < now + 60e3 ? n : now).toISOString(); };
+
+const retryAt = new Map();
+function retryOk(sid) {
+  const now = Date.now();
+  if (now - (retryAt.get(sid) || 0) < 180e3) return false;
+  if (retryAt.size > 2000) retryAt.clear();
+  retryAt.set(sid, now);
+  return true;
+}
+
+/** tests only */
+export const _resetRetry = () => retryAt.clear();
+
+let lastPrune = 0;
+export function pruneJourneys(force = false) {
+  const t = Date.now();
+  if (!force && t - lastPrune < 6 * 3600e3) return 0;
+  lastPrune = t;
+  const cutoff = new Date(t - RETAIN_DAYS * 864e5).toISOString();
+  tx(() => {
+    db.prepare('DELETE FROM visit_events WHERE sid IN (SELECT id FROM visit_sessions WHERE last_seen < ?)').run(cutoff);
+    db.prepare('DELETE FROM visit_sessions WHERE last_seen < ?').run(cutoff);
+  });
+  return 1;
+}
+
+/**
+ * body: { sid, vid, hb?, meta?: { w,h,lang,ref,src,camp,landing }, events: [{ t, ts, p, l, n }] }
+ * returns true when stored.
+ */
+export function recordJourney(body, { ip = '', ua = '' } = {}) {
+  try {
+    if (!body || typeof body !== 'object') return false;
+    if (BOT.test(String(ua))) return false;
+    const sid = String(body.sid || '');
+    const vid = String(body.vid || '');
+    if (!/^[A-Za-z0-9]{10,32}$/.test(sid) || !/^[A-Za-z0-9_-]{12,40}$/.test(vid)) return false;
+    try {
+      checkRateLimit(`public:journey:${sid}`, { max: 150, windowMs: 600e3, code: 'rate_limited', message: 'slow down' });
+      checkRateLimit(`public:journey-ip:${ip || 'x'}`, { max: 1500, windowMs: 600e3, code: 'rate_limited', message: 'slow down' });
+    } catch { return false; }
+
+    const raw = Array.isArray(body.events) ? body.events.slice(0, MAX_EVENTS_PER_REQUEST) : [];
+    const events = [];
+    for (const e of raw) {
+      if (!e || !TYPES.has(e.t)) continue;
+      const path = e.p == null ? null : safePath(e.p);
+      if (path && SKIP_PATH.test(path)) return false; // owner / admin / POS sessions are never tracked
+      let label = e.l == null ? null : redactTokens(noDigits(clean(e.l, e.t === 'page' ? 90 : 160)));
+      if (e.t === 'search' || e.t === 'stylist' || e.t === 'place') { if (!label) continue; }
+      const n = e.n == null || !Number.isFinite(Number(e.n)) ? null : Math.max(0, Math.min(100000, Math.round(Number(e.n))));
+      events.push({ type: e.t, ts: tsOf(e.ts), path, label: label || null, n });
+    }
+
+    const meta = body.meta && typeof body.meta === 'object' ? body.meta : {};
+    const existing = q.get('SELECT id, events, geo_state, geo_tries FROM visit_sessions WHERE id=?', [sid]);
+    if (!existing && !events.length) return false; // a heartbeat can't start a session
+    const now = nowIso();
+    const isNew = !existing;
+    if (isNew) {
+      const u = parseUa(ua);
+      const src = SOURCES.includes(meta.src) ? meta.src : 'direct';
+      const firstPage = events.find((x) => x.type === 'page');
+      q.run(`INSERT OR IGNORE INTO visit_sessions (id, vid, started_at, last_seen, day, ip_mask, device, os, browser, screen, lang, source, camp, referrer, landing, last_path)
+             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, [
+        sid, hashVid(vid), events[0]?.ts || now, now, cairoNow().date, maskIp(ip), u.device, u.os, u.browser,
+        meta.w && meta.h ? `${Math.round(Number(meta.w)) || 0}×${Math.round(Number(meta.h)) || 0}` : null, clean(meta.lang, 12) || null,
+        src, /^[a-z0-9_-]{1,40}$/.test(String(meta.camp || '')) ? meta.camp : null,
+        meta.ref ? clean(String(meta.ref).replace(/^https?:\/\//, '').split(/[/?#]/)[0], 80) : null,
+        firstPage?.path || (meta.landing ? safePath(meta.landing) : null), firstPage?.path || null,
+      ]);
+      retryAt.set(sid, Date.now());
+      fillGeo(sid, ip); // async, never awaited
+    } else if ((!existing.geo_state || existing.geo_state === 'fail') && existing.geo_tries < 4 && retryOk(sid)) {
+      fillGeo(sid, ip); // the lookup service was unreachable the first time: try again on a later beacon (max 4 tries, 3 min apart)
+    }
+    const room = Math.max(0, MAX_EVENTS_PER_SESSION - (existing?.events || 0));
+    const keep = events.slice(0, room);
+    tx(() => {
+      const ins = db.prepare('INSERT INTO visit_events (sid, ts, type, path, label, n) VALUES (?,?,?,?,?,?)');
+      let pages = 0, searches = 0, zero = 0, errors = 0, carts = 0, checkouts = 0, orders = 0, lastPath = null, place = null, via = null;
+      for (const e of keep) {
+        ins.run(sid, e.ts, e.type, e.path, e.label, e.n);
+        if (e.type === 'page') { pages++; lastPath = e.path; }
+        else if (e.type === 'place') { place = clean(e.label, 80); via = e.n === 1 ? 'gps' : 'area'; }
+        else if (e.type === 'search') { searches++; if (e.n === 0) zero++; }
+        else if (e.type === 'error' || e.type === 'api_error') errors++;
+        else if (e.type === 'cart') carts++;
+        else if (e.type === 'checkout') checkouts++;
+        else if (e.type === 'order') orders++;
+      }
+      db.prepare(`UPDATE visit_sessions SET last_seen=?, pages=pages+?, searches=searches+?, zero_searches=zero_searches+?, errors=errors+?, carts=carts+?, checkouts=checkouts+?, orders=orders+?, events=events+?,
+                  last_path=COALESCE(?, last_path), declared_place=COALESCE(?, declared_place), declared_via=COALESCE(?, declared_via) WHERE id=?`).run(now, pages, searches, zero, errors, carts, checkouts, orders, keep.length, lastPath, place, via, sid);
+    });
+    pruneJourneys();
+    return true;
+  } catch (e) {
+    console.error('[journey]', e?.message || e);
+    return false;
+  }
+}
+
+// ---------------------------------------------------------------- admin reads
+const RANGES = { today: 0, yesterday: 1, '7d': 6, '30d': 29 };
+const shift = (day, n) => { const d = new Date(`${day}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+function rangeOf(range) {
+  const today = cairoNow().date;
+  if (range === 'yesterday') { const y = shift(today, -1); return { from: y, to: y }; }
+  return { from: shift(today, -(RANGES[range] ?? 0)), to: today };
+}
+const like = (s) => `%${String(s).replace(/[%_\\]/g, (m) => `\\${m}`)}%`;
+
+export function visitorsList({ range = 'today', filter = 'all', term = '', limit = 30, offset = 0 } = {}) {
+  const { from, to } = rangeOf(range);
+  const where = ['s.day BETWEEN ? AND ?'];
+  const p = [from, to];
+  const liveCut = new Date(Date.now() - LIVE_MS).toISOString();
+  if (filter === 'live') { where.push('s.last_seen >= ?'); p.push(liveCut); }
+  else if (filter === 'search') where.push('s.searches > 0');
+  else if (filter === 'zero') where.push('s.zero_searches > 0');
+  else if (filter === 'error') where.push('s.errors > 0');
+  else if (filter === 'abandoned') where.push('(s.carts > 0 OR s.checkouts > 0) AND s.orders = 0');
+  else if (filter === 'ordered') where.push('s.orders > 0');
+  const t = clean(term, 60);
+  if (t) {
+    const l = like(t);
+    where.push(`(s.declared_place LIKE ? ESCAPE '\\' OR s.city LIKE ? ESCAPE '\\' OR s.region LIKE ? ESCAPE '\\' OR s.country LIKE ? ESCAPE '\\' OR s.landing LIKE ? ESCAPE '\\' OR s.last_path LIKE ? ESCAPE '\\' OR s.id LIKE ? ESCAPE '\\' OR s.vid LIKE ? ESCAPE '\\' OR s.source LIKE ? ESCAPE '\\' OR s.browser LIKE ? ESCAPE '\\'
+      OR EXISTS (SELECT 1 FROM visit_events e WHERE e.sid = s.id AND (e.label LIKE ? ESCAPE '\\' OR e.path LIKE ? ESCAPE '\\')))`);
+    p.push(l, l, l, l, l, l, l, l, l, l, l, l);
+  }
+  const W = where.join(' AND ');
+  const total = q.val(`SELECT COUNT(*) FROM visit_sessions s WHERE ${W}`, p) || 0;
+  const rows = q.all(`SELECT s.*,
+      (SELECT COUNT(*) FROM visit_sessions x WHERE x.vid = s.vid AND x.started_at < s.started_at) AS prior,
+      (SELECT group_concat(label, ' ، ') FROM (SELECT label FROM visit_events WHERE sid = s.id AND type = 'search' ORDER BY id LIMIT 3)) AS queries,
+      (SELECT label FROM visit_events WHERE sid = s.id AND type IN ('error','api_error') ORDER BY id LIMIT 1) AS first_error
+    FROM visit_sessions s WHERE ${W} ORDER BY s.last_seen DESC LIMIT ? OFFSET ?`, [...p, Math.min(100, Math.max(1, limit)), Math.max(0, offset)])
+    .map((r) => ({ ...r, live: r.last_seen >= liveCut }));
+  return { range, from, to, total, sessions: rows };
+}
+
+export function visitorsStats({ range = 'today' } = {}) {
+  const { from, to } = rangeOf(range);
+  const liveCut = new Date(Date.now() - LIVE_MS).toISOString();
+  const one = (sql, p = [from, to]) => q.val(sql, p) || 0;
+  const W = 'day BETWEEN ? AND ?';
+  const cards = {
+    live: one('SELECT COUNT(*) FROM visit_sessions WHERE last_seen >= ?', [liveCut]),
+    sessions: one(`SELECT COUNT(*) FROM visit_sessions WHERE ${W}`),
+    visitors: one(`SELECT COUNT(DISTINCT vid) FROM visit_sessions WHERE ${W}`),
+    searched: one(`SELECT COUNT(*) FROM visit_sessions WHERE ${W} AND searches > 0`),
+    zero: one(`SELECT COUNT(*) FROM visit_sessions WHERE ${W} AND zero_searches > 0`),
+    errors: one(`SELECT COUNT(*) FROM visit_sessions WHERE ${W} AND errors > 0`),
+    abandoned: one(`SELECT COUNT(*) FROM visit_sessions WHERE ${W} AND (carts > 0 OR checkouts > 0) AND orders = 0`),
+    ordered: one(`SELECT COUNT(*) FROM visit_sessions WHERE ${W} AND orders > 0`),
+  };
+  const topSearches = q.all(`SELECT lower(e.label) AS term, COUNT(DISTINCT e.sid) AS visitors, COUNT(*) AS times, MAX(e.n) AS results
+      FROM visit_events e JOIN visit_sessions s ON s.id = e.sid WHERE e.type = 'search' AND s.day BETWEEN ? AND ?
+      GROUP BY lower(e.label) ORDER BY visitors DESC, times DESC LIMIT 12`, [from, to]);
+  const topExits = q.all(`SELECT last_path AS path, COUNT(*) AS n FROM visit_sessions WHERE ${W} AND orders = 0 AND last_path IS NOT NULL GROUP BY last_path ORDER BY n DESC LIMIT 8`, [from, to]);
+  const topErrors = q.all(`SELECT e.label AS label, e.type AS type, COUNT(*) AS times, COUNT(DISTINCT e.sid) AS visitors, MAX(e.ts) AS last_at
+      FROM visit_events e JOIN visit_sessions s ON s.id = e.sid WHERE e.type IN ('error','api_error') AND s.day BETWEEN ? AND ?
+      GROUP BY e.label ORDER BY visitors DESC, times DESC LIMIT 8`, [from, to]);
+  // declared place (from the order form) wins over the IP guess; `sure` = how many of them are confirmed that way
+  const places = q.all(`SELECT COALESCE(NULLIF(declared_place,''), NULLIF(city,''), NULLIF(region,''), 'غير معروف') AS place,
+      CASE WHEN declared_place IS NOT NULL AND declared_place != '' THEN '' ELSE COALESCE(NULLIF(region,''),'') END AS region,
+      SUM(CASE WHEN declared_place IS NOT NULL AND declared_place != '' THEN 1 ELSE 0 END) AS sure, COUNT(*) AS n
+      FROM visit_sessions WHERE ${W} GROUP BY place, region ORDER BY n DESC LIMIT 10`, [from, to]);
+  const devices = q.all(`SELECT device, COUNT(*) AS n FROM visit_sessions WHERE ${W} GROUP BY device ORDER BY n DESC`, [from, to]);
+  const sources = q.all(`SELECT source, COUNT(*) AS n FROM visit_sessions WHERE ${W} GROUP BY source ORDER BY n DESC`, [from, to]);
+  return { range, from, to, cards, topSearches, topExits, topErrors, places, devices, sources };
+}
+
+export function visitorDetail(sid) {
+  const s = q.get('SELECT * FROM visit_sessions WHERE id = ?', [String(sid || '')]);
+  if (!s) return null;
+  const events = q.all('SELECT id, ts, type, path, label, n FROM visit_events WHERE sid = ? ORDER BY id LIMIT 500', [s.id]);
+  const earlier = q.all('SELECT id, started_at, day, pages, searches, orders, errors, last_path FROM visit_sessions WHERE vid = ? AND id != ? ORDER BY started_at DESC LIMIT 8', [s.vid, s.id]);
+  return { session: { ...s, live: s.last_seen >= new Date(Date.now() - LIVE_MS).toISOString() }, events, earlier };
+}

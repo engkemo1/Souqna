@@ -6,6 +6,8 @@ import { PageHeader, FilterTabs, SearchInput, Pagination } from '../../component
 import Button from '../../components/ui/Button.jsx';
 import Badge from '../../components/ui/Badge.jsx';
 import SmartImage from '../../components/ui/SmartImage.jsx';
+import ZoomImage from '../../components/admin/ZoomImage.jsx';
+import ShippingEditor, { SendPriceButton, priceMessage } from '../../components/admin/ShippingEditor.jsx';
 import Sheet from '../../components/ui/Sheet.jsx';
 import { Select, Input, Textarea, Checkbox } from '../../components/ui/Field.jsx';
 import { ErrorState, EmptyState } from '../../components/ui/States.jsx';
@@ -123,11 +125,33 @@ function BlockCustomer({ o, blocked, reload, onChanged }) {
 }
 
 function adminNote(n) {
+  if (n.startsWith('@note:')) return `ملاحظة فريق: ${n.slice(6).trim()}`;
   if (n.startsWith('@edit:')) return `الأدمن عدّل: ${n.slice(6).trim()}`;
   if (n.startsWith('@customer')) return `العميل${n.slice(9) ? `: ${n.slice(9).replace(/^[\s:]+/, '')}` : ''}`;
   if (n.startsWith('@admin return:')) return `الأدمن سجّل مرتجع (${n.slice(14)} ج)`;
   if (n.startsWith('@admin')) return `الأدمن${n.slice(6) ? `: ${n.slice(6).replace(/^[\s:]+/, '')}` : ''}`;
   return n;
+}
+
+/** Internal notes: only the Twist team sees them (not the customer, not the shop). */
+function TeamNotes({ id, events, reload, onChanged }) {
+  const toast = useToast();
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const notes = (events || []).filter((e) => String(e.note || '').startsWith('@note: '));
+  const add = async () => {
+    if (!text.trim()) return;
+    setBusy(true);
+    try { await adminApi(`/orders/${id}/note`, { method: 'POST', body: { text: text.trim() } }); setText(''); reload(); onChanged?.(); } catch (x) { toast({ tone: 'error', title: x.message }); }
+    setBusy(false);
+  };
+  return (
+    <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4">
+      <p className="mb-1 text-sm font-semibold">ملاحظات الفريق <span className="text-xs font-normal text-muted">(مش بتظهر للعميل ولا للمحل)</span></p>
+      {notes.length > 0 && <ul className="mb-2 space-y-1.5 text-sm">{notes.map((e, i) => <li key={i} className="rounded-lg bg-white/70 px-3 py-2"><p>{String(e.note).slice(7)}</p><p className="mt-0.5 text-[11px] text-muted">{fmtDateTime(e.created_at)}</p></li>)}</ul>}
+      <div className="flex gap-2"><Input value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} placeholder="مثلاً: كلمت العميل، هيرد بكرة" maxLength={280} size="sm" className="flex-1" aria-label="ملاحظة جديدة" /><Button size="sm" loading={busy} disabled={!text.trim()} onClick={add}>أضف</Button></div>
+    </div>
+  );
 }
 
 function OrderSheet({ id, onClose, onChanged }) {
@@ -170,16 +194,28 @@ function OrderSheet({ id, onClose, onChanged }) {
           <div className="rounded-2xl border border-line p-4">
             <p className="mb-2 text-sm font-semibold">المنتجات</p>
             <ul className="divide-y divide-line">{data.items.map((i, k) => <li key={k} className="flex items-start gap-3 py-3 text-sm">
-              {i.image ? <SmartImage media={i.image} ratio="4 / 5" sizes="64px" className="w-16 shrink-0 rounded-lg" /> : <span className="grid h-20 w-16 shrink-0 place-items-center rounded-lg bg-secondary text-[10px] text-muted">بدون صورة</span>}
+              {i.image ? <ZoomImage media={i.image} alt={i.name_ar} ratio="4 / 5" sizes="64px" className="w-16 rounded-lg" /> : <span className="grid h-20 w-16 shrink-0 place-items-center rounded-lg bg-secondary text-[10px] text-muted">بدون صورة</span>}
               <div className="min-w-0 flex-1">
                 <p className="font-medium leading-5">{i.name_ar}{i.is_gift ? ' 🎁' : ''}</p>
-                <p className="mt-1 text-xs text-muted">{[i.color && `اللون: ${i.color}`, i.size && `المقاس: ${ageLabel(i.size, 'ar')}`, `الكمية: ${fmtNum(i.qty)}`].filter(Boolean).join(' · ')}</p>
+                <p className="mt-1 text-xs text-muted">{[i.color_name && `اللون: ${i.color_name}`, i.size && `المقاس: ${ageLabel(i.size, 'ar')}`, `الكمية: ${fmtNum(i.qty)}`].filter(Boolean).join(' · ')}</p>
                 <p className="mt-0.5 text-xs text-muted">سعر القطعة: {fmtMoney(i.price)}</p>
                 {i.returned_qty > 0 && <p className="mt-0.5 text-xs text-danger">مرتجع {fmtNum(i.returned_qty)}</p>}
               </div>
               <span className="tabular shrink-0 font-semibold">{fmtMoney(i.price * i.qty)}</span>
             </li>)}</ul>
-            <div className="mt-2 space-y-1 border-t border-line pt-2 text-sm">{o.discount > 0 && <div className="flex justify-between text-muted"><span>خصم</span><span>−{fmtMoney(o.discount)}</span></div>}<div className="flex justify-between font-semibold"><span>{data.basket ? 'منتجات هذا الأوردر' : 'إجمالي المنتجات'}</span><span>{fmtMoney((o.subtotal || 0) - (o.discount || 0))}</span></div>{data.basket ? <><div className="flex justify-between text-muted"><span>+ الشحن (مرة واحدة لكل السلة)</span><span>{data.basket.shipping ? fmtMoney(data.basket.shipping) : 'مجاني للعميل'}</span></div><div className="flex justify-between border-t border-line pt-1 text-base font-semibold"><span>إجمالي السلة ({fmtNum(data.basket.count)} محلات) من العميل</span><span>{fmtMoney(data.basket.total)}</span></div></> : <><div className="flex justify-between text-muted"><span>+ الشحن</span><span>{o.shipping_free ? 'مجاني للعميل' : o.shipping ? fmtMoney(o.shipping) : 'ضمن رسوم السلة المشتركة'}</span></div><div className="flex justify-between border-t border-line pt-1 text-base font-semibold"><span>الإجمالي من العميل (بالشحن)</span><span>{fmtMoney(o.total)}</span></div></>}</div>
+            <div className="mt-2 space-y-1.5 border-t border-line pt-2 text-sm">{o.discount > 0 && <div className="flex justify-between text-muted"><span>خصم</span><span>−{fmtMoney(o.discount)}</span></div>}{data.basket && <div className="flex justify-between text-muted"><span>منتجات هذا الأوردر</span><span>{fmtMoney((o.subtotal || 0) - (o.discount || 0))}</span></div>}{(() => {
+              const shipFee = data.basket ? data.basket.shipping : (o.shipping || 0);
+              const itemsTotal = data.basket ? data.basket.total - data.basket.shipping : (o.subtotal || 0) - (o.discount || 0);
+              const pendingFee = ['pending', 'offered'].includes(o.delivery_fee_status) && !shipFee;
+              const closed = ['delivered', 'cancelled'].includes(o.status);
+              return <>
+                <div className="flex justify-between font-semibold"><span>{data.basket ? `إجمالي منتجات السلة (${fmtNum(data.basket.count)} محلات) من العميل` : 'إجمالي المنتجات من العميل'}</span><span>{fmtMoney(itemsTotal)}</span></div>
+                {closed || o.delivery_by === 'store' ? <div className="flex justify-between text-muted"><span>+ الشحن</span><span>{shipFee ? fmtMoney(shipFee) : 'مجاني'}</span></div> : <ShippingEditor orderId={o.id} fee={shipFee} pending={pendingFee} onSaved={() => { reload(); onChanged?.(); }} />}
+                <div className="flex justify-between border-t border-line pt-1.5 text-base font-semibold"><span>المطلوب من العميل عند الاستلام</span><span>{fmtMoney(itemsTotal + shipFee)}</span></div>
+                {pendingFee && <p className="text-xs leading-5 text-amber-700">الشحن لسه متحددش. كلّم العميل واضغط «حدّدها»، وبعدها ابعتله الأسعار لو حبيت.</p>}
+                {!closed && <div className="pt-1"><SendPriceButton orderId={o.id} phone={o.phone} message={priceMessage({ name: o.customer_name, items: data.items, itemsTotal, shipFee, shops: data.basket ? data.basket.count : 1 })} /></div>}
+              </>;
+            })()}</div>
           </div>
           {data.payout && (
             <div className="rounded-2xl border border-line p-4">
@@ -197,6 +233,7 @@ function OrderSheet({ id, onClose, onChanged }) {
               ) : o.status !== 'cancelled' && <Button className="mt-3" size="sm" loading={busy} onClick={() => payout(true)}>اتدفع للمحل ({fmtMoney(data.payout.due)})</Button>}
             </div>
           )}
+          <TeamNotes id={id} events={data.events} reload={reload} onChanged={onChanged} />
           <div><p className="mb-2 text-sm font-semibold">سجل الطلب</p>
             <ol className="space-y-2 text-sm">{data.events.map((e, i) => <li key={i} className="flex gap-2"><span className="text-muted">{fmtDateTime(e.created_at)}</span><span className="font-medium">{ORDER_STATUS_AR[e.status] || e.status}</span>{e.note && <span className="text-muted">{e.note === '@handoff' ? '— اتحوّل لتوصيلنا' : e.note === '@store_delivery' ? '— رجع لتوصيل المحل' : `— ${adminNote(e.note)}`}</span>}</li>)}</ol></div>
           <AdminControls key={`${o.id}-${o.status}`} o={o} items={data.items} reload={reload} onChanged={onChanged} />
@@ -264,19 +301,27 @@ export default function Orders() {
       <PageHeader title="الطلبات" subtitle="كل طلبات كل المحلات" />
       <section className="mb-5 rounded-2xl border border-brand/20 bg-brand/[0.04] p-4">
         <h2 className="mb-2 text-base font-bold">إزاي تستخدم الصفحة دي؟</h2>
-        <ul className="grid gap-2 text-[13px] leading-6 text-muted sm:grid-cols-2 lg:grid-cols-4">
+        <ul className="grid gap-2 text-[13px] leading-6 text-muted sm:grid-cols-2 lg:grid-cols-5">
           <li><strong className="text-fg">١. اختار الحالة من فوق</strong> زي «جاهز / قيد التجهيز» أو «متأكد» عشان تشوف اللي محتاج متابعة بس.</li>
           <li><strong className="text-fg">٢. السلة الواحدة في كارت واحد.</strong> لو العميل طلب من أكتر من محل، أوردراته متجمعة تحت بعض وإجماليها فوق.</li>
           <li><strong className="text-fg">٣. اضغط على أي أوردر</strong> تشوف المنتجات بصورها، العنوان، السجل، وتغيّر الحالة أو تلغي أو تحذف أو ترجّع.</li>
-          <li><strong className="text-fg">٤. الملغي مخفي</strong> عشان ميزحمش الشاشة. اضغط «اعرض الملغي» لو عايزه.</li>
+          <li><strong className="text-fg">٤. الشحن بإيدك.</strong> افتح الأوردر واضغط «تعديل» جنب الشحن واكتب المبلغ بعد ما تكلم العميل (٠ = مجاني). المطلوب منه بيتحسب لوحده، ومفيش حاجة بتتبعتله من نفسها.</li>
+          <li><strong className="text-fg">٥. ابعتله الأسعار لو حبيت.</strong> زرار «ابعت الأسعار واتساب» أو «ابعت إشعار» تحت المطلوب. الملغي مخفي، اضغط «اعرض الملغي» لو عايزه.</li>
         </ul>
-        <p className="mt-2 text-xs text-muted">للتوصيل والمندوبين والدمج: روح صفحة «التوصيل».</p>
+        <p className="mt-2 text-xs text-muted">للتوصيل والمندوبين والدمج: روح صفحة «التوصيل». تبويب «⚠ محتاج متابعة» بيجمع: الشحن المعلّق، محاولة تسليم فاشلة، موعد متأخر، أوردر واقف من يوم.</p>
       </section>
+      {data?.stats && (
+        <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {[['أوردرات النهارده', fmtNum(data.stats.todayOrders), null], ['فلوس متوقعة النهارده', fmtMoney(data.stats.todayCash), null], ['شحن لسه متحددش', fmtNum(data.stats.pendingShipping), data.stats.pendingShipping ? 'attention' : null], ['ملغي النهارده', fmtNum(data.stats.todayCancelled), null]].map(([label, value, jump]) => (
+            <button key={label} type="button" disabled={!jump} onClick={() => jump && refilter(setStatus)(jump)} className={`rounded-2xl border p-3 text-start ${jump ? 'border-amber-300 bg-amber-50 hover:border-amber-400' : 'border-line bg-elevated'}`}><p className="text-xs text-muted">{label}</p><p className="mt-0.5 text-lg font-bold tabular">{value}</p></button>
+          ))}
+        </div>
+      )}
       <div className="mb-4 space-y-3">
         <div className="flex flex-col gap-2 sm:flex-row"><SearchInput className="flex-1" value={term} onChange={(v) => { setTerm(v); setPage(1); }} placeholder="رقم الطلب أو اسم/تليفون العميل" />
           <Select value={delivery} onChange={(e) => { setDelivery(e.target.value); setPage(1); }} className="sm:w-48" aria-label="التوصيل"><option value="all">كل التوصيل</option><option value="platform">توصيل Twist</option><option value="store">توصيل المحل</option></Select></div>
         {status === 'all' && (hiddenCancelled > 0 || showCancelled) && <p className="text-xs text-muted">{showCancelled ? 'الملغي ظاهر.' : `${fmtNum(hiddenCancelled)} أوردر ملغي مخفي في الصفحة دي.`} <button type="button" className="font-semibold text-brand" onClick={() => setShowCancelled((v) => !v)}>{showCancelled ? 'إخفاء الملغي' : 'اعرض الملغي'}</button></p>}
-        <FilterTabs value={status} onChange={(v) => { setStatus(v); setPage(1); resetPick(); }} options={[{ value: 'all', label: 'الكل', count: c.all }, ...Object.entries(ORDER_STATUS_AR).map(([v, label]) => ({ value: v, label, count: c[v] || 0 }))]} />
+        <FilterTabs value={status} onChange={(v) => { setStatus(v); setPage(1); resetPick(); }} options={[{ value: 'all', label: 'الكل', count: c.all }, { value: 'attention', label: '⚠ محتاج متابعة', count: c.attention || 0 }, ...Object.entries(ORDER_STATUS_AR).map(([v, label]) => ({ value: v, label, count: c[v] || 0 }))]} />
         <div><button type="button" onClick={() => setShowAdv((v) => !v)} className="text-sm font-semibold text-brand">{showAdv || from || to || min || max ? 'إخفاء فلاتر التاريخ والمبلغ' : 'فلاتر أكتر (تاريخ ومبلغ)'}</button>
           {(showAdv || from || to || min || max) && <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
           <Input type="date" value={from} onChange={(e) => refilter(setFrom)(e.target.value)} aria-label="من تاريخ" />
@@ -307,13 +352,33 @@ export default function Orders() {
           <div className="divide-y divide-line">
             {groups.map((g) => {
               const first = g[0];
-              const row = (o, nested) => (
-                <div key={o.id} className="flex items-center"><input type="checkbox" checked={picked.includes(o.id)} onChange={() => toggle(o.id)} aria-label={`تحديد طلب ${o.number}`} className="ms-4 h-4 w-4 shrink-0 accent-[rgb(var(--c-primary))]" /><button type="button" onClick={() => setOpen(o.id)} className="flex w-full flex-col gap-2 px-4 py-3.5 text-start hover:bg-fg/[0.025] sm:flex-row sm:items-center sm:gap-4 sm:px-5">
+              const NEXT = { pending: ['processing', 'جهّزه'], confirmed: ['processing', 'جهّزه'], processing: ['shipped', 'خرج للتوصيل'], shipped: ['delivered', 'اتسلّم'] };
+              const advance = async (o, to) => { try { await adminApi(`/orders/${o.id}/admin-status`, { method: 'PATCH', body: { status: to } }); toast({ title: `الحالة بقت: ${ORDER_STATUS_AR[to]}` }); reload(); } catch (x) { toast({ tone: 'error', title: x.message }); } };
+              const row = (o, nested, withShip = true) => {
+                const open = !['delivered', 'cancelled'].includes(o.status); const nx = NEXT[o.status];
+                const feePending = o.delivery_by === 'platform' && o.delivery_fee_status === 'pending' && open;
+                return (
+                <div key={o.id} className="flex items-start"><input type="checkbox" checked={picked.includes(o.id)} onChange={() => toggle(o.id)} aria-label={`تحديد طلب ${o.number}`} className="ms-4 mt-5 h-4 w-4 shrink-0 accent-[rgb(var(--c-primary))]" />
+                  <div className="min-w-0 flex-1">
+                    <button type="button" onClick={() => setOpen(o.id)} className="flex w-full flex-col gap-2 px-4 py-3.5 text-start hover:bg-fg/[0.025] sm:flex-row sm:items-center sm:gap-4 sm:px-5">
                   <div className="min-w-0 flex-1"><p className="font-semibold">{nested ? <><span className="font-mono text-[13px]" dir="ltr">#{o.number}</span> · {o.store_name}</> : <><span dir="ltr">#{o.number}</span> · {o.customer_name}</>}</p><p className="truncate text-[13px] text-muted">{nested ? '' : `${o.store_name} · ${o.city || ''} · ${fmtDateTime(o.created_at)}`}</p></div>
                   <div className="flex items-center gap-2">{!nested && o.delivery_by === 'platform' && <Badge tone="info" size="sm">🚚 توصيلنا</Badge>}<StatusPill s={o.status} platform={o.delivery_by === 'platform'} /></div>
                   <span className="font-semibold tabular sm:w-28 sm:text-end">{fmtMoney(o.total)}</span>
-                </button></div>
-              );
+                </button>
+                    {(open || o.last_note || o.delivery_attempts > 0) && (
+                      <div className="flex flex-wrap items-center gap-1.5 px-4 pb-3">
+                        {o.delivery_attempts > 0 && <Badge tone="danger" size="sm">محاولة تسليم فاشلة ×{fmtNum(o.delivery_attempts)}</Badge>}
+                        {open && o.expected_delivery && o.expected_delivery < new Date().toISOString().slice(0, 10) && <Badge tone="warning" size="sm">موعد متأخر</Badge>}
+                        {o.last_note && <span className="max-w-full truncate rounded-full bg-amber-100 px-2.5 py-1 text-xs text-amber-900" title={o.last_note}>📝 {o.last_note}{o.note_count > 1 ? ` (+${fmtNum(o.note_count - 1)})` : ''}</span>}
+                        {open && o.delivery_by === 'platform' && nx && <Button size="xs" variant="outline" onClick={() => advance(o, nx[0])}>{nx[1]}</Button>}
+                        {open && o.phone && <Button size="xs" variant="outline" icon={MessageCircle} href={waLink(o.phone, `أهلاً ${o.customer_name}، معاك فريق Twist بخصوص طلبك #${o.number}.`)} target="_blank">واتساب</Button>}
+                        {feePending && withShip && <div className="w-full sm:w-auto sm:min-w-[20rem]" onClick={(e) => e.stopPropagation()}><ShippingEditor orderId={o.id} fee={o.shipping || 0} pending onSaved={reload} /></div>}
+                      </div>
+                    )}
+                  </div>
+                </div>
+                );
+              };
               if (g.length === 1) return <div key={first.id}>{row(first, false)}</div>;
               return (
                 <div key={first.delivery_group} className="bg-fg/[0.015]">
@@ -321,7 +386,7 @@ export default function Orders() {
                     <p className="text-sm font-bold">سلة من {fmtNum(g.length)} محلات · {first.customer_name} <span className="font-normal text-muted">· {first.city || ''} · {fmtDateTime(first.created_at)}</span></p>
                     <p className="text-sm font-bold tabular text-brand">الإجمالي {fmtMoney(g.reduce((a, x) => a + (x.total || 0), 0))}</p>
                   </div>
-                  <div className="ms-4 border-s-2 border-brand/30 divide-y divide-line">{g.map((o) => row(o, true))}</div>
+                  <div className="ms-4 border-s-2 border-brand/30 divide-y divide-line">{g.map((o, k) => row(o, true, k === 0))}</div>
                 </div>
               );
             })}

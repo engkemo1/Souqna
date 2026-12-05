@@ -11,6 +11,7 @@ import LookSet from './LookSet.jsx';
 import { errorMessage } from '../ui/States.jsx';
 import { cx } from '../ui/cx.js';
 import { telHref } from '../../lib/storeInfo.js';
+import { journeyLog, journeyError } from '../../lib/journey.js';
 
 const store = { get: (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } } };
 const textValue = (value) => {
@@ -188,6 +189,7 @@ export default function StylistChat({ hideLauncher = false }) {
     const content = String(raw ?? text).trim();
     if ((!content && !photo) || busy || sendingRef.current) return;
     sendingRef.current = true;
+    journeyLog('stylist', content || (photo ? 'صورة' : ''));
     const image = photo; const image2 = photo2; const shown = content || (image2 ? t('stylist.compareMsg') : similar ? t('stylist.similarMsg') : t('stylist.photoMsg')); const wasSimilar = similar && !!image && !image2; setSimilar(false);
     const next = [...msgs, { role: 'user', content: shown, photo: image, photo2: image2, answered: !!answers }];
     setMsgs(next); setQuestionAnswers({}); setText(''); setPhoto(null); setPhoto2(null); setBusy(true);
@@ -209,6 +211,7 @@ export default function StylistChat({ hideLauncher = false }) {
       if (data.remember && Object.keys(data.remember).length) { const p = { ...profile, ...data.remember }; setProfile(p); store.set('moda.profile', p); }
       if (buyer) await saveChat(completed, data.session || session).catch(() => setHistoryError(true));
     } catch (e) {
+      journeyError('api', `تويلا: ${e?.code || e?.message || 'فشل الرد'}`);
       const completed = [...next, { role: 'assistant', error: errorMessage(t, e) }];
       setMsgs(completed);
       if (buyer) await saveChat(completed, session).catch(() => setHistoryError(true));
