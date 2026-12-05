@@ -51,6 +51,7 @@ function sourceOf() {
     const tag = (sp.get('utm_source') || sp.get('src') || sp.get('ref') || '').toLowerCase();
     const ref = (document.referrer || '').toLowerCase();
     const s = `${tag} ${ref}`;
+    if (tag === 'push') return 'push';
     if (/whatsapp|wa\.me/.test(s)) return 'whatsapp';
     if (/instagram/.test(s)) return 'instagram';
     if (/facebook|fb\.com|messenger/.test(s) || sp.has('fbclid')) return 'facebook';
@@ -74,6 +75,10 @@ function meta() {
   return { ...startMeta, w: window.innerWidth, h: window.innerHeight };
 }
 
+function buyerHeader() {
+  try { const t = localStorage.getItem('souqna.buyer'); return t ? { 'x-buyer-token': t } : {}; } catch { return {}; }
+}
+
 function body(events, hb) {
   return JSON.stringify({ sid, vid, hb: hb ? 1 : undefined, meta: meta(), events });
 }
@@ -82,10 +87,12 @@ function send(events, { beacon = false, hb = false } = {}) {
   lastSend = Date.now();
   const json = body(events, hb);
   try {
-    if (beacon && navigator.sendBeacon && navigator.sendBeacon(URL_, new Blob([json], { type: 'application/json' }))) return;
+    // a signed-in shopper is sent with fetch (sendBeacon can't carry the token header) so the visit links to their account; the closing beacon of anonymous visitors still uses sendBeacon
+    const hdr = buyerHeader();
+    if (beacon && !hdr['x-buyer-token'] && navigator.sendBeacon && navigator.sendBeacon(URL_, new Blob([json], { type: 'application/json' }))) return;
   } catch { /* fall through to fetch */ }
   try {
-    fetch(URL_, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: json, keepalive: true })
+    fetch(URL_, { method: 'POST', headers: { 'Content-Type': 'application/json', ...buyerHeader() }, body: json, keepalive: true })
       .then((r) => { if (!r.ok && r.status !== 204 && !hb) requeue(events); })
       .catch(() => { if (!hb) requeue(events); });
   } catch { /* never break the page */ }
@@ -189,6 +196,24 @@ export function journeyPlace(label, via = 'area') {
     start();
     if (queue.some((e) => e.t === 'place' && e.l === l)) return;
     push({ t: 'place', p: window.location.pathname, l, n: via === 'gps' ? 1 : 0 });
+  } catch { /* ignore */ }
+}
+
+/** The anonymous id of this browser (for linking a notification subscription to its visits). */
+export function journeyVid() { ids(); return vid; }
+
+/** Name + phone the shopper typed at checkout (valid phone only). Lets the team follow up on an abandoned cart. Sent once per distinct number. */
+let lastContact = '';
+export function journeyContact(name, phone) {
+  try {
+    const ph = String(phone || '').replace(/[\s-]/g, '');
+    if (off() || !/^(\+?20|0)?1[0125]\d{8}$/.test(ph)) return;
+    const nm = String(name || '').replace(/\|/g, ' ').trim().slice(0, 40);
+    const key = `${nm}|${ph}`;
+    if (key === lastContact) return;
+    lastContact = key;
+    start();
+    push({ t: 'contact', p: window.location.pathname, l: key });
   } catch { /* ignore */ }
 }
 

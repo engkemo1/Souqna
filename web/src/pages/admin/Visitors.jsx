@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
-import { Smartphone, Monitor, Tablet, MapPin, Search as SearchIcon, ShoppingCart, CreditCard, CheckCircle2, AlertTriangle, LogOut, CornerUpLeft, Compass, MessageCircle, RefreshCw, ChevronDown, Radio, UserRound } from 'lucide-react';
+import { Smartphone, Monitor, Tablet, MapPin, Search as SearchIcon, ShoppingCart, CreditCard, CheckCircle2, AlertTriangle, LogOut, CornerUpLeft, Compass, MessageCircle, RefreshCw, ChevronDown, Radio, UserRound, Phone } from 'lucide-react';
 import { PageHeader, FilterTabs, SearchInput, Pagination, Panel } from '../../components/dash/Kit.jsx';
 import { ErrorState, EmptyState } from '../../components/ui/States.jsx';
 import Skeleton from '../../components/ui/Skeleton.jsx';
 import { useDebounced } from '../../lib/hooks.js';
-import { adminApi, useAdminApi, fmtNum } from './adminApi.js';
+import { adminApi, useAdminApi, fmtNum, fmtMoney } from './adminApi.js';
+import { AlertsBar, LiveFeed, Insights } from './VisitorsInsights.jsx';
 
-const SOURCE_AR = { whatsapp: 'واتساب', instagram: 'إنستجرام', facebook: 'فيسبوك', tiktok: 'تيك توك', youtube: 'يوتيوب', google: 'بحث جوجل', direct: 'دخول مباشر', other: 'موقع تاني' };
+const SOURCE_AR = { push: 'إشعار على الموبايل', whatsapp: 'واتساب', instagram: 'إنستجرام', facebook: 'فيسبوك', tiktok: 'تيك توك', youtube: 'يوتيوب', google: 'بحث جوجل', direct: 'دخول مباشر', other: 'موقع تاني' };
 const DEVICE_AR = { mobile: 'موبايل', tablet: 'تابلت', desktop: 'كمبيوتر' };
 const DEVICE_ICON = { mobile: Smartphone, tablet: Tablet, desktop: Monitor };
 const RANGES = [{ value: 'today', label: 'النهارده' }, { value: 'yesterday', label: 'أمس' }, { value: '7d', label: 'آخر ٧ أيام' }, { value: '30d', label: 'آخر ٣٠ يوم' }];
@@ -139,6 +140,10 @@ function Detail({ sid, live }) {
         <div><dt className="text-muted">آخر حركة</dt><dd className="font-semibold">{stamp(s.last_seen)} · قعد {span(s.started_at, s.last_seen)}</dd></div>
         <div><dt className="text-muted">جاي من</dt><dd className="font-semibold">{SOURCE_AR[s.source] || s.source}{s.camp ? ` · ${s.camp}` : ''}{s.referrer ? ` (${s.referrer})` : ''}</dd></div>
         <div><dt className="text-muted">الجهاز</dt><dd className="font-semibold">{[DEVICE_AR[s.device], s.os, s.browser].filter(Boolean).join(' · ')}{s.screen ? ` · ${s.screen}` : ''}</dd></div>
+        {(s.contact_phone || s.buyer_phone) && <div className="col-span-2"><dt className="text-muted">الاسم والرقم (اللي كتبه في الدفع أو حسابه)</dt><dd className="font-semibold" dir="auto">{s.contact_name || s.buyer_name || 'بدون اسم'} · <span dir="ltr">{s.contact_phone || s.buyer_phone}</span></dd></div>}
+        {s.cart_value > 0 && <div><dt className="text-muted">قيمة سلته</dt><dd className="font-semibold">{fmtMoney(s.cart_value)}</dd></div>}
+        {s.order_numbers && <div><dt className="text-muted">رقم الطلب</dt><dd className="font-semibold" dir="ltr" style={{ textAlign: 'right' }}>{s.order_numbers.split(',').join(' · ')}</dd></div>}
+        {s.offer_at && <div className="col-span-2"><dt className="text-muted">العرض المبعوت</dt><dd className="font-semibold">{s.offer_code ? `كود ${s.offer_code} · ` : 'رسالة بس · '}{stamp(s.offer_at)}{s.offer_used ? ' · استخدمه واشترى 🎉' : ''}</dd></div>}
         {s.declared_place && <div className="col-span-2"><dt className="text-muted">المكان المؤكد</dt><dd className="font-semibold text-emerald-700">{s.declared_place} <span className="text-[11px] font-normal">({s.declared_via === 'gps' ? 'حدده على الخريطة' : 'كتبه أو اختاره في صفحة الدفع'})</span></dd></div>}
         <div className="col-span-2"><dt className="text-muted">{s.declared_place ? 'مكان الإنترنت (تقريبي)' : 'المكان التقريبي (من الإنترنت)'}</dt><dd className="font-semibold">{[s.city, s.region, s.country].filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).join('، ') || (s.geo_state === 'private' ? 'عنوان داخلي (تجربة)' : s.geo_state === 'fail' ? 'ماقدرناش نحدد' : 'بيتحدد…')}{s.isp ? ` — شبكة: ${s.isp}` : ''}
           {!s.declared_place && CARRIER.test(s.isp || '') && <span className="mt-0.5 block text-[11px] font-normal text-amber-700">شبكة موبايل: المدينة دي ممكن تكون بعيدة عن مكانه الفعلي. المكان المؤكد بيظهر لما يوصل لصفحة الدفع.</span>}</dd></div>
@@ -190,7 +195,10 @@ function SessionCard({ s, open, onToggle }) {
           {s.last_path && s.last_path !== s.landing && <><span className="text-muted"> ← آخر صفحة </span><b>{pageLabel(s.last_path)}</b></>}
         </p>
         <div className="mt-2 flex flex-wrap gap-1.5">
-          {s.orders > 0 && <Chip tone="green"><CheckCircle2 className="h-3 w-3" />طلب</Chip>}
+          {s.orders > 0 && <Chip tone="green"><CheckCircle2 className="h-3 w-3" />طلب{s.order_numbers ? <span dir="ltr">{s.order_numbers.split(',').join(' · ')}</span> : null}</Chip>}
+          {s.orders === 0 && s.cart_value > 0 && <Chip tone="amber">سلته {fmtMoney(s.cart_value)}</Chip>}
+          {(s.contact_phone || s.contact_name) && <Chip tone="brand"><Phone className="h-3 w-3" />{s.contact_name || 'ليه رقم'}</Chip>}
+          {s.offer_at && <Chip tone="sky">اتبعتله عرض</Chip>}
           {s.orders === 0 && s.checkouts > 0 && <Chip tone="amber"><CreditCard className="h-3 w-3" />وصل للدفع ومكملش</Chip>}
           {s.orders === 0 && s.carts > 0 && s.checkouts === 0 && <Chip tone="amber"><ShoppingCart className="h-3 w-3" />حط في السلة ومشي</Chip>}
           {s.searches > 0 && <Chip tone={s.zero_searches ? 'red' : 'sky'}><SearchIcon className="h-3 w-3" /><span className="truncate">{s.queries}</span></Chip>}
@@ -210,9 +218,15 @@ export default function Visitors() {
   const [term, setTerm] = useState('');
   const [page, setPage] = useState(1);
   const [openId, setOpenId] = useState(null);
+  const [tab, setTab] = useState('visitors');
   const dq = useDebounced(term.trim(), 350);
   const path = `/visitors?range=${range}&filter=${filter}&page=${page}${dq ? `&q=${encodeURIComponent(dq)}` : ''}`;
   const { data, error, loading, reload } = useAdminApi(path, { every: 30000 });
+  const [alerts, setAlerts] = useState(null);
+  useEffect(() => { if (data?.alerts) setAlerts(data.alerts); }, [data]);
+  const seen = () => adminApi('/visitors/alerts/seen', { method: 'POST' }).then(() => setAlerts((a) => a && { ...a, unseen: 0, items: a.items.map((x) => ({ ...x, seen: 1 })) })).catch(() => {});
+  const openVisit = (sid) => { setTab('visitors'); setRange('30d'); setFilter('all'); setTerm(sid); setPage(1); setOpenId(sid); window.scrollTo({ top: 0 }); };
+  const searchFor = (t) => { setTab('visitors'); setRange('30d'); setFilter('all'); setTerm(t); setPage(1); window.scrollTo({ top: 0 }); };
   const c = data?.stats?.cards;
   const st = data?.stats;
   if (error && !data) return <ErrorState error={error} onRetry={reload} />;
@@ -242,12 +256,18 @@ export default function Visitors() {
           <li><strong className="text-fg">٢. الأرقام فوق بتتصفى بالضغط.</strong> دوس على «حصلتلهم مشكلة» أو «بحثوا ومالقوش» عشان تشوف الحالات دي بس.</li>
           <li><strong className="text-fg">٣. الأحمر = حاجة محتاجة تتصلح:</strong> طلب فشل، خطأ في الصفحة، أو بحث ملوش نتيجة (يعني منتج الناس عايزاه ومش عندنا).</li>
           <li><strong className="text-fg">٤. دوّر بأي حاجة</strong> في المربع: اسم مدينة، كلمة بحث، اسم صفحة أو منتج، أو كود الزائر.</li>
-          <li><strong className="text-fg">٥. المكان نوعين.</strong> «مؤكد» (أخضر) = المنطقة اللي العميل كتبها أو حددها على الخريطة في صفحة الدفع، ودي الأدق. «تقريبي» (أصفر) = من الإنترنت اللي بيدخل منه، وممكن يبعد لو شبكة موبايل. مفيش حد بنعرف اسمه أو رقمه من هنا.</li>
+          <li><strong className="text-fg">٥. المكان نوعين.</strong> «مؤكد» (أخضر) = المنطقة اللي العميل كتبها أو حددها على الخريطة في صفحة الدفع، ودي الأدق. «تقريبي» (أصفر) = من الإنترنت اللي بيدخل منه، وممكن يبعد لو شبكة موبايل. اسم ورقم الزائر بيظهروا بس لو هو كتبهم في صفحة الدفع (حتى لو مكملش) أو كان مسجل دخول.</li>
         </ul>
       </section>
 
+      <AlertsBar alerts={alerts} onSeen={seen} onOpen={openVisit} />
+      <LiveFeed onOpen={openVisit} />
+
+      <div className="mb-4"><FilterTabs value={tab} onChange={setTab} options={[{ value: 'visitors', label: 'الزوار' }, { value: 'insights', label: 'تحليلات وسلات متروكة' }]} /></div>
+
       <div className="mb-4"><FilterTabs value={range} onChange={(v) => { setRange(v); setPage(1); setOpenId(null); }} options={RANGES} /></div>
 
+      {tab === 'insights' ? <Insights range={range} onSearch={searchFor} onOpen={openVisit} /> : (<>
       <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {cards.map(([label, value, f, tone], i) => (
           <button key={label} type="button" onClick={() => go(f)} className={`rounded-2xl border p-3 text-start transition ${filter === f && (f !== 'all' || i === 1) ? 'border-brand bg-secondary/60' : 'border-line bg-elevated hover:border-line-strong'}`}>
@@ -321,6 +341,7 @@ export default function Visitors() {
           <p className="text-center text-xs text-muted">بنحتفظ بالزيارات ٤٥ يوم وبعدها بتتمسح لوحدها. أرقام التليفونات المكتوبة في البحث بتتخفى، وروابط تتبع الطلبات مبتتسجلش كاملة.</p>
         </div>
       )}
+      </>)}
     </div>
   );
 }

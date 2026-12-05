@@ -27,6 +27,9 @@ import { notifyBuyer, notifyOrderStatus, adminBuyersList, adminBuyerDetail, admi
 import { serializeStore } from '../lib/serialize.js';
 import { trafficStats } from '../lib/traffic.js';
 import { visitorsList, visitorsStats, visitorDetail } from '../lib/journeys.js';
+import { insights as journeyInsights, liveFeed, visitByOrder } from '../lib/journey-insights.js';
+import { alertsView, markAlertsSeen } from '../lib/journey-alerts.js';
+import { sendOffer } from '../lib/journey-offers.js';
 import { auditMiddleware } from '../lib/insights.js';
 import insightsRoutes from './admin-insights.js';
 import { commissionSettings, saveCommissionSettings, commissionReport, payoutState, markShopPaid } from '../lib/commission.js';
@@ -775,7 +778,16 @@ r.get('/visitors', h((req, res) => {
   const filter = ['all', 'live', 'search', 'zero', 'error', 'abandoned', 'ordered'].includes(String(req.query.filter)) ? String(req.query.filter) : 'all';
   const page = Math.max(1, Number(req.query.page) || 1);
   const list = visitorsList({ range, filter, term: String(req.query.q || ''), limit: 30, offset: (page - 1) * 30 });
-  res.json({ ...list, page, pages: Math.max(1, Math.ceil(list.total / 30)), stats: page === 1 ? visitorsStats({ range }) : undefined });
+  res.json({ ...list, page, pages: Math.max(1, Math.ceil(list.total / 30)), stats: page === 1 ? visitorsStats({ range }) : undefined, alerts: page === 1 ? alertsView() : undefined });
+}));
+r.get('/visitors/insights', h((req, res) => { res.json(journeyInsights({ range: ['today', 'yesterday', '7d', '30d'].includes(String(req.query.range)) ? String(req.query.range) : '7d' })); }));
+r.get('/visitors/feed', h((_req, res) => { res.json(liveFeed()); }));
+r.get('/visitors/alerts', h((_req, res) => { res.json(alertsView()); }));
+r.post('/visitors/alerts/seen', h((_req, res) => { markAlertsSeen(); res.json({ ok: true }); }));
+r.get('/visitors/by-order/:number', h((req, res) => { res.json({ visit: visitByOrder(req.params.number) }); }));
+r.post('/visitors/:sid/offer', h((req, res) => {
+  const d = z.object({ kind: z.enum(['none', 'percentage', 'fixed', 'free_shipping']).default('none'), value: z.coerce.number().int().min(0).max(5000).default(0), days: z.coerce.number().int().min(1).max(30).default(3), min_subtotal: z.coerce.number().int().min(0).max(100000).default(0), message: z.string().trim().min(3).max(600), push: z.boolean().default(true) }).parse(req.body);
+  res.json(sendOffer(req.params.sid, d));
 }));
 r.get('/visitors/:sid', h((req, res) => {
   const d = visitorDetail(req.params.sid);

@@ -24,6 +24,7 @@ import { sameDaySql, cairoNow } from '../lib/sameDay.js';
 import { buyerFromReq, assertCustomerAllowed } from '../lib/buyers.js';
 import { recordSiteVisit, recordConversion, cairoDay } from '../lib/traffic.js';
 import { recordJourney } from '../lib/journeys.js';
+import { subscribeVisitor } from '../lib/journey-offers.js';
 import { logSearch, trackEvent } from '../lib/insights.js';
 import { buildQuery, matchProducts, prepareRow, vocabFrom, suggestCorrection } from '../lib/search-text.js';
 import { recomputeRatings } from '../lib/reviews.js';
@@ -1425,8 +1426,14 @@ r.post('/site/visit', h((req, res) => {
 }));
 
 /* Visitor journey beacon: pages, searches, cart/checkout steps, errors, leave. Sent in batches by web/src/lib/journey.js (sendBeacon on exit). Never fails the page. */
+r.post('/site/journey/push', h((req, res) => {
+  checkRateLimit(`public:visitor-push:${req.ip}`, { max: 30, windowMs: 10 * 60e3, code: 'rate_limited', message: 'Too many requests. Please wait a few minutes.' });
+  const b = z.object({ vid: z.string().regex(/^[A-Za-z0-9_-]{8,40}$/), subscription: z.object({ endpoint: z.string().url().max(600), keys: z.object({ p256dh: z.string().max(200), auth: z.string().max(100) }) }) }).parse(req.body);
+  subscribeVisitor(b.vid, b.subscription);
+  res.status(201).json({ ok: true });
+}));
 r.post('/site/journey', h((req, res) => {
-  recordJourney(req.body, { ip: req.get('cf-connecting-ip') || req.ip || '', ua: req.get('user-agent') || '' });
+  recordJourney(req.body, { ip: req.get('cf-connecting-ip') || req.ip || '', ua: req.get('user-agent') || '', buyerId: buyerFromReq(req)?.id ?? null });
   res.status(204).end();
 }));
 

@@ -27,6 +27,7 @@ import { prefetchCutoutModel } from './lib/cutout.js';
 import { startReservationSweeper } from './lib/reserve.js';
 import './lib/wa-products.js'; // registers the WhatsApp → product handler (dormant unless WA_ENABLED=1)
 import { startDailySummary } from './lib/daily-summary.js';
+import { startJourneyAlerts } from './lib/journey-alerts.js';
 import { startSaleExpiry } from './lib/sale-expiry.js';
 import { startLateOrderAlerts } from './lib/insights.js';
 import { registerDefaultProviders } from './lib/image-providers.js';
@@ -499,6 +500,7 @@ export async function gracefulShutdown(signal = 'SIGTERM', { exitProcess = false
 export function startServer(existingServer) {
   if (config.workerRole !== 'web') {
     startDailySummary();
+    startJourneyAlerts(); // live alerts from visitor journeys (stuck at checkout, payment failures); JOURNEY_ALERTS=0 turns it off
     startLateOrderAlerts(); // nudges stores (push) and the admin (WhatsApp) about orders nobody answered; LATE_ALERTS=0 turns it off
     startIndexNow(SITE_ORIGIN, newUrlsSince);
     scheduleManagedInterval('orphan_media_cleanup', () => purgeOrphanMedia({ maxAgeHours: 24 }), 6 * 3600_000, { ttlMs: 300_000 });

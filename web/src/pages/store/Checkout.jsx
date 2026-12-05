@@ -25,7 +25,7 @@ import { errorMessage, fieldErrors } from '../../components/ui/States.jsx';
 import PageTransition from '../../components/PageTransition.jsx';
 import { cx } from '../../components/ui/cx.js';
 import { useBuyer } from '../../lib/buyer.jsx';
-import { journeyPlace } from '../../lib/journey.js';
+import { journeyPlace, journeyContact, journeyLog } from '../../lib/journey.js';
 
 const PHONE = /^01[0125][0-9]{8}$/;
 
@@ -130,6 +130,7 @@ export default function Checkout() {
     setApplying(false);
   };
   // Once the phone is known, re-check phone-bound codes (first-order-only / one use per phone) so the shown total is the real one.
+  useEffect(() => { if (!PHONE.test(form.phone.trim())) return undefined; const id = setTimeout(() => journeyContact(form.name, form.phone.trim()), 1500); return () => clearTimeout(id); }, [form.phone, form.name]); // admin «رحلة الزوار»
   useEffect(() => {
     if (!coupon || !PHONE.test(form.phone.trim())) return;
     runQuote(coupon.code).then((q) => {
@@ -165,6 +166,7 @@ export default function Checkout() {
       const { order } = await api(`/stores/${store.slug}/orders`, { method: 'POST', body: { ...form, phone: form.phone.trim(), coupon: coupon?.code || null, items: payload, gifts, expectedTotal: quote?.total } });
       setSaved({ name: form.name, phone: form.phone, governorate: form.governorate, city: form.city, address: form.address });
       cart.clear();
+      journeyLog('order', order.number);
       rememberOrder({ number: order.number, token: order.trackToken, store: store.name });
       navigate(sp(store.slug, `order/${order.number}?t=${order.trackToken}`), { replace: true, state: { name: form.name.split(' ')[0], phone: form.phone, autoOpenWa: !order.waAuto, waAuto: Boolean(order.waAuto) } });
     } catch (err) {

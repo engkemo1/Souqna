@@ -56,7 +56,7 @@ export function useAddToCart(slug) {
       qty,
     });
     trackSiteEvent('add_to_cart');
-    journeyLog('cart', tr(product.name));
+    journeyLog('cart', tr(product.name), { n: Math.round((Number(product.price) || 0) * qty), p: `/s/${product.store?.slug || product.storeSlug || slug}/p/${product.slug}` });
     px('AddToCart', { content_ids: [String(product.id)], content_type: 'product', content_name: tr(product.name), value: (Number(product.price) || 0) * qty, currency: 'EGP' });
     flyToCart(fromEl, pickSrc(image, 400));
     // One basket for all of Twist: confirm in place and let the shopper keep browsing.

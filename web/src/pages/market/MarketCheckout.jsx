@@ -22,7 +22,7 @@ import SmartImage from '../../components/ui/SmartImage.jsx';
 import AreaCombobox from '../../components/market/AreaCombobox.jsx';
 import { CheckoutLocationPicker, reverseGeocode } from '../../components/ui/MapView.jsx';
 import { useToast } from '../../components/ui/Toast.jsx';
-import { journeyPlace } from '../../lib/journey.js';
+import { journeyPlace, journeyContact, journeyLog } from '../../lib/journey.js';
 
 const PHONE = /^01[0125][0-9]{8}$/;
 
@@ -54,6 +54,7 @@ export default function MarketCheckout() {
   }, {})), [cart.items]);
   const groupKey = JSON.stringify(groups.map((g) => [g.slug, g.items.map((i) => [i.productId, i.variantId, i.qty])]));
   const phoneForQuote = PHONE.test(form.phone.trim()) ? form.phone.trim() : '';
+  useEffect(() => { if (!phoneForQuote) return undefined; const id = setTimeout(() => journeyContact(form.name, phoneForQuote), 1500); return () => clearTimeout(id); }, [phoneForQuote, form.name]); // admin «رحلة الزوار»: lets the team follow up on an abandoned cart
   // Returning buyer: a known number pre-fills the form. Anyone gets first name + area; full details only on the device that ordered (token kept after an order).
   const [returning, setReturning] = useState(null);
   useEffect(() => {
@@ -212,6 +213,7 @@ export default function MarketCheckout() {
       } });
       if (result.rememberToken) { try { const m = JSON.parse(localStorage.getItem('souqna.rb') || '{}'); m[form.phone.trim()] = result.rememberToken; localStorage.setItem('souqna.rb', JSON.stringify(m)); } catch { /* private mode */ } }
       setSaved({ name: form.name, phone: form.phone, governorate: form.governorate, city: form.city, address: form.address });
+      journeyLog('order', (result.orders || []).map((o) => o.number).join(', '));
       for (const order of result.orders) rememberOrder({ number: order.number, token: order.trackToken, store: order.store?.[lang] || order.store?.ar || order.storeSlug });
       syncOrderPush(result.orders.map((order) => order.trackToken).filter(Boolean));
       cart.clear();

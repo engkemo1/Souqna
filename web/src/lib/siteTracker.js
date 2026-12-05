@@ -86,7 +86,6 @@ export function trackPageEvents(pathname) {
     if (ORDER_DONE.test(pathname) && !sessionStorage.getItem('souqna.ev.order')) {
       sessionStorage.setItem('souqna.ev.order', '1');
       const a = recall();
-      journeyLog('order');
       api('/site/conversion', { method: 'POST', body: { src: a?.src || sourceOf(), camp: a?.camp || undefined } }).catch(() => {});
     }
   } catch { /* never break the page */ }

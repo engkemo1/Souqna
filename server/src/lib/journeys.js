@@ -15,6 +15,7 @@ import { q, db, tx } from '../db/index.js';
 import { config } from '../config.js';
 import { cairoNow } from './sameDay.js';
 import { checkRateLimit } from './rate-limit.js';
+import { afterJourney } from './journey-alerts.js';
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS visit_sessions (
@@ -37,7 +38,9 @@ CREATE INDEX IF NOT EXISTS idx_ve_sid ON visit_events(sid, id);
 CREATE INDEX IF NOT EXISTS idx_ve_type ON visit_events(type, ts);
 `);
 // the place the visitor himself gave (area picked / pinned on the map at checkout) — far more reliable than the IP
-for (const [col, def] of [['declared_place', 'TEXT'], ['declared_via', 'TEXT'], ['geo_tries', 'INTEGER NOT NULL DEFAULT 0']]) {
+for (const [col, def] of [['declared_place', 'TEXT'], ['declared_via', 'TEXT'], ['geo_tries', 'INTEGER NOT NULL DEFAULT 0'],
+  ['product_views', 'INTEGER NOT NULL DEFAULT 0'], ['cart_value', 'INTEGER NOT NULL DEFAULT 0'], ['order_numbers', 'TEXT'], ['alerted', 'TEXT'], ['checkout_at', 'TEXT'],
+  ['contact_phone', 'TEXT'], ['contact_name', 'TEXT'], ['buyer_id', 'INTEGER'], ['offer_code', 'TEXT'], ['offer_at', 'TEXT'], ['offer_channel', 'TEXT']]) {
   if (!db.prepare('PRAGMA table_info(visit_sessions)').all().some((c) => c.name === col)) db.exec(`ALTER TABLE visit_sessions ADD COLUMN ${col} ${def}`);
 }
 
@@ -45,10 +48,11 @@ export const RETAIN_DAYS = 45;
 const MAX_EVENTS_PER_SESSION = 400;
 const MAX_EVENTS_PER_REQUEST = 40;
 const LIVE_MS = 5 * 60e3;
-const TYPES = new Set(['page', 'search', 'stylist', 'place', 'cart', 'checkout', 'order', 'error', 'api_error', 'leave', 'return']);
+const TYPES = new Set(['page', 'search', 'stylist', 'place', 'contact', 'cart', 'checkout', 'order', 'error', 'api_error', 'leave', 'return']);
 const BOT = /bot|crawl|spider|slurp|headless|lighthouse|preview|facebookexternalhit|whatsapp\/|telegram|python|curl|wget|monitor|uptime/i;
 const SKIP_PATH = /^\/(admin|dashboard|pos|scan|setup)(\/|$)/;
-const SOURCES = ['whatsapp', 'instagram', 'facebook', 'tiktok', 'youtube', 'google', 'direct', 'other'];
+export const PRODUCT_PATH = /^\/s\/[^/]+\/p\/[^/]+$/;
+const SOURCES = ['whatsapp', 'instagram', 'facebook', 'tiktok', 'youtube', 'google', 'push', 'direct', 'other'];
 
 const nowIso = () => new Date().toISOString();
 const clean = (v, n) => String(v ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -160,7 +164,9 @@ async function fillGeo(sid, ip) {
 }
 
 // ---------------------------------------------------------------- recording
-const hashVid = (vid) => crypto.createHash('sha256').update(`${vid}|${config.jwtSecret}|j`).digest('hex').slice(0, 12);
+db.exec(`CREATE TABLE IF NOT EXISTS visitor_push (id INTEGER PRIMARY KEY AUTOINCREMENT, vid TEXT NOT NULL, endpoint TEXT NOT NULL UNIQUE, p256dh TEXT NOT NULL, auth TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_vpush_vid ON visitor_push(vid);`);
+export const hashVid = (vid) => crypto.createHash('sha256').update(`${vid}|${config.jwtSecret}|j`).digest('hex').slice(0, 12);
 const tsOf = (t) => { const n = Number(t); const now = Date.now(); return new Date(Number.isFinite(n) && n > now - 3600e3 && n < now + 60e3 ? n : now).toISOString(); };
 
 const retryAt = new Map();
@@ -184,6 +190,7 @@ export function pruneJourneys(force = false) {
   tx(() => {
     db.prepare('DELETE FROM visit_events WHERE sid IN (SELECT id FROM visit_sessions WHERE last_seen < ?)').run(cutoff);
     db.prepare('DELETE FROM visit_sessions WHERE last_seen < ?').run(cutoff);
+    db.prepare('DELETE FROM visit_alerts WHERE ts < ?').run(cutoff);
   });
   return 1;
 }
@@ -192,7 +199,7 @@ export function pruneJourneys(force = false) {
  * body: { sid, vid, hb?, meta?: { w,h,lang,ref,src,camp,landing }, events: [{ t, ts, p, l, n }] }
  * returns true when stored.
  */
-export function recordJourney(body, { ip = '', ua = '' } = {}) {
+export function recordJourney(body, { ip = '', ua = '', buyerId = null } = {}) {
   try {
     if (!body || typeof body !== 'object') return false;
     if (BOT.test(String(ua))) return false;
@@ -210,9 +217,16 @@ export function recordJourney(body, { ip = '', ua = '' } = {}) {
       if (!e || !TYPES.has(e.t)) continue;
       const path = e.p == null ? null : safePath(e.p);
       if (path && SKIP_PATH.test(path)) return false; // owner / admin / POS sessions are never tracked
+      if (e.t === 'contact') { // a shopper typed a valid mobile number at checkout: kept for the admin's follow-up on abandoned carts (never in the event text)
+        const [nm, ph] = String(e.l || '').split('|');
+        const phone = String(ph || '').replace(/\D/g, '');
+        if (!/^01[0-25]\d{8}$/.test(phone)) continue;
+        events.push({ type: 'contact', ts: tsOf(e.ts), path: path, label: 'سجّل رقمه', n: null, phone, name: clean(String(nm || '').replace(/\d+/g, ''), 30) });
+        continue;
+      }
       let label = e.l == null ? null : redactTokens(noDigits(clean(e.l, e.t === 'page' ? 90 : 160)));
       if (e.t === 'search' || e.t === 'stylist' || e.t === 'place') { if (!label) continue; }
-      const n = e.n == null || !Number.isFinite(Number(e.n)) ? null : Math.max(0, Math.min(100000, Math.round(Number(e.n))));
+      const n = e.n == null || !Number.isFinite(Number(e.n)) ? null : Math.max(0, Math.min(10000000, Math.round(Number(e.n))));
       events.push({ type: e.t, ts: tsOf(e.ts), path, label: label || null, n });
     }
 
@@ -243,20 +257,29 @@ export function recordJourney(body, { ip = '', ua = '' } = {}) {
     tx(() => {
       const ins = db.prepare('INSERT INTO visit_events (sid, ts, type, path, label, n) VALUES (?,?,?,?,?,?)');
       let pages = 0, searches = 0, zero = 0, errors = 0, carts = 0, checkouts = 0, orders = 0, lastPath = null, place = null, via = null;
+      let prodViews = 0, cartValue = 0, checkoutAt = null, orderNos = [], cPhone = null, cName = null;
       for (const e of keep) {
         ins.run(sid, e.ts, e.type, e.path, e.label, e.n);
-        if (e.type === 'page') { pages++; lastPath = e.path; }
+        if (e.type === 'page') { pages++; lastPath = e.path; if (PRODUCT_PATH.test(e.path || '')) prodViews++; }
+        else if (e.type === 'contact') { cPhone = e.phone; cName = e.name || null; }
         else if (e.type === 'place') { place = clean(e.label, 80); via = e.n === 1 ? 'gps' : 'area'; }
         else if (e.type === 'search') { searches++; if (e.n === 0) zero++; }
         else if (e.type === 'error' || e.type === 'api_error') errors++;
-        else if (e.type === 'cart') carts++;
-        else if (e.type === 'checkout') checkouts++;
-        else if (e.type === 'order') orders++;
+        else if (e.type === 'cart') { carts++; cartValue += e.n || 0; }
+        else if (e.type === 'checkout') { checkouts++; checkoutAt = e.ts; }
+        else if (e.type === 'order') { orders++; orderNos.push(...String(e.label || '').match(/\b[A-Z]{2,4}-\d{3,8}\b/g) || []); }
       }
       db.prepare(`UPDATE visit_sessions SET last_seen=?, pages=pages+?, searches=searches+?, zero_searches=zero_searches+?, errors=errors+?, carts=carts+?, checkouts=checkouts+?, orders=orders+?, events=events+?,
-                  last_path=COALESCE(?, last_path), declared_place=COALESCE(?, declared_place), declared_via=COALESCE(?, declared_via) WHERE id=?`).run(now, pages, searches, zero, errors, carts, checkouts, orders, keep.length, lastPath, place, via, sid);
+                  last_path=COALESCE(?, last_path), declared_place=COALESCE(?, declared_place), declared_via=COALESCE(?, declared_via),
+                  product_views=product_views+?, cart_value=cart_value+?, checkout_at=COALESCE(?, checkout_at), contact_phone=COALESCE(?, contact_phone), contact_name=COALESCE(?, contact_name), buyer_id=COALESCE(?, buyer_id) WHERE id=?`)
+        .run(now, pages, searches, zero, errors, carts, checkouts, orders, keep.length, lastPath, place, via, prodViews, cartValue, checkoutAt, cPhone, cName, Number.isInteger(buyerId) ? buyerId : null, sid);
+      if (orderNos.length) {
+        const have = String(db.prepare('SELECT order_numbers AS o FROM visit_sessions WHERE id=?').get(sid)?.o || '').split(',').filter(Boolean);
+        db.prepare('UPDATE visit_sessions SET order_numbers=? WHERE id=?').run([...new Set([...have, ...orderNos])].slice(0, 12).join(','), sid);
+      }
     });
     pruneJourneys();
+    afterJourney(sid, keep);
     return true;
   } catch (e) {
     console.error('[journey]', e?.message || e);
@@ -336,7 +359,10 @@ export function visitorsStats({ range = 'today' } = {}) {
 }
 
 export function visitorDetail(sid) {
-  const s = q.get('SELECT * FROM visit_sessions WHERE id = ?', [String(sid || '')]);
+  const s = q.get(`SELECT s.*, b.phone AS buyer_phone, b.name AS buyer_name,
+      ((SELECT COUNT(*) FROM buyer_push p WHERE p.buyer_id = s.buyer_id) + (SELECT COUNT(*) FROM visitor_push vp WHERE vp.vid = s.vid)) AS push_devices,
+      (SELECT COUNT(*) FROM orders o WHERE s.offer_code IS NOT NULL AND UPPER(o.coupon_code) = UPPER(s.offer_code) AND o.status <> 'cancelled') AS offer_used
+    FROM visit_sessions s LEFT JOIN buyers b ON b.id = s.buyer_id WHERE s.id = ?`, [String(sid || '')]);
   if (!s) return null;
   const events = q.all('SELECT id, ts, type, path, label, n FROM visit_events WHERE sid = ? ORDER BY id LIMIT 500', [s.id]);
   const earlier = q.all('SELECT id, started_at, day, pages, searches, orders, errors, last_path FROM visit_sessions WHERE vid = ? AND id != ? ORDER BY started_at DESC LIMIT 8', [s.vid, s.id]);

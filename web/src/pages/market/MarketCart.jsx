@@ -12,6 +12,7 @@ import RecentlyViewed from '../../components/market/RecentlyViewed.jsx';
 import { useStoreQuote, quoteLineFor } from '../../lib/promoClient.js';
 import { LinePrice, LineOfferTag, GiftRows, AppliedOffers, OfferHints } from '../../components/promo/CartOffers.jsx';
 import FinalSaleNote from '../../components/market/FinalSaleNote.jsx';
+import CartPushPrompt from '../../components/market/CartPushPrompt.jsx';
 
 /** Progress toward a store's free-shipping threshold; nudges the shopper to add a little more. */
 function FreeShipBar({ over, subtotal, name }) {
@@ -68,6 +69,7 @@ export default function MarketCart() {
       ? <p className="mb-5 rounded-2xl bg-success/10 px-4 py-3 text-sm font-semibold text-success">{ar ? 'التوصيل مجاني على طلبك من Twist' : 'Delivery is free on your Twist order'}</p>
       : <p className="mb-5 rounded-2xl bg-secondary px-4 py-3 text-sm font-medium">{ar ? `ضيف ${formatMoney(pfs.over - (cart.subtotal - totalSaving), lang)} كمان والتوصيل يبقى مجاني` : `Add ${formatMoney(pfs.over - (cart.subtotal - totalSaving), lang)} more for free delivery`}</p>)}
     {!groups.length ? <div className="rounded-3xl border border-line bg-elevated px-5 py-16 text-center"><ShoppingBag className="mx-auto h-10 w-10 text-muted" /><h2 className="mt-4 text-lg font-semibold">{ar ? 'السلة لسه فاضية' : 'Your basket is empty'}</h2><p className="mt-2 text-sm text-muted">{ar ? 'ضيف منتجات من صفحات المحلات لسلة Twist.' : 'Add products from store pages to this basket.'}</p><Button to="/search" className="mt-6">{ar ? 'اكتشف المنتجات' : 'Explore products'}</Button></div> : <>
+      <CartPushPrompt />
       {groups.length > 1 && (
         <div className="mb-5 flex items-center gap-3.5 rounded-2xl border border-brand/20 bg-gradient-to-r from-brand/5 via-brand/10 to-transparent p-4">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand text-white shadow-sm text-base">
