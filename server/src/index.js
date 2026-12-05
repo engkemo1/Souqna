@@ -501,8 +501,8 @@ export async function gracefulShutdown(signal = 'SIGTERM', { exitProcess = false
 export function startServer(existingServer) {
   if (config.workerRole !== 'web') {
     startDailySummary();
-    startJourneyAlerts();
-startAutoRecovery(); // live alerts from visitor journeys (stuck at checkout, payment failures); JOURNEY_ALERTS=0 turns it off
+    startJourneyAlerts(); // live alerts from visitor journeys (stuck at checkout, payment failures); JOURNEY_ALERTS=0 turns it off
+    startAutoRecovery(); // optional automatic cart reminders (off until the admin turns it on); JOURNEY_AUTO=0 turns it off for good
     startLateOrderAlerts(); // nudges stores (push) and the admin (WhatsApp) about orders nobody answered; LATE_ALERTS=0 turns it off
     startIndexNow(SITE_ORIGIN, newUrlsSince);
     scheduleManagedInterval('orphan_media_cleanup', () => purgeOrphanMedia({ maxAgeHours: 24 }), 6 * 3600_000, { ttlMs: 300_000 });
