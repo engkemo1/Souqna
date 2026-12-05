@@ -49,7 +49,8 @@ export const RETAIN_DAYS = 45;
 const MAX_EVENTS_PER_SESSION = 400;
 const MAX_EVENTS_PER_REQUEST = 40;
 const LIVE_MS = 5 * 60e3;
-const TYPES = new Set(['page', 'search', 'stylist', 'place', 'contact', 'cart', 'checkout', 'order', 'error', 'api_error', 'leave', 'return']);
+const TYPES = new Set(['page', 'search', 'stylist', 'place', 'contact', 'cart', 'checkout', 'order', 'error', 'api_error', 'leave', 'return', 'field', 'perf']);
+const CHECKOUT_FIELDS = new Set(['name', 'phone', 'governorate', 'city', 'address', 'map', 'coupon', 'notes']);
 const BOT = /bot|crawl|spider|slurp|headless|lighthouse|preview|facebookexternalhit|whatsapp\/|telegram|python|curl|wget|monitor|uptime/i;
 const SKIP_PATH = /^\/(admin|dashboard|pos|scan|setup)(\/|$)/;
 export const PRODUCT_PATH = /^\/s\/[^/]+\/p\/[^/]+$/;
@@ -223,6 +224,17 @@ export function recordJourney(body, { ip = '', ua = '', buyerId = null } = {}) {
         const phone = String(ph || '').replace(/\D/g, '');
         if (!/^01[0-25]\d{8}$/.test(phone)) continue;
         events.push({ type: 'contact', ts: tsOf(e.ts), path: path, label: 'سجّل رقمه', n: null, phone, name: clean(String(nm || '').replace(/\d+/g, ''), 30) });
+        continue;
+      }
+      if (e.t === 'field') { // which checkout field the shopper touched and whether it ended up filled — the field name only, never what was typed
+        if (!CHECKOUT_FIELDS.has(e.l)) continue;
+        events.push({ type: 'field', ts: tsOf(e.ts), path, label: e.l, n: e.n ? 1 : 0 });
+        continue;
+      }
+      if (e.t === 'perf') { // how long the first page took to load, in ms
+        const ms = Math.round(Number(e.n));
+        if (!Number.isFinite(ms) || ms < 50 || ms > 120000) continue;
+        events.push({ type: 'perf', ts: tsOf(e.ts), path, label: null, n: ms });
         continue;
       }
       let label = e.l == null ? null : redactTokens(noDigits(clean(e.l, e.t === 'page' ? 90 : 160)));

@@ -143,6 +143,56 @@ function push(ev) {
   return ev;
 }
 
+const ON_CHECKOUT = /(^|\/)(market-)?checkout\/?$/;
+const AUTOC = { name: 'name', tel: 'phone', 'street-address': 'address', 'address-line1': 'address', 'address-level2': 'city' };
+/** Which checkout field an element is. Only the field's name is ever sent, never what the shopper typed. */
+function fieldKey(el) {
+  const nm = el.getAttribute?.('name');
+  if (['name', 'phone', 'governorate', 'city', 'address'].includes(nm)) return nm;
+  const ac = (el.getAttribute?.('autocomplete') || '').toLowerCase();
+  if (AUTOC[ac]) return AUTOC[ac];
+  if (el.tagName === 'SELECT') return 'governorate';
+  if (el.getAttribute?.('role') === 'combobox') return 'city';
+  const hint = `${el.getAttribute?.('aria-label') || ''} ${el.getAttribute?.('placeholder') || ''}`;
+  if (/كود|discount|coupon|code/i.test(hint)) return 'coupon';
+  if (el.tagName === 'TEXTAREA') return 'notes';
+  return null;
+}
+function trackCheckoutFields() {
+  const seen = new Map();
+  const emit = (key, filled) => {
+    if (seen.get(key) === (filled ? 1 : 0)) return; // same state as last time: nothing new to tell
+    seen.set(key, filled ? 1 : 0);
+    push({ t: 'field', p: window.location.pathname, l: key, n: filled ? 1 : 0 });
+  };
+  document.addEventListener('focusout', (e) => {
+    try {
+      if (off() || !ON_CHECKOUT.test(window.location.pathname) || !e.target?.tagName) return;
+      const key = fieldKey(e.target);
+      if (key) emit(key, key === 'governorate' || String(e.target.value || '').trim().length > 0);
+    } catch { /* ignore */ }
+  }, true);
+  document.addEventListener('click', (e) => {
+    try {
+      if (off() || !ON_CHECKOUT.test(window.location.pathname)) return;
+      const b = e.target?.closest?.('button');
+      if (b && /الخريطة|على الخريطة|pin your location/i.test(b.textContent || '')) emit('map', true);
+    } catch { /* ignore */ }
+  }, true);
+}
+/** How long the first page took to load (once per session). */
+function measureLoad() {
+  try {
+    if (sessionStorage.getItem('souqna.jperf')) return;
+    const go = () => {
+      const nav = performance.getEntriesByType('navigation')[0];
+      const ms = Math.round(nav ? nav.loadEventEnd : performance.now());
+      if (ms > 50) { try { sessionStorage.setItem('souqna.jperf', '1'); } catch { /* ignore */ } push({ t: 'perf', p: window.location.pathname, n: ms }); }
+    };
+    if (document.readyState === 'complete') setTimeout(go, 0); else window.addEventListener('load', () => setTimeout(go, 0), { once: true });
+  } catch { /* ignore */ }
+}
+
 function start() {
   if (started) return;
   started = true;
@@ -163,6 +213,8 @@ function start() {
   });
   window.addEventListener('pagehide', leave);
   window.addEventListener('pageshow', (e) => { if (e.persisted && hidden) { hidden = false; if (!off()) push({ t: 'return', p: window.location.pathname }); } });
+  trackCheckoutFields();
+  measureLoad();
   window.addEventListener('error', (e) => { journeyError('js', e?.message || 'error'); });
   window.addEventListener('unhandledrejection', (e) => { journeyError('js', e?.reason?.message || String(e?.reason || 'rejection')); });
 }

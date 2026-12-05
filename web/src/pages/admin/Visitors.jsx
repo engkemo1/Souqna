@@ -87,6 +87,8 @@ function describe(e) {
     case 'order': return { icon: CheckCircle2, tone: 'text-emerald-600', text: 'كمّل الطلب بنجاح', good: true };
     case 'api_error': return { icon: AlertTriangle, tone: 'text-red-600', text: `فشل طلب: ${e.label}`, bad: true, hint: hintOf(e.label), ltr: true };
     case 'error': return { icon: AlertTriangle, tone: 'text-red-600', text: `خطأ في الصفحة: ${e.label}`, bad: true, hint: 'خطأ برمجي ظهر عنده (ممكن الصفحة ما اشتغلتش صح).', ltr: true };
+    case 'field': return { icon: CreditCard, tone: e.n ? 'text-muted' : 'text-amber-700', text: `${e.n ? 'كتب في' : 'دخل ومكتبش في'} خانة ${{ name: 'الاسم', phone: 'رقم الموبايل', governorate: 'المحافظة', city: 'المنطقة', address: 'العنوان', map: 'الخريطة', coupon: 'كود الخصم', notes: 'الملاحظات' }[e.label] || e.label}`, soft: true };
+    case 'perf': return { icon: Compass, tone: 'text-muted', text: `أول صفحة فتحت في ${(e.n / 1000).toFixed(1)} ثانية`, soft: true };
     case 'leave': return { icon: LogOut, tone: 'text-muted', text: 'ساب الصفحة (قفل أو راح لتطبيق تاني)', soft: true };
     case 'return': return { icon: CornerUpLeft, tone: 'text-muted', text: 'رجع للموقع', soft: true };
     default: return { icon: Compass, tone: 'text-muted', text: e.type };

@@ -5,7 +5,7 @@
  */
 import { q, db } from '../db/index.js';
 import { cairoNow } from './sameDay.js';
-import { rangeOf } from './journey-insights.js';
+import { rangeOf, kindOf } from './journey-insights.js';
 import { scoreOf } from './journey-score.js';
 import { sendOffer } from './journey-offers.js';
 
@@ -161,6 +161,31 @@ export function extras({ range = '7d' } = {}) {
   out.compare = { today: last, lastWeek: week };
   out.campaigns = q.all(`SELECT COALESCE(NULLIF(s.camp,''),'') AS camp, s.source AS source, COUNT(*) AS visits, SUM(CASE WHEN s.carts>0 THEN 1 ELSE 0 END) AS carts, SUM(CASE WHEN s.orders>0 THEN 1 ELSE 0 END) AS orders
     FROM visit_sessions s WHERE ${W} AND s.camp IS NOT NULL AND s.camp<>'' GROUP BY s.camp, s.source ORDER BY orders DESC, visits DESC LIMIT 10`, P).map((r) => ({ ...r, rate: pct(r.orders, r.visits) }));
+  // where shoppers stop inside the checkout form
+  const FIELD_AR = { name: 'الاسم', phone: 'رقم الموبايل', governorate: 'المحافظة', city: 'المنطقة', address: 'العنوان بالتفصيل', map: 'الخريطة', coupon: 'كود الخصم', notes: 'الملاحظات' };
+  const co = q.get(`SELECT COUNT(*) AS n, SUM(CASE WHEN orders>0 THEN 1 ELSE 0 END) AS ordered FROM visit_sessions s WHERE ${W} AND s.checkouts>0`, P);
+  const fe = q.all(`SELECT e.sid, e.label, e.n, s.orders FROM visit_events e JOIN visit_sessions s ON s.id=e.sid WHERE e.type='field' AND ${W} ORDER BY e.sid, e.id LIMIT 60000`, P);
+  const F = new Map(Object.keys(FIELD_AR).map((k) => [k, { key: k, label: FIELD_AR[k], touched: new Set(), filled: new Map(), leftHere: 0 }]));
+  const lastBy = new Map();
+  for (const e of fe) { const f = F.get(e.label); if (!f) continue; f.touched.add(e.sid); f.filled.set(e.sid, e.n); lastBy.set(e.sid, { key: e.label, orders: e.orders }); }
+  for (const { key, orders } of lastBy.values()) if (!orders) F.get(key).leftHere++;
+  const touchedAny = lastBy.size;
+  out.fields = {
+    checkouts: co.n || 0, ordered: co.ordered || 0, untouched: Math.max(0, (co.n || 0) - touchedAny),
+    items: [...F.values()].map((f) => ({ key: f.key, label: f.label, touched: f.touched.size, filled: [...f.filled.values()].filter(Boolean).length, leftHere: f.leftHere })).filter((f) => f.touched > 0 || f.leftHere > 0),
+  };
+
+  // first-load speed
+  const pf = q.all(`SELECT e.path AS path, e.n AS ms, s.device AS device FROM visit_events e JOIN visit_sessions s ON s.id=e.sid WHERE e.type='perf' AND ${W} LIMIT 20000`, P);
+  const agg = (rows, keyOf) => { const m = new Map(); for (const r of rows) { const k = keyOf(r); const o = m.get(k) || { key: k, v: [] }; o.v.push(r.ms); m.set(k, o); } return [...m.values()].map((o) => { const v = o.v.sort((a, b) => a - b); return { key: o.key, n: v.length, median: v[Math.floor(v.length / 2)], p90: v[Math.min(v.length - 1, Math.floor(v.length * 0.9))], slow: pct(v.filter((x) => x > 3000).length, v.length) }; }).filter((x) => x.n >= 2).sort((a, b) => b.median - a.median); };
+  out.speed = { total: pf.length, byPage: agg(pf, (r) => kindOf(r.path)).slice(0, 8), byDevice: agg(pf, (r) => r.device || '—') };
+
+  // when shoppers come back from a push notification (Cairo hour)
+  const pushRows = q.all(`SELECT started_at FROM visit_sessions s WHERE ${W} AND s.source='push'`, P);
+  const hf = new Intl.DateTimeFormat('en-US', { timeZone: 'Africa/Cairo', hour: 'numeric', hourCycle: 'h23' });
+  const hours = Array(24).fill(0);
+  for (const r of pushRows) hours[Number(hf.format(new Date(r.started_at))) % 24]++;
+  out.pushHours = { total: pushRows.length, hours, best: hours.indexOf(Math.max(...hours)) };
   out.auto = { ...autoSettings(), sentToday: q.val("SELECT COUNT(*) FROM visit_sessions WHERE offer_channel LIKE '%auto%' AND substr(offer_at,1,10)=?", [new Date().toISOString().slice(0, 10)]) || 0, pushReady: q.val('SELECT COUNT(DISTINCT vid) FROM visitor_push') || 0 };
   return out;
 }

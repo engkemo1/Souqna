@@ -116,6 +116,38 @@ export default function ExtrasSection({ range, onOpen, onSearch }) {
         )}
       </Panel>
 
+      <Panel title="فين بيقفلوا في صفحة الدفع؟" subtitle="كل خانة: كام واحد لمسها، كام كتب فيها، وكام قفل الصفحة وهو عندها">
+        {!x.fields.checkouts ? <Empty>لسه محدش دخل صفحة الدفع في الفترة دي.</Empty> : (
+          <>
+            <p className="mb-2 text-[13px] text-muted"><b className="text-fg">{fmtNum(x.fields.checkouts)}</b> زائر دخلوا الدفع، طلب منهم <b className="text-emerald-700">{fmtNum(x.fields.ordered)}</b>.{x.fields.untouched > 0 && <> و<b className="text-amber-700">{fmtNum(x.fields.untouched)}</b> قفلوا من غير ما يلمسوا ولا خانة (غالبًا اتخضوا من الشحن أو السعر قبل الفورم).</>}</p>
+            {!x.fields.items.length ? <Empty>تتبع الخانات بيبدأ من بعد النشر.</Empty> : (
+              <div className="overflow-x-auto"><table className="w-full min-w-[320px] text-[12.5px]"><thead><tr className="text-muted"><th className="py-1 text-start font-medium">الخانة</th><th className="font-medium">لمسوها</th><th className="font-medium">كتبوا</th><th className="font-medium">قفلوا عندها</th></tr></thead>
+                <tbody>{x.fields.items.map((f) => { const worst = Math.max(...x.fields.items.map((i) => i.leftHere)); return <tr key={f.key} className="border-t border-line text-center"><td className="py-2 text-start font-medium">{f.label}</td><td className="tabular">{fmtNum(f.touched)}</td><td className="tabular">{fmtNum(f.filled)}</td><td className={`tabular font-bold ${f.leftHere > 0 && f.leftHere === worst ? 'text-red-700' : ''}`}>{fmtNum(f.leftHere)}</td></tr>; })}</tbody></table></div>
+            )}
+            <p className="mt-2 text-xs text-muted">«قفلوا عندها» = آخر خانة لمسها الزائر قبل ما يسيب الصفحة من غير طلب. الأحمر هو الأعلى: دي الخانة اللي محتاجة تتبسّط.</p>
+          </>
+        )}
+      </Panel>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Panel title="سرعة فتح الموقع" subtitle="الوقت لحد ما أول صفحة تفتح كاملة. أكتر من ٣ ثواني بتضيّع زوار">
+          {!x.speed.total ? <Empty>القياس بيبدأ من بعد النشر.</Empty> : (
+            <>
+              <ul className="divide-y divide-line">{x.speed.byPage.map((p) => <li key={p.key} className="flex items-center justify-between gap-3 py-2 text-[13px]"><span className="font-medium">{p.key}</span><span className="shrink-0 tabular text-xs text-muted">{(p.median / 1000).toFixed(1)} ث وسيط · {p.slow ? `${fmtNum(p.slow)}٪ بطيئة` : 'سريعة'} · {fmtNum(p.n)}</span></li>)}</ul>
+              <p className="mt-2 text-xs text-muted">الأجهزة: {x.speed.byDevice.map((d) => `${{ mobile: 'موبايل', tablet: 'تابلت', desktop: 'كمبيوتر' }[d.key] || d.key} ${(d.median / 1000).toFixed(1)} ث`).join(' · ') || '—'}</p>
+            </>
+          )}
+        </Panel>
+        <Panel title="أنسب وقت للإشعارات" subtitle="الساعات اللي الناس بترجع فيها فعلًا من الإشعارات (توقيت القاهرة)">
+          {x.pushHours.total < 3 ? <Empty>لسه مفيش رجوع كفاية من الإشعارات. هتظهر لما أول إشعارات تتبعت وناس ترجع.</Empty> : (
+            <>
+              <div className="flex h-20 items-end gap-0.5">{x.pushHours.hours.map((n, h) => <div key={h} title={`${h}:00 — ${n}`} className={`flex-1 rounded-t ${h === x.pushHours.best ? 'bg-emerald-600' : 'bg-brand/60'}`} style={{ height: `${Math.max(4, (n / Math.max(1, ...x.pushHours.hours)) * 100)}%` }} />)}</div>
+              <p className="mt-2 text-xs text-muted">أكتر وقت بيرجعوا فيه: الساعة {fmtNum(x.pushHours.best)}. ابعت الإشعارات قبلها بشوية.</p>
+            </>
+          )}
+        </Panel>
+      </div>
+
       <Panel title="أداء كل محل" subtitle="الزوار اللي دخلوا صفحات المحل، وكام حطوا في السلة واشتروا، والقيمة اللي ضاعت">
         {!x.shops.length ? <Empty>لسه مفيش بيانات كفاية.</Empty> : (
           <div className="overflow-x-auto"><table className="w-full min-w-[420px] text-[12.5px]"><thead><tr className="text-muted"><th className="py-1 text-start font-medium">المحل</th><th className="font-medium">زوار</th><th className="font-medium">سلة</th><th className="font-medium">طلب</th><th className="font-medium">تحويل</th><th className="font-medium">ضايع</th></tr></thead>
