@@ -270,6 +270,12 @@ db.exec('CREATE TABLE IF NOT EXISTS store_slug_aliases (old_slug TEXT PRIMARY KE
     db.prepare("INSERT OR IGNORE INTO delivery_people(name, phone, active) VALUES('مندوب شركة الشحن','01069023923',1)").run();
     db.prepare("INSERT INTO app_settings(key,value) VALUES('courier_01069023923_v1','1')").run();
   }
+  // one-time: multi-shop rule = no extra for nearby shops, +10 EGP when a shop is more than 5 km from the base one (still editable in «رسوم التوصيل»)
+  if (!db.prepare("SELECT 1 FROM app_settings WHERE key='multi_shop_rule_v2'").get()) {
+    const put = db.prepare('INSERT INTO app_settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value');
+    put.run('delivery_extra_pickup_stop_fee', '0'); put.run('delivery_far_extra_fee', '10'); put.run('delivery_far_km', '5');
+    put.run('multi_shop_rule_v2', '1');
+  }
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_track_token ON orders(track_token) WHERE track_token IS NOT NULL');
   // phone notifications for customers without an account: a device subscribes per order (private tracking token)
   db.exec(`CREATE TABLE IF NOT EXISTS order_push (

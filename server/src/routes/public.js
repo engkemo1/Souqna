@@ -1513,7 +1513,7 @@ r.post('/marketplace/delivery-fee', h((req, res) => {
   res.json({
     platformFree,
     fee: needsFee && !platformFree ? split.customerFee : 0, feeStatus: needsFee && !platformFree && !bd.matched ? 'pending' : 'confirmed', fullRouteFee: bd.fee, storeShares: split.storeShares,
-    matched: bd.matched, scope: bd.scope, pickupStops: bd.stopCount, pickupZones: bd.zones.length,
+    matched: bd.matched, reason: bd.reason, scope: bd.scope, pickupStops: bd.stopCount, pickupZones: bd.zones.length,
     breakdown: { zones: bd.zones.map(({ courierCost, ...z }) => z), subtotal: bd.subtotal, percent: bd.percent, discount: bd.discount, total: bd.fee },
   });
 }));
@@ -1571,7 +1571,9 @@ function nextOrderNumber(storeId, storeCode) {
     ) || 10000,
   );
   const countSeq = Number(q.val('SELECT COUNT(*) FROM orders WHERE store_id=?', [storeId]) || 0) + 10000;
-  return `${prefix}${Math.max(maxSeq, countSeq) + 1}`;
+  let seq = Math.max(maxSeq, countSeq) + 1;
+  while (q.val('SELECT 1 FROM orders WHERE number=?', [`${prefix}${seq}`])) seq++; // order numbers are unique across all stores: never reuse one
+  return `${prefix}${seq}`;
 }
 
 function deductOrderLineStock(l) {

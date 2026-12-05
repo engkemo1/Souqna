@@ -36,7 +36,9 @@ export function errorHandler(err, req, res, _next) {
     return res.status(err.status).json({ error: { code: err.code, message: err.message, fields: err.details } });
   }
   if (String(err?.message || '').includes('UNIQUE constraint failed')) {
-    return res.status(409).json({ error: { code: 'already_exists', message: 'This value is already in use.' } });
+    const column = (String(err.message).match(/UNIQUE constraint failed: ([\w.,\s]+)/) || [])[1]?.trim() || 'unknown';
+    console.error('[unique]', req.method, req.originalUrl, err.message); // which column collided: shows in the server log and after the checkout error
+    return res.status(409).json({ error: { code: 'already_exists', message: 'This value is already in use.', fields: { [column]: 'duplicate' } } });
   }
   if (['ENOSPC', 'EDQUOT', 'EROFS', 'EACCES', 'EPERM'].includes(err?.code)) {
     console.error('[storage]', err.code, req.method, req.originalUrl, err.message);

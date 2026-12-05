@@ -187,10 +187,10 @@ const readNum = (key, fallback) => { const raw = q.val('SELECT value FROM app_se
 /** Multi-store basket rule (editable in the admin "رسوم التوصيل" page). */
 export function getMultiStoreRule() {
   return {
-    extraFee: readNum('delivery_extra_pickup_stop_fee', 5),     // +EGP per extra pickup zone
-    farExtraFee: readNum('delivery_far_extra_fee', 10),         // +EGP for a zone far from downtown
+    extraFee: readNum('delivery_extra_pickup_stop_fee', 0),     // +EGP per extra pickup zone close to the base one (0 = no extra)
+    farExtraFee: readNum('delivery_far_extra_fee', 10),         // +EGP for a pickup zone far from the basket's base zone
     sameZoneKm: readNum('delivery_same_zone_km', 0.8),          // stores closer than this = one zone
-    farKm: readNum('delivery_far_km', 4),                       // "far" = more than this from downtown Banha
+    farKm: readNum('delivery_far_km', 5),                       // "far" = more than this many km from the basket's base zone
   };
 }
 export function saveMultiStoreRule(r) {
@@ -206,16 +206,16 @@ export function saveMultiStoreRule(r) {
  *  - the price of the destination area, once. Stores in the SAME pickup zone are one stop = no extra.
  *    A store's zone is the "pickup zone" text the admin set, or, when that is empty, its map location:
  *    stores within delivery_same_zone_km (0.8 km) of each other are one zone.
- *  - + an extra for every other pickup zone: the admin's per-zone extra if set, otherwise 5 EGP
- *    (extraPickupStopFee) or 10 EGP (delivery_far_extra_fee) when the zone is more than delivery_far_km (4 km)
- *    from downtown Banha. The zone nearest downtown is the base and is never charged.
+ *  - + an extra for every other pickup zone: the admin's per-zone extra if set, otherwise 0 EGP
+ *    (extraPickupStopFee, default 0) or 10 EGP (delivery_far_extra_fee) when the zone is more than delivery_far_km (5 km)
+ *    away from the base zone. The zone nearest downtown Banha is the base and is never charged.
  *  - destination not on the price list -> no price (matched=false): customer service quotes it later.
  */
 export function computeBasketDelivery(storeSlugs, governorate, city) {
   const slugs = [...new Set(storeSlugs.map((s) => String(s || '').trim()).filter(Boolean))];
   const stores = slugs.length ? q.all(`SELECT id, slug, name_ar, name_en, delivery_zone, lat, lng FROM stores WHERE slug IN (${slugs.map(() => '?').join(',')})`, slugs) : [];
   const dest = resolveDeliveryRate(governorate, city, slugs);
-  const matched = dest.matched && dest.scope === 'city';
+  const areaMatched = dest.matched && dest.scope === 'city';
   const rule = getMultiStoreRule();
   const defaultExtra = rule.extraFee; const sameKm = rule.sameZoneKm; const farKm = rule.farKm; const farExtra = rule.farExtraFee;
   const savedExtra = new Map(q.all('SELECT key, extra_fee FROM pickup_zones').map((z) => [z.key, z.extra_fee]));
@@ -242,11 +242,20 @@ export function computeBasketDelivery(storeSlugs, governorate, city) {
     return g;
   });
   // 2) each zone's extra; the cheapest / closest-to-downtown zone is the base and is never charged
-  for (const g of list) g.extra = g.explicit != null ? g.explicit : (g.fromCenter != null && g.fromCenter > farKm ? farExtra : defaultExtra);
-  list.sort((a, b) => a.extra - b.extra || (a.fromCenter ?? 0) - (b.fromCenter ?? 0));
+  // The base zone is the one nearest downtown Banha (stable, never charged). Every other zone is measured from the base:
+  // within farKm = normal (defaultExtra, 0 unless the admin set one); farther = farExtra. A shop without a map pin can't be measured, so it gets the normal extra.
+  list.sort((a, b) => (a.fromCenter ?? Infinity) - (b.fromCenter ?? Infinity));
+  const base = list[0];
+  for (const g of list) {
+    g.fromBase = g === base || !g.center || !base?.center ? null : kmBetween(g.center, base.center);
+    g.extra = g === base ? 0 : g.explicit != null ? g.explicit : (g.fromBase != null && g.fromBase > farKm ? farExtra : defaultExtra);
+  }
   const zones = list.map((g, i) => ({ key: g.key, name: g.name, fee: i === 0 ? dest.fee : g.extra, courierCost: 0, custom: false, stores: g.stores.map((s) => ({ slug: s.slug, name_ar: s.name_ar, name_en: s.name_en, lat: s.lat, lng: s.lng })) }));
   const subtotal = zones.reduce((sum, z) => sum + z.fee, 0);
-  return { zones, subtotal, percent: 0, discount: 0, fee: matched ? Math.min(5000, subtotal) : 0, capped: false, tripCost: null, matched, scope: dest.scope, stopCount: stores.length };
+  // Shops in different pickup zones can only be priced if every zone has a map pin; otherwise the distance is unknown and the Twist team quotes the fee.
+  const unlocated = list.length > 1 ? list.filter((g) => !g.center).flatMap((g) => g.stores.map((s) => s.slug)) : [];
+  const matched = areaMatched && !unlocated.length;
+  return { zones, subtotal, percent: 0, discount: 0, fee: matched ? Math.min(5000, subtotal) : 0, capped: false, tripCost: null, matched, reason: matched ? null : (!areaMatched ? 'area' : 'shop_location'), unlocated, scope: dest.scope, stopCount: stores.length };
 }
 
 /** @deprecated old pickup-zone pricing (groups shops by pickup zone). */

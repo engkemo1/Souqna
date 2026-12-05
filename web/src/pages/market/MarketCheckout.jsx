@@ -19,7 +19,7 @@ import DeliveryBreakdown from '../../components/market/DeliveryBreakdown.jsx';
 import { loadGifts } from '../../lib/promoClient.js';
 import { GiftRows, AppliedOffers } from '../../components/promo/CartOffers.jsx';
 import SmartImage from '../../components/ui/SmartImage.jsx';
-import PlaceAutocomplete from '../../components/ui/PlaceAutocomplete.jsx';
+import AreaCombobox from '../../components/market/AreaCombobox.jsx';
 import { CheckoutLocationPicker, reverseGeocode } from '../../components/ui/MapView.jsx';
 import { useToast } from '../../components/ui/Toast.jsx';
 
@@ -137,11 +137,7 @@ export default function MarketCheckout() {
     return best;
   };
   const [pinnedArea, setPinnedArea] = useState('');
-  const [otherArea, setOtherArea] = useState(false);
   const [showMap, setShowMap] = useState(false);
-  const listedArea = sortedAreas.some((a) => a.name === form.city);
-  const areaSelectValue = otherArea ? '__other' : (listedArea ? form.city : '');
-  const showTypedArea = !sortedAreas.length || otherArea || (!!form.city.trim() && !listedArea);
 
   const set = (key) => (event) => { setError(''); setForm((f) => ({ ...f, [key]: event.target.value })); };
 
@@ -185,7 +181,7 @@ export default function MarketCheckout() {
   const campSaved = quoteRows.reduce((sum, row) => sum + (row.quote?.campaignDiscount || 0), 0); // Twist sale campaign
   const codeSaved = discount - promoSaved - campSaved;
   const needsDeliveryFee = quoteRows.some(({ quote }) => (quote?.shipping || 0) > 0);
-  const feePending = deliveryQuote?.feeStatus === 'pending' || groups.length > 1; // several shops = one courier trip; Twist team confirms the single fee with the customer (shops far apart may add a little) // area not on the price list: customer service quotes the shipping
+  const feePending = deliveryQuote?.feeStatus === 'pending'; // one courier trip = one fee for the whole basket (+10 when a shop is >5 km from the others); only an unlisted area is left to the Twist team // area not on the price list: customer service quotes the shipping
   const shipping = needsDeliveryFee && !feePending ? (deliveryQuote?.fee || 0) : 0;
   const total = subtotal - discount + shipping;
 
@@ -245,21 +241,11 @@ export default function MarketCheckout() {
         <section className="rounded-3xl border border-line bg-elevated p-5 sm:p-6"><h2 className="mb-4 flex items-center gap-2 font-semibold"><span className="grid h-6 w-6 place-items-center rounded-full bg-brand text-xs text-white">2</span>{ar ? 'عنوان التوصيل' : 'Delivery address'}</h2><div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label={ar ? 'المحافظة' : 'Governorate'}><Select value={form.governorate} onChange={set('governorate')}>{GOVERNORATES.map((g) => <option key={g} value={g}>{t(`gov.${g}`)}</option>)}</Select></Field>
           <Field label={ar ? 'المنطقة' : 'Area'} hint={pinnedArea ? (ar ? `حددنا منطقتك من الدبوس: ${pinnedArea}. لو غلط غيّرها.` : `Area set from your pin: ${pinnedArea}. Change it if wrong.`) : undefined}>
-            {sortedAreas.length > 0 && (
-              <Select value={areaSelectValue} onChange={(e) => {
-                const v = e.target.value; setError(''); setPinnedArea('');
-                if (v === '__other') { setOtherArea(true); setForm((f) => ({ ...f, city: '' })); return; }
-                const a = sortedAreas.find((x) => x.name === v); if (!a) return;
-                setOtherArea(false); setForm((f) => ({ ...f, city: a.name })); if (a.lat != null && a.lng != null) setCoords({ lat: a.lat, lng: a.lng });
-              }}>
-                <option value="">{ar ? 'اختار منطقتك…' : 'Choose your area…'}</option>
-                {sortedAreas.map((a) => <option key={a.name} value={a.name}>{a.name} — {formatMoney(a.fee, lang)}</option>)}
-                <option value="__other">{ar ? 'منطقتي مش في القايمة' : 'My area is not listed'}</option>
-              </Select>
-            )}
-            {showTypedArea && <div className={sortedAreas.length ? 'mt-2' : ''}><PlaceAutocomplete value={form.city} onChange={(v) => { setError(''); setForm((f) => ({ ...f, city: v })); }} onSelect={(place) => { if (place?.lat && place?.lng) setCoords({ lat: place.lat, lng: place.lng }); }} placeholder={ar ? 'اكتب اسم المنطقة أو المدينة…' : 'Type your area or city…'} /></div>}
+            <AreaCombobox areas={sortedAreas} value={form.city} lang={lang}
+              onText={(v) => { setError(''); setPinnedArea(''); setForm((f) => ({ ...f, city: v })); }}
+              onPick={(a) => { setError(''); setPinnedArea(''); setForm((f) => ({ ...f, city: a.name })); if (a.lat != null && a.lng != null) setCoords({ lat: a.lat, lng: a.lng }); }} />
             {deliveryQuote && (feePending
-              ? <p role="status" className="mt-1.5 text-xs font-medium leading-5 text-amber-700">{ar ? 'منطقتك مش في جدول التوصيل. كمّل الطلب وفريق تويست هيبلغك بمصاريف الشحن.' : 'Your area is not on our delivery list. Place the order and the Twist team will let you know the shipping cost.'}</p>
+              ? <p role="status" className="mt-1.5 text-xs font-medium leading-5 text-amber-700">{deliveryQuote.reason === 'shop_location' ? (ar ? 'طلبك من أكتر من محل. كمّل الطلب وفريق تويست هيتواصل معاك بمصاريف الشحن.' : 'Your basket spans several shops. Place the order and the Twist team will contact you about shipping.') : (ar ? 'منطقتك مش في جدول التوصيل. كمّل الطلب وفريق تويست هيبلغك بمصاريف الشحن.' : 'Your area is not on our delivery list. Place the order and the Twist team will let you know the shipping cost.')}</p>
               : deliveryQuote.fee > 0 && <p role="status" className="mt-1.5 text-xs font-medium text-brand">{ar ? `التوصيل لمنطقتك: ${formatMoney(deliveryQuote.fee, lang)}` : `Delivery to your area: ${formatMoney(deliveryQuote.fee, lang)}`}</p>)}
           </Field>
           <Field label={ar ? 'العنوان بالتفصيل' : 'Full address'} className="sm:col-span-2" hint={ar ? 'الشارع ورقم العمارة والدور وأقرب علامة مميزة' : 'Street, building, floor and a nearby landmark'}><Textarea rows={2} autoComplete="street-address" value={form.address} onChange={set('address')} required minLength={6} /></Field>

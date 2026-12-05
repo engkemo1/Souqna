@@ -1,0 +1,50 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Search } from 'lucide-react';
+import { formatMoney } from '../../lib/format.js';
+
+const norm = (s) => String(s || '').toLowerCase().replace(/[ً-ٟ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').trim();
+
+// One search box for the area: pick a listed area (with its fee) or just type any name (then Twist team calls the customer about shipping).
+export default function AreaCombobox({ id, areas, value, onText, onPick, lang = 'ar', placeholder }) {
+  const ar = lang === 'ar';
+  const [open, setOpen] = useState(false);
+  const box = useRef(null);
+  useEffect(() => {
+    const close = (e) => { if (box.current && !box.current.contains(e.target)) setOpen(false); };
+    document.addEventListener('mousedown', close); document.addEventListener('touchstart', close);
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('touchstart', close); };
+  }, []);
+  const list = useMemo(() => {
+    const q = norm(value);
+    const exact = areas.some((a) => norm(a.name) === q);
+    const base = !q || exact ? areas : areas.filter((a) => norm(a.name).includes(q));
+    return base.slice(0, 40);
+  }, [areas, value]);
+  const listed = areas.some((a) => a.name === value);
+  return (
+    <div ref={box} className="relative">
+      <div className="relative">
+        <Search className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+        <input id={id} type="text" autoComplete="off" role="combobox" aria-expanded={open} value={value}
+          onFocus={() => setOpen(true)} onChange={(e) => { onText(e.target.value); setOpen(true); }}
+          onKeyDown={(e) => { if (e.key === 'Escape' || e.key === 'Enter') { if (e.key === 'Enter') e.preventDefault(); setOpen(false); } }}
+          placeholder={placeholder || (ar ? 'اكتب أو اختار منطقتك…' : 'Type or choose your area…')}
+          className="h-12 w-full rounded-xl border border-line-strong bg-elevated ps-10 pe-3 text-base text-fg outline-none transition placeholder:text-muted/70 hover:border-fg/30 focus:border-ring focus:shadow-ring" />
+      </div>
+      {open && (
+        <ul role="listbox" className="absolute z-30 mt-1 max-h-60 w-full overflow-auto rounded-xl border border-line bg-elevated py-1 shadow-lg">
+          {list.map((a) => (
+            <li key={a.name} role="option" aria-selected={a.name === value}>
+              <button type="button" onClick={() => { onPick(a); setOpen(false); }} className="flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-start text-sm hover:bg-sunken">
+                <span className="font-medium text-fg">{a.name}</span>
+                <span className="shrink-0 text-xs text-muted">{formatMoney(a.fee, lang)}</span>
+              </button>
+            </li>
+          ))}
+          {!list.length && <li className="px-3.5 py-3 text-sm text-muted">{ar ? 'مش في قايمتنا. اكتب منطقتك زي ما هي وكمّل، وفريق تويست هيتواصل معاك بالشحن.' : 'Not on our list. Type your area as is and continue; the Twist team will contact you about shipping.'}</li>}
+        </ul>
+      )}
+      {!!value.trim() && !listed && !open && <p className="mt-1.5 text-xs text-muted">{ar ? 'منطقة مكتوبة يدويًا.' : 'Area typed manually.'}</p>}
+    </div>
+  );
+}
