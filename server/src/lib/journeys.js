@@ -354,9 +354,23 @@ export function visitorsStats({ range = 'today' } = {}) {
     abandoned: one(`SELECT COUNT(*) FROM visit_sessions WHERE ${W} AND (carts > 0 OR checkouts > 0) AND orders = 0`),
     ordered: one(`SELECT COUNT(*) FROM visit_sessions WHERE ${W} AND orders > 0`),
   };
-  const topSearches = q.all(`SELECT lower(e.label) AS term, COUNT(DISTINCT e.sid) AS visitors, COUNT(*) AS times, MAX(e.n) AS results
-      FROM visit_events e JOIN visit_sessions s ON s.id = e.sid WHERE e.type = 'search' AND s.day BETWEEN ? AND ?
-      GROUP BY lower(e.label) ORDER BY visitors DESC, times DESC LIMIT 12`, [from, to]);
+  // typing is logged as it happens ("برفيوم" → "برفيوم حري" → "برفيوم حريمي"): inside one visit, a search that is only the start of a longer one is the same search, so keep the longest
+  const searchRows = q.all(`SELECT e.sid AS sid, lower(trim(e.label)) AS term, e.n AS n
+      FROM visit_events e JOIN visit_sessions s ON s.id = e.sid WHERE e.type = 'search' AND e.label IS NOT NULL AND s.day BETWEEN ? AND ?`, [from, to]);
+  const bySid = new Map();
+  for (const r of searchRows) { if (!r.term) continue; (bySid.get(r.sid) || bySid.set(r.sid, []).get(r.sid)).push(r); }
+  const agg = new Map();
+  for (const rows of bySid.values()) {
+    const terms = [...new Set(rows.map((r) => r.term))];
+    for (const t of terms) {
+      if (terms.some((o) => o !== t && o.length > t.length && o.startsWith(t))) continue;
+      const mine = rows.filter((r) => r.term === t);
+      const a = agg.get(t) || { term: t, visitors: 0, times: 0, results: 0 };
+      a.visitors += 1; a.times += mine.length; a.results = Math.max(a.results, ...mine.map((r) => Number(r.n) || 0));
+      agg.set(t, a);
+    }
+  }
+  const topSearches = [...agg.values()].sort((a, b) => b.visitors - a.visitors || b.times - a.times).slice(0, 12);
   const topExits = q.all(`SELECT last_path AS path, COUNT(*) AS n FROM visit_sessions WHERE ${W} AND orders = 0 AND last_path IS NOT NULL GROUP BY last_path ORDER BY n DESC LIMIT 8`, [from, to]);
   const topErrors = q.all(`SELECT e.label AS label, e.type AS type, COUNT(*) AS times, COUNT(DISTINCT e.sid) AS visitors, MAX(e.ts) AS last_at
       FROM visit_events e JOIN visit_sessions s ON s.id = e.sid WHERE e.type IN ('error','api_error') AND s.day BETWEEN ? AND ?

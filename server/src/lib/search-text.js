@@ -83,7 +83,7 @@ export const GROUPS = [
   ['جلابيه', 'جلاليب', 'جلابيات', 'جلابية', 'galabiya', 'jalabiya', 'galabeya', 'جلباب', 'قفطان', 'قفاطين', 'كفتان'],
   // bags / accessories
   ['شنطه', 'شنط', 'حقيبه', 'حقايب', 'حقائب', 'bag', 'bags', 'شنطة', 'كروس', 'باك باك', 'backpack', 'clutch'],
-  ['عطر', 'عطور', 'عطرى', 'perfume', 'perfumes', 'parfum', 'برفان', 'برفيوم', 'بيرفيوم', 'fragrance', 'fragrances', 'eau de parfum', 'edp'],
+  ['عطر', 'عطور', 'عطرى', 'perfume', 'perfumes', 'parfum', 'برفان', 'برفيوم', 'بيرفيوم', '=فرفان', '=فرفاه', '=فرفا', 'فرفيوم', 'برفوم', 'بيرفان', 'بارفيوم', 'برفام', 'parfume', 'perfum', 'fragrance', 'fragrances', 'eau de parfum', 'edp'],
   ['محفظه', 'محافظ', 'wallet', 'wallets', 'كارت هولدر', 'cardholder'],
   ['حزام', 'احزمه', 'حزام جلد', 'belt', 'belts'],
   ['كرافته', 'كرافت', 'كرافتات', 'ربطه عنق', 'tie', 'ties', 'papillon', 'فيونكه', 'ببيون', 'ببيوت'],
