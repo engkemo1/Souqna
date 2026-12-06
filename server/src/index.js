@@ -156,6 +156,32 @@ function newUrlsSince(since) {
 }
 
 const isoDate = (d) => (d ? `${String(d).replace(' ', 'T').replace(/Z$/, '')}Z` : null); // sqlite datetime('now') is UTC
+/* Google Merchant Center product feed (free listings: Google Shopping tab + image search). Add https://twistegy.com/feed/google.xml in Merchant Center → Products → Feeds. */
+app.get('/feed/google.xml', (_req, res) => {
+  const esc = (x) => String(x ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const clip = (x, n) => { const t = String(x || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1).trimEnd() : t; };
+  const rows = q.all(`SELECT p.id, p.slug, p.name_ar, p.description_ar, p.price, p.compare_at_price, p.stock, p.track_stock, p.sku, s.slug AS store_slug, s.name_ar AS store_name,
+      (SELECT media_id FROM product_media pm WHERE pm.product_id=p.id ORDER BY pm.is_primary DESC, pm.position LIMIT 1) AS media_id
+    FROM products p JOIN stores s ON s.id=p.store_id
+    WHERE p.status='active' AND s.status='active' AND s.hidden=0 AND s.search_indexable=1 AND p.price > 0 ORDER BY p.id LIMIT 20000`);
+  const media = mediaMap(rows.map((r) => r.media_id).filter(Boolean));
+  const items = [];
+  for (const r of rows) {
+    const base = media.get(r.media_id)?.base;
+    if (!base) continue; // Google rejects products without a picture
+    const img = `${base.startsWith('http') ? '' : SITE_ORIGIN}${base}/original.jpg`;
+    const link = `${SITE_ORIGIN}/s/${encodeURIComponent(r.store_slug)}/p/${encodeURIComponent(r.slug)}`;
+    const onSale = Number(r.compare_at_price) > Number(r.price);
+    const inStock = !r.track_stock || r.stock > 0;
+    const desc = clip(r.description_ar, 4800) || `${r.name_ar} من ${r.store_name} في بنها. اطلب أونلاين من Twist.`;
+    items.push(`<item><g:id>${r.id}</g:id><g:title>${esc(clip(r.name_ar, 150))}</g:title><g:description>${esc(desc)}</g:description><g:link>${esc(link)}</g:link><g:image_link>${esc(img)}</g:image_link>`
+      + `<g:availability>${inStock ? 'in_stock' : 'out_of_stock'}</g:availability><g:price>${Number(onSale ? r.compare_at_price : r.price).toFixed(2)} EGP</g:price>${onSale ? `<g:sale_price>${Number(r.price).toFixed(2)} EGP</g:sale_price>` : ''}`
+      + `<g:brand>${esc(r.store_name)}</g:brand><g:condition>new</g:condition><g:google_product_category>1604</g:google_product_category><g:identifier_exists>no</g:identifier_exists>${r.sku ? `<g:mpn>${esc(r.sku)}</g:mpn>` : ''}</item>`);
+  }
+  const body = `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0"><channel><title>Twist بنها</title><link>${SITE_ORIGIN}/</link><description>منتجات محلات الملابس في بنها</description>\n${items.join('\n')}\n</channel></rss>`;
+  res.type('application/xml').set('Cache-Control', 'public, max-age=1800, stale-while-revalidate=3600').send(body);
+});
+
 // category pages worth indexing: only sections that really contain products (empty ones stay reachable for shoppers but are noindex + out of the sitemap)
 const indexableDepartments = () => browsableDepartments().filter((d) => d.product_count > 0);
 app.get('/sitemap.xml', (_req, res) => {
