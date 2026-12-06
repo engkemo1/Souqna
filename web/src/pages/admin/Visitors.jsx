@@ -280,6 +280,30 @@ export default function Visitors() {
         ))}
       </div>
 
+      {c && (() => {
+        const dur = (n) => (n < 45 ? `${fmtNum(n)} ث` : n < 3600 ? `${fmtNum(Math.round(n / 60))} د` : `${fmtNum(Math.floor(n / 3600))} س ${fmtNum(Math.round((n % 3600) / 60))} د`);
+        const pctOf = (a, b) => (b > 0 ? `${fmtNum(Math.round((a / b) * 100))}٪` : '—');
+        const real = c.realOrders;
+        const quality = [
+          ['نسبة الشراء', c.convRate == null ? '—' : `${fmtNum(c.convRate)}٪`, 'من الزيارات اللي خلصت بطلب', c.ordered ? 'text-emerald-700' : ''],
+          ['مشيوا من أول صفحة', pctOf(c.bounced, c.sessions), `${fmtNum(c.bounced || 0)} زيارة دخلت صفحة وخرجت من غير ما تبحث أو تضيف`, c.sessions && c.bounced / c.sessions > 0.6 ? 'text-red-700' : ''],
+          ['زوار جداد / راجعين', `${fmtNum(c.newVisitors || 0)} / ${fmtNum(c.returning || 0)}`, 'الراجعين = جهاز زار قبل كده', ''],
+          ['متوسط مدة الزيارة', c.avgSeconds ? dur(c.avgSeconds) : '—', `متوسط ${fmtNum(c.avgPages || 0)} صفحة في الزيارة`, ''],
+          ['طلبات فعلية / متتبعة', real == null ? '—' : `${fmtNum(real)} / ${fmtNum(c.ordered || 0)}`, real != null && real > (c.ordered || 0) ? 'فيه طلبات مدخلتش في الرحلات (الزائر قفل قبل ما التتبع يبعت) — الرقم الفعلي هو الأدق' : 'الأولى من جدول الطلبات الفعلي، والتانية اللي اتسجلت في الرحلات', real != null && real > (c.ordered || 0) ? 'text-amber-700' : ''],
+        ];
+        return (
+          <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            {quality.map(([label, value, hint, tone]) => (
+              <div key={label} className="rounded-2xl border border-line bg-elevated p-3" title={hint}>
+                <p className="text-xs text-muted">{label}</p>
+                <p className={`mt-0.5 text-xl font-bold tabular ${tone}`}>{value}</p>
+                <p className="mt-1 text-[11px] leading-4 text-muted">{hint}</p>
+              </div>
+            ))}
+          </div>
+        );
+      })()}
+
       <div className="mb-4 space-y-3">
         <SearchInput value={term} onChange={(v) => { setTerm(v); setPage(1); }} placeholder="دوّر: مدينة، كلمة بحث، صفحة، منتج، كود زائر" />
         <FilterTabs value={filter} onChange={go} options={FILTERS.map(([value, label]) => ({ value, label }))} />

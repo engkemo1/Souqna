@@ -21,9 +21,10 @@ async function shrink(file, max = 1400) {
 }
 
 /** One delivered item → stars + comment + up to 3 photos. Only reachable through the private order link. */
-export default function ReviewForm({ token, item, storeSlug, onDone }) {
-  const { t } = useI18n();
-  const [open, setOpen] = useState(false);
+export default function ReviewForm({ token, item, storeSlug, onDone, startOpen = false }) {
+  const { t, lang } = useI18n();
+  const [fit, setFit] = useState('');
+  const [open, setOpen] = useState(startOpen);
   const [done, setDone] = useState(item.reviewed);
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState('');
@@ -44,7 +45,7 @@ export default function ReviewForm({ token, item, storeSlug, onDone }) {
     e.preventDefault();
     if (!rating) { setErr(t('rev.rate')); return; }
     setBusy(true); setErr('');
-    const fd = new FormData(); fd.set('productId', item.productId); fd.set('rating', rating); fd.set('comment', comment);
+    const fd = new FormData(); fd.set('productId', item.productId); fd.set('rating', rating); fd.set('comment', comment); if (fit) fd.set('fit', fit);
     files.forEach((f) => fd.append('photos', f));
     try { await api(`/track/${token}/review`, { method: 'POST', body: fd }); invalidate('/stores/'); setDone(true); onDone?.(); }
     catch (x) { setErr(errorMessage(t, x)); }
@@ -59,6 +60,12 @@ export default function ReviewForm({ token, item, storeSlug, onDone }) {
             <button key={n} type="button" role="radio" aria-checked={rating === n} aria-label={`${n}`} onClick={() => setRating(n)} className="p-0.5"><Star className={cx('h-8 w-8 transition', n <= rating ? 'fill-amber-400 text-amber-400' : 'text-line-strong')} /></button>
           ))}
         </div>
+      </div>
+      <div>
+        <p className="mb-1.5 text-sm font-medium">{lang === 'ar' ? 'المقاس كان عامل إزاي؟ (اختياري)' : 'How did the size fit? (optional)'}</p>
+        <div className="flex flex-wrap gap-2">{[['small', lang === 'ar' ? 'ضيق' : 'Small'], ['true', lang === 'ar' ? 'مضبوط' : 'True to size'], ['large', lang === 'ar' ? 'واسع' : 'Large']].map(([v, l]) => (
+          <button key={v} type="button" aria-pressed={fit === v} onClick={() => setFit(fit === v ? '' : v)} className={cx('rounded-full border px-4 py-1.5 text-sm font-semibold transition', fit === v ? 'border-fg bg-fg text-canvas' : 'border-line-strong hover:bg-fg/[0.04]')}>{l}</button>
+        ))}</div>
       </div>
       <Field label={t('rev.comment')} optional={t('req.optional')}><Textarea rows={3} maxLength={600} value={comment} onChange={(e) => setComment(e.target.value)} placeholder={t('rev.commentPh')} /></Field>
       <div>

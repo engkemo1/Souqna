@@ -113,13 +113,17 @@ r.put('/store/same-day', h((req, res) => {
 r.get('/reviews', h((req, res) => {
   const rows = q.all(`SELECT rv.*, p.name_ar AS pname_ar, p.name_en AS pname_en, p.slug AS pslug FROM reviews rv JOIN products p ON p.id=rv.product_id WHERE rv.store_id=? ORDER BY rv.id DESC LIMIT 100`, [req.store.id]);
   const media = mediaMap(rows.flatMap((x) => JSON.parse(x.media_ids || '[]')));
-  res.json({ items: rows.map((x) => ({ id: x.id, name: x.name, rating: x.rating, comment: x.comment || '', status: x.status, createdAt: x.created_at, product: { slug: x.pslug, name: bi(x, 'pname') }, photos: JSON.parse(x.media_ids || '[]').map((id) => media.get(id)).filter(Boolean) })) });
+  res.json({ items: rows.map((x) => ({ id: x.id, name: x.name, rating: x.rating, comment: x.comment || '', status: x.status, createdAt: x.created_at, helpful: x.helpful || 0, fit: x.fit || null, reply: x.reply || null, replyAt: x.reply_at || null, product: { slug: x.pslug, name: bi(x, 'pname') }, photos: JSON.parse(x.media_ids || '[]').map((id) => media.get(id)).filter(Boolean) })) });
 }));
 
 r.patch('/reviews/:id', h((req, res) => {
-  const b = z.object({ status: z.enum(['published', 'hidden']) }).parse(req.body);
+  const b = z.object({ status: z.enum(['published', 'hidden']).optional(), reply: z.string().trim().max(500).optional() }).refine((v) => v.status || v.reply !== undefined).parse(req.body);
   const rv = q.get('SELECT * FROM reviews WHERE id=? AND store_id=?', [req.params.id, req.store.id]);
   if (!rv) throw notFound('Review');
+  if (b.reply !== undefined) { // the shop's public answer under the review (empty text removes it)
+    q.run('UPDATE reviews SET reply=?, reply_at=? WHERE id=?', [b.reply || null, b.reply ? new Date().toISOString() : null, rv.id]);
+    if (!b.status) return res.json({ ok: true });
+  }
   tx(() => { q.run('UPDATE reviews SET status=? WHERE id=?', [b.status, rv.id]); recomputeRatings(rv.product_id, rv.store_id); });
   res.json({ ok: true });
 }));

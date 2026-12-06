@@ -99,6 +99,7 @@ const AdminAlerts = lazy(() => import('./pages/admin/Alerts.jsx'));
 const AdminGrowth = lazy(() => import('./pages/admin/Growth.jsx'));
 const AdminInsights = lazy(() => import('./pages/admin/Insights.jsx'));
 const AdminAudit = lazy(() => import('./pages/admin/AuditLog.jsx'));
+const AdminReviews = lazy(() => import('./pages/admin/AdminReviews.jsx'));
 const AdminStories = lazy(() => import('./pages/admin/Stories.jsx'));
 const AdminCampaigns = lazy(() => import('./pages/admin/Campaigns.jsx'));
 const AdminCoupons = lazy(() => import('./pages/admin/Coupons.jsx'));
@@ -247,6 +248,7 @@ const router = createBrowserRouter([
           { path: 'growth', element: <AdminGrowth /> },
           { path: 'insights', element: <AdminInsights /> },
           { path: 'audit', element: <AdminAudit /> },
+          { path: 'reviews', element: <AdminReviews /> },
           { path: 'stories', element: <AdminStories /> },
           { path: 'campaigns', element: <AdminCampaigns /> },
           { path: 'reports', element: <AdminReports /> },

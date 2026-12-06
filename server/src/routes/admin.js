@@ -14,6 +14,9 @@ import { listDepartments, assertDepartments, ensureDeptCategories, deptAncestors
 import { notifyStore } from '../lib/push.js';
 import ownerRoutes from './owner.js';
 import { purgeMediaFiles, serializeMedia, mediaMap } from '../lib/media.js';
+import { recomputeRatings } from '../lib/reviews.js';
+import { requestProductReviews } from '../lib/engage.js';
+import { nowIso } from '../lib/util.js';
 import { visualStatus, saveVisualSettings, triggerReindex } from '../lib/visual.js';
 import { unmetDemand, demandTotals, demandForOwnersEnabled, setDemandForOwners } from '../lib/visual-demand.js';
 import { testProvider, stylistStatus, saveStylistSettings, providerReady, stylistTrainingSettings, saveStylistTrainingGuidance, addStylistTrainingExample, deleteStylistTrainingExample, addStylistTrainingLesson, deleteStylistTrainingLesson, approveStylistTrainingLesson, stylistFeedback, deleteStylistFeedback, teachFromStylistFeedback, lookOfDayAdminSettings, saveLookOfDayAdminSettings, searchLookOfDayProducts, generateLookOfDayProposal, approveLookOfDayProposal, discardLookOfDayProposal, modaLabSettings, saveModaLabScenario, deleteModaLabScenario, runModaLabScenario, runAllModaLabScenarios, kbStatus, kbDownload, saveKb, resetKb } from '../lib/stylist.js';
@@ -769,6 +772,126 @@ r.use('/stores/:slug/as', asStore, ownerRoutes);
 
 const ts = (s) => (s ? Date.parse(String(s).replace(' ', 'T') + 'Z') : NaN);
 const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
+
+/* ---------------------------------------------------------- reviews: full control for the platform admin (all shops) */
+const reviewRow = (x, media) => ({
+  id: x.id, name: x.name, rating: x.rating, comment: x.comment || '', fit: x.fit || null, source: x.source || null, status: x.status, createdAt: x.created_at, editedAt: x.edited_at || null,
+  helpful: x.helpful || 0, reply: x.reply || null, replyAt: x.reply_at || null, verified: !!x.order_id, orderNumber: x.order_number || null,
+  store: { slug: x.store_slug, name: x.store_name }, product: { slug: x.pslug, name: x.pname },
+  photos: JSON.parse(x.media_ids || '[]').map((id) => media.get(id)).filter(Boolean),
+});
+r.get('/reviews', h((req, res) => {
+  const status = ['published', 'hidden'].includes(String(req.query.status)) ? String(req.query.status) : '';
+  const stars = Number(req.query.stars) >= 1 && Number(req.query.stars) <= 5 ? Number(req.query.stars) : 0;
+  const flag = String(req.query.flag || ''); // photos | replied | noreply | edited
+  const term = String(req.query.q || '').trim().slice(0, 60);
+  const page = Math.max(1, Number(req.query.page) || 1);
+  const where = ['1=1']; const p = [];
+  if (status) { where.push('rv.status=?'); p.push(status); }
+  if (stars) { where.push('rv.rating=?'); p.push(stars); }
+  if (flag === 'photos') where.push("rv.media_ids <> '[]'");
+  else if (flag === 'replied') where.push("rv.reply IS NOT NULL AND rv.reply <> ''");
+  else if (flag === 'noreply') where.push("(rv.reply IS NULL OR rv.reply = '')");
+  else if (flag === 'edited') where.push('rv.edited_at IS NOT NULL');
+  if (req.query.store) { where.push('s.slug=?'); p.push(String(req.query.store).slice(0, 60)); }
+  if (term) { const l = `%${term.replace(/[%_\\]/g, (m) => `\\${m}`)}%`; where.push("(rv.name LIKE ? ESCAPE '\\' OR rv.comment LIKE ? ESCAPE '\\' OR p.name_ar LIKE ? ESCAPE '\\' OR s.name_ar LIKE ? ESCAPE '\\')"); p.push(l, l, l, l); }
+  const FROM = 'FROM reviews rv JOIN products p ON p.id=rv.product_id JOIN stores s ON s.id=rv.store_id LEFT JOIN orders o ON o.id=rv.order_id';
+  const total = q.val(`SELECT COUNT(*) ${FROM} WHERE ${where.join(' AND ')}`, p) || 0;
+  const rows = q.all(`SELECT rv.*, p.name_ar AS pname, p.slug AS pslug, s.name_ar AS store_name, s.slug AS store_slug, o.number AS order_number ${FROM} WHERE ${where.join(' AND ')} ORDER BY rv.id DESC LIMIT 30 OFFSET ?`, [...p, (page - 1) * 30]);
+  const media = mediaMap(rows.flatMap((x) => JSON.parse(x.media_ids || '[]')));
+  const counts = q.get("SELECT COUNT(*) AS all_, SUM(status='published') AS published, SUM(status='hidden') AS hidden, SUM(media_ids <> '[]') AS photos, SUM(reply IS NOT NULL AND reply <> '') AS replied, SUM(edited_at IS NOT NULL) AS edited FROM reviews");
+  res.json({ items: rows.map((x) => reviewRow(x, media)), total, page, pages: Math.max(1, Math.ceil(total / 30)), counts: { all: counts.all_ || 0, published: counts.published || 0, hidden: counts.hidden || 0, photos: counts.photos || 0, replied: counts.replied || 0, edited: counts.edited || 0 } });
+}));
+
+/** product picker for «إضافة تقييم» / «اطلب تقييمات» */
+r.get('/reviews/products', h((req, res) => {
+  const term = String(req.query.q || '').trim().slice(0, 60);
+  const l = `%${term.replace(/[%_\\]/g, (m) => `\\${m}`)}%`;
+  const rows = q.all(`SELECT p.id, p.name_ar AS name, p.slug, s.name_ar AS store, s.slug AS store_slug,
+      (SELECT COUNT(*) FROM reviews r WHERE r.product_id=p.id AND r.status='published') AS reviews
+    FROM products p JOIN stores s ON s.id=p.store_id WHERE p.status='active'${term ? " AND (p.name_ar LIKE ? ESCAPE '\\' OR s.name_ar LIKE ? ESCAPE '\\')" : ''}
+    ORDER BY reviews ASC, p.id DESC LIMIT 15`, term ? [l, l] : []);
+  res.json({ items: rows });
+}));
+
+/** A review from a REAL customer who told the shop in person / on WhatsApp / Instagram. Never shown as «مشتري موثّق»: it carries its source instead. */
+r.post('/reviews', h((req, res) => {
+  const b = z.object({
+    productId: z.coerce.number().int().positive(), name: z.string().trim().min(1).max(40), rating: z.coerce.number().int().min(1).max(5),
+    comment: z.string().trim().min(3).max(600), source: z.enum(['whatsapp', 'instagram', 'facebook', 'other']),
+    fit: z.enum(['small', 'true', 'large']).optional(), consent: z.literal(true),
+  }).parse(req.body);
+  const p = q.get('SELECT id, store_id FROM products WHERE id=?', [b.productId]);
+  if (!p) throw new AppError(404, 'not_found', 'Product not found');
+  tx(() => {
+    insert('reviews', { store_id: p.store_id, product_id: p.id, order_id: null, name: b.name, rating: b.rating, comment: b.comment, fit: b.fit || null, source: b.source, media_ids: '[]', status: 'published', created_at: nowIso() });
+    recomputeRatings(p.id, p.store_id);
+  });
+  res.status(201).json({ ok: true });
+}));
+
+/** «اطلب تقييمات»: preview = how many customers would be asked; POST sends the request. */
+r.get('/reviews/request-preview', h((req, res) => {
+  const out = requestProductReviews(Number(req.query.productId) || 0, { dryRun: true });
+  if (!out) throw new AppError(404, 'not_found', 'Product not found');
+  res.json(out);
+}));
+r.post('/reviews/request', h((req, res) => {
+  const b = z.object({ productId: z.coerce.number().int().positive() }).parse(req.body);
+  checkRateLimit(`admin:review-request:${b.productId}`, { max: 3, windowMs: 3600e3, code: 'rate_limited', message: 'Too many requests for this product, try later.' });
+  const out = requestProductReviews(b.productId);
+  if (!out) throw new AppError(404, 'not_found', 'Product not found');
+  res.json(out);
+}));
+
+const reviewPatch = z.object({
+  name: z.string().trim().min(1).max(40).optional(),
+  rating: z.coerce.number().int().min(1).max(5).optional(),
+  comment: z.string().trim().max(600).optional(),
+  fit: z.union([z.enum(['small', 'true', 'large']), z.literal('')]).optional(),
+  status: z.enum(['published', 'hidden']).optional(),
+  reply: z.string().trim().max(500).optional(),
+}).refine((v) => Object.keys(v).length > 0);
+
+r.patch('/reviews/:id', h((req, res) => {
+  const b = reviewPatch.parse(req.body);
+  const rv = q.get('SELECT * FROM reviews WHERE id=?', [Number(req.params.id) || 0]);
+  if (!rv) throw new AppError(404, 'not_found', 'Review not found');
+  const sets = []; const vals = [];
+  const set = (col, v) => { sets.push(`${col}=?`); vals.push(v); };
+  let edited = false;
+  if (b.name !== undefined && b.name !== rv.name) { set('name', b.name); edited = true; }
+  if (b.rating !== undefined && b.rating !== rv.rating) { set('rating', b.rating); edited = true; }
+  if (b.comment !== undefined && b.comment !== (rv.comment || '')) { set('comment', b.comment || null); edited = true; }
+  if (b.fit !== undefined && (b.fit || null) !== (rv.fit || null)) { set('fit', b.fit || null); edited = true; }
+  if (edited) set('edited_at', new Date().toISOString());
+  if (b.status !== undefined) set('status', b.status);
+  if (b.reply !== undefined) { set('reply', b.reply || null); set('reply_at', b.reply ? new Date().toISOString() : null); }
+  if (sets.length) tx(() => { q.run(`UPDATE reviews SET ${sets.join(', ')} WHERE id=?`, [...vals, rv.id]); recomputeRatings(rv.product_id, rv.store_id); });
+  res.json({ ok: true });
+}));
+
+r.delete('/reviews/:id', h((req, res) => {
+  const rv = q.get('SELECT * FROM reviews WHERE id=?', [Number(req.params.id) || 0]);
+  if (!rv) throw new AppError(404, 'not_found', 'Review not found');
+  tx(() => { q.run('DELETE FROM review_votes WHERE review_id=?', [rv.id]); q.run('DELETE FROM reviews WHERE id=?', [rv.id]); recomputeRatings(rv.product_id, rv.store_id); });
+  res.json({ ok: true });
+}));
+
+/** Many at once: show / hide / delete / clear_reply. */
+r.post('/reviews/bulk', h((req, res) => {
+  const b = z.object({ ids: z.array(z.coerce.number().int().positive()).min(1).max(200), action: z.enum(['show', 'hide', 'delete', 'clear_reply']) }).parse(req.body);
+  const rows = q.all(`SELECT id, product_id, store_id FROM reviews WHERE id IN (${b.ids.map(() => '?').join(',')})`, b.ids);
+  tx(() => {
+    for (const rv of rows) {
+      if (b.action === 'delete') { q.run('DELETE FROM review_votes WHERE review_id=?', [rv.id]); q.run('DELETE FROM reviews WHERE id=?', [rv.id]); }
+      else if (b.action === 'clear_reply') q.run('UPDATE reviews SET reply=NULL, reply_at=NULL WHERE id=?', [rv.id]);
+      else q.run('UPDATE reviews SET status=? WHERE id=?', [b.action === 'show' ? 'published' : 'hidden', rv.id]);
+    }
+    for (const k of new Set(rows.map((x) => `${x.product_id}|${x.store_id}`))) { const [pid, sid] = k.split('|').map(Number); recomputeRatings(pid, sid); }
+  });
+  res.json({ ok: true, done: rows.length });
+}));
 
 /** Site traffic: today / yesterday / last 7 days / all time, per-store visits, sources, peak hours. */
 r.get('/traffic', h((_req, res) => { res.json(trafficStats()); }));

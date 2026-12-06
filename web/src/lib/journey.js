@@ -11,6 +11,8 @@ const FLUSH_MS = 10000;
 const HEARTBEAT_MS = 30000;
 const ACTIVE_MS = 2 * 60000;
 const MAX_QUEUE = 120;
+const IDLE_NEW_SESSION_MS = 30 * 60000; // coming back after 30 idle minutes is a new visit, not the same one
+const NOTRACK_KEY = 'souqna.notrack';
 const rand = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => b.toString(36).padStart(2, '0')).join('').slice(0, n * 2 - 2);
 
 let sid = null;
@@ -27,15 +29,26 @@ let pendingSearch = null;
 let lastSearch = '';
 const errSeen = new Set();
 let errCount = 0;
+let lastTouch = 0;
+let rotated = false;
 
+/** The owner's own browsing must not pollute the numbers: open any page once with ?notrack=1 (and ?notrack=0 to undo). Automated browsers are never counted. */
 const off = () => {
-  try { return new URLSearchParams(window.location.search).get('preview') || SKIP.test(window.location.pathname); } catch { return true; }
+  try {
+    const sp = new URLSearchParams(window.location.search);
+    if (sp.has('notrack')) { try { if (sp.get('notrack') === '0') localStorage.removeItem(NOTRACK_KEY); else localStorage.setItem(NOTRACK_KEY, '1'); } catch { /* ignore */ } }
+    if (navigator.webdriver) return true;
+    try { if (localStorage.getItem(NOTRACK_KEY)) return true; } catch { /* ignore */ }
+    return sp.get('preview') || SKIP.test(window.location.pathname);
+  } catch { return true; }
 };
 
 function ids() {
   if (sid && vid) return true;
   try {
     sid = sessionStorage.getItem('souqna.jid');
+    const last = Number(sessionStorage.getItem('souqna.jlast')) || 0;
+    if (sid && last && Date.now() - last > IDLE_NEW_SESSION_MS) { sid = null; rotated = true; } // the tab was reloaded after a long silence: new visit
     if (!sid) { sid = rand(9); sessionStorage.setItem('souqna.jid', sid); }
   } catch { sid = sid || rand(9); }
   try {
@@ -75,8 +88,8 @@ function meta() {
   let camp = '';
   try { camp = new URLSearchParams(window.location.search).get('camp') || new URLSearchParams(window.location.search).get('utm_campaign') || ''; } catch { /* ignore */ }
   let ref = '';
-  try { ref = document.referrer && !document.referrer.includes(window.location.host) ? document.referrer : ''; } catch { /* ignore */ }
-  startMeta = { lang: navigator.language, src: sourceOf(), camp: camp.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').slice(0, 40), ref, landing: window.location.pathname };
+  try { ref = !rotated && document.referrer && !document.referrer.includes(window.location.host) ? document.referrer : ''; } catch { /* ignore */ }
+  startMeta = { lang: navigator.language, src: rotated ? 'direct' : sourceOf(), camp: camp.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').slice(0, 40), ref, landing: window.location.pathname };
   return { ...startMeta, w: window.innerWidth, h: window.innerHeight };
 }
 
@@ -90,6 +103,7 @@ function body(events, hb) {
 
 function send(events, { beacon = false, hb = false } = {}) {
   lastSend = Date.now();
+  if (hb) { lastTouch = lastSend; try { sessionStorage.setItem('souqna.jlast', String(lastTouch)); } catch { /* ignore */ } } // an active reader keeps the visit alive
   const json = body(events, hb);
   try {
     // a signed-in shopper is sent with fetch (sendBeacon can't carry the token header) so the visit links to their account; the closing beacon of anonymous visitors still uses sendBeacon
@@ -135,8 +149,22 @@ function tick() {
   } catch { /* ignore */ }
 }
 
+/** A new visit starts after a long silence (the tab was left open): fresh session id, and the source is «direct» because the original referrer no longer applies. */
+function rotateIfIdle(now) {
+  if (!lastTouch || now - lastTouch < IDLE_NEW_SESSION_MS) return false;
+  flush(); // whatever is still queued belongs to the old visit
+  sid = rand(9);
+  try { sessionStorage.setItem('souqna.jid', sid); } catch { /* ignore */ }
+  startMeta = null; rotated = true; lastPage = ''; lastPageAt = 0; lastSearch = '';
+  errSeen.clear(); errCount = 0;
+  return true;
+}
+
 function push(ev) {
   if (!ids()) return null;
+  if (rotateIfIdle(Date.now()) && ev.t !== 'page') { try { lastPage = window.location.pathname; lastPageAt = Date.now(); queue.push({ t: 'page', p: lastPage, ts: Date.now() - 1, l: document.title }); } catch { /* ignore */ } }
+  lastTouch = Date.now();
+  try { sessionStorage.setItem('souqna.jlast', String(lastTouch)); } catch { /* ignore */ }
   ev.ts = ev.ts || Date.now();
   queue.push(ev);
   if (queue.length > MAX_QUEUE) queue.shift();
@@ -308,6 +336,7 @@ export function journeyApiError(method, path, status, code, message) {
   try {
     const p = String(path || '').split('?')[0];
     if (/^\/(owner|admin|site)(\/|$)/.test(p)) return;
+    if (!status && (document.visibilityState === 'hidden' || navigator.onLine === false)) return; // a request cut off because the visitor left the page or lost signal is not a site fault
     journeyError('api', `${method} ${p} → ${status || 'no connection'}${code ? ` ${code}` : ''}${message && status ? ` — ${String(message).slice(0, 80)}` : ''}`);
   } catch { /* ignore */ }
 }

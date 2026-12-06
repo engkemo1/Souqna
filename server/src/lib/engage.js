@@ -10,7 +10,7 @@ import { cairoNow } from './sameDay.js';
 import { shiftDay } from './traffic.js';
 import { segments } from './insights.js';
 import { notifyBuyer } from './buyers.js';
-import { notifyGuestOrderWhatsApp } from './whatsapp.js';
+import { notifyGuestOrderWhatsApp, customerWaReady } from './whatsapp.js';
 import { notifyStore } from './push.js';
 import { sweepAbandoned } from './abandoned.js';
 import { sweepPlatformDaily } from './platform-daily.js';
@@ -101,6 +101,44 @@ export function sweepReviews(now = cairoNow(), nowMs = Date.now(), cap = 30) {
     sent++;
   }
   return sent;
+}
+
+/**
+ * Manual «اطلب تقييمات» for one product: every customer whose DELIVERED order (last 120 days) contains it and who has not reviewed it yet.
+ * One request per customer per product (the phone number is the identity), max `cap` per press. Recipient order = same as sweepReviews:
+ * the order's account → an account with the same phone → WhatsApp (only when the customer template is configured).
+ * dryRun only counts, so the admin sees the number before pressing send.
+ */
+export function requestProductReviews(productId, { dryRun = false, cap = 40, nowMs = Date.now() } = {}) {
+  const p = q.get('SELECT p.id, p.name_ar, s.name_ar AS sname FROM products p JOIN stores s ON s.id=p.store_id WHERE p.id=?', [productId]);
+  if (!p) return null;
+  const orders = q.all(`SELECT o.id, o.number, o.buyer_id, o.phone, o.customer_name, o.track_token FROM orders o
+    WHERE o.status='delivered' AND o.track_token IS NOT NULL AND o.updated_at >= ?
+      AND EXISTS (SELECT 1 FROM order_items oi WHERE oi.order_id=o.id AND oi.product_id=?)
+      AND NOT EXISTS (SELECT 1 FROM reviews r WHERE r.order_id=o.id AND r.product_id=?)
+    ORDER BY o.id DESC LIMIT 300`, [sqlTime(nowMs - 120 * 864e5), productId, productId]);
+  const accounts = new Map(q.all('SELECT id, phone FROM buyers').map((b) => [last10(b.phone), b.id]));
+  const seen = new Set(q.all('SELECT o.phone FROM reviews r JOIN orders o ON o.id=r.order_id WHERE r.product_id=?', [productId]).map((x) => last10(x.phone))); // a customer who already reviewed it through another order is not asked again
+  const out = { product: p.name_ar, eligible: 0, app: 0, whatsapp: 0, skipped: 0, already: 0, sent: 0, left: 0, waReady: customerWaReady() };
+  const text = `إزاي كان ${p.name_ar} من ${p.sname}؟ قيّمه في ثواني وساعد غيرك يختار`;
+  for (const o of orders) {
+    const who = last10(o.phone) || `o${o.id}`;
+    if (seen.has(who)) continue;
+    seen.add(who);
+    const k = `reviewreq:${productId}:${who}`;
+    if (done(k)) { out.already++; continue; }
+    const buyerId = o.buyer_id || accounts.get(last10(o.phone)) || null;
+    if (!buyerId && !out.waReady) { out.skipped++; continue; } // a guest we cannot reach right now
+    out.eligible++;
+    if (buyerId) out.app++; else out.whatsapp++;
+    if (dryRun) continue;
+    if (out.sent >= cap) { out.left++; continue; }
+    mark(k);
+    if (buyerId) notifyBuyer(buyerId, { kind: 'review', title: 'قيّم مشترياتك ⭐', body: text, url: `/track/${o.track_token}` });
+    else notifyGuestOrderWhatsApp({ phone: o.phone, name: o.customer_name, number: o.number, text: `قيّم مشترياتك — ${text}`, token: o.track_token });
+    out.sent++;
+  }
+  return out;
 }
 
 export function startEngageJobs() {

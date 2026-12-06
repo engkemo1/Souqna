@@ -207,11 +207,25 @@ for (const [slug, pg] of Object.entries(POLICY_PAGES)) {
 app.get('/feed/google.xml', (_req, res) => {
   const esc = (x) => String(x ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const clip = (x, n) => { const t = String(x || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1).trimEnd() : t; };
-  const rows = q.all(`SELECT p.id, p.slug, p.name_ar, p.description_ar, p.price, p.compare_at_price, p.stock, p.track_stock, p.sku, s.slug AS store_slug, s.name_ar AS store_name,
+  const rows = q.all(`SELECT p.id, p.slug, p.name_ar, p.description_ar, p.price, p.compare_at_price, p.stock, p.track_stock, p.sku, p.department, p.audience, s.slug AS store_slug, s.name_ar AS store_name,
       (SELECT media_id FROM product_media pm WHERE pm.product_id=p.id ORDER BY pm.is_primary DESC, pm.position LIMIT 1) AS media_id
     FROM products p JOIN stores s ON s.id=p.store_id
     WHERE p.status='active' AND s.status='active' AND s.hidden=0 AND s.search_indexable=1 AND p.price > 0 ORDER BY p.id LIMIT 20000`);
   const media = mediaMap(rows.map((r) => r.media_id).filter(Boolean));
+  const deptName = new Map(); try { for (const d of customerDepartments()) deptName.set(d.slug, d.name?.ar || ''); } catch { /* the feed still works without section names */ }
+  // Google product category by section (Google's own text names, so no ids to get wrong); anything unsure stays plain «Clothing»
+  const gCat = (dept) => {
+    const d = String(dept || '');
+    if (/footwear|shoes|sneaker|slipper|sandal/.test(d)) return 'Apparel & Accessories > Shoes';
+    if (/bag/.test(d)) return 'Apparel & Accessories > Handbags, Wallets & Cases > Handbags';
+    if (/sunglasses/.test(d)) return 'Apparel & Accessories > Clothing Accessories > Sunglasses';
+    if (/jewelry|necklace|(^|_)rings?($|_)|bracelet|earring/.test(d)) return 'Apparel & Accessories > Jewelry';
+    if (/perfume/.test(d)) return 'Health & Beauty > Personal Care > Cosmetics > Perfume & Cologne';
+    if (/makeup/.test(d)) return 'Health & Beauty > Personal Care > Cosmetics';
+    return 'Apparel & Accessories > Clothing';
+  };
+  const GENDER = { men: 'male', women: 'female', boys: 'male', girls: 'female', unisex: 'unisex' };
+  const AGE = { men: 'adult', women: 'adult', boys: 'kids', girls: 'kids', kids: 'kids' };
   const items = [];
   for (const r of rows) {
     const base = media.get(r.media_id)?.base;
@@ -223,7 +237,7 @@ app.get('/feed/google.xml', (_req, res) => {
     const desc = clip(r.description_ar, 4800) || `${r.name_ar} من ${r.store_name} في بنها. اطلب أونلاين من Twist.`;
     items.push(`<item><g:id>${r.id}</g:id><g:title>${esc(clip(r.name_ar, 150))}</g:title><g:description>${esc(desc)}</g:description><g:link>${esc(link)}</g:link><g:image_link>${esc(img)}</g:image_link>`
       + `<g:availability>${inStock ? 'in_stock' : 'out_of_stock'}</g:availability><g:price>${Number(onSale ? r.compare_at_price : r.price).toFixed(2)} EGP</g:price>${onSale ? `<g:sale_price>${Number(r.price).toFixed(2)} EGP</g:sale_price>` : ''}`
-      + `<g:brand>${esc(r.store_name)}</g:brand><g:condition>new</g:condition><g:google_product_category>1604</g:google_product_category><g:identifier_exists>no</g:identifier_exists>${r.sku ? `<g:mpn>${esc(r.sku)}</g:mpn>` : ''}</item>`);
+      + `<g:brand>${esc(r.store_name)}</g:brand><g:condition>new</g:condition><g:google_product_category>${esc(gCat(r.department))}</g:google_product_category>${deptName.get(r.department) ? `<g:product_type>${esc(deptName.get(r.department))}</g:product_type>` : ''}${GENDER[r.audience] ? `<g:gender>${GENDER[r.audience]}</g:gender>` : ''}${AGE[r.audience] ? `<g:age_group>${AGE[r.audience]}</g:age_group>` : ''}<g:identifier_exists>no</g:identifier_exists>${r.sku ? `<g:mpn>${esc(r.sku)}</g:mpn>` : ''}</item>`);
   }
   const body = `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0"><channel><title>Twist بنها</title><link>${SITE_ORIGIN}/</link><description>منتجات محلات الملابس في بنها</description>\n${items.join('\n')}\n</channel></rss>`;
   res.type('application/xml').set('Cache-Control', 'public, max-age=1800, stale-while-revalidate=3600').send(body);
@@ -403,6 +417,14 @@ if (fs.existsSync(config.webDist)) {
     const image = imageBase ? `${imageBase.startsWith('http') ? '' : SITE_ORIGIN}${imageBase}/original.jpg` : `${SITE_ORIGIN}/brand/twist-share.png`;
     const html = readIndexHtml();
     const inStock = !item.track_stock || item.stock > 0;
+    let realAgg = null; // Google only gets the average of REAL published reviews (the products.rating column can hold a starting value)
+    try { realAgg = q.get("SELECT COUNT(*) AS n, AVG(rating) AS a FROM reviews WHERE product_id=? AND status='published'", [item.id]); } catch { realAgg = null; }
+    let reviewLd = []; // real reviews of verified buyers (never the seeded star values): up to 5, newest first
+    try {
+      reviewLd = q.all("SELECT name, rating, comment, created_at FROM reviews WHERE product_id=? AND status='published' AND comment IS NOT NULL AND comment <> '' ORDER BY id DESC LIMIT 5", [item.id]).map((x) => ({
+        '@type': 'Review', author: { '@type': 'Person', name: x.name || 'عميل' }, reviewRating: { '@type': 'Rating', ratingValue: x.rating, bestRating: 5, worstRating: 1 },
+        reviewBody: String(x.comment).slice(0, 400), datePublished: String(x.created_at).slice(0, 10) }));
+    } catch { reviewLd = []; }
     const product = {
       '@context': 'https://schema.org', '@type': 'Product', name: item.name_ar, image: [image], description,
       brand: { '@type': 'Brand', name: item.store_name_ar },
@@ -411,7 +433,8 @@ if (fs.existsSync(config.webDist)) {
         availability: inStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock', seller: { '@type': 'Organization', name: item.store_name_ar },
         shippingDetails: { '@type': 'OfferShippingDetails', shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'EG' },
           deliveryTime: { '@type': 'ShippingDeliveryTime', handlingTime: { '@type': 'QuantitativeValue', minValue: 0, maxValue: 1, unitCode: 'DAY' }, transitTime: { '@type': 'QuantitativeValue', minValue: 1, maxValue: 2, unitCode: 'DAY' } } } },
-      ...(item.rating_count > 0 ? { aggregateRating: { '@type': 'AggregateRating', ratingValue: item.rating, reviewCount: item.rating_count } } : {}),
+      ...(realAgg?.n > 0 ? { aggregateRating: { '@type': 'AggregateRating', ratingValue: Math.round(realAgg.a * 10) / 10, reviewCount: realAgg.n, bestRating: 5, worstRating: 1 } } : {}),
+      ...(reviewLd.length ? { review: reviewLd } : {}),
     };
     const crumbs = { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
       { '@type': 'ListItem', position: 1, name: 'الرئيسية', item: `${SITE_ORIGIN}/` },

@@ -28,6 +28,7 @@ import { subscribeVisitor } from '../lib/journey-offers.js';
 import { logSearch, trackEvent } from '../lib/insights.js';
 import { buildQuery, matchProducts, prepareRow, vocabFrom, suggestCorrection } from '../lib/search-text.js';
 import { recomputeRatings } from '../lib/reviews.js';
+import { topicsOf, mentions } from '../lib/review-topics.js';
 import { publicCampaigns, recordEvent, PLACEMENT_KEYS } from '../lib/featured.js';
 import { publicAdvertiser, recordAdvertiserEvent } from '../lib/advertisers.js';
 import { logoBrand } from '../lib/advertiser-shop.js';
@@ -1378,20 +1379,93 @@ const reviewPhotos = multer({ storage: multer.memoryStorage(), limits: { fileSiz
 
 function reviewOut(rows) {
   const media = mediaMap(rows.flatMap((x) => JSON.parse(x.media_ids || '[]')));
-  return rows.map((x) => ({ id: x.id, name: x.name, rating: x.rating, comment: x.comment || '', createdAt: x.created_at, photos: JSON.parse(x.media_ids || '[]').map((id) => media.get(id)).filter(Boolean) }));
+  return rows.map((x) => ({ id: x.id, name: x.name, rating: x.rating, comment: x.comment || '', createdAt: x.created_at, verified: !!x.order_id, source: x.source || null, helpful: x.helpful || 0, fit: x.fit || null, reply: x.reply || null, replyAt: x.reply_at || null, photos: JSON.parse(x.media_ids || '[]').map((id) => media.get(id)).filter(Boolean) }));
 }
 
 r.get('/stores/:slug/products/:pslug/reviews', h((req, res) => {
   const s = loadStore(req.params.slug);
   const p = q.get("SELECT id FROM products WHERE store_id=? AND slug=? AND status='active'", [s.id, req.params.pslug]);
   if (!p) throw notFound('Product');
-  const rows = q.all("SELECT * FROM reviews WHERE product_id=? AND status='published' ORDER BY (media_ids <> '[]') DESC, id DESC LIMIT 40", [p.id]);
+  const sortKey = String(req.query.sort || 'helpful');
+  const stars = Number(req.query.stars) >= 1 && Number(req.query.stars) <= 5 ? Number(req.query.stars) : 0;
+  const ORDER = { helpful: 'helpful DESC, (media_ids <> \'[]\') DESC, length(COALESCE(comment,\'\')) DESC, id DESC', new: 'id DESC', high: 'rating DESC, helpful DESC, id DESC', low: 'rating ASC, helpful DESC, id DESC' };
+  const topic = String(req.query.topic || '');
+  let rows = q.all(`SELECT * FROM reviews WHERE product_id=? AND status='published'${stars ? ' AND rating=?' : ''} ORDER BY ${ORDER[sortKey] || ORDER.helpful} LIMIT ${topic ? 300 : 40}`, stars ? [p.id, stars] : [p.id]);
+  if (topic) rows = rows.filter((x) => mentions(x.comment, topic)).slice(0, 40);
+  const topics = topicsOf(q.all("SELECT comment, rating FROM reviews WHERE product_id=? AND status='published' AND comment IS NOT NULL AND comment <> '' LIMIT 500", [p.id]));
+  const fitRows = q.all("SELECT fit, COUNT(*) AS n FROM reviews WHERE product_id=? AND status='published' AND fit IS NOT NULL GROUP BY fit", [p.id]);
+  const fit = { small: 0, true: 0, large: 0 };
+  for (const f of fitRows) if (f.fit in fit) fit[f.fit] = f.n;
   const dist = [0, 0, 0, 0, 0];
   for (const d of q.all("SELECT rating, COUNT(*) AS n FROM reviews WHERE product_id=? AND status='published' GROUP BY rating", [p.id])) dist[d.rating - 1] = d.n;
   const count = dist.reduce((a, b) => a + b, 0);
   const avg = count ? Math.round((dist.reduce((a, n, i) => a + n * (i + 1), 0) / count) * 10) / 10 : 0;
+  // Amazon-style «top positive» / «top critical»: the most helpful written review at ≥4★ and at ≤3★, plus a strip of the customers' own photos.
+  const pick = (cond) => q.get(`SELECT * FROM reviews WHERE product_id=? AND status='published' AND ${cond} AND length(COALESCE(comment,''))>=15 ORDER BY helpful DESC, length(comment) DESC, id DESC LIMIT 1`, [p.id]);
+  const hp = pick('rating>=4'), hc = pick('rating<=3');
+  const [outP, outC] = [hp, hc].map((x) => (x ? reviewOut([x])[0] : null));
+  const withPhotos = q.all("SELECT * FROM reviews WHERE product_id=? AND status='published' AND media_ids <> '[]' ORDER BY helpful DESC, id DESC LIMIT 8", [p.id]);
+  const gallery = reviewOut(withPhotos).flatMap((r) => r.photos.map((ph) => ({ reviewId: r.id, photo: ph }))).slice(0, 8);
   cache(res, 15);
-  res.json({ summary: { avg, count, dist }, items: reviewOut(rows) });
+  res.json({ productId: p.id, topics, highlights: { positive: outP, critical: outC && (!outP || outC.id !== outP.id) ? outC : null }, gallery, summary: { avg, count, dist, fit: fit.small + fit.true + fit.large >= 3 ? fit : null }, items: reviewOut(rows) });
+}));
+
+/**
+ * «قيّم المنتج» from the product page. Only a customer who really received this product can get the review form:
+ *  - signed in → we look at their own delivered orders (account or same phone);
+ *  - guest → order number + the phone on that order (same proof as the order-tracking page).
+ * Answer = the private order token the existing review form already uses. A wrong guess is a plain 404 and counts against the same rate limit as order tracking.
+ */
+r.post('/stores/:slug/products/:pslug/review-access', h((req, res) => {
+  const recent = trackGuard(req);
+  const s = loadStore(req.params.slug);
+  const p = q.get("SELECT id FROM products WHERE store_id=? AND slug=? AND status='active'", [s.id, req.params.pslug]);
+  if (!p) throw notFound('Product');
+  const b = z.object({ number: z.string().trim().max(30).optional(), phone: z.string().trim().max(20).optional(), tokens: z.array(z.string().regex(/^[A-Za-z0-9_-]{10,40}$/)).max(40).optional() }).parse(req.body || {});
+  const me = buyerFromReq(req);
+  const base = `SELECT o.id, o.number, o.track_token, o.phone, o.buyer_id,
+      (SELECT COUNT(*) FROM reviews r WHERE r.order_id=o.id AND r.product_id=?) AS reviewed
+    FROM orders o WHERE o.store_id=? AND o.status='delivered' AND o.track_token IS NOT NULL
+      AND EXISTS (SELECT 1 FROM order_items oi WHERE oi.order_id=o.id AND oi.product_id=?)`;
+  let rows = [];
+  // 1) the private order links this device already remembers (no typing, no account)
+  if (b.tokens?.length) rows = q.all(`${base} AND o.track_token IN (${b.tokens.map(() => '?').join(',')}) ORDER BY o.id DESC LIMIT 20`, [p.id, s.id, p.id, ...b.tokens]);
+  if (!rows.length && b.number && b.phone) {
+    rows = q.all(`${base} AND UPPER(o.number)=UPPER(?) ORDER BY o.id DESC LIMIT 1`, [p.id, s.id, p.id, b.number]).filter((o) => normPhone(o.phone) === normPhone(b.phone));
+    if (!rows.length) {
+      // the order may exist but not be delivered / not contain this product: tell apart only for a correct number+phone pair, never for a wrong guess
+      const any = q.get('SELECT phone FROM orders WHERE UPPER(number)=UPPER(?)', [b.number]);
+      if (!any || normPhone(any.phone) !== normPhone(b.phone)) trackMiss(req, recent);
+      return res.json({ eligible: false, reason: 'not_received' });
+    }
+  } else if (!rows.length && me) {
+    const last10 = (v) => String(v || '').replace(/\D/g, '').slice(-10);
+    rows = q.all(`${base} AND (o.buyer_id=? OR o.phone LIKE ?) ORDER BY o.id DESC LIMIT 20`, [p.id, s.id, p.id, me.id, `%${last10(me.phone)}`]).filter((o) => o.buyer_id === me.id || last10(o.phone) === last10(me.phone));
+  } else if (!rows.length && !b.tokens?.length) {
+    throw new AppError(422, 'validation_failed', 'Order number and phone are required.');
+  }
+  if (!rows.length) return res.json({ eligible: false, reason: 'not_received' });
+  const open = rows.find((o) => !o.reviewed);
+  if (!open) return res.json({ eligible: false, reason: 'reviewed' });
+  res.json({ eligible: true, token: open.track_token, number: open.number });
+}));
+
+/** «مفيد» — one vote per browser per review; pressing again takes it back. */
+r.post('/reviews/:id/helpful', h((req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id < 1) throw notFound('Review');
+  const b = z.object({ vid: z.string().min(12).max(40).regex(/^[A-Za-z0-9_-]+$/) }).parse(req.body);
+  checkRateLimit(`public:review-vote:${req.ip}`, { max: 60, windowMs: 3600e3, code: 'rate_limited', message: 'Too many votes, try again later.' });
+  const rv = q.get("SELECT id FROM reviews WHERE id=? AND status='published'", [id]);
+  if (!rv) throw notFound('Review');
+  const voter = crypto.createHash('sha256').update(`${b.vid}|rv`).digest('hex').slice(0, 20);
+  let voted = false;
+  tx(() => {
+    if (q.get('SELECT 1 AS x FROM review_votes WHERE review_id=? AND voter=?', [id, voter])) q.run('DELETE FROM review_votes WHERE review_id=? AND voter=?', [id, voter]);
+    else { q.run('INSERT INTO review_votes (review_id, voter) VALUES (?,?)', [id, voter]); voted = true; }
+    q.run('UPDATE reviews SET helpful=(SELECT COUNT(*) FROM review_votes WHERE review_id=?) WHERE id=?', [id, id]);
+  });
+  res.json({ voted, helpful: q.get('SELECT helpful FROM reviews WHERE id=?', [id])?.helpful || 0 });
 }));
 
 r.post('/track/:token/review', reviewPhotos.array('photos', 3), h(async (req, res) => {
@@ -1399,7 +1473,7 @@ r.post('/track/:token/review', reviewPhotos.array('photos', 3), h(async (req, re
   const o = /^[A-Za-z0-9_-]{10,40}$/.test(req.params.token) ? q.get('SELECT * FROM orders WHERE track_token=?', [req.params.token]) : null;
   if (!o) trackMiss(req, recent);
   if (o.status !== 'delivered') throw new AppError(409, 'review_not_delivered', 'You can review once the order is delivered.');
-  const b = z.object({ productId: z.coerce.number().int().positive(), rating: z.coerce.number().int().min(1).max(5), comment: z.string().trim().max(600).optional().default('') }).parse(req.body);
+  const b = z.object({ productId: z.coerce.number().int().positive(), rating: z.coerce.number().int().min(1).max(5), comment: z.string().trim().max(600).optional().default(''), fit: z.enum(['small', 'true', 'large']).optional() }).parse(req.body);
   if (!q.get('SELECT 1 AS x FROM order_items WHERE order_id=? AND product_id=?', [o.id, b.productId])) throw notFound('Product');
   if (q.get('SELECT 1 AS x FROM reviews WHERE order_id=? AND product_id=?', [o.id, b.productId])) throw new AppError(409, 'review_exists', 'You already reviewed this product.');
   checkRateLimit(`public:review:${req.ip}`, { max: 20, windowMs: 3600e3, code: 'rate_limited', message: 'Too many reviews, try again later.' });
@@ -1411,7 +1485,7 @@ r.post('/track/:token/review', reviewPhotos.array('photos', 3), h(async (req, re
   }
   const name = String(o.customer_name || '').trim().split(/\s+/)[0] || 'عميل';
   tx(() => {
-    insert('reviews', { store_id: o.store_id, product_id: b.productId, order_id: o.id, name, rating: b.rating, comment: b.comment || null, media_ids: JSON.stringify(ids), status: 'published', created_at: nowIso() });
+    insert('reviews', { store_id: o.store_id, product_id: b.productId, order_id: o.id, name, rating: b.rating, comment: b.comment || null, fit: b.fit || null, media_ids: JSON.stringify(ids), status: 'published', created_at: nowIso() });
     recomputeRatings(b.productId, o.store_id);
   });
   notifyStore(o.store_id, { title: `تقييم جديد ${'★'.repeat(b.rating)}`, body: b.comment || 'عميل قيّم منتجك', url: '/dashboard/reviews' });
@@ -1462,6 +1536,10 @@ r.post('/stores/:slug/page-view', h((req, res) => {
   let path = body.path.split(/[?#]/, 1)[0];
   try { path = decodeURIComponent(path); } catch { /* keep raw */ }
   path = path.slice(0, 300);
+  // the link may carry an OLD store address (store_slug_aliases): count it as the same shop and record it under the current address
+  // (compared case-insensitively too: a shared link typed as /s/Berry is still the same shop)
+  const seg = /^\/s\/([^/]+)/.exec(path)?.[1];
+  if (seg && seg !== s.slug && [req.params.slug, s.slug].some((x) => String(x).toLowerCase() === seg.toLowerCase())) path = `/s/${s.slug}${path.slice(3 + seg.length)}`;
   const storePath = `/s/${s.slug}`;
   if ((path !== storePath && !path.startsWith(`${storePath}/`)) || path.includes('..')) throw badRequest('invalid_page', 'Invalid store page.');
   const suffix = path.slice(storePath.length) || '/';

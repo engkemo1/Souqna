@@ -19,6 +19,13 @@ export default function Reviews() {
   const toast = useToast();
   const { data, error, reload } = useApi('/owner/reviews');
   const [busy, setBusy] = useState(0);
+  const [draft, setDraft] = useState({}); // review id → reply being typed
+  const sendReply = async (r) => {
+    setBusy(r.id);
+    try { await api(`/owner/reviews/${r.id}`, { method: 'PATCH', body: { reply: (draft[r.id] ?? r.reply ?? '').trim() } }); invalidate('/owner/reviews'); reload(); setDraft((d) => { const { [r.id]: _x, ...rest } = d; return rest; }); }
+    catch { toast({ tone: 'error', title: t('error.body') }); }
+    setBusy(0);
+  };
   const toggle = async (r) => {
     setBusy(r.id);
     try { await api(`/owner/reviews/${r.id}`, { method: 'PATCH', body: { status: r.status === 'published' ? 'hidden' : 'published' } }); invalidate('/owner/reviews'); reload(); }
@@ -38,6 +45,10 @@ export default function Reviews() {
               </div>
               {r.comment && <p className="mt-2 whitespace-pre-line text-[15px]">{r.comment}</p>}
               {r.photos.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{r.photos.map((p) => <a key={p.id} href={pickSrc(p, 900, 'jpg')} target="_blank" rel="noreferrer" className="block w-20 overflow-hidden rounded-xl"><SmartImage media={p} ratio="1 / 1" sizes="80px" /></a>)}</div>}
+              <div className="mt-3">
+                <textarea rows={2} maxLength={500} value={draft[r.id] ?? r.reply ?? ''} onChange={(e) => setDraft((d) => ({ ...d, [r.id]: e.target.value }))} placeholder={lang === 'ar' ? 'اكتب ردك على التقييم (بيظهر للكل تحته)' : 'Write a public reply'} className="w-full rounded-xl border border-line-strong bg-transparent p-2 text-sm" />
+                {(draft[r.id] !== undefined && draft[r.id] !== (r.reply ?? '')) && <Button size="xs" loading={busy === r.id} onClick={() => sendReply(r)}>{lang === 'ar' ? 'نشر الرد' : 'Post reply'}</Button>}
+              </div>
             </Panel></li>
           ))}
         </ul>

@@ -51,7 +51,7 @@ const MAX_EVENTS_PER_REQUEST = 40;
 const LIVE_MS = 5 * 60e3;
 const TYPES = new Set(['page', 'search', 'stylist', 'place', 'contact', 'cart', 'checkout', 'order', 'error', 'api_error', 'leave', 'return', 'field', 'perf']);
 const CHECKOUT_FIELDS = new Set(['name', 'phone', 'governorate', 'city', 'address', 'map', 'coupon', 'notes']);
-const BOT = /bot|crawl|spider|slurp|headless|lighthouse|preview|facebookexternalhit|whatsapp\/|telegram|python|curl|wget|monitor|uptime/i;
+const BOT = /bot|crawl|spider|slurp|headless|lighthouse|preview|facebookexternalhit|whatsapp\/|telegram|python|curl|wget|monitor|uptime|gtmetrix|pingdom|ahrefs|semrush|axios|node-fetch|go-http|libwww|httpclient|phantomjs|puppeteer|playwright|selenium|scrapy|pagespeed|chrome-lighthouse/i;
 const SKIP_PATH = /^\/(admin|dashboard|pos|scan|setup)(\/|$)/;
 export const PRODUCT_PATH = /^\/s\/[^/]+\/p\/[^/]+$/;
 const SOURCES = ['whatsapp', 'instagram', 'facebook', 'tiktok', 'youtube', 'google', 'push', 'direct', 'other'];
@@ -370,6 +370,18 @@ export function visitorsStats({ range = 'today' } = {}) {
       agg.set(t, a);
     }
   }
+  // quality numbers: how many left at once, new vs coming back, how long they stayed, and the real orders table next to what the tracker saw
+  cards.bounced = one(`SELECT COUNT(*) FROM visit_sessions WHERE ${W} AND pages <= 1 AND searches = 0 AND carts = 0 AND checkouts = 0 AND orders = 0`);
+  cards.returning = one(`SELECT COUNT(*) FROM visit_sessions s WHERE ${W} AND EXISTS (SELECT 1 FROM visit_sessions x WHERE x.vid = s.vid AND x.started_at < s.started_at)`);
+  cards.newVisitors = Math.max(0, cards.sessions - cards.returning);
+  cards.avgSeconds = Math.round(one(`SELECT AVG(MIN((julianday(last_seen) - julianday(started_at)) * 86400, 1800)) FROM visit_sessions WHERE ${W} AND (julianday(last_seen) - julianday(started_at)) * 86400 >= 5`));
+  cards.avgPages = Math.round(one(`SELECT AVG(pages) FROM visit_sessions WHERE ${W} AND pages > 0`) * 10) / 10;
+  cards.convRate = cards.sessions ? Math.round((cards.ordered / cards.sessions) * 1000) / 10 : null;
+  try { // real orders (Cairo days) — the tracker can miss an order if the shopper closed the tab before the beacon left
+    const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' });
+    cards.realOrders = q.all("SELECT created_at FROM orders WHERE status <> 'cancelled' AND substr(created_at,1,10) >= ?", [shift(from, -1)])
+      .filter((o) => { const t = new Date(String(o.created_at).includes('T') ? o.created_at : `${o.created_at.replace(' ', 'T')}Z`); if (Number.isNaN(+t)) return false; const d = fmt.format(t); return d >= from && d <= to; }).length;
+  } catch { cards.realOrders = null; }
   const topSearches = [...agg.values()].sort((a, b) => b.visitors - a.visitors || b.times - a.times).slice(0, 12);
   const topExits = q.all(`SELECT last_path AS path, COUNT(*) AS n FROM visit_sessions WHERE ${W} AND orders = 0 AND last_path IS NOT NULL GROUP BY last_path ORDER BY n DESC LIMIT 8`, [from, to]);
   const topErrors = q.all(`SELECT e.label AS label, e.type AS type, COUNT(*) AS times, COUNT(DISTINCT e.sid) AS visitors, MAX(e.ts) AS last_at

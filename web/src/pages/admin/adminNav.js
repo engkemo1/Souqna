@@ -1,4 +1,4 @@
-import { ListChecks, Percent, BarChart3, Ticket, Camera, Tags, LayoutDashboard, Store, ShoppingBag, Truck, MapPin, Wallet, PackagePlus, Package, Users, Megaphone, ScanSearch, Sparkles, CreditCard, Eye, TrendingUp, AlertTriangle, History, MessageCircle, Shirt, BookOpen, Wrench, Images, Film, Banknote, Bike, Activity, MessagesSquare, GraduationCap, Plug, Server, Compass } from 'lucide-react';
+import { Star, ListChecks, Percent, BarChart3, Ticket, Camera, Tags, LayoutDashboard, Store, ShoppingBag, Truck, MapPin, Wallet, PackagePlus, Package, Users, Megaphone, ScanSearch, Sparkles, CreditCard, Eye, TrendingUp, AlertTriangle, History, MessageCircle, Shirt, BookOpen, Wrench, Images, Film, Banknote, Bike, Activity, MessagesSquare, GraduationCap, Plug, Server, Compass } from 'lucide-react';
 
 /**
  * Single source of truth for the admin sidebar AND the in-app guide (/admin/guide).
@@ -47,6 +47,7 @@ export const NAV_GROUPS = [
     { to: '/admin/visitors', icon: Compass, label: 'رحلة الزوار', desc: 'كل زائر على حدة: فتح إيه، بحث عن إيه، حصلتله مشكلة إيه، خرج منين، وبيفتح من أنهي مدينة.' },
     { to: '/admin/insights', icon: Activity, label: 'تحليلات السوق', desc: 'المبيعات والمحلات الأفضل والاتجاهات في فترة تختارها.' },
     { to: '/admin/reports', icon: BarChart3, label: 'التقارير', desc: 'تقارير جاهزة للمبيعات والعمولات تراجعها وتصدّرها.' },
+    { to: '/admin/reviews', icon: Star, label: 'التقييمات', desc: 'كل تقييمات العملاء: عدّل، أخفي، امسح، ورد، بالتحديد الجماعي.' },
     { to: '/admin/audit', icon: History, label: 'سجل الحركات', desc: 'كل حركة إدارية اتعملت ومين عملها وإمتى.' },
   ] },
   { label: 'الذكاء الاصطناعي', items: [
