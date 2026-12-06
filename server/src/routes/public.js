@@ -1458,8 +1458,10 @@ r.post('/stores/:slug/visit', h((req, res) => {
 
 r.post('/stores/:slug/page-view', h((req, res) => {
   const s = loadStore(req.params.slug);
-  const body = z.object({ path: z.string().trim().min(1).max(240) }).parse(req.body);
-  const path = body.path.split(/[?#]/, 1)[0];
+  const body = z.object({ path: z.string().trim().min(1).max(1500) }).parse(req.body); // Arabic product links are percent-encoded (9 chars per letter), so allow long raw paths
+  let path = body.path.split(/[?#]/, 1)[0];
+  try { path = decodeURIComponent(path); } catch { /* keep raw */ }
+  path = path.slice(0, 300);
   const storePath = `/s/${s.slug}`;
   if ((path !== storePath && !path.startsWith(`${storePath}/`)) || path.includes('..')) throw badRequest('invalid_page', 'Invalid store page.');
   const suffix = path.slice(storePath.length) || '/';

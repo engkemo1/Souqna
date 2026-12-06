@@ -215,7 +215,7 @@ function CreateSheet({ open, onClose, onDone, depts }) {
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="اسم المحل" error={errs.store_name}><Input required minLength={2} value={f.store_name} onChange={setName} /></Field>
             <Field label="اسم الصاحب" error={errs.owner_name}><Input required minLength={2} value={f.owner_name} onChange={set('owner_name')} /></Field>
-            <Field label="إيميل الدخول" error={errs.email}><Input type="email" dir="ltr" required autoComplete="off" placeholder="store-name@twist.com" value={f.email} onChange={setEmail} onFocus={emailFocus} onBlur={emailBlur} className="text-start" /></Field>
+            <Field label="إيميل الدخول" error={errs.email}><Input type="text" inputMode="email" dir="ltr" required autoComplete="off" placeholder="store-name@twist.com" value={f.email} onChange={setEmail} onFocus={emailFocus} onBlur={emailBlur} className="text-start" /></Field>
             <Field label="رقم التليفون" error={errs.phone}><Input dir="ltr" inputMode="tel" required pattern="01[0125][0-9]{8}" value={f.phone} onChange={set('phone')} className="text-start" /></Field>
             <Field label="واتساب المحل (لو مختلف)" optional error={errs.whatsapp}><Input dir="ltr" inputMode="tel" pattern="01[0125][0-9]{8}" value={f.whatsapp} onChange={set('whatsapp')} className="text-start" /></Field>
             <Field label="العنوان" optional>

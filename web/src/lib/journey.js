@@ -184,12 +184,16 @@ function trackCheckoutFields() {
 function measureLoad() {
   try {
     if (sessionStorage.getItem('souqna.jperf')) return;
+    // what the shopper feels = when the biggest thing on screen appeared (LCP), falling back to first paint, then to the full load
+    let lcp = 0;
+    try { new PerformanceObserver((l) => { const e = l.getEntries(); if (e.length) lcp = e[e.length - 1].startTime; }).observe({ type: 'largest-contentful-paint', buffered: true }); } catch { /* not supported (Safari) */ }
     const go = () => {
       const nav = performance.getEntriesByType('navigation')[0];
-      const ms = Math.round(nav ? nav.loadEventEnd : performance.now());
+      const fcp = performance.getEntriesByType('paint').find((x) => x.name === 'first-contentful-paint');
+      const ms = Math.round(lcp || (fcp ? fcp.startTime : 0) || (nav ? nav.loadEventEnd : performance.now()));
       if (ms > 50) { try { sessionStorage.setItem('souqna.jperf', '1'); } catch { /* ignore */ } push({ t: 'perf', p: window.location.pathname, n: ms }); }
     };
-    if (document.readyState === 'complete') setTimeout(go, 0); else window.addEventListener('load', () => setTimeout(go, 0), { once: true });
+    if (document.readyState === 'complete') setTimeout(go, 1500); else window.addEventListener('load', () => setTimeout(go, 1500), { once: true });
   } catch { /* ignore */ }
 }
 
