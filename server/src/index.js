@@ -156,6 +156,53 @@ function newUrlsSince(since) {
 }
 
 const isoDate = (d) => (d ? `${String(d).replace(' ', 'T').replace(/Z$/, '')}Z` : null); // sqlite datetime('now') is UTC
+/* Public policy pages (server-rendered, no JS needed): Google Merchant Center and shoppers read these. */
+const CONTACT_PHONE = '+20 12 06928670';
+const CONTACT_WA = 'https://wa.me/201206928670';
+const POLICY_PAGES = {
+  returns: { title: 'سياسة الاستبدال والاسترجاع', body: `
+    <p>تويست منصة تجمع محلات الملابس في بنها، وكل طلب بيتجهّز ويتسلّم من المحل اللي اشتريت منه. عشان كده الاستبدال والاسترجاع بيتم حسب سياسة المحل، وبنساعدك في التواصل معاه.</p>
+    <h2>لو المنتج وصلك تالف أو غير المطلوب</h2>
+    <p>كلّمنا فورًا بعد الاستلام على واتساب أو التليفون، وابعتلنا رقم الطلب وصورة للمنتج، وهنتابع مع المحل لاستبداله أو إرجاع قيمته.</p>
+    <h2>الاستبدال (مقاس أو لون)</h2>
+    <p>ممكن تطلب استبدال المقاس أو اللون حسب سياسة المحل وتوفر المنتج. لازم يكون المنتج بحالته الأصلية ومن غير استخدام.</p>
+    <h2>قبل الاستلام</h2>
+    <p>تقدر تلغي الطلب قبل ما يخرج للتوصيل بالتواصل معنا.</p>
+    <p>رقم التواصل: <a href="tel:+201206928670" dir="ltr">${CONTACT_PHONE}</a></p>` },
+  shipping: { title: 'سياسة الشحن والتوصيل', body: `
+    <p>بنوصّل لبنها والقرى والمدن القريبة في القليوبية، وللمحافظات المتاحة وقت الطلب.</p>
+    <h2>مدة التوصيل</h2>
+    <p>التجهيز من اليوم نفسه لحد يوم، والتوصيل من يوم لـ يومين، يعني عادة من ١ لـ ٣ أيام عمل.</p>
+    <h2>مصاريف الشحن</h2>
+    <p>مصاريف الشحن بتختلف حسب منطقتك، وبتظهر لك بالظبط في صفحة إتمام الطلب قبل ما تأكد.</p>
+    <h2>تتبّع الطلب</h2>
+    <p>بعد الطلب بتوصلك حالة طلبك، وتقدر تتابعه من صفحة تتبع الطلب.</p>
+    <p>للاستفسار: <a href="tel:+201206928670" dir="ltr">${CONTACT_PHONE}</a></p>` },
+  privacy: { title: 'سياسة الخصوصية', body: `
+    <p>خصوصيتك مهمة عندنا. دي البيانات اللي بنتعامل معاها وليه.</p>
+    <h2>اللي بنجمعه</h2>
+    <p>اسمك ورقم تليفونك وعنوانك لما تعمل طلب، عشان نوصّله ونتواصل معاك بخصوصه. لو كتبت اسمك أو رقمك في صفحة إتمام الطلب ومكمّلتش، ممكن نحتفظ بيهم عشان نتواصل معاك لو احتجت مساعدة في إكمال طلبك.</p>
+    <p>بنسجّل كمان بيانات استخدام عامة للموقع (الصفحات اللي فتحتها، البحث، نوع الجهاز، المنطقة التقريبية) عشان نحسّن الموقع. بنخفي أرقام التليفونات في نصوص البحث ومبنسجّلش الروابط الخاصة بتتبع الطلبات كاملة، وبنمسح بيانات الزيارات بعد ٤٥ يوم.</p>
+    <h2>الإشعارات</h2>
+    <p>مبنبعتلك إشعارات إلا لو وافقت عليها من المتصفح، وتقدر توقفها في أي وقت.</p>
+    <h2>مشاركة البيانات</h2>
+    <p>مبنبيعش بياناتك. بنشاركها بس مع المحل اللي طلبت منه ومع شركة التوصيل بالقدر اللازم لتنفيذ طلبك.</p>
+    <h2>حقوقك</h2>
+    <p>تقدر تطلب حذف أو تعديل بياناتك بالتواصل معنا على <a href="tel:+201206928670" dir="ltr">${CONTACT_PHONE}</a>.</p>` },
+  contact: { title: 'تواصل معنا', body: `
+    <p>تويست بنها: منصة محلات الملابس في بنها، القليوبية.</p>
+    <p>التليفون وواتساب: <a href="tel:+201206928670" dir="ltr">${CONTACT_PHONE}</a></p>
+    <p><a href="${CONTACT_WA}">كلّمنا على واتساب</a></p>
+    <p>العنوان: بنها، القليوبية، مصر.</p>` },
+};
+for (const [slug, pg] of Object.entries(POLICY_PAGES)) {
+  app.get(`/${slug}`, (_req, res) => {
+    const url = `${SITE_ORIGIN}/${slug}`;
+    const links = Object.entries(POLICY_PAGES).map(([k, v]) => `<a href="/${k}">${v.title}</a>`).join(' · ');
+    res.set('Cache-Control', 'public, max-age=3600').type('html').send(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${pg.title} | Twist بنها</title><meta name="description" content="${pg.title} على تويست بنها."><link rel="canonical" href="${url}"><style>body{font-family:system-ui,Segoe UI,Tahoma,sans-serif;max-width:720px;margin:0 auto;padding:24px 16px;line-height:1.9;color:#222}h1{font-size:1.5rem}h2{font-size:1.1rem;margin-top:1.5rem}a{color:#0b5fd8}nav{margin-top:2rem;font-size:.9rem}</style></head><body><p><a href="/">← تويست بنها</a></p><h1>${pg.title}</h1>${pg.body}<nav>${links}</nav></body></html>`);
+  });
+}
+
 /* Google Merchant Center product feed (free listings: Google Shopping tab + image search). Add https://twistegy.com/feed/google.xml in Merchant Center → Products → Feeds. */
 app.get('/feed/google.xml', (_req, res) => {
   const esc = (x) => String(x ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -185,7 +232,7 @@ app.get('/feed/google.xml', (_req, res) => {
 // category pages worth indexing: only sections that really contain products (empty ones stay reachable for shoppers but are noindex + out of the sitemap)
 const indexableDepartments = () => browsableDepartments().filter((d) => d.product_count > 0);
 app.get('/sitemap.xml', (_req, res) => {
-  const entries = [{ loc: `${SITE_ORIGIN}/` }, { loc: `${SITE_ORIGIN}/join` }, { loc: `${SITE_ORIGIN}/stores` }];
+  const entries = [{ loc: `${SITE_ORIGIN}/` }, { loc: `${SITE_ORIGIN}/join` }, { loc: `${SITE_ORIGIN}/stores` }, ...Object.keys(POLICY_PAGES).map((k) => ({ loc: `${SITE_ORIGIN}/${k}` }))];
   entries.push(...indexableDepartments().map((d) => ({ loc: `${SITE_ORIGIN}/c/${encodeURIComponent(publicSlug(d.slug))}` })));
   const stores = q.all(`SELECT s.slug, (SELECT MAX(p.updated_at) FROM products p WHERE p.store_id=s.id AND p.status='active') AS lastmod FROM stores s
     WHERE s.status='active' AND s.hidden=0 AND s.search_indexable=1
