@@ -7,6 +7,7 @@ import { useMarketCart } from '../../lib/cart.jsx';
 import { useI18n } from '../../lib/i18n.jsx';
 import { formatMoney } from '../../lib/format.js';
 import { api } from '../../lib/api.js';
+import { useBuyer } from '../../lib/buyer.jsx';
 import { useLocalState } from '../../lib/hooks.js';
 import { syncOrderPush } from '../../lib/orderPush.js';
 import { rememberOrder } from '../../lib/recentOrders.js';
@@ -22,9 +23,12 @@ import SmartImage from '../../components/ui/SmartImage.jsx';
 import AreaCombobox from '../../components/market/AreaCombobox.jsx';
 import { CheckoutLocationPicker, reverseGeocode } from '../../components/ui/MapView.jsx';
 import { useToast } from '../../components/ui/Toast.jsx';
+import { cx } from '../../components/ui/cx.js';
 import { journeyPlace, journeyContact, journeyLog } from '../../lib/journey.js';
 
 const PHONE = /^01[0125][0-9]{8}$/;
+// fills the delivery fields from one of the signed-in shopper's saved addresses (name / phone only when still empty)
+const withSavedAddress = (f, a) => ({ ...f, governorate: a.governorate || f.governorate, city: a.city, address: a.address, name: f.name.trim() ? f.name : (a.name || f.name), phone: f.phone.trim() ? f.phone : (a.phone || f.phone) });
 
 export default function MarketCheckout() {
   const cart = useMarketCart();
@@ -34,6 +38,19 @@ export default function MarketCheckout() {
   const toast = useToast();
   const [saved, setSaved] = useLocalState('souqna.customer', { name: '', phone: '', governorate: 'Qalyubia', city: ar ? 'بنها' : 'Banha', address: '' });
   const [form, setForm] = useState({ ...saved, notes: '' });
+  const { buyer } = useBuyer() || {};
+  const [myAddrs, setMyAddrs] = useState([]);
+  useEffect(() => {
+    if (!buyer?.id) { setMyAddrs([]); return undefined; }
+    let live = true;
+    api('/buyer/addresses').then((r) => {
+      if (!live) return;
+      const items = r.items || []; setMyAddrs(items);
+      const d = items.find((x) => x.isDefault);
+      if (d) setForm((f) => (f.address.trim() ? f : withSavedAddress(f, d))); // only when nothing is typed yet
+    }).catch(() => {});
+    return () => { live = false; };
+  }, [buyer?.id]);
   const [storeNotes, setStoreNotes] = useState({});   // slug -> this store's instructions
   const [coords, setCoords] = useState(null);
   const [quotes, setQuotes] = useState(null);
@@ -242,7 +259,9 @@ export default function MarketCheckout() {
           <Field label={ar ? 'الاسم بالكامل' : 'Full name'}><Input autoComplete="name" value={form.name} onChange={set('name')} required minLength={2} /></Field>
           <Field label={ar ? 'رقم الموبايل' : 'Mobile number'}><Input dir="ltr" inputMode="tel" autoComplete="tel" value={form.phone} onChange={set('phone')} required placeholder="01xxxxxxxxx" />{returning && <span role="status" className="mt-1.5 block text-xs font-medium text-success">{returning.verified ? (ar ? `أهلاً بعودتك ${returning.firstName}! رجّعنا بياناتك من آخر طلب، راجعها وعدّلها لو اتغيّرت.` : `Welcome back ${returning.firstName}! We filled your details from your last order; review and edit if changed.`) : (ar ? `أهلاً ${returning.firstName}! كمّل عنوانك وهيوصلك طلبك.` : `Hi ${returning.firstName}! Add your address and your order is on its way.`)}</span>}</Field>
         </div></section>
-        <section className="rounded-3xl border border-line bg-elevated p-5 sm:p-6"><h2 className="mb-4 flex items-center gap-2 font-semibold"><span className="grid h-6 w-6 place-items-center rounded-full bg-brand text-xs text-white">2</span>{ar ? 'عنوان التوصيل' : 'Delivery address'}</h2><div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <section className="rounded-3xl border border-line bg-elevated p-5 sm:p-6"><h2 className="mb-4 flex items-center gap-2 font-semibold"><span className="grid h-6 w-6 place-items-center rounded-full bg-brand text-xs text-white">2</span>{ar ? 'عنوان التوصيل' : 'Delivery address'}</h2>
+          {myAddrs.length > 0 && <div className="-mt-1 mb-4 flex flex-wrap gap-2" role="group" aria-label={ar ? 'عناويني المحفوظة' : 'My saved addresses'}>{myAddrs.map((a) => <button key={a.id} type="button" onClick={() => { setError(''); setPinnedArea(''); setForm((f) => withSavedAddress(f, a)); }} className={cx('inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[13px] font-semibold transition', form.address.trim() === a.address && form.city === a.city ? 'border-[#F8620A] bg-[#FFF3EB]' : 'border-line bg-surface hover:border-fg/30')}><MapPin className="h-3.5 w-3.5 text-brand" />{a.label || a.city}</button>)}</div>}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label={ar ? 'المحافظة' : 'Governorate'}><Select value={form.governorate} onChange={set('governorate')}>{GOVERNORATES.map((g) => <option key={g} value={g}>{t(`gov.${g}`)}</option>)}</Select></Field>
           <Field label={ar ? 'المنطقة' : 'Area'} hint={pinnedArea ? (ar ? `حددنا منطقتك من الدبوس: ${pinnedArea}. لو غلط غيّرها.` : `Area set from your pin: ${pinnedArea}. Change it if wrong.`) : undefined}>
             <AreaCombobox areas={sortedAreas} value={form.city} lang={lang}

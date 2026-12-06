@@ -32,6 +32,7 @@ function mergeInto(fromId, toId, google) {
     q.run('UPDATE buyer_notifications SET buyer_id=? WHERE buyer_id=?', [toId, fromId]);
     q.run('UPDATE buyer_push SET buyer_id=? WHERE buyer_id=?', [toId, fromId]);
     q.run('UPDATE buyer_stylist_chats SET buyer_id=? WHERE buyer_id=?', [toId, fromId]);
+    q.run('UPDATE buyer_addresses SET buyer_id=?, is_default=0 WHERE buyer_id=?', [toId, fromId]);
     q.run('UPDATE OR IGNORE buyer_watches SET buyer_id=? WHERE buyer_id=?', [toId, fromId]); // already watched on both: keep one
     q.run('UPDATE OR IGNORE buyer_follows SET buyer_id=? WHERE buyer_id=?', [toId, fromId]);
     q.run('DELETE FROM buyer_watches WHERE buyer_id=?', [fromId]); // leftovers were duplicates
@@ -40,7 +41,7 @@ function mergeInto(fromId, toId, google) {
     if (google?.sub) q.run('UPDATE buyers SET google_sub=?, email=COALESCE(email, ?) WHERE id=?', [google.sub, google.email || null, toId]);
   });
 }
-const out = (b) => ({ id: b.id, name: b.name, phone: noPhone(b.phone) ? '' : b.phone, hasPhone: !noPhone(b.phone), phoneVerified: !!b.phone_verified });
+const out = (b) => ({ id: b.id, name: b.name, phone: noPhone(b.phone) ? '' : b.phone, hasPhone: !noPhone(b.phone), phoneVerified: !!b.phone_verified, ...(b.email !== undefined ? { email: b.email || '' } : {}) });
 const unread = (id) => q.val('SELECT COUNT(*) FROM buyer_notifications WHERE buyer_id=? AND read=0', [id]);
 
 r.post('/register', h(async (req, res) => {
@@ -147,7 +148,7 @@ r.post('/google', h(async (req, res) => {
 
 r.use(requireBuyer);
 
-r.get('/me', h((req, res) => res.json({ buyer: out(req.buyer), unread: unread(req.buyer.id) })));
+r.get('/me', h((req, res) => res.json({ buyer: out({ ...req.buyer, email: q.val('SELECT email FROM buyers WHERE id=?', [req.buyer.id]) || '' }), unread: unread(req.buyer.id) })));
 
 /* ------------------------------------------------ Twila chat history (signed-in buyers only; photos are never persisted) */
 const chatMessagesSchema = z.array(z.record(z.string(), z.any())).min(2).max(40);
@@ -227,7 +228,7 @@ r.put('/me', h(async (req, res) => {
     newToken = signBuyer({ id: req.buyer.id, token_version: nextTv });
   }
   if (b.name) q.run('UPDATE buyers SET name=? WHERE id=?', [b.name, req.buyer.id]);
-  const updated = q.get('SELECT id, name, phone, phone_verified FROM buyers WHERE id=?', [req.buyer.id]);
+  const updated = q.get('SELECT id, name, phone, phone_verified, email FROM buyers WHERE id=?', [req.buyer.id]);
   res.json({ buyer: out(updated), ...(newToken ? { token: newToken } : {}) });
 }));
 
@@ -246,6 +247,7 @@ r.get('/export-data', h((req, res) => {
   const orders = q.all('SELECT id, number, store_id, total, status, created_at, address, city FROM orders WHERE buyer_id=?', [req.buyer.id]);
   const watches = q.all('SELECT product_id FROM buyer_watches WHERE buyer_id=?', [req.buyer.id]);
   const follows = q.all('SELECT store_id FROM buyer_follows WHERE buyer_id=?', [req.buyer.id]);
+  const addresses = q.all('SELECT label, name, phone, governorate, city, address, is_default FROM buyer_addresses WHERE buyer_id=?', [req.buyer.id]);
   res.json({
     exportDate: new Date().toISOString(),
     account: buyer,
@@ -253,6 +255,7 @@ r.get('/export-data', h((req, res) => {
     savedChats: chats,
     watches,
     follows,
+    addresses,
   });
 }));
 
@@ -263,11 +266,59 @@ r.post('/delete-account', h((req, res) => {
     q.run('DELETE FROM buyer_notifications WHERE buyer_id=?', [req.buyer.id]);
     q.run('DELETE FROM buyer_push WHERE buyer_id=?', [req.buyer.id]);
     q.run('DELETE FROM buyer_stylist_chats WHERE buyer_id=?', [req.buyer.id]);
+    q.run('DELETE FROM buyer_addresses WHERE buyer_id=?', [req.buyer.id]);
     q.run('DELETE FROM buyer_watches WHERE buyer_id=?', [req.buyer.id]);
     q.run('DELETE FROM buyer_follows WHERE buyer_id=?', [req.buyer.id]);
     q.run('DELETE FROM buyers WHERE id=?', [req.buyer.id]);
   });
   res.json({ ok: true, message: 'Account and associated data deleted.' });
+}));
+
+/* ------------------------------------------------ saved delivery addresses (max 5, one default) */
+const MAX_ADDRESSES = 5;
+const addrSchema = z.object({
+  label: z.string().trim().max(30).optional().default(''),
+  name: z.string().trim().max(60).optional().default(''),
+  phone: z.string().trim().max(20).optional().default('').transform((v) => normPhone(v)).refine((p) => p === '' || /^01[0-9]{9}$/.test(p), 'phone_invalid'),
+  governorate: z.string().trim().max(40).optional().default(''),
+  city: z.string().trim().min(2).max(60),
+  address: z.string().trim().min(6).max(300),
+  isDefault: z.boolean().optional().default(false),
+});
+const addrOut = (a) => ({ id: a.id, label: a.label || '', name: a.name || '', phone: a.phone || '', governorate: a.governorate || '', city: a.city, address: a.address, isDefault: !!a.is_default });
+const addrRows = (buyerId) => q.all('SELECT * FROM buyer_addresses WHERE buyer_id=? ORDER BY is_default DESC, id DESC', [buyerId]).map(addrOut);
+const ensureOneDefault = (buyerId) => {
+  if (q.val('SELECT COUNT(*) FROM buyer_addresses WHERE buyer_id=? AND is_default=1', [buyerId]) > 0) return;
+  const first = q.get('SELECT id FROM buyer_addresses WHERE buyer_id=? ORDER BY id DESC LIMIT 1', [buyerId]);
+  if (first) q.run('UPDATE buyer_addresses SET is_default=1 WHERE id=?', [first.id]);
+};
+r.get('/addresses', h((req, res) => res.json({ items: addrRows(req.buyer.id), max: MAX_ADDRESSES })));
+r.post('/addresses', h((req, res) => {
+  const b = addrSchema.parse(req.body);
+  throttle(`addr:${req.buyer.id}`, 60);
+  if (q.val('SELECT COUNT(*) FROM buyer_addresses WHERE buyer_id=?', [req.buyer.id]) >= MAX_ADDRESSES) throw new AppError(422, 'limit_reached', 'You can save up to 5 addresses.');
+  tx(() => {
+    const first = q.val('SELECT COUNT(*) FROM buyer_addresses WHERE buyer_id=?', [req.buyer.id]) === 0;
+    const makeDefault = first || b.isDefault;
+    if (makeDefault) q.run('UPDATE buyer_addresses SET is_default=0 WHERE buyer_id=?', [req.buyer.id]);
+    insert('buyer_addresses', { buyer_id: req.buyer.id, label: b.label, name: b.name, phone: b.phone, governorate: b.governorate, city: b.city, address: b.address, is_default: makeDefault ? 1 : 0 });
+  });
+  res.status(201).json({ items: addrRows(req.buyer.id), max: MAX_ADDRESSES });
+}));
+r.put('/addresses/:id', h((req, res) => {
+  const id = Number(req.params.id);
+  if (!q.get('SELECT 1 AS x FROM buyer_addresses WHERE id=? AND buyer_id=?', [id, req.buyer.id])) throw notFound('Address');
+  const b = addrSchema.parse(req.body);
+  tx(() => {
+    if (b.isDefault) q.run('UPDATE buyer_addresses SET is_default=0 WHERE buyer_id=?', [req.buyer.id]);
+    q.run('UPDATE buyer_addresses SET label=?, name=?, phone=?, governorate=?, city=?, address=?, is_default=CASE WHEN ? THEN 1 ELSE is_default END WHERE id=? AND buyer_id=?', [b.label, b.name, b.phone, b.governorate, b.city, b.address, b.isDefault ? 1 : 0, id, req.buyer.id]);
+    ensureOneDefault(req.buyer.id);
+  });
+  res.json({ items: addrRows(req.buyer.id), max: MAX_ADDRESSES });
+}));
+r.delete('/addresses/:id', h((req, res) => {
+  tx(() => { q.run('DELETE FROM buyer_addresses WHERE id=? AND buyer_id=?', [Number(req.params.id), req.buyer.id]); ensureOneDefault(req.buyer.id); });
+  res.json({ items: addrRows(req.buyer.id), max: MAX_ADDRESSES });
 }));
 
 /* ------------------------------------------------ orders (placed while signed in, or claimed with number + phone) */

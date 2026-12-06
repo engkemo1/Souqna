@@ -132,7 +132,7 @@ export default function ReviewsSection({ slug, pslug }) {
             {topic && <button type="button" onClick={() => setTopic('')} className="inline-flex items-center gap-1 rounded-full border border-fg px-3 py-1.5 text-sm font-semibold">{(data.topics || []).find((x) => x.key === topic)?.label || topic} ✕</button>}
             {stars > 0 && <button type="button" onClick={() => setStars(0)} className="inline-flex items-center gap-1 rounded-full border border-fg px-3 py-1.5 text-sm font-semibold">{stars} ★ ✕</button>}
           </div>
-          {!stars && !topic && !photosOnly && (data.highlights?.positive || data.highlights?.critical) && (
+          {!stars && !topic && !photosOnly && summary.count >= 4 && (data.highlights?.positive || data.highlights?.critical) && (
             <div className="mb-6 grid gap-3 sm:grid-cols-2">
               {[['positive', ar ? 'أفضل تقييم إيجابي' : 'Top positive review'], ['critical', ar ? 'أفضل تقييم نقدي' : 'Top critical review']].map(([k, label]) => { const r = data.highlights[k]; return r ? (
                 <div key={k} className="rounded-2xl border border-line p-4"><p className="mb-2 text-xs font-semibold text-muted">{label}</p>

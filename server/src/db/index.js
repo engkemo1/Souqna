@@ -81,6 +81,9 @@ db.exec('CREATE TABLE IF NOT EXISTS store_slug_aliases (old_slug TEXT PRIMARY KE
     if (bc.length && !bc.includes('last_seen_at')) db.exec('ALTER TABLE buyers ADD COLUMN last_seen_at TEXT'); // last time the account used the site (updated at most every 10 minutes)
     if (bc.length && !bc.includes('token_version')) db.exec('ALTER TABLE buyers ADD COLUMN token_version INTEGER NOT NULL DEFAULT 1');
     if (bc.length) db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_buyers_google_sub ON buyers(google_sub) WHERE google_sub IS NOT NULL'); }
+  // shoppers' saved delivery addresses (max 5 each, one default): used to pre-fill checkout
+  db.exec(`CREATE TABLE IF NOT EXISTS buyer_addresses (id INTEGER PRIMARY KEY AUTOINCREMENT, buyer_id INTEGER NOT NULL, label TEXT, name TEXT, phone TEXT, governorate TEXT, city TEXT NOT NULL, address TEXT NOT NULL, is_default INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT (datetime('now')))`);
+  db.exec('CREATE INDEX IF NOT EXISTS idx_buyer_addresses_buyer ON buyer_addresses(buyer_id)');
   // Shoppers the team flagged (by mobile number, so guests count too): a private note, and a block that stops new orders and sign-ins.
   db.exec(`CREATE TABLE IF NOT EXISTS customer_flags (phone TEXT PRIMARY KEY, blocked INTEGER NOT NULL DEFAULT 0, reason TEXT, note TEXT, updated_at TEXT NOT NULL DEFAULT (datetime('now')))`);
   db.exec(`CREATE TABLE IF NOT EXISTS wa_otps (phone TEXT PRIMARY KEY, code_hash TEXT NOT NULL, expires_at INTEGER NOT NULL, tries INTEGER NOT NULL DEFAULT 0, sent_at INTEGER NOT NULL)`);
