@@ -2,6 +2,7 @@ import SuggestInput, { saveRecent } from './SuggestInput.jsx';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useState } from 'react';
 import { Search, Camera, Heart, User, ShoppingBag, Menu, X, Flame, ChevronDown, ArrowLeft } from 'lucide-react';
+import { DEPT_BANNERS } from '../../lib/deptBanners.js';
 import { useBuyer } from '../../lib/buyer.jsx';
 import { useScrolled } from '../../lib/hooks.js';
 import { useI18n } from '../../lib/i18n.jsx';
@@ -14,7 +15,6 @@ import { useMarketCart } from '../../lib/cart.jsx';
 import { useAuth } from '../../lib/auth.jsx';
 import { useDepartments } from '../../lib/departments.js';
 import { deptHref, deptName } from './CategoryCards.jsx';
-import { DEPT_BANNERS } from '../../lib/deptBanners.js';
 
 export default function MarketHeader() {
   const { t, lang, toggle } = useI18n();
@@ -148,7 +148,7 @@ export default function MarketHeader() {
           if (!items.length) return null;
           return (
             <div className="absolute inset-x-0 top-full z-50 border-t border-line bg-white shadow-[0_24px_40px_-24px_rgba(3,36,77,.45)]">
-              <div className="container grid grid-cols-[1fr_280px] gap-8 py-6">
+              <div className="container grid grid-cols-[1fr_420px] items-start gap-8 py-6">
                 <div>
                   {d && <Link to={deptHref(d.slug)} onClick={() => setOpenDept(null)} className="mb-3 inline-flex items-center gap-1.5 text-sm font-bold text-[#F8620A] hover:underline">{ar ? `كل ${deptName(d, lang)}` : `All ${deptName(d, lang)}`}<ArrowLeft className="h-4 w-4 ltr:rotate-180" aria-hidden="true" /></Link>}
                   <div className="grid grid-cols-3 gap-x-6 gap-y-1 lg:grid-cols-4">
@@ -156,8 +156,8 @@ export default function MarketHeader() {
                   </div>
                 </div>
                 {d && DEPT_BANNERS[d.slug] ? (
-                  <Link to={deptHref(d.slug)} onClick={() => setOpenDept(null)} className="block self-start overflow-hidden rounded-2xl ring-1 ring-black/5" aria-label={deptName(d, lang)}>
-                    <img src={DEPT_BANNERS[d.slug]} alt="" loading="lazy" decoding="async" className="aspect-[4/3] w-full object-cover object-right" />
+                  <Link to={deptHref(d.slug)} onClick={() => setOpenDept(null)} className="block overflow-hidden rounded-2xl ring-1 ring-black/5" aria-label={deptName(d, lang)}>
+                    <img src={DEPT_BANNERS[d.slug]} alt="" width="1584" height="672" loading="lazy" decoding="async" className="aspect-[1584/672] w-full" />
                   </Link>
                 ) : <span />}
               </div>

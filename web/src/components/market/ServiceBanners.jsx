@@ -12,7 +12,7 @@ export default function ServiceBanners() {
   const ar = lang === 'ar';
 
   const ALL = [
-    { k: 'shop', to: '/search', Icon: ShoppingBag, tone: 'linear-gradient(110deg,#03244D 35%,#1d4482)', kicker: ar ? 'تسوق الآن' : 'Shop now', title: ar ? 'لبس بنها كله في مكان واحد' : 'All of Banha’s fashion in one place', body: ar ? 'آلاف المنتجات من محلات بنها. ادفع عند الاستلام وجرّب قبل ما تدفع.' : 'Thousands of products from Banha stores. Pay on delivery.', cta: ar ? 'تسوق الآن' : 'Shop now', tile: ar ? 'تسوق الآن' : 'Shop now',
+    { k: 'shop', to: '/#products', anchor: 'products', Icon: ShoppingBag, tone: 'linear-gradient(110deg,#03244D 35%,#1d4482)', kicker: ar ? 'تسوق الآن' : 'Shop now', title: ar ? 'لبس بنها كله في مكان واحد' : 'All of Banha’s fashion in one place', body: ar ? 'آلاف المنتجات من محلات بنها. ادفع عند الاستلام وجرّب قبل ما تدفع.' : 'Thousands of products from Banha stores. Pay on delivery.', cta: ar ? 'تسوق الآن' : 'Shop now', tile: ar ? 'تسوق الآن' : 'Shop now',
       img: '/brand/banner-shop.webp', bx: 50, bm: 12, bd: 8 },
     { k: 'winter', noTile: true, until: '2027-02-28', to: '/search?sale=1', Icon: Flame, tone: 'linear-gradient(110deg,#03244D 35%,#1d4482)', title: ar ? 'عروض الشتاء' : 'Winter deals', cta: ar ? 'تسوق العروض' : 'Shop deals', img: '/brand/seasonal/banner-winter.webp', bx: 48.7, bm: 13, bd: 8 },
     { k: 'ramadan', noTile: true, from: '2027-01-25', until: '2027-03-09', to: '/search', Icon: Flame, tone: 'linear-gradient(110deg,#03244D 35%,#1d4482)', title: ar ? 'لبس رمضان والعيد' : 'Ramadan & Eid outfits', cta: ar ? 'تسوق الآن' : 'Shop now', img: '/brand/seasonal/banner-ramadan.webp', bx: 50.1, bm: 18, bd: 13 },
@@ -27,6 +27,16 @@ export default function ServiceBanners() {
   // Seasonal slides switch themselves on/off by date (from / until, inclusive).
   const now = Date.now();
   const slides = ALL.filter((x) => (!x.from || now >= Date.parse(x.from)) && (!x.until || now <= Date.parse(x.until) + 864e5));
+
+  // "Shop now" drops down to the product shelves on the home page (instead of leaving to the search page)
+  const toAnchor = (e, s) => {
+    if (!s.anchor || typeof window === 'undefined' || window.location.pathname !== '/') return;
+    const el = document.getElementById(s.anchor);
+    if (!el) return;
+    e.preventDefault();
+    window.history.replaceState(null, '', `/#${s.anchor}`);
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   const [i, setI] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -58,14 +68,14 @@ export default function ServiceBanners() {
               {s.img ? (
                 <>
                   <img src={s.img} alt={s.title} width="1376" height="768" decoding="async" fetchpriority={idx === 0 ? 'high' : undefined} className="absolute inset-0 h-full w-full object-cover" style={{ objectPosition: '50% 35%' }} />
-                  <Link to={s.to} tabIndex={idx === i ? 0 : -1} aria-label={s.cta} style={{ left: `${s.bx}%`, transform: 'translateX(-100%)', '--bm': `${s.bm}%`, '--bd': `${s.bd}%` }} className="group absolute bottom-[var(--bm)] z-10 inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-[#F8620A] px-5 py-2 text-[13px] font-bold text-white shadow-[0_10px_22px_-10px_rgba(248,98,10,.95)] transition hover:brightness-110 sm:px-9 sm:py-3.5 sm:text-lg md:bottom-[var(--bd)]">{s.cta}<ArrowLeft className="h-4 w-4 transition group-hover:-translate-x-1 sm:h-5 sm:w-5 ltr:rotate-180" /></Link>
+                  <Link to={s.to} onClick={(e) => toAnchor(e, s)} tabIndex={idx === i ? 0 : -1} aria-label={s.cta} style={{ left: `${s.bx}%`, transform: 'translateX(-100%)', '--bm': `${s.bm}%`, '--bd': `${s.bd}%` }} className="group absolute bottom-[var(--bm)] z-10 inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-[#F8620A] px-5 py-2 text-[13px] font-bold text-white shadow-[0_10px_22px_-10px_rgba(248,98,10,.95)] transition hover:brightness-110 sm:px-9 sm:py-3.5 sm:text-lg md:bottom-[var(--bd)]">{s.cta}<ArrowLeft className="h-4 w-4 transition group-hover:-translate-x-1 sm:h-5 sm:w-5 ltr:rotate-180" /></Link>
                 </>
               ) : null}
             </div>
           ))}
         </div>
-        <button type="button" aria-label={ar ? 'السابق' : 'Previous'} onClick={() => go(1)} className="absolute end-3 top-1/2 z-20 hidden h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-[#03244D] shadow-md transition hover:bg-white sm:grid"><ChevronRight className="h-5 w-5 rtl:rotate-0 ltr:rotate-180" /></button>
-        <button type="button" aria-label={ar ? 'التالي' : 'Next'} onClick={() => go(-1)} className="absolute start-3 top-1/2 z-20 hidden h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-[#03244D] shadow-md transition hover:bg-white sm:grid"><ChevronLeft className="h-5 w-5 rtl:rotate-0 ltr:rotate-180" /></button>
+        <button type="button" aria-label={ar ? 'التالي' : 'Previous'} onClick={() => go(ar ? 1 : -1)} className="absolute left-3 top-1/2 z-20 hidden h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-[#03244D] shadow-md transition hover:bg-white sm:grid"><ChevronLeft className="h-5 w-5" /></button>
+        <button type="button" aria-label={ar ? 'السابق' : 'Next'} onClick={() => go(ar ? -1 : 1)} className="absolute right-3 top-1/2 z-20 hidden h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-[#03244D] shadow-md transition hover:bg-white sm:grid"><ChevronRight className="h-5 w-5" /></button>
         <div className="absolute inset-x-0 bottom-3 z-20 flex justify-center gap-1.5">
           {slides.map((s, idx) => <button key={s.k} type="button" aria-label={`${idx + 1} / ${n}`} aria-current={idx === i} onClick={() => setI(idx)} className={`h-2 rounded-full transition-all ${idx === i ? 'w-6 bg-white' : 'w-2 bg-white/50 hover:bg-white/80'}`} />)}
         </div>
@@ -73,7 +83,7 @@ export default function ServiceBanners() {
 
       <nav aria-label={ar ? 'خدمات تويست' : 'Twist services'} className="mt-3 grid grid-cols-4 gap-2 sm:mt-4 sm:gap-4">
         {slides.map((s, idx) => !s.noTile && (
-          <Link key={s.k} to={s.to} onMouseEnter={() => setI(idx)} className="group flex flex-col items-center gap-1.5 rounded-2xl border border-line bg-white px-1.5 py-3 text-center shadow-[0_6px_18px_-12px_rgba(3,36,77,.3)] transition hover:-translate-y-0.5 hover:border-[#F8620A] sm:flex-row sm:gap-3 sm:px-4 sm:py-4 sm:text-start">
+          <Link key={s.k} to={s.to} onClick={(e) => toAnchor(e, s)} onMouseEnter={() => setI(idx)} className="group flex flex-col items-center gap-1.5 rounded-2xl border border-line bg-white px-1.5 py-3 text-center shadow-[0_6px_18px_-12px_rgba(3,36,77,.3)] transition hover:-translate-y-0.5 hover:border-[#F8620A] sm:flex-row sm:gap-3 sm:px-4 sm:py-4 sm:text-start">
             <span style={{ background: s.tone }} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-white sm:h-12 sm:w-12"><s.Icon className="h-5 w-5 sm:h-6 sm:w-6" /></span>
             <span className="text-[11.5px] font-extrabold leading-tight text-[#03244D] sm:text-sm">{s.tile}</span>
           </Link>
