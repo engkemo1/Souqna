@@ -409,6 +409,15 @@ r.get('/search', h((req, res) => {
   const baseWhere = [...where]; const baseParams = [...params];
   if (catClause) { baseWhere.push(catClause); baseParams.push(catKey); } // department / store counts respect the chosen category
   const deptSlug = (() => { const raw = storedSlug(String(department)).replace(/[^a-z0-9_]/g, ''); return department && !(raw && q.get('SELECT 1 FROM departments WHERE slug=?', [raw])) ? (resolveAlias(db, department) || raw) : raw; })();
+  // «تصميمات جاهزة» (باكدج كتب الكتاب، مروحة اليد…) قسم مستقل: بيظهر في صفحته بس، مش في العروض ولا في تصفّح باقي الأقسام.
+  // البحث بالكلمة (زي «باكدج») لسه بيلاقيها، إلا لو العروض.
+  if (!ids && !deptSlug.startsWith('ready_designs') && (!String(term).trim() || sale === '1')) {
+    const readyIds = deptSubtree('ready_designs').filter((x) => x === 'ready_designs' || deptAncestors(x).includes('ready_designs'));
+    if (readyIds.length) {
+      const notReady = `(p.department IS NULL OR p.department NOT IN (${readyIds.map((x) => `'${String(x).replace(/[^a-z0-9_]/g, '')}'`).join(',')}))`;
+      where.push(notReady); baseWhere.push(notReady);
+    }
+  }
   const storeSlug = String(store).replace(/[^a-z0-9_-]/gi, '');
   const facetFrom = (extra, extraParams) => ({ sql: `FROM products p JOIN stores s ON s.id=p.store_id WHERE ${[...baseWhere, ...extra].join(' AND ')}`, params: [...baseParams, ...extraParams] });
   const deptList = deptSlug ? deptSubtree(deptSlug) : [];

@@ -166,21 +166,24 @@ export default function MarketHeader() {
         })()}
       </div>
 
-      {mobileMenuOpen && <div className="border-t border-line bg-white shadow-lg md:hidden">
-        <div className="container grid gap-2 py-4">
-          <Link to="/stores" onClick={() => setMobileMenuOpen(false)} className="rounded-xl bg-btn px-4 py-3 text-center text-sm font-bold text-on-btn">{t('market.exploreStores')}</Link>
-          <a href="/#products" onClick={handleSectionLink('products')} className="rounded-xl border border-line px-4 py-3 text-center text-sm font-bold text-fg">{t('market.browseProducts')}</a>
-          <Link to="/track" onClick={() => setMobileMenuOpen(false)} className="rounded-xl border border-line px-4 py-3 text-center text-sm font-bold text-fg">{ar ? 'طلباتي' : 'My orders'}{ordersBadge}</Link>
-          <Link to="/join" onClick={() => setMobileMenuOpen(false)} className="rounded-xl border border-line px-4 py-3 text-center text-sm font-bold text-fg">{t('market.openStore')}</Link>
-          <Link to="/about" onClick={() => setMobileMenuOpen(false)} className="rounded-xl border border-line px-4 py-3 text-center text-sm font-bold text-fg">{ar ? 'من نحن' : 'About us'}</Link>
-          <Link to={owner ? '/dashboard' : '/login'} onClick={() => setMobileMenuOpen(false)} className="rounded-xl bg-secondary px-4 py-3 text-center text-sm font-bold text-brand">{owner ? (ar ? 'لوحة المحل' : 'Dashboard') : (ar ? 'تسجيل دخول المحل' : 'Store login')}</Link>
-          <div className="grid grid-cols-2 gap-2 pt-1">
-            <Link to="/favorites" onClick={() => setMobileMenuOpen(false)} className="rounded-xl bg-secondary px-3 py-2.5 text-center text-sm font-medium">{t('store.favorites')}</Link>
-            <Link to="/account" onClick={() => setMobileMenuOpen(false)} className="rounded-xl bg-secondary px-3 py-2.5 text-center text-sm font-medium">{t('acc.title')}</Link>
+      {mobileMenuOpen && <div className="max-h-[calc(100dvh-8rem)] overflow-y-auto border-t border-line bg-white shadow-lg md:hidden">
+        <div className="container grid gap-4 py-4">
+          {/* what shoppers came for first: the sections, then their own stuff, then the rest */}
+          <div className="grid grid-cols-3 gap-2">
+            {TOP_CATEGORIES.map((cat) => <Link key={cat.slug} to={cat.href} onClick={() => setMobileMenuOpen(false)} className="rounded-xl border border-line px-2 py-3 text-center text-[13px] font-bold text-[#03244D] active:bg-secondary">{cat.text}</Link>)}
+            <Link to="/search?sale=1" onClick={() => setMobileMenuOpen(false)} className="col-span-3 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#F8620A] px-3 py-3 text-sm font-bold text-white"><Flame className="h-4 w-4" />{ar ? 'العروض' : 'Deals'}</Link>
           </div>
-          <button type="button" onClick={() => { toggle(); setMobileMenuOpen(false); }} className="rounded-xl px-3 py-2.5 text-center text-sm font-medium text-muted">{lang === 'ar' ? 'English' : 'العربية'}</button>
-          <div className="flex flex-wrap gap-2 border-t border-line pt-3">
-            {TOP_CATEGORIES.map((cat) => <Link key={cat.slug} to={cat.href} onClick={() => setMobileMenuOpen(false)} className="rounded-full border border-line px-3 py-2 text-xs font-medium">{cat.text}</Link>)}
+          <div className="grid grid-cols-3 gap-2">
+            <Link to="/track" onClick={() => setMobileMenuOpen(false)} className="rounded-xl bg-secondary px-2 py-2.5 text-center text-sm font-semibold">{ar ? 'طلباتي' : 'Orders'}{ordersBadge}</Link>
+            <Link to="/favorites" onClick={() => setMobileMenuOpen(false)} className="rounded-xl bg-secondary px-2 py-2.5 text-center text-sm font-semibold">{t('store.favorites')}</Link>
+            <Link to="/account" onClick={() => setMobileMenuOpen(false)} className="rounded-xl bg-secondary px-2 py-2.5 text-center text-sm font-semibold">{t('acc.title')}</Link>
+          </div>
+          <Link to="/stores" onClick={() => setMobileMenuOpen(false)} className="rounded-xl bg-btn px-4 py-3 text-center text-sm font-bold text-on-btn">{t('market.exploreStores')}</Link>
+          <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 border-t border-line pt-3 text-sm font-medium text-muted">
+            <Link to="/about" onClick={() => setMobileMenuOpen(false)}>{ar ? 'من نحن' : 'About us'}</Link>
+            <Link to="/join" onClick={() => setMobileMenuOpen(false)}>{t('market.openStore')}</Link>
+            <Link to={owner ? '/dashboard' : '/login'} onClick={() => setMobileMenuOpen(false)}>{owner ? (ar ? 'لوحة المحل' : 'Dashboard') : (ar ? 'دخول المحلات' : 'Store login')}</Link>
+            <button type="button" onClick={() => { toggle(); setMobileMenuOpen(false); }}>{lang === 'ar' ? 'English' : 'العربية'}</button>
           </div>
         </div>
       </div>}
