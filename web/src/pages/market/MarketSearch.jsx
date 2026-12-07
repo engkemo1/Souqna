@@ -145,12 +145,12 @@ export default function MarketSearch() {
         <div className="max-w-2xl" key={barKey}><MarketSearchBar initial={q} autoFocus={!q && !department} chips={false} onLive={(v, final) => { liveQ.current = v; setIsLive(!final); set({ q: v, page: '' }); }} /></div>
 
         {(() => { const b = searchBanner({ department, q, sale: params.get('sale') }); return b ? (
-          <div className="mt-5 overflow-hidden rounded-2xl shadow-[0_14px_30px_-18px_rgba(11,31,66,.75)] ring-1 ring-black/5 sm:rounded-3xl">
+          <div className="mx-auto mt-5 max-w-4xl overflow-hidden rounded-2xl shadow-[0_14px_30px_-18px_rgba(11,31,66,.75)] ring-1 ring-black/5 sm:rounded-3xl">
             <img src={b.src} alt="" width="1584" height="672" decoding="async" fetchpriority="high" className="block h-auto w-full" />
           </div>) : null; })()}
 
         {params.get('sale') === '1' && !department && !q && (
-          <div className="mt-5 overflow-hidden rounded-2xl shadow-[0_14px_30px_-18px_rgba(11,31,66,.75)] ring-1 ring-black/5 sm:rounded-3xl">
+          <div className="mx-auto mt-5 max-w-4xl overflow-hidden rounded-2xl shadow-[0_14px_30px_-18px_rgba(11,31,66,.75)] ring-1 ring-black/5 sm:rounded-3xl">
             <img src="/brand/banner-offers.webp" alt={lang === 'ar' ? 'عروض بنها: خصومات لحد 50%' : 'Banha deals'} width="1584" height="672" decoding="async" fetchpriority="high" className="block h-auto w-full" />
           </div>
         )}
