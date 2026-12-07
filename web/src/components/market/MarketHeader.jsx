@@ -1,7 +1,7 @@
 import SuggestInput, { saveRecent } from './SuggestInput.jsx';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useState } from 'react';
-import { Search, Camera, Heart, User, ShoppingBag, Menu, X, Flame } from 'lucide-react';
+import { Search, Camera, Heart, User, ShoppingBag, Menu, X, Flame, ChevronDown, ArrowLeft } from 'lucide-react';
 import { useBuyer } from '../../lib/buyer.jsx';
 import { useScrolled } from '../../lib/hooks.js';
 import { useI18n } from '../../lib/i18n.jsx';
@@ -14,6 +14,7 @@ import { useMarketCart } from '../../lib/cart.jsx';
 import { useAuth } from '../../lib/auth.jsx';
 import { useDepartments } from '../../lib/departments.js';
 import { deptHref, deptName } from './CategoryCards.jsx';
+import { DEPT_BANNERS } from '../../lib/deptBanners.js';
 
 export default function MarketHeader() {
   const { t, lang, toggle } = useI18n();
@@ -30,7 +31,10 @@ export default function MarketHeader() {
   const ar = lang === 'ar';
   const { count: activeOrders } = useActiveOrders();
   const ordersBadge = activeOrders > 0 ? <span className="ms-1 inline-grid h-5 min-w-5 place-items-center rounded-full bg-sale px-1 text-[11px] font-bold text-white">{activeOrders}</span> : null;
-  const { tops } = useDepartments();
+  const { tops, childrenOf } = useDepartments();
+  const [openDept, setOpenDept] = useState(null);
+  const MAIN = tops.slice(0, 7);
+  const MORE = tops.slice(7);
   const TOP_CATEGORIES = tops.slice(0, 9).map((d) => ({ slug: d.slug, text: deptName(d, lang), href: deptHref(d.slug) })); // from the department tree, never hard-coded
   const handleSectionLink = (id) => (event) => {
     setMobileMenuOpen(false);
@@ -76,6 +80,9 @@ export default function MarketHeader() {
             <Heart className="h-5 w-5" strokeWidth={1.75} />
           </Link>
 
+          {/* My orders — lives next to the account now, not in the department bar */}
+          <Link to="/track" className="relative hidden h-9 items-center rounded-full px-3 text-[13px] font-bold text-[#03244D] transition hover:bg-[#03244D]/[0.06] md:inline-flex">{ar ? 'طلباتي' : 'My orders'}{ordersBadge}</Link>
+
           {/* Account */}
           <Link to="/account" aria-label={t('acc.title')} title={me?.buyer ? me.buyer.name : t('acc.title')} className="relative hidden h-10 w-10 place-items-center rounded-full text-fg transition hover:bg-fg/[0.06] sm:grid">
             <User className="h-5 w-5" strokeWidth={1.75} />
@@ -104,19 +111,59 @@ export default function MarketHeader() {
         </div>
       )}
 
-      {/* Secondary Categories Nav */}
-      <div className="hidden border-t border-line/40 bg-white/70 py-2 md:block">
-        <div className="container flex items-center justify-start gap-6 overflow-x-auto px-2 text-[13px] font-medium text-fg/80 scrollbar-none 2xl:justify-center sm:gap-8">
-          <Link to="/stores" className="shrink-0 font-bold text-brand transition hover:text-brand/80">{t('market.exploreStores')}</Link>
-          <a href="/#products" onClick={handleSectionLink('products')} className="shrink-0 font-bold text-fg transition hover:text-brand">{t('market.browseProducts')}</a>
-          <Link to="/track" className="shrink-0 font-bold text-fg transition hover:text-brand">{ar ? 'طلباتي' : 'My orders'}{ordersBadge}</Link>
-          {TOP_CATEGORIES.map((cat) => (
-            <Link key={cat.slug} to={cat.href} className="shrink-0 transition hover:text-brand hover:font-semibold">
-              {cat.text}
-            </Link>
-          ))}
-          <Link to="/search?sale=1" className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#EAF0F8] px-3 py-1.5 font-bold text-brand transition hover:bg-btn hover:text-white"><Flame className="h-4 w-4" />{lang === 'ar' ? 'عروض بنها' : 'Banha deals'}</Link>
+      {/* Department bar: big, navy on white, orange only for hover / active / the offers CTA. Each department opens a panel with its sub-departments. */}
+      <div className="relative hidden border-t border-line/50 bg-white md:block" onMouseLeave={() => setOpenDept(null)}>
+        <div className="container flex items-center gap-1 overflow-visible text-[15px] font-semibold text-[#03244D]">
+          <Link to="/stores" className="shrink-0 px-3 py-3 font-bold transition hover:text-[#F8620A]">{t('market.exploreStores')}</Link>
+          <a href="/#products" onClick={handleSectionLink('products')} className="shrink-0 px-3 py-3 font-bold transition hover:text-[#F8620A]">{t('market.browseProducts')}</a>
+          <span className="mx-1 h-5 w-px shrink-0 bg-line" aria-hidden="true" />
+          {MAIN.map((d) => {
+            const active = pathname === deptHref(d.slug);
+            const kids = childrenOf(d.slug);
+            return (
+              <div key={d.slug} className="shrink-0" onMouseEnter={() => setOpenDept(kids.length ? d.slug : null)} onFocus={() => setOpenDept(kids.length ? d.slug : null)}>
+                <Link to={deptHref(d.slug)} aria-current={active ? 'page' : undefined} aria-expanded={kids.length ? openDept === d.slug : undefined} className={cx('relative inline-flex items-center gap-1 px-3 py-3 transition hover:text-[#F8620A]', (active || openDept === d.slug) && 'text-[#F8620A]')}>
+                  {deptName(d, lang)}
+                  {kids.length > 0 && <ChevronDown className={cx('h-3.5 w-3.5 transition', openDept === d.slug && 'rotate-180')} aria-hidden="true" />}
+                  <span className={cx('absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-[#F8620A] transition', active || openDept === d.slug ? 'opacity-100' : 'opacity-0')} />
+                </Link>
+              </div>
+            );
+          })}
+          {MORE.length > 0 && (
+            <div className="shrink-0" onMouseEnter={() => setOpenDept('__more')} onFocus={() => setOpenDept('__more')}>
+              <button type="button" aria-expanded={openDept === '__more'} onClick={() => setOpenDept(openDept === '__more' ? null : '__more')} className={cx('relative inline-flex items-center gap-1 px-3 py-3 transition hover:text-[#F8620A]', openDept === '__more' && 'text-[#F8620A]')}>
+                {ar ? 'المزيد' : 'More'}<ChevronDown className={cx('h-3.5 w-3.5 transition', openDept === '__more' && 'rotate-180')} aria-hidden="true" />
+                <span className={cx('absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-[#F8620A] transition', openDept === '__more' ? 'opacity-100' : 'opacity-0')} />
+              </button>
+            </div>
+          )}
+          <Link to="/search?sale=1" className="ms-auto inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#F8620A] px-4 py-2 text-sm font-bold text-white shadow-[0_8px_18px_-10px_rgba(248,98,10,.9)] transition hover:brightness-110"><Flame className="h-4 w-4" />{ar ? 'العروض' : 'Deals'}</Link>
         </div>
+
+        {openDept && (() => {
+          const more = openDept === '__more';
+          const d = more ? null : tops.find((x) => x.slug === openDept);
+          const items = more ? MORE : childrenOf(openDept);
+          if (!items.length) return null;
+          return (
+            <div className="absolute inset-x-0 top-full z-50 border-t border-line bg-white shadow-[0_24px_40px_-24px_rgba(3,36,77,.45)]">
+              <div className="container grid grid-cols-[1fr_280px] gap-8 py-6">
+                <div>
+                  {d && <Link to={deptHref(d.slug)} onClick={() => setOpenDept(null)} className="mb-3 inline-flex items-center gap-1.5 text-sm font-bold text-[#F8620A] hover:underline">{ar ? `كل ${deptName(d, lang)}` : `All ${deptName(d, lang)}`}<ArrowLeft className="h-4 w-4 ltr:rotate-180" aria-hidden="true" /></Link>}
+                  <div className="grid grid-cols-3 gap-x-6 gap-y-1 lg:grid-cols-4">
+                    {items.map((c) => <Link key={c.slug} to={deptHref(c.slug)} onClick={() => setOpenDept(null)} className="rounded-lg px-3 py-2 text-[15px] font-medium text-[#03244D] transition hover:bg-[#EAF0F8] hover:text-[#F8620A]">{deptName(c, lang)}</Link>)}
+                  </div>
+                </div>
+                {d && DEPT_BANNERS[d.slug] ? (
+                  <Link to={deptHref(d.slug)} onClick={() => setOpenDept(null)} className="block self-start overflow-hidden rounded-2xl ring-1 ring-black/5" aria-label={deptName(d, lang)}>
+                    <img src={DEPT_BANNERS[d.slug]} alt="" loading="lazy" decoding="async" className="aspect-[4/3] w-full object-cover object-right" />
+                  </Link>
+                ) : <span />}
+              </div>
+            </div>
+          );
+        })()}
       </div>
 
       {mobileMenuOpen && <div className="border-t border-line bg-white shadow-lg md:hidden">
@@ -125,6 +172,7 @@ export default function MarketHeader() {
           <a href="/#products" onClick={handleSectionLink('products')} className="rounded-xl border border-line px-4 py-3 text-center text-sm font-bold text-fg">{t('market.browseProducts')}</a>
           <Link to="/track" onClick={() => setMobileMenuOpen(false)} className="rounded-xl border border-line px-4 py-3 text-center text-sm font-bold text-fg">{ar ? 'طلباتي' : 'My orders'}{ordersBadge}</Link>
           <Link to="/join" onClick={() => setMobileMenuOpen(false)} className="rounded-xl border border-line px-4 py-3 text-center text-sm font-bold text-fg">{t('market.openStore')}</Link>
+          <Link to="/about" onClick={() => setMobileMenuOpen(false)} className="rounded-xl border border-line px-4 py-3 text-center text-sm font-bold text-fg">{ar ? 'من نحن' : 'About us'}</Link>
           <Link to={owner ? '/dashboard' : '/login'} onClick={() => setMobileMenuOpen(false)} className="rounded-xl bg-secondary px-4 py-3 text-center text-sm font-bold text-brand">{owner ? (ar ? 'لوحة المحل' : 'Dashboard') : (ar ? 'تسجيل دخول المحل' : 'Store login')}</Link>
           <div className="grid grid-cols-2 gap-2 pt-1">
             <Link to="/favorites" onClick={() => setMobileMenuOpen(false)} className="rounded-xl bg-secondary px-3 py-2.5 text-center text-sm font-medium">{t('store.favorites')}</Link>

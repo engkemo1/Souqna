@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect } from 'react';
-import { createBrowserRouter, RouterProvider, Outlet, ScrollRestoration, Navigate, useLocation, useParams } from 'react-router-dom';
+import { createBrowserRouter, RouterProvider, Outlet, ScrollRestoration, Navigate, useLocation, useNavigationType, useParams } from 'react-router-dom';
 import { trackSiteVisit, trackPageEvents } from './lib/siteTracker.js';
 import { journeyPage } from './lib/journey.js';
 import { pxPageView } from './lib/pixel.js';
@@ -33,6 +33,7 @@ const Account = lazy(() => import('./pages/market/Account.jsx'));
 const LookShare = lazy(() => import('./pages/market/LookShare.jsx'));
 const LookOfDayDetail = lazy(() => import('./pages/market/LookOfDayDetail.jsx'));
 const Legal = lazy(() => import('./pages/market/Legal.jsx'));
+const About = lazy(() => import('./pages/market/About.jsx'));
 const Request = lazy(() => import('./pages/market/Request.jsx'));
 const CustomDesign = lazy(() => import('./pages/market/CustomDesign.jsx'));
 const ServicesHub = lazy(() => import('./pages/market/ServicesHub.jsx'));
@@ -117,13 +118,14 @@ import CampaignLayer from './components/campaign/CampaignLayer.jsx';
 
 function Root() {
   const { pathname } = useLocation();
+  const navType = useNavigationType();
   useEffect(() => {
     trackSiteVisit(pathname);
     trackPageEvents(pathname);
     journeyPage(pathname);
     pxPageView();
-    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-  }, [pathname]);
+    if (navType !== 'POP') window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); // «back» keeps its place (the list pages restore it themselves)
+  }, [pathname]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Suspense fallback={<RouteFallback />}>
       <CampaignLayer pathname={pathname} />
@@ -159,6 +161,7 @@ const router = createBrowserRouter([
       { path: '/look/:token', element: <LookShare /> },
       { path: '/look-of-day/:index', element: <LookOfDayDetail /> },
       { path: '/a/:slug', element: <AdvertiserPage /> },
+      { path: '/about', element: <About /> },
       { path: '/legal', element: <Legal /> },
       { path: '/legal/:doc', element: <Legal /> },
       { path: '/request', element: <Request /> },

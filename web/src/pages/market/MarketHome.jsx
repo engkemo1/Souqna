@@ -15,9 +15,7 @@ import MobileHomeSearch from '../../components/market/MobileHomeSearch.jsx';
 import StylistChat from '../../components/market/StylistChat.jsx';
 import ModaAvatar from '../../components/market/ModaAvatar.jsx';
 import WearThis from '../../components/market/WearThis.jsx';
-import RequestBanner from '../../components/market/RequestBanner.jsx';
-import CustomDesignBanner from '../../components/market/CustomDesignBanner.jsx';
-import HomeShortcuts from '../../components/market/HomeShortcuts.jsx';
+import ServiceBanners from '../../components/market/ServiceBanners.jsx';
 import LookOfDay from '../../components/market/LookOfDay.jsx';
 // the illustrated street is heavy SVG: load it in its own chunk so the first paint of the page is not delayed
 const StreetScene = lazy(() => import('../../components/market/StreetScene.jsx'));
@@ -99,6 +97,8 @@ export default function MarketHome() {
       <StoriesBar />
       <FeaturedSlot placement="market_top" />
 
+      <div className="container mt-4 sm:mt-6"><ServiceBanners /></div>
+
       {/* Hero */}
       <section role="main" id="main" className="relative isolate overflow-hidden pt-6 sm:pt-10">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-b from-white via-white to-[#F6F9FD]" />
@@ -177,13 +177,7 @@ export default function MarketHome() {
         </div>
       </section>
 
-      {/* Discovery helpers: one compact row of tiles on phones, the full banners from md up. */}
-      <div className="container mt-4"><HomeShortcuts showPhoto={false} showDesign={lang === 'ar'} /></div>
-      <div className="container mt-5 hidden gap-4 md:mt-7 md:grid md:grid-cols-2">
-        {showWearThis && <WearThis className="h-full" />}
-        <RequestBanner compact className={showWearThis ? 'h-full' : 'h-full md:col-span-2'} />
-      </div>
-      {lang === 'ar' && <div className="container mt-5 hidden sm:mt-7 md:block"><CustomDesignBanner /></div>}
+      {showWearThis && <div className="container mt-5 hidden md:block sm:mt-7"><WearThis className="h-full" /></div>}
       <FeaturedSlot placement="market_hero" />
 
       <div className="mt-5 sm:mt-7">
@@ -268,7 +262,7 @@ export default function MarketHome() {
         <Brand />
         <div className="flex flex-col items-center gap-3 sm:items-end">
           <SocialLinks />
-          <nav className="flex flex-wrap justify-center gap-x-4 gap-y-1">{[['privacy', 'legal.privacy'], ['terms', 'legal.terms']].map(([k, l]) => <Link key={k} to={`/legal/${k}`} className="hover:text-fg">{t(l)}</Link>)}</nav>
+          <nav className="flex flex-wrap justify-center gap-x-4 gap-y-1"><Link to="/about" className="hover:text-fg">{lang === 'en' ? 'About us' : 'من نحن'}</Link>{[['privacy', 'legal.privacy'], ['terms', 'legal.terms']].map(([k, l]) => <Link key={k} to={`/legal/${k}`} className="hover:text-fg">{t(l)}</Link>)}</nav>
           <p>© {new Date().getFullYear()} {t('market.footer')}</p>
         </div>
       </footer>

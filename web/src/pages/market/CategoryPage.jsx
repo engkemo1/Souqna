@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
-import { ChevronLeft, Search, SlidersHorizontal, PackagePlus, Sparkles } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Search, SlidersHorizontal, PackagePlus, Sparkles } from 'lucide-react';
 import MarketHeader from '../../components/market/MarketHeader.jsx';
-import { CategoryImage, CircleRail, deptName } from '../../components/market/CategoryCards.jsx';
+import { CategoryImage, CircleRail, deptName, deptHref } from '../../components/market/CategoryCards.jsx';
 import ProductCard, { ProductCardSkeleton, ProductGrid } from '../../components/store/ProductCard.jsx';
 import QuickAddSheet from '../../components/store/QuickAddSheet.jsx';
 import Button from '../../components/ui/Button.jsx';
@@ -10,6 +10,7 @@ import SmartImage from '../../components/ui/SmartImage.jsx';
 import { Select } from '../../components/ui/Field.jsx';
 import { EmptyState, ErrorState } from '../../components/ui/States.jsx';
 import { useApi, useDebounced } from '../../lib/hooks.js';
+import { useViewMemory } from '../../lib/viewMemory.js';
 import { api } from '../../lib/api.js';
 import { useI18n } from '../../lib/i18n.jsx';
 import { useDepartments } from '../../lib/departments.js';
@@ -17,6 +18,7 @@ import { ageLabel } from '../../lib/childSize.js';
 import { PROFILES } from '@souqna/shared/catalog';
 import NotFound from '../NotFound.jsx';
 import StylistChat from '../../components/market/StylistChat.jsx';
+import { DEPT_BANNERS } from '../../lib/deptBanners.js';
 
 const SITE = typeof window !== 'undefined' ? window.location.origin : '';
 
@@ -40,6 +42,100 @@ function useSeo({ dept, trail, lang, canonical }) {
   }, [dept, trail, lang, canonical]);
 }
 
+/* ---- Amazon-style department page: tiles to shop by type, then white shelves (best sellers, new, deals, one per sub-section) ---- */
+function useSeen() {
+  const ref = useRef(null);
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    if (typeof IntersectionObserver === 'undefined') { setSeen(true); return undefined; }
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setSeen(true); io.disconnect(); } }, { rootMargin: '500px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  return [ref, seen];
+}
+
+// Designed banners (photo + headline baked in). Slugs without an entry keep the standard header below.
+const CARD = 'rounded-3xl bg-white p-4 shadow-[0_2px_10px_-4px_rgba(3,36,77,0.12)] ring-1 ring-black/5 sm:p-6';
+
+const RAIL_STATE = new Map(); // url -> { open, extra, page }: an opened shelf stays opened (and keeps what it loaded) when the shopper comes back from a product
+
+function Rail({ id, title, url, to, lang, ratio, onQuickAdd, min = 1 }) {
+  const [ref, seen] = useSeen();
+  const { data } = useApi(url, { enabled: seen });
+  const box = useRef(null);
+  const saved = RAIL_STATE.get(url);
+  const [open, setOpen] = useState(!!saved?.open);
+  const [extra, setExtra] = useState(saved?.extra || []);
+  const [page, setPage] = useState(saved?.page || 1);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { RAIL_STATE.set(url, { open, extra, page }); }, [url, open, extra, page]);
+  const first = data?.items || [];
+  const all = [...first, ...extra];
+  const items = open ? all : first.slice(0, 12);
+  const total = data?.total ?? 0;
+  if (data && first.length < min) return null;
+  const more = async () => {
+    setBusy(true);
+    try { const r = await api(`${url}&page=${page + 1}`); setExtra((e) => [...e, ...(r.items || [])]); setPage(page + 1); } catch { /* ignore */ }
+    setBusy(false);
+  };
+  const nudge = (dir) => { const el = box.current; if (!el) return; const rtl = getComputedStyle(el).direction === 'rtl'; el.scrollBy({ left: dir * (rtl ? -1 : 1) * el.clientWidth * 0.85, behavior: 'smooth' }); };
+  const arrow = 'absolute top-[38%] z-10 hidden h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-white text-[#03244D] shadow-lg ring-1 ring-black/10 transition hover:bg-secondary sm:grid';
+  const pill = 'inline-flex h-9 shrink-0 items-center rounded-full border border-line-strong bg-white px-4 text-[13px] font-bold text-[#03244D] transition hover:border-fg/40 hover:bg-secondary active:scale-95';
+  const canExpand = !!data && total > 12;
+  return (
+    <section ref={ref} id={id} aria-label={title} className={`${CARD} scroll-mt-24 ${open ? '' : '[content-visibility:auto] [contain-intrinsic-size:auto_440px]'}`}>
+      <div className="mb-3 flex items-baseline justify-between gap-3">
+        <h2 className="min-w-0 font-display text-lg font-extrabold text-[#03244D] sm:text-xl">{title}{total > 0 && <span className="ms-2 text-[13px] font-semibold text-muted">{lang === 'ar' ? `${new Intl.NumberFormat('ar-EG').format(total)} منتج` : `${total} items`}</span>}</h2>
+        {canExpand && <button type="button" aria-expanded={open} onClick={() => { setOpen((v) => !v); if (open) document.getElementById(id)?.scrollIntoView({ block: 'start' }); }} className={pill}>{open ? (lang === 'ar' ? 'إخفاء' : 'Show less') : (lang === 'ar' ? 'عرض الكل' : 'Show all')}</button>}
+      </div>
+      {open ? (
+        <>
+          <ProductGrid>{items.map((p, i) => <ProductCard key={`${p.store.slug}-${p.id}`} product={p} slug={p.store.slug} index={i} showStore ratio={ratio} onQuickAdd={onQuickAdd} />)}</ProductGrid>
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+            {all.length < total && <Button variant="secondary" loading={busy} onClick={more}>{lang === 'ar' ? 'تحميل المزيد' : 'Load more'}</Button>}
+            {to && <Link to={to} className="text-sm font-bold text-brand hover:underline">{lang === 'ar' ? 'افتح القسم بفلاتره ›' : 'Open section with filters ›'}</Link>}
+          </div>
+        </>
+      ) : (
+        <div className="relative">
+          <div ref={box} className="scroll-x -mx-1 gap-3 px-1 pb-1 sm:gap-4">
+            {!data
+              ? Array.from({ length: 6 }, (_, i) => <div key={i} className="w-[44%] shrink-0 sm:w-[28%] lg:w-[20%] xl:w-[16.5%]"><ProductCardSkeleton /></div>)
+              : items.map((p, i) => <div key={`${p.store.slug}-${p.id}`} className="w-[44%] shrink-0 snap-start sm:w-[28%] lg:w-[20%] xl:w-[16.5%]"><ProductCard product={p} slug={p.store.slug} index={i} showStore ratio={ratio} onQuickAdd={onQuickAdd} /></div>)}
+            {canExpand && (
+              <div className="w-[44%] shrink-0 snap-start sm:w-[28%] lg:w-[20%] xl:w-[16.5%]">
+                <button type="button" onClick={() => setOpen(true)} className="flex h-full min-h-[200px] w-full flex-col items-center justify-center gap-3 rounded-2xl border-[1.5px] border-dashed border-line-strong bg-[#F6F8FB] text-center text-[#03244D] transition hover:border-fg/40 hover:bg-secondary">
+                  <span className="grid h-12 w-12 place-items-center rounded-full bg-white shadow-sm"><ChevronLeft className="h-5 w-5 ltr:rotate-180" aria-hidden="true" /></span>
+                  <span className="px-3 text-sm font-bold">{lang === 'ar' ? 'شوف الكل' : 'Show all'}</span>
+                  <span className="text-xs text-muted">{lang === 'ar' ? `${new Intl.NumberFormat('ar-EG').format(total - items.length)} منتج كمان` : `${total - items.length} more`}</span>
+                </button>
+              </div>
+            )}
+          </div>
+          {items.length > 3 && <>
+            <button type="button" aria-label={lang === 'ar' ? 'السابق' : 'Previous'} onClick={() => nudge(-1)} className={`${arrow} start-1`}><ChevronLeft className="h-5 w-5 rtl:rotate-180" /></button>
+            <button type="button" aria-label={lang === 'ar' ? 'التالي' : 'Next'} onClick={() => nudge(1)} className={`${arrow} end-1`}><ChevronRight className="h-5 w-5 rtl:rotate-180" /></button>
+          </>}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/* Order of the sub-sections on a department page: everyday / casual pieces first (hoodies, tracksuits, tops, jeans, jackets),
+ * then dresses, modest wear, nightwear, lingerie, scarves and shoes. Independent of the order set in the admin. Unknown sections go before the dresses. */
+const RANK = [
+  [/hood|sweat|بلوفر|سويت|هودي/i, 0], [/track|ترنج/i, 1], [/\btops?\b|shirt|tee|blouse|بلوز|تيشيرت|قميص|قمصان|توب/i, 2], [/pant|jean|trouser|بنطلون|بناطيل|جينز/i, 3],
+  [/jacket|coat|جاكيت|كوت|بالطو|معطف/i, 4], [/suit|سوت|بدل/i, 5], [/dress|فستان|فساتين/i, 7], [/modest|abaya|عباي|محجبات/i, 8], [/home|بيت/i, 9],
+  [/sleep|pajama|underwear|نوم|بيجام/i, 10], [/lingerie|لانجيري|داخلي/i, 11], [/hijab|scarf|طرح|ايشارب|إيشارب|شال/i, 12], [/shoe|sandal|slipper|حذاء|أحذية|احذية|صندل|شبشب/i, 13],
+];
+const rankOf = (d) => { const h = `${d.slug || ''} ${d.name?.ar || ''} ${d.name?.en || ''}`; const hit = RANK.find(([re]) => re.test(h)); return hit ? hit[1] : 6; };
+const byPriority = (a, b) => rankOf(a) - rankOf(b) || (b.product_count || 0) - (a.product_count || 0);
+
 export default function CategoryPage() {
   const { slug } = useParams();
   const { t, lang } = useI18n();
@@ -54,6 +150,7 @@ export default function CategoryPage() {
   const [sort, setSort] = useState('relevance');
   const [selectedChild, setSelectedChild] = useState('');
   const [age, setAge] = useState(''); // «تسوّق بالعمر» (kids): an age bucket from the size facet
+  const [flat, setFlat] = useState(false); // false = shelves per sub-section (default for big sections), true = one list of everything
   const dq = useDebounced(term.trim(), 250);
   const activeDepartment = selectedChild || slug; // the search endpoint understands the readable slug too
   const key = new URLSearchParams({ q: dq, department: activeDepartment, sort, ...(age ? { sizes: age } : {}) }).toString();
@@ -62,7 +159,10 @@ export default function CategoryPage() {
   const [busy, setBusy] = useState(false);
   const [quick, setQuick] = useState(null);
   useSeo({ dept, trail, lang, canonical: data?.canonical });
-  useEffect(() => { window.scrollTo(0, 0); setTerm(''); setSort('relevance'); setSelectedChild(''); setAge(''); }, [slug]);
+  const view = useMemo(() => ({ term, sort, selectedChild, age, more, flat }), [term, sort, selectedChild, age, more, flat]);
+  useViewMemory(`c:${slug}`, view,
+    (s) => { setTerm(s.term); setSort(s.sort); setSelectedChild(s.selectedChild); setAge(s.age); setMore(s.more); setFlat(!!s.flat); }, // back: same filters, same products, same place
+    () => { setTerm(''); setSort('relevance'); setSelectedChild(''); setAge(''); setFlat(false); }); // a fresh visit starts clean (the scroll to top is done by the app root)
 
   // «قد يهمك أيضًا»: الشنط قسم مستقل، فنوصّل لها من الإكسسوارات ومن حريمي/رجالي (والعكس) من غير ما ننقل المنتجات ولا نكرّرها
   const related = useMemo(() => {
@@ -98,10 +198,12 @@ export default function CategoryPage() {
   const hasContent = (c) => c.product_count > 0 || c.show_empty;
   const own = children.filter(hasContent);
   const sibs = (data?.siblings || []).filter(hasContent);
-  const circles = [...(own.length ? own : sibs)].sort((x, y) => x.level - y.level);
+  const circles = [...(own.length ? own : sibs)].sort((x, y) => x.level - y.level || byPriority(x, y));
   const desc = dept?.description?.[lang] || dept?.description?.ar || '';
   const hasPic = !!(dept?.images?.hero || dept?.images?.card || dept?.image);
   const total = prods.data?.total || 0;
+  const shelfDepts = own.filter((c) => c.product_count > 0).sort(byPriority);
+  const grouped = !flat && shelfDepts.length >= 2 && !selectedChild && !dq && !age && sort === 'relevance'; // the section's own sub-sections, one shelf each
 
   return (
     <div className="min-h-dvh bg-[#F6F8FB] text-[#03244D]">
@@ -111,7 +213,22 @@ export default function CategoryPage() {
           <div className="container py-10"><div className="h-56 animate-pulse rounded-3xl bg-fg/5" /></div>
         ) : dept && (
           <>
-            {hasPic ? (
+            {DEPT_BANNERS[dept.slug] ? (
+            <section className="container pt-3 sm:pt-5">
+              <nav aria-label="breadcrumb" className="mb-2 flex flex-wrap items-center gap-1 text-[13px] text-muted">
+                <Link to="/" className="hover:underline">{lang === 'ar' ? 'الرئيسية' : 'Home'}</Link>
+                {trail.map((c, i) => (
+                  <span key={c.slug} className="inline-flex items-center gap-1"><ChevronLeft className="h-3.5 w-3.5 ltr:rotate-180" aria-hidden="true" />
+                    {i === trail.length - 1 ? <span aria-current="page" className="font-bold text-[#03244D]">{deptName(c, lang)}</span> : <Link to={`/c/${c.slug}`} className="hover:underline">{deptName(c, lang)}</Link>}
+                  </span>
+                ))}
+              </nav>
+              <div className="overflow-hidden rounded-2xl shadow-[0_14px_30px_-18px_rgba(11,31,66,.75)] ring-1 ring-black/5 sm:rounded-3xl">
+                <img src={DEPT_BANNERS[dept.slug]} alt={deptName(dept, lang)} width="1584" height="672" decoding="async" fetchpriority="high" className="block h-auto w-full" />
+              </div>
+              <h1 className="sr-only">{deptName(dept, lang)}</h1>
+            </section>
+            ) : hasPic ? (
             <section className="relative isolate overflow-hidden bg-[#EAF0F8]">
               <div className="absolute inset-0 -z-10"><CategoryImage dept={dept} priority sizes="100vw" className="opacity-90" /></div>
               <div className="absolute inset-0 -z-10 bg-gradient-to-t from-black/70 via-black/25 to-black/10" />
@@ -150,7 +267,7 @@ export default function CategoryPage() {
             )}
 
             <div className="container py-6 sm:py-8">
-              {circles.length > 0 && <section aria-label={lang === 'ar' ? 'الأقسام' : 'Sections'} className="mb-6"><CircleRail items={circles} active={selectedChild} onPick={setSelectedChild} label={lang === 'ar' ? 'الأقسام' : 'Sections'} /></section>}
+              {circles.length > 0 && <section aria-label={lang === 'ar' ? 'الأقسام' : 'Sections'} className="mb-6"><CircleRail items={circles} active={selectedChild} onPick={(c) => (grouped ? document.getElementById(`shelf-${c}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }) : setSelectedChild(c))} label={lang === 'ar' ? 'الأقسام' : 'Sections'} /></section>}
               {related.length > 0 && <section aria-label={lang === 'ar' ? 'قد يهمك أيضًا' : 'You may also like'} className="mb-5 flex flex-wrap items-center gap-2"><span className="text-sm font-bold text-fg">{lang === 'ar' ? 'قد يهمك أيضًا:' : 'You may also like:'}</span>{related.map((d) => <Link key={d.slug} to={`/c/${d.slug}`} className="inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-elevated px-4 py-2 text-sm font-semibold transition hover:border-brand hover:text-brand">{deptName(d, lang)}<ChevronLeft className="h-3.5 w-3.5 ltr:rotate-180" aria-hidden="true" /></Link>)}</section>}
 
               {(ageOptions.length > 1 || age) && (
@@ -180,7 +297,18 @@ export default function CategoryPage() {
                   </Select>
                   <Button to={`/search?department=${encodeURIComponent(activeDepartment)}${age ? `&sizes=${encodeURIComponent(age)}` : ''}`} variant="secondary" icon={SlidersHorizontal}>{lang === 'ar' ? 'فلاتر القسم' : 'Section filters'}</Button>
                 </div>
-                {prods.loading && !prods.data ? <ProductGrid>{Array.from({ length: 8 }, (_, i) => <ProductCardSkeleton key={i} />)}</ProductGrid>
+                {shelfDepts.length >= 2 && !selectedChild && !dq && !age && (
+                  <div role="group" aria-label={lang === 'ar' ? 'طريقة العرض' : 'View'} className="mb-4 inline-flex rounded-full bg-secondary p-1 text-[13px] font-bold">
+                    {[[false, lang === 'ar' ? 'مرتّب حسب النوع' : 'By type'], [true, lang === 'ar' ? 'كل المنتجات' : 'All items']].map(([v, label]) => <button key={String(v)} type="button" aria-pressed={flat === v} onClick={() => setFlat(v)} className={`rounded-full px-4 py-1.5 transition ${flat === v ? 'bg-elevated shadow-sm' : 'text-muted'}`}>{label}</button>)}
+                  </div>
+                )}
+                {grouped ? (
+                  <div className="space-y-4">
+                    <Rail title={lang === 'ar' ? 'عروض وتخفيضات' : 'Deals'} url={`/search?department=${encodeURIComponent(slug)}&sale=1`} to={`/search?department=${encodeURIComponent(slug)}&sale=1`} lang={lang} ratio={ratio} onQuickAdd={setQuick} min={4} />
+                    {shelfDepts.map((c) => <Rail key={c.slug} id={`shelf-${c.slug}`} title={deptName(c, lang)} url={`/search?department=${encodeURIComponent(c.slug)}&sort=relevance`} to={deptHref(c.slug)} lang={lang} ratio={ratio} onQuickAdd={setQuick} />)}
+                    <div className="pt-2 text-center"><Button variant="secondary" onClick={() => setFlat(true)}>{lang === 'ar' ? 'شوف كل المنتجات' : 'Browse all items'}</Button></div>
+                  </div>
+                ) : prods.loading && !prods.data ? <ProductGrid>{Array.from({ length: 8 }, (_, i) => <ProductCardSkeleton key={i} />)}</ProductGrid>
                   : items.length ? (
                     <>
                       <ProductGrid density={prof?.grid}>{items.map((p, i) => <ProductCard key={`${p.store.slug}-${p.id}`} product={p} slug={p.store.slug} index={i} showStore ratio={ratio} onQuickAdd={setQuick} />)}</ProductGrid>

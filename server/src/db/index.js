@@ -527,5 +527,24 @@ export const json = (s, fallback) => {
   for (const [col, ddl] of [['width', 'INTEGER'], ['height', 'INTEGER'], ['phash', 'TEXT'], ['near_json', "TEXT NOT NULL DEFAULT '[]'"]]) if (ic.length && !ic.includes(col)) db.exec(`ALTER TABLE image_candidates ADD COLUMN ${col} ${ddl}`);
   const pc3 = db.prepare('PRAGMA table_info(products)').all().map((c) => c.name);
   if (!pc3.includes('attrs_json')) db.exec('ALTER TABLE products ADD COLUMN attrs_json TEXT');
+  // «تصميمات جاهزة»: one-time move of the wedding-book packages («باكدج كتب كتاب») and the lace hand fan out of Accessories into their own section
+  // (same logic as scripts/ready-designs.js, now automatic on deploy). The old departments are kept in app_settings for a rollback.
+  try {
+    if (db.prepare("INSERT OR IGNORE INTO app_settings(key,value) VALUES('ready_designs_v1','1')").run().changes) {
+      const norm = (t) => String(t || '').toLowerCase().replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
+      const WORDS = ['باكدج', 'باكج', 'كتب كتاب', 'كتب الكتاب', 'مروحة يد دانتيل', 'مروحه يد دانتيل'];
+      const rows = db.prepare("SELECT id, name_ar, name_en, department FROM products WHERE status='active'").all()
+        .filter((p) => WORDS.some((w) => norm(`${p.name_ar} ${p.name_en}`).includes(norm(w))));
+      if (rows.length) {
+        if (!db.prepare('SELECT id FROM departments WHERE slug=?').get('ready_designs')) {
+          db.prepare("INSERT INTO departments (slug, name_ar, name_en, sizes_json, sort, active, parent_slug, visibility) VALUES ('ready_designs','تصميمات جاهزة','Ready designs','[]',?,1,NULL,'visible')")
+            .run(db.prepare('SELECT COALESCE(MAX(sort),0)+1 AS n FROM departments').get().n);
+        }
+        const upd = db.prepare('UPDATE products SET department=? WHERE id=?');
+        for (const p of rows) upd.run('ready_designs', p.id);
+        db.prepare("INSERT OR REPLACE INTO app_settings(key,value) VALUES('ready_designs_v1_backup',?)").run(JSON.stringify(rows.map((p) => [p.id, p.department])));
+      }
+    }
+  } catch (e) { console.error('ready_designs migration failed:', e.message); }
   runMigrations(db);
 }
