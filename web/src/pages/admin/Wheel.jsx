@@ -104,6 +104,72 @@ function PrizeSheet({ prize, prizes, onClose, onSaved }) {
   );
 }
 
+/** Discount (EGP) a prize gives on an order of `x` EGP; a free-shipping prize costs Twist the delivery fee. */
+const discountOn = (p, x, ship) => (p.type === 'free_shipping' ? ship : p.type === 'fixed' ? Math.min(p.value, x) : Math.min(Math.round((x * p.value) / 100), p.max_discount || Infinity));
+const signed = (n) => `${n >= 0 ? '+' : '−'}${fmtMoney(Math.abs(n))}`;
+
+/** Prize cost against Twist's own commission: the shop is paid in full, so every coupon is paid out of the commission Twist earns on that order. */
+function CostPanel({ prizes, econ }) {
+  const [inp, setInp] = useState({});
+  const avg = Number(inp.avg ?? econ?.avgOrder ?? 600) || 0;
+  const redeem = Math.min(100, Math.max(0, Number(inp.redeem ?? 30) || 0));
+  const ship = Number(inp.ship ?? econ?.avgShipping ?? 40) || 0;
+  const rates = [{ label: `محلات عمولتها ${fmtNum(econ?.rates?.defaultRate ?? 8)}٪`, rate: econ?.rates?.defaultRate ?? 8 }, { label: `محلات عمولتها ${fmtNum(econ?.rates?.subscribedRate ?? 5)}٪`, rate: econ?.rates?.subscribedRate ?? 5 }];
+  const real = prizes.filter((p) => p.active && p.type !== 'none' && p.chance > 0);
+  const rows = real.map((p) => { const x = Math.max(avg, p.min_subtotal || 0); return { p, x, d: discountOn(p, x, ship) }; });
+  const per100 = rates.map(({ rate }) => {
+    let cost = 0; let comm = 0;
+    for (const { p, x, d } of rows) { const n = 100 * (p.chance / 100) * (redeem / 100); cost += n * d; comm += n * x * (rate / 100); }
+    return { cost, comm, net: comm - cost };
+  });
+  const set = (k) => (e) => setInp({ ...inp, [k]: e.target.value });
+  return (
+    <Panel title="الخسارة والربح: الجايزة قصاد عمولتك" subtitle="العميل اللي بيستخدم الكوبون المحل بياخد حقه كامل، فخصم الكوبون بيتخصم من عمولة Twist على نفس الطلب.">
+      <ol className="mb-4 list-decimal space-y-1 ps-5 text-[13px] leading-6 text-muted">
+        <li>عمولتك = نسبة المحل × سعر المنتجات (الخصم مبيقلّلهاش، لأن المحل بياخد كامل).</li>
+        <li>صافي ربحك من الطلب = العمولة − خصم الكوبون. لو الخصم أكبر من العمولة تبقى خسارة على الطلب ده.</li>
+        <li>الخصم النسبي اللي ليه سقف بيبقى أرخص كل ما الطلب كبر. الشحن المجاني تكلفته رسوم الشحن.</li>
+      </ol>
+      <div className="mb-4 grid gap-3 sm:grid-cols-3">
+        <Field label="متوسط قيمة الطلب (ج.م)" hint={econ?.avgOrder ? `متوسط آخر ٣٠ يوم: ${fmtMoney(econ.avgOrder)} (من ${fmtNum(econ.orders30)} طلب)` : 'مفيش طلبات كفاية، دي قيمة تقديرية'}><Input type="number" dir="ltr" min={0} value={inp.avg ?? avg} onChange={set('avg')} className="text-start" /></Field>
+        <Field label="كام ٪ من الفايزين هيشتروا بالكوبون" hint="اختياري، تقدير. الباقي بيضيع من غير تكلفة"><Input type="number" dir="ltr" min={0} max={100} value={inp.redeem ?? redeem} onChange={set('redeem')} className="text-start" /></Field>
+        <Field label="متوسط رسوم الشحن (ج.م)" hint={econ?.avgShipping ? `متوسط آخر ٣٠ يوم: ${fmtMoney(econ.avgShipping)}` : 'تقديري'}><Input type="number" dir="ltr" min={0} value={inp.ship ?? ship} onChange={set('ship')} className="text-start" /></Field>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[640px] text-sm">
+          <thead><tr className="border-b border-line text-[12px] text-muted"><th className="py-2 text-start font-medium">الجايزة (على طلب بقيمة…)</th><th className="text-start font-medium">الخصم</th>{rates.map((r) => <th key={r.label} className="text-start font-medium">{r.label}</th>)}</tr></thead>
+          <tbody>
+            {rows.map(({ p, x, d }) => (
+              <tr key={p.id} className="border-b border-line/60 align-top last:border-0">
+                <td className="py-2.5"><p className="font-semibold">{describe(p)}</p><p className="text-[12px] text-muted">على طلب {fmtMoney(x)}</p></td>
+                <td className="font-semibold">{fmtMoney(d)}<p className="text-[12px] font-normal text-muted">{fmtNum(x ? Math.round((d / x) * 1000) / 10 : 0)}٪ من الطلب</p></td>
+                {rates.map(({ rate }) => {
+                  const comm = Math.round((x * rate) / 100); const net = comm - d;
+                  return <td key={rate}><span className={`font-bold ${net >= 0 ? 'text-emerald-700' : 'text-red-700'}`}>{signed(net)}</span><p className="text-[12px] text-muted">بياكل {fmtNum(comm ? Math.round((d / comm) * 100) : 0)}٪ من عمولة {fmtMoney(comm)}</p></td>;
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {!rows.length ? <p className="mt-3 text-sm text-muted">مفيش جوايز حقيقية شغالة.</p> : (
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          {rates.map((r, i) => (
+            <div key={r.label} className={`rounded-2xl border p-4 ${per100[i].net >= 0 ? 'border-emerald-300 bg-emerald-50' : 'border-red-300 bg-red-50'}`}>
+              <p className="text-[13px] font-semibold">{r.label}: كل ١٠٠ لفّة</p>
+              <p className="mt-1 text-[13px] text-muted">تكلفة الجوايز المتوقعة: <b className="text-fg">{fmtMoney(per100[i].cost)}</b></p>
+              <p className="text-[13px] text-muted">عمولتك من الطلبات دي: <b className="text-fg">{fmtMoney(per100[i].comm)}</b></p>
+              <p className={`mt-1 text-base font-bold ${per100[i].net >= 0 ? 'text-emerald-800' : 'text-red-800'}`}>الصافي لو الطلبات جديدة: {signed(per100[i].net)}</p>
+              <p className="text-[12px] text-muted">ولو الطلبات كانت هتحصل من غير العجلة: خسارتك هي تكلفة الجوايز كلها ({signed(-per100[i].cost)}).</p>
+            </div>
+          ))}
+        </div>
+      )}
+      <p className="mt-3 text-[12px] text-muted">تقديري: الفرص من أوزان الجوايز، ومش بيحسب الحد اليومي، وبيفترض إن كل مستخدم بيطلب بقيمة المتوسط (أو الحد الأدنى للجايزة لو أكبر).</p>
+    </Panel>
+  );
+}
+
 function spinStatus(s) {
   if (!s.code) return { tone: 'neutral', text: 'مفيش جايزة' };
   if (s.voided) return { tone: 'danger', text: 'اتلغى' };
@@ -255,6 +321,8 @@ export default function Wheel() {
           </>
         )}
       </Panel>
+
+      {data && <CostPanel prizes={prizes} econ={data.economics} />}
 
       <Spins onChanged={reload} />
 

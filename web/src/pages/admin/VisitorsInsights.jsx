@@ -6,6 +6,7 @@ import Skeleton from '../../components/ui/Skeleton.jsx';
 import { ErrorState } from '../../components/ui/States.jsx';
 import { useToast } from '../../components/ui/Toast.jsx';
 import { adminApi, useAdminApi, fmtNum, fmtMoney, waLink } from './adminApi.js';
+import { CommissionImpact } from './economics.jsx';
 import { pageLabel } from './Visitors.jsx';
 import ExtrasSection from './VisitorsExtras.jsx';
 import { arPlace, RichText, Code } from './visitorText.jsx';
@@ -143,6 +144,7 @@ function OfferSheet({ v, onClose, onSent }) {
               <p className="flex-1 text-xs text-muted">السلة بعد الخصم تقريبًا<b className="block text-base text-fg tabular">{fmtMoney(after)}</b></p>
             </div>
           )}
+          {kind !== 'none' && <CommissionImpact avg={total} title="الخسارة قصاد عمولتك على السلة دي" spec={{ type: kind, value: Number(value) || 0, max_discount: null, min_subtotal: 0 }} />}
           {kind !== 'none' && <label className="block text-sm">صالح لكام يوم<input type="number" inputMode="numeric" min={1} max={30} value={days} onChange={(e) => setDays(e.target.value)} className="mt-1 h-11 w-full rounded-xl border border-line bg-elevated px-3 tabular" /></label>}
           <div>
             <p className="mb-1.5 text-sm font-semibold">الرسالة</p>

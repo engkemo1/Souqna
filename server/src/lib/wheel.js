@@ -13,6 +13,7 @@ import { q, tx, insert, update, db } from '../db/index.js';
 import { AppError } from './errors.js';
 import { checkRateLimit } from './rate-limit.js';
 import { cairoNow } from './sameDay.js';
+import { commissionSettings } from './commission.js';
 
 db.exec(`CREATE TABLE IF NOT EXISTS wheel_spins (
   id INTEGER PRIMARY KEY,
@@ -219,17 +220,17 @@ export function spinWheel(phone, { ip = '', rand } = {}) {
 /* ───────── admin: numbers, history, support tools ───────── */
 export function wheelStats() {
   const day = cairoNow().date;
-  const rows = q.all(`SELECT s.prize_key, s.day, s.voided, s.code,
-      CASE WHEN s.code IS NULL THEN 0 ELSE (SELECT COUNT(*) FROM orders o WHERE UPPER(o.coupon_code)=UPPER(s.code) AND o.status<>'cancelled') END AS used,
-      CASE WHEN s.code IS NULL THEN 0 ELSE (SELECT COALESCE(SUM(o.platform_discount),0) FROM orders o WHERE UPPER(o.coupon_code)=UPPER(s.code) AND o.status<>'cancelled') END AS cost
-    FROM wheel_spins s`);
+  // one pass over the orders that used a wheel code (a per-spin sub-query would scan the whole orders table for every spin)
+  const orders = new Map(q.all("SELECT UPPER(coupon_code) AS code, COUNT(*) AS n, COALESCE(SUM(platform_discount),0) AS cost FROM orders WHERE coupon_code LIKE 'WHEEL%' AND status<>'cancelled' GROUP BY UPPER(coupon_code)").map((o) => [o.code, o]));
+  const rows = q.all('SELECT prize_key, day, voided, code FROM wheel_spins');
   const by = {};
   let today = 0; let coupons = 0; let used = 0; let cost = 0;
   for (const r of rows) {
     const b = (by[r.prize_key] ||= { total: 0, today: 0, used: 0, cost: 0 });
     b.total++; if (r.day === day) { b.today++; today++; }
     if (r.code && !r.voided) coupons++;
-    if (r.used > 0) { b.used++; used++; b.cost += r.cost; cost += r.cost; }
+    const o = r.code ? orders.get(String(r.code).toUpperCase()) : null;
+    if (o && o.n > 0) { b.used++; used++; b.cost += o.cost; cost += o.cost; }
   }
   return { total: rows.length, today, coupons, used, cost, byPrize: by, blocked: q.all('SELECT phone, note, created_at FROM wheel_blocked ORDER BY created_at DESC') };
 }
@@ -273,3 +274,12 @@ export function blockPhone(phone, note = '') {
   return { ok: true, phone: ph };
 }
 export const unblockPhone = (phone) => { q.run('DELETE FROM wheel_blocked WHERE phone=?', [cleanPhone(phone)]); return { ok: true }; };
+
+/** Real numbers for the admin's cost calculator: Twist's commission rates (a platform coupon is paid by Twist out of this commission) and last-30-days averages. */
+export function wheelEconomics() {
+  let defaultRate = 8; let subscribedRate = null;
+  try { ({ defaultRate, subscribedRate } = commissionSettings()); } catch { /* keep the defaults */ }
+  const o = q.get("SELECT COUNT(*) AS n, AVG(subtotal) AS a FROM orders WHERE status<>'cancelled' AND created_at >= datetime('now','-30 day')") || {};
+  const sh = q.val("SELECT AVG(shipping) FROM orders WHERE status<>'cancelled' AND shipping>0 AND created_at >= datetime('now','-30 day')");
+  return { rates: { defaultRate, subscribedRate }, avgOrder: o.n >= 5 && o.a ? Math.round(o.a) : null, avgShipping: sh ? Math.round(sh) : null, orders30: o.n || 0 };
+}

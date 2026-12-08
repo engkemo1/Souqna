@@ -5,6 +5,7 @@ import Skeleton from '../../components/ui/Skeleton.jsx';
 import { useToast } from '../../components/ui/Toast.jsx';
 import { adminApi, useAdminApi, fmtNum, fmtMoney, waLink } from './adminApi.js';
 import { pageLabel } from './Visitors.jsx';
+import { CommissionImpact } from './economics.jsx';
 
 const short = (id) => (id || '').slice(0, 4).toUpperCase();
 const ago = (s) => {
@@ -36,12 +37,16 @@ function AutoCard({ auto, reload }) {
           <label className="block text-sm">يتبعت بعد كام دقيقة من ما يسيب السلة<input type="number" min={20} max={720} defaultValue={auto.auto1_min} onBlur={(e) => Number(e.target.value) !== auto.auto1_min && save({ auto1_min: Number(e.target.value) })} className="mt-1 h-11 w-full rounded-xl border border-line bg-elevated px-3 tabular" /></label>
           <Toggle on={!!auto.auto2_on} onClick={() => save({ auto2_on: !auto.auto2_on })} label="لو لسه مشتراش: ابعتله كود خصم تاني" />
           {!!auto.auto2_on && (
+            <>
             <div className="grid grid-cols-2 gap-2 text-sm">
               <label>بعد كام ساعة<input type="number" min={6} max={72} defaultValue={auto.auto2_hours} onBlur={(e) => Number(e.target.value) !== auto.auto2_hours && save({ auto2_hours: Number(e.target.value) })} className="mt-1 h-11 w-full rounded-xl border border-line bg-elevated px-3 tabular" /></label>
               <label>صالح كام يوم<input type="number" min={1} max={30} defaultValue={auto.auto2_days} onBlur={(e) => Number(e.target.value) !== auto.auto2_days && save({ auto2_days: Number(e.target.value) })} className="mt-1 h-11 w-full rounded-xl border border-line bg-elevated px-3 tabular" /></label>
               <label>نوع الخصم<select defaultValue={auto.auto2_kind} onChange={(e) => save({ auto2_kind: e.target.value })} className="mt-1 h-11 w-full rounded-xl border border-line bg-elevated px-2"><option value="percentage">نسبة %</option><option value="fixed">مبلغ ج.م</option><option value="free_shipping">شحن مجاني</option></select></label>
               {auto.auto2_kind !== 'free_shipping' && <label>القيمة<input type="number" min={1} defaultValue={auto.auto2_value} onBlur={(e) => Number(e.target.value) !== auto.auto2_value && save({ auto2_value: Number(e.target.value) })} className="mt-1 h-11 w-full rounded-xl border border-line bg-elevated px-3 tabular" /></label>}
             </div>
+
+            <CommissionImpact spec={{ type: auto.auto2_kind, value: auto.auto2_value, max_discount: null, min_subtotal: 0 }} title="خسارة كود التذكير التاني قصاد عمولتك" />
+            </>
           )}
           <p className="text-xs text-muted">اتبعت النهارده تلقائيًا: {fmtNum(auto.sentToday)}. نصيحة: سيب الخصم مقفول في الأول وشوف التذكير لوحده بيرجّع كام واحد (قارن في «مقارنة العروض»).</p>
         </>

@@ -6,6 +6,7 @@ import Skeleton from '../../components/ui/Skeleton.jsx';
 import { useToast } from '../../components/ui/Toast.jsx';
 import { cx } from '../../components/ui/cx.js';
 import { adminApi, useAdminApi, fmtNum } from './adminApi.js';
+import { CommissionNet } from './economics.jsx';
 import { THEMES, DENSITY, DEFAULT_HYPE, HYPE_STAGES, look } from '../../lib/campaignTheme.js';
 import { HeroBanner, TopBar, FallCanvas } from '../../components/campaign/parts.jsx';
 
@@ -160,6 +161,7 @@ function LossCalculator({ draft }) {
           [isShip ? 'طلبات آخر ٣٠ يوم' : 'أقصى خسارة ممكنة', isShip ? fmtNum(t.orders30) : egp(t.maxExposure || 0)],
         ].map(([l, v]) => (<div key={l} className="rounded-xl border border-line bg-elevated p-3"><div className="text-xs text-muted">{l}</div><div className="mt-1 text-lg font-bold">{v}</div></div>))}
       </div>
+      <CommissionNet perOrder={t.avgPerOrder} />
       {!isShip && <p className="text-xs text-muted">«أقصى خسارة» = لو كل المخزون الموجود دلوقتي اتباع بالخصم. ده أسوأ سيناريو مستحيل تقريباً، بس بيحط سقف للأمان.</p>}
       {over && <p className="rounded-xl bg-red-500/10 p-2 text-xs font-semibold text-red-600">أقصى خسارة أكبر من الميزانية — الحملة هتقف لوحدها لما توصل للميزانية ({egp(est.budget)}).</p>}
 

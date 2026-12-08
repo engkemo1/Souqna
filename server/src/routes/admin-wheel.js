@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { h, AppError } from '../lib/errors.js';
-import { wheelOn, setWheelOn, listPrizes, prizeText, oddsAndCost, addPrize, savePrize, deletePrize, wheelStats, recentSpins, voidSpin, resetSpin, blockPhone, unblockPhone, MAX_ACTIVE_PRIZES } from '../lib/wheel.js';
+import { wheelOn, setWheelOn, listPrizes, prizeText, oddsAndCost, addPrize, savePrize, deletePrize, wheelStats, recentSpins, wheelEconomics, voidSpin, resetSpin, blockPhone, unblockPhone, MAX_ACTIVE_PRIZES } from '../lib/wheel.js';
 
 /** Admin → عجلة الحظ. Mounted inside the admin router, so the admin key / 2-step check and the audit log have already run. */
 const r = Router();
@@ -35,9 +35,11 @@ function view() {
     odds: { discountMax: odds.discountMax, shippingCoupons: odds.shippingCoupons, unbounded: odds.unbounded },
     stats: { total: stats.total, today: stats.today, coupons: stats.coupons, used: stats.used, cost: stats.cost },
     blocked: stats.blocked,
+    economics: wheelEconomics(),
   };
 }
 
+r.get('/economics', h((_req, res) => { res.json(wheelEconomics()); })); // shared by the coupons, campaigns, offers and wheel pages
 r.get('/wheel', h((_req, res) => { res.json(view()); }));
 r.put('/wheel/enabled', h((req, res) => {
   const { enabled } = z.object({ enabled: z.boolean() }).parse(req.body);

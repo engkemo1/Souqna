@@ -9,6 +9,7 @@ import { ErrorState, EmptyState } from '../../components/ui/States.jsx';
 import Skeleton from '../../components/ui/Skeleton.jsx';
 import { useToast } from '../../components/ui/Toast.jsx';
 import { adminApi, useAdminApi, fmtNum, fmtMoney } from './adminApi.js';
+import { CommissionImpact } from './economics.jsx';
 
 const EMPTY = { code: '', type: 'percentage', value: 10, max_discount: '', min_subtotal: 0, first_order_only: false, per_phone_limit: 1, title_ar: '', title_en: '', starts_at: '', ends_at: '', usage_limit: '', promoted: false, active: true };
 const TYPE_AR = { percentage: 'نسبة %', fixed: 'مبلغ ثابت', free_shipping: 'شحن مجاني' };
@@ -58,6 +59,7 @@ function CouponSheet({ coupon, onClose, onSaved }) {
           <Switch checked={f.first_order_only} onChange={(v) => setF({ ...f, first_order_only: v })} label="لأول طلب بس" description="العميل اللي طلب قبل كده (بنفس رقم التليفون) مش هيقدر يستخدمه" />
           <Switch checked={f.promoted} onChange={(v) => setF({ ...f, promoted: v })} label="اعرضه في الصفحة الرئيسية" description="بطاقة «هدية ترحيب» فوق صفحة كل المحلات وفي أول صفحة كل محل، فيها الكود والشروط (أول طلب، الحد الأدنى، سقف الخصم). كوبون واحد بس يتعرض. النسبة مش بتظهر في البطاقة" />
           <Switch checked={f.active} onChange={(v) => setF({ ...f, active: v })} label="الكوبون مفعّل" />
+          <CommissionImpact spec={{ type: f.type, value: Number(f.value) || 0, max_discount: f.type === 'percentage' ? num(f.max_discount) : null, min_subtotal: Number(f.min_subtotal) || 0 }} />
           <p className="rounded-xl bg-amber-50 p-3 text-[13px] text-amber-900">الخصم ده على حساب Twist: المحل بياخد حقه كامل ولازم تعوّضه الفرق. كل طلب بيتسجل فيه قيمة الخصم عشان تحاسب المحلات.</p>
         </form>
       )}
@@ -88,6 +90,7 @@ export default function Coupons() {
               </div>
               <p className="mt-2 text-sm font-semibold">{describe(c)}</p>
               <p className="mt-1 text-[13px] text-muted">{[c.min_subtotal ? `لطلبات فوق ${fmtMoney(c.min_subtotal)}` : null, c.first_order_only ? 'أول طلب بس' : null, c.ends_at ? `لحد ${c.ends_at}` : null].filter(Boolean).join(' · ') || 'من غير شروط'}</p>
+              <div className="mt-2"><CommissionImpact compact spec={c} /></div>
               <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
                 <div className="rounded-xl bg-surface p-2.5"><p className="text-[12px] text-muted">اتستخدم</p><p className="font-semibold">{fmtNum(c.usage_count)}{c.usage_limit ? ` / ${fmtNum(c.usage_limit)}` : ''}</p></div>
                 <div className="rounded-xl bg-surface p-2.5"><p className="text-[12px] text-muted">مستحق للمحلات</p><p className="font-semibold">{fmtMoney(c.discount_total)}</p></div>
