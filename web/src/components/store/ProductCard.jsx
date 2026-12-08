@@ -2,7 +2,7 @@ import { memo, useState } from 'react';
 import SaleCountdown from './SaleCountdown.jsx';
 import DiscountBadge from '../campaign/DiscountBadge.jsx';
 import { Link } from 'react-router-dom';
-import { Heart, ShoppingBag, Plus, ArrowLeftRight } from 'lucide-react';
+import { Heart, ShoppingBag, Plus, ArrowLeftRight, Star } from 'lucide-react';
 import SmartImage from '../ui/SmartImage.jsx';
 import Skeleton from '../ui/Skeleton.jsx';
 import { Price, ColorDots } from '../ui/Commerce.jsx';
@@ -14,6 +14,23 @@ import { sp } from '../../lib/store.jsx';
 import { useDesign, GRID_CLASS, kidTint } from '../../lib/design.js';
 import { cx } from '../ui/cx.js';
 import { OfferChip } from '../promo/OfferCards.jsx';
+
+/** Amazon-style rating line: amber stars (partly filled for 4.3 etc.) + the number of reviews. Only shown when there is at least one real review. */
+function RatingLine({ rating, count }) {
+  const r = Number(rating) || 0; const n = Number(count) || 0;
+  if (r <= 0 || n <= 0) return null;
+  const pct = Math.max(0, Math.min(100, (r / 5) * 100));
+  return (
+    <div className="mt-1 flex items-center gap-1 text-[12px] text-fg/70" role="img" aria-label={`${r.toFixed(1)} / 5 (${n})`}>
+      <span className="font-semibold text-fg/80">{r.toFixed(1)}</span>
+      <span className="relative inline-flex" aria-hidden="true">
+        <span className="flex gap-px text-fg/20">{[0, 1, 2, 3, 4].map((i) => <Star key={i} className="h-3.5 w-3.5" fill="currentColor" strokeWidth={0} />)}</span>
+        <span className="absolute inset-y-0 start-0 overflow-hidden" style={{ width: `${pct}%` }}><span className="flex gap-px text-amber-500">{[0, 1, 2, 3, 4].map((i) => <Star key={i} className="h-3.5 w-3.5 shrink-0" fill="currentColor" strokeWidth={0} />)}</span></span>
+      </span>
+      <span>({n})</span>
+    </div>
+  );
+}
 
 // touch phones have no hover: skip the second (hover) image there entirely — half the images, half the decoding
 const CAN_HOVER = typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(hover: hover)').matches;
@@ -151,6 +168,7 @@ function ProductCard({ product: p, slug, onQuickAdd, priority, index = 0, showSt
             </button>
           )}
         </div>
+        <RatingLine rating={p.rating} count={p.ratingCount} />
         <Price value={p.price} compareAt={p.compareAt} size="sm" className={cx('mt-1.5 sm:[&>span:first-child]:text-base', bubble && '[&>span:first-child]:font-extrabold')} />
         <SaleCountdown ms={p.saleEndsAt} campaign={p.campaign} variant="chip" className="mt-1.5" />
         <ColorDots colors={p.colors} className="mt-2" />

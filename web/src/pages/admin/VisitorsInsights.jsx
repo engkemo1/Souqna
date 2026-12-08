@@ -8,6 +8,7 @@ import { useToast } from '../../components/ui/Toast.jsx';
 import { adminApi, useAdminApi, fmtNum, fmtMoney, waLink } from './adminApi.js';
 import { pageLabel } from './Visitors.jsx';
 import ExtrasSection from './VisitorsExtras.jsx';
+import { arPlace, RichText, Code } from './visitorText.jsx';
 
 const CAIRO = { timeZone: 'Africa/Cairo' };
 const ago = (s) => {
@@ -35,7 +36,7 @@ export function AlertsBar({ alerts, onSeen, onOpen }) {
         {alerts.items.slice(0, 5).map((a) => (
           <li key={a.id}>
             <button type="button" disabled={!a.sid} onClick={() => a.sid && onOpen(a.sid)} className={`block w-full rounded-xl px-2.5 py-1.5 text-start text-[13px] leading-6 ${a.seen ? 'text-muted' : 'bg-white font-medium text-red-900'}`}>
-              <span className="me-2 text-[11px] text-muted tabular">{tm(a.ts)}</span><span className="break-words" dir="auto">{a.text}</span>
+              <span className="me-2 text-[11px] text-muted tabular">{tm(a.ts)}</span><span className="break-words" dir="auto"><RichText text={a.text} /></span>
             </button>
           </li>
         ))}
@@ -57,7 +58,7 @@ export function LiveFeed({ onOpen }) {
           <li key={e.id}>
             <button type="button" onClick={() => onOpen(e.sid)} className="flex w-full items-baseline gap-2 rounded-lg px-1.5 py-1 text-start text-[12.5px] hover:bg-fg/[0.04]">
               <span className="shrink-0 text-[11px] text-muted tabular">{tm(e.ts)}</span>
-              <span className="min-w-0 flex-1 truncate"><b>#{short(e.vid)}</b>{e.place ? <span className="text-muted"> ({e.place})</span> : null} {FEED_AR[e.type] || e.type} <span className={e.type === 'error' || e.type === 'api_error' ? 'text-red-700' : 'text-muted'}>{e.type === 'page' ? pageLabel(e.path, e.label) : e.type === 'order' ? '' : e.label || ''}</span></span>
+              <span className="min-w-0 flex-1 truncate"><Code id={e.vid} className="font-bold" />{e.place ? <span className="text-muted"> ({arPlace(e.place)})</span> : null} {FEED_AR[e.type] || e.type} <span className={e.type === 'error' || e.type === 'api_error' ? 'text-red-700' : 'text-muted'}>{e.type === 'page' ? pageLabel(e.path, e.label) : e.type === 'order' ? '' : e.label || ''}</span></span>
             </button>
           </li>
         ))}

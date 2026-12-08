@@ -19,7 +19,8 @@ import Button from '../../components/ui/Button.jsx';
 export default function StoreLayout() {
   const { slug } = useParams();
   const { pathname } = useLocation();
-  const { t, tr } = useI18n();
+  const { t, tr, lang } = useI18n();
+  const ar = lang === 'ar';
   const { data: apiData, error, reload } = useApi(`/stores/${slug}`, { keepPrevious: false }); // من غير keepPrevious: بيانات المتجر القديم كانت بتفضل لحد ما الجديد يحمّل فكان التحويل الصامت ده يرجّعك للمتجر الأول
   const navigate = useNavigate();
   // رابط قديم (اتغير اسم/رابط المتجر): حوّل للرابط الجديد من غير ما الزائر يحس.
@@ -97,7 +98,7 @@ export default function StoreLayout() {
     return (
       <div className="grid min-h-dvh place-items-center px-4">
         {error.status === 404
-          ? <EmptyState icon={Store} title={t('store.notFound')} body={t('error.notFoundBody')} action={<Button to="/">{t('store.backToMarket')}</Button>} />
+          ? <EmptyState icon={Store} title={ar ? 'المتجر ده مش متاح دلوقتي' : 'This store is not available right now'} body={ar ? 'ممكن يكون موقوف مؤقتًا أو الرابط اتغير. شوف باقي المتاجر والمنتجات.' : 'It may be paused for now, or the link has changed. Browse the other stores and products.'} action={<div className="flex flex-wrap justify-center gap-2"><Button to="/stores">{ar ? 'تصفح المتاجر' : 'Browse stores'}</Button><Button to="/" variant="secondary">{t('store.backToMarket')}</Button></div>} />
           : <ErrorState error={error} onRetry={reload} />}
       </div>
     );

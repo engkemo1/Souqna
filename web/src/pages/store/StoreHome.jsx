@@ -20,6 +20,7 @@ import { useToast } from '../../components/ui/Toast.jsx';
 import PageTransition from '../../components/PageTransition.jsx';
 import StoreStoryCard from '../../components/store/StoreStoryCard.jsx';
 import FreeShippingBar from '../../components/store/FreeShippingBar.jsx';
+import WelcomeCouponCard from '../../components/store/WelcomeCouponCard.jsx';
 import FlashBanner from '../../components/store/FlashBanner.jsx';
 import TickerStrip from '../../components/store/TickerStrip.jsx';
 import FeaturedSlot from '../../components/featured/FeaturedSlot.jsx';
@@ -211,6 +212,9 @@ export default function StoreHome() {
   const { t, tr, lang } = useI18n();
   const { data, error, loading, reload } = useApi(`/stores/${store.slug}/home`);
   const { data: promos } = useApi(`/stores/${store.slug}/promotions`);
+  // Controlled from Admin → Coupons. If no current platform coupon is promoted,
+  // the card below intentionally stays hidden.
+  const { data: welcome } = useApi('/promo');
   const [quick, setQuick] = useState(null);
 
   const customization = store?.customization || {};
@@ -243,7 +247,7 @@ export default function StoreHome() {
       }
 
       case 'promos':
-        return promos?.items?.length ? <><FeaturedSlot key="fo" placement="store_offers" store={store.slug} /><StoreOffersStrip key="promos" slug={store.slug} offers={promos.items} title={lang === 'ar' ? 'عروض المحل' : 'Store offers'} linkFor={() => sp(store.slug, 'shop')} /></> : <FeaturedSlot key="fo" placement="store_offers" store={store.slug} />;
+        return <><WelcomeCouponCard key="welcome-coupon" coupon={welcome?.promo} slug={store.slug} />{promos?.items?.length ? <><FeaturedSlot key="fo" placement="store_offers" store={store.slug} /><StoreOffersStrip key="promos" slug={store.slug} offers={promos.items} title={lang === 'ar' ? 'عروض المحل' : 'Store offers'} linkFor={() => sp(store.slug, 'shop')} /></> : <FeaturedSlot key="fo" placement="store_offers" store={store.slug} />}</>;
 
       case 'ticker':
         return <div key="ticker"><FeaturedSlot placement="store_ticker" store={store.slug} /><TickerStrip /></div>;

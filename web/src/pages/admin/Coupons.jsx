@@ -56,7 +56,7 @@ function CouponSheet({ coupon, onClose, onSaved }) {
             <Field label="كام مرة لنفس التليفون"><Input type="number" dir="ltr" min={1} value={f.per_phone_limit} onChange={(e) => setF({ ...f, per_phone_limit: e.target.value })} className="text-start" /></Field>
           </div>
           <Switch checked={f.first_order_only} onChange={(v) => setF({ ...f, first_order_only: v })} label="لأول طلب بس" description="العميل اللي طلب قبل كده (بنفس رقم التليفون) مش هيقدر يستخدمه" />
-          <Switch checked={f.promoted} onChange={(v) => setF({ ...f, promoted: v })} label="اعرضه في الصفحة الرئيسية" description="شريط صغير فوق صفحة كل المحلات بيعلن عن الكود (كوبون واحد بس يتعرض)" />
+          <Switch checked={f.promoted} onChange={(v) => setF({ ...f, promoted: v })} label="اعرضه في الصفحة الرئيسية" description="بطاقة «هدية ترحيب» فوق صفحة كل المحلات وفي أول صفحة كل محل، فيها الكود والشروط (أول طلب، الحد الأدنى، سقف الخصم). كوبون واحد بس يتعرض. النسبة مش بتظهر في البطاقة" />
           <Switch checked={f.active} onChange={(v) => setF({ ...f, active: v })} label="الكوبون مفعّل" />
           <p className="rounded-xl bg-amber-50 p-3 text-[13px] text-amber-900">الخصم ده على حساب Twist: المحل بياخد حقه كامل ولازم تعوّضه الفرق. كل طلب بيتسجل فيه قيمة الخصم عشان تحاسب المحلات.</p>
         </form>

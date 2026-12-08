@@ -6,6 +6,7 @@ import Skeleton from '../../components/ui/Skeleton.jsx';
 import { useDebounced } from '../../lib/hooks.js';
 import { adminApi, useAdminApi, fmtNum, fmtMoney } from './adminApi.js';
 import { AlertsBar, LiveFeed, Insights } from './VisitorsInsights.jsx';
+import { arPlace, Code, num0 } from './visitorText.jsx';
 
 const SOURCE_AR = { push: 'إشعار على الموبايل', whatsapp: 'واتساب', instagram: 'إنستجرام', facebook: 'فيسبوك', tiktok: 'تيك توك', youtube: 'يوتيوب', google: 'بحث جوجل', direct: 'دخول مباشر', other: 'موقع تاني' };
 const DEVICE_AR = { mobile: 'موبايل', tablet: 'تابلت', desktop: 'كمبيوتر' };
@@ -21,7 +22,7 @@ const sameDay = (s) => utc(s).toLocaleDateString('en-CA', CAIRO) === todayCairo(
 const stamp = (s) => (sameDay(s) ? tm(s) : `${dt(s)} ${tm(s)}`);
 
 const CARRIER = /vodafone|orange|etisalat|e&|telecom egypt|\bwe\b|mobinil|egypt.*mobile/i;
-const ipPlace = (s) => [s.city, s.region].filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).join('، ');
+const ipPlace = (s) => [s.city, s.region].filter(Boolean).map(arPlace).filter((x, i, a) => a.indexOf(x) === i).join('، ');
 
 function span(a, b) {
   const sec = Math.max(0, Math.round((utc(b) - utc(a)) / 1000));
@@ -72,6 +73,16 @@ function hintOf(label = '') {
   if (/ 404/.test(l)) return 'حاجة مش موجودة (رابط قديم أو محذوف).';
   if (/delivery_fee_changed/.test(l)) return 'مصاريف الشحن اتغيرت وقت الدفع.';
   return '';
+}
+
+/** «No connection» lines are almost always one event (server restarting during a deploy, or the visitor's signal) — shown as ONE row at the end so the real faults (404s, script errors) stay on top. */
+function groupNetErrors(list = []) {
+  const net = list.filter((x) => /no connection/i.test(x.label));
+  const rest = list.filter((x) => !/no connection/i.test(x.label));
+  if (!net.length) return rest;
+  const last = net.reduce((m, x) => (x.last_at > m ? x.last_at : m), '');
+  return [...rest, { type: 'api_error', label: `النت قطع أو السيرفر مردّش — ${fmtNum(net.length)} طلب مختلف`, times: net.reduce((n, x) => n + x.times, 0), visitors: Math.max(...net.map((x) => x.visitors)), last_at: last,
+    hint: 'غالبًا وقت نشر أو إعادة تشغيل السيرفر. لو اتكرر في وقت عادي يبقى فيه مشكلة في السيرفر (الموقع بيحاول تاني لوحده دلوقتي قبل ما يبين للزائر).' }];
 }
 
 function describe(e) {
@@ -147,7 +158,7 @@ function Detail({ sid, live }) {
         {s.order_numbers && <div><dt className="text-muted">رقم الطلب</dt><dd className="font-semibold" dir="ltr" style={{ textAlign: 'right' }}>{s.order_numbers.split(',').join(' · ')}</dd></div>}
         {s.offer_at && <div className="col-span-2"><dt className="text-muted">العرض المبعوت</dt><dd className="font-semibold">{s.offer_code ? `كود ${s.offer_code} · ` : 'رسالة بس · '}{stamp(s.offer_at)}{s.offer_used ? ' · استخدمه واشترى 🎉' : ''}</dd></div>}
         {s.declared_place && <div className="col-span-2"><dt className="text-muted">المكان المؤكد</dt><dd className="font-semibold text-emerald-700">{s.declared_place} <span className="text-[11px] font-normal">({s.declared_via === 'gps' ? 'حدده على الخريطة' : 'كتبه أو اختاره في صفحة الدفع'})</span></dd></div>}
-        <div className="col-span-2"><dt className="text-muted">{s.declared_place ? 'مكان الإنترنت (تقريبي)' : 'المكان التقريبي (من الإنترنت)'}</dt><dd className="font-semibold">{[s.city, s.region, s.country].filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).join('، ') || (s.geo_state === 'private' ? 'عنوان داخلي (تجربة)' : s.geo_state === 'fail' ? 'ماقدرناش نحدد' : 'بيتحدد…')}{s.isp ? ` — شبكة: ${s.isp}` : ''}
+        <div className="col-span-2"><dt className="text-muted">{s.declared_place ? 'مكان الإنترنت (تقريبي)' : 'المكان التقريبي (من الإنترنت)'}</dt><dd className="font-semibold">{[s.city, s.region, s.country].filter(Boolean).map(arPlace).filter((x, i, a) => a.indexOf(x) === i).join('، ') || (s.geo_state === 'private' ? 'عنوان داخلي (تجربة)' : s.geo_state === 'fail' ? 'ماقدرناش نحدد' : 'بيتحدد…')}{s.isp ? ` — شبكة: ${s.isp}` : ''}
           {!s.declared_place && CARRIER.test(s.isp || '') && <span className="mt-0.5 block text-[11px] font-normal text-amber-700">شبكة موبايل: المدينة دي ممكن تكون بعيدة عن مكانه الفعلي. المكان المؤكد بيظهر لما يوصل لصفحة الدفع.</span>}</dd></div>
         <div className="col-span-2"><dt className="text-muted">IP (مخفي آخره)</dt><dd className="font-semibold" dir="ltr" style={{ textAlign: 'right' }}>{s.ip_mask || '—'}</dd></div>
       </dl>
@@ -179,7 +190,7 @@ function SessionCard({ s, open, onToggle }) {
           <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${s.live ? 'bg-emerald-50 text-emerald-700' : 'bg-fg/[0.06] text-muted'}`}><Dev className="h-5 w-5" /></span>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="font-bold">زائر #{short(s.vid)}</span>
+              <span className="font-bold">زائر <Code id={s.vid} /></span>
               {s.live && <Chip tone="green"><Radio className="h-3 w-3" />دلوقتي</Chip>}
               {s.prior > 0 ? <Chip tone="sky"><UserRound className="h-3 w-3" />راجع — زيارة {fmtNum(s.prior + 1)}</Chip> : <Chip>جديد</Chip>}
             </div>
@@ -252,16 +263,16 @@ export default function Visitors() {
       <PageHeader title="رحلة الزوار" subtitle="كل زائر: دخل منين، فتح إيه، بحث عن إيه، وفين وقف أو خرج"
         actions={<button type="button" onClick={reload} className="inline-flex h-10 items-center gap-2 rounded-full border border-line px-4 text-sm font-medium hover:bg-fg/[0.05]"><RefreshCw className="h-4 w-4" />تحديث</button>} />
 
-      <section className="mb-5 rounded-2xl border border-brand/20 bg-brand/[0.04] p-4">
-        <h2 className="mb-2 text-base font-bold">إزاي تستخدم الصفحة دي؟</h2>
-        <ul className="grid gap-2 text-[13px] leading-6 text-muted sm:grid-cols-2 lg:grid-cols-5">
+      <details className="group mb-5 rounded-2xl border border-line bg-elevated p-4">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-sm font-bold"><span>إزاي تستخدم الصفحة دي؟ <span className="font-normal text-muted">(اضغط للشرح)</span></span><ChevronDown className="h-4 w-4 text-muted transition group-open:rotate-180" /></summary>
+        <ul className="mt-3 grid gap-3 text-sm leading-7 text-muted sm:grid-cols-2">
           <li><strong className="text-fg">١. كل كارت = زيارة واحدة</strong> لجهاز واحد. اضغط عليه تشوف رحلته خطوة بخطوة بالوقت: صفحة صفحة، وبحثه، وسلته، وفين خرج.</li>
           <li><strong className="text-fg">٢. الأرقام فوق بتتصفى بالضغط.</strong> دوس على «حصلتلهم مشكلة» أو «بحثوا ومالقوش» عشان تشوف الحالات دي بس.</li>
           <li><strong className="text-fg">٣. الأحمر = حاجة محتاجة تتصلح:</strong> طلب فشل، خطأ في الصفحة، أو بحث ملوش نتيجة (يعني منتج الناس عايزاه ومش عندنا).</li>
           <li><strong className="text-fg">٤. دوّر بأي حاجة</strong> في المربع: اسم مدينة، كلمة بحث، اسم صفحة أو منتج، أو كود الزائر.</li>
           <li><strong className="text-fg">٥. المكان نوعين.</strong> «مؤكد» (أخضر) = المنطقة اللي العميل كتبها أو حددها على الخريطة في صفحة الدفع، ودي الأدق. «تقريبي» (أصفر) = من الإنترنت اللي بيدخل منه، وممكن يبعد لو شبكة موبايل. اسم ورقم الزائر بيظهروا بس لو هو كتبهم في صفحة الدفع (حتى لو مكملش) أو كان مسجل دخول.</li>
         </ul>
-      </section>
+      </details>
 
       <AlertsBar alerts={alerts} onSeen={seen} onOpen={openVisit} />
       <LiveFeed onOpen={openVisit} />
@@ -275,7 +286,7 @@ export default function Visitors() {
         {cards.map(([label, value, f, tone], i) => (
           <button key={label} type="button" onClick={() => go(f)} className={`rounded-2xl border p-3 text-start transition ${filter === f && (f !== 'all' || i === 1) ? 'border-brand bg-secondary/60' : 'border-line bg-elevated hover:border-line-strong'}`}>
             <p className="text-xs text-muted">{label}</p>
-            {L ? <Skeleton className="mt-1.5 h-6 w-12" /> : <p className={`mt-0.5 text-xl font-bold tabular ${tone}`}>{fmtNum(value || 0)}</p>}
+            {L ? <Skeleton className="mt-1.5 h-6 w-12" /> : <p className={`mt-0.5 text-xl font-bold tabular ${tone}`}>{num0(value)}</p>}
           </button>
         ))}
       </div>
@@ -285,11 +296,11 @@ export default function Visitors() {
         const pctOf = (a, b) => (b > 0 ? `${fmtNum(Math.round((a / b) * 100))}٪` : '—');
         const real = c.realOrders;
         const quality = [
-          ['نسبة الشراء', c.convRate == null ? '—' : `${fmtNum(c.convRate)}٪`, 'من الزيارات اللي خلصت بطلب', c.ordered ? 'text-emerald-700' : ''],
+          ['نسبة الشراء', c.convRate == null ? '—' : `${num0(c.convRate)}٪`, 'من الزيارات اللي خلصت بطلب', c.ordered ? 'text-emerald-700' : ''],
           ['مشيوا من أول صفحة', pctOf(c.bounced, c.sessions), `${fmtNum(c.bounced || 0)} زيارة دخلت صفحة وخرجت من غير ما تبحث أو تضيف`, c.sessions && c.bounced / c.sessions > 0.6 ? 'text-red-700' : ''],
           ['زوار جداد / راجعين', `${fmtNum(c.newVisitors || 0)} / ${fmtNum(c.returning || 0)}`, 'الراجعين = جهاز زار قبل كده', ''],
           ['متوسط مدة الزيارة', c.avgSeconds ? dur(c.avgSeconds) : '—', `متوسط ${fmtNum(c.avgPages || 0)} صفحة في الزيارة`, ''],
-          ['طلبات فعلية / متتبعة', real == null ? '—' : `${fmtNum(real)} / ${fmtNum(c.ordered || 0)}`, real != null && real > (c.ordered || 0) ? 'فيه طلبات مدخلتش في الرحلات (الزائر قفل قبل ما التتبع يبعت) — الرقم الفعلي هو الأدق' : 'الأولى من جدول الطلبات الفعلي، والتانية اللي اتسجلت في الرحلات', real != null && real > (c.ordered || 0) ? 'text-amber-700' : ''],
+          ['طلبات فعلية / متتبعة', real == null ? '—' : `${num0(real)} / ${num0(c.ordered)}`, real != null && real > (c.ordered || 0) ? 'فيه طلبات مدخلتش في الرحلات (الزائر قفل قبل ما التتبع يبعت) — الرقم الفعلي هو الأدق' : 'الأولى من جدول الطلبات الفعلي، والتانية اللي اتسجلت في الرحلات', real != null && real > (c.ordered || 0) ? 'text-amber-700' : ''],
         ];
         return (
           <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
@@ -340,10 +351,10 @@ export default function Visitors() {
             <Panel title="المشاكل اللي حصلت" subtitle="الأكتر تكراراً أولاً">
               {!st.topErrors.length ? <p className="py-4 text-center text-sm text-emerald-700">ولا مشكلة اتسجلت في الفترة دي 👌</p> : (
                 <ul className="divide-y divide-line">
-                  {st.topErrors.map((x) => (
+                  {groupNetErrors(st.topErrors).map((x) => (
                     <li key={x.label + x.type} className="py-2.5">
                       <p className="break-words text-[13px] font-medium text-red-800" dir="auto">{x.label}</p>
-                      <p className="text-xs text-muted">{fmtNum(x.visitors)} زائر · {fmtNum(x.times)} مرة · آخرها {stamp(x.last_at)}{hintOf(x.label) ? ` — ${hintOf(x.label)}` : ''}</p>
+                      <p className="text-xs text-muted">{fmtNum(x.visitors)} زائر · {fmtNum(x.times)} مرة · آخرها {stamp(x.last_at)}{(x.hint || hintOf(x.label)) ? ` — ${x.hint || hintOf(x.label)}` : ''}</p>
                     </li>
                   ))}
                 </ul>

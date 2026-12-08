@@ -58,12 +58,32 @@ export function api(rawPath, opts = {}) {
   });
 }
 
+/** A GET that fails because the server was restarting (deploy) or the signal blipped is tried again 2 more times before the visitor sees an error. Never for writes (an order must not be sent twice). */
+const wait = (ms, signal) => new Promise((resolve, reject) => {
+  const t = setTimeout(resolve, ms);
+  signal?.addEventListener('abort', () => { clearTimeout(t); reject(new DOMException('Aborted', 'AbortError')); }, { once: true });
+});
+async function fetchRetry(url, init, method) {
+  const canRetry = method === 'GET' || method === 'HEAD';
+  const delays = canRetry ? [700, 1800] : [];
+  for (let i = 0; ; i++) {
+    try {
+      const res = await fetch(url, init);
+      if (i < delays.length && [502, 503, 504].includes(res.status)) { await wait(delays[i], init.signal); continue; }
+      return res;
+    } catch (e) {
+      if (e.name === 'AbortError' || i >= delays.length) throw e;
+      await wait(delays[i], init.signal);
+    }
+  }
+}
+
 async function apiRaw(rawPath, { method = 'GET', body, signal, headers: rawHeaders = {} } = {}) {
   const { path, headers, scoped } = route(rawPath, rawHeaders);
   const token = scoped ? null : tokenStore.get();
   let res;
   try {
-    res = await fetch(`/api${path}`, {
+    res = await fetchRetry(`/api${path}`, {
       method,
       signal,
       headers: {
@@ -73,7 +93,7 @@ async function apiRaw(rawPath, { method = 'GET', body, signal, headers: rawHeade
         ...headers,
       },
       body: body instanceof FormData ? body : body ? JSON.stringify(body) : undefined,
-    });
+    }, method);
   } catch (e) {
     if (e.name === 'AbortError') throw e;
     journeyApiError(method, rawPath, 0, 'network', '');

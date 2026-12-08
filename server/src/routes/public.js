@@ -25,6 +25,7 @@ import { buyerFromReq, assertCustomerAllowed } from '../lib/buyers.js';
 import { recordSiteVisit, recordConversion, cairoDay } from '../lib/traffic.js';
 import { recordJourney } from '../lib/journeys.js';
 import { subscribeVisitor } from '../lib/journey-offers.js';
+import { wheelConfig, spinWheel } from '../lib/wheel.js';
 import { logSearch, trackEvent } from '../lib/insights.js';
 import { buildQuery, matchProducts, prepareRow, vocabFrom, suggestCorrection } from '../lib/search-text.js';
 import { recomputeRatings } from '../lib/reviews.js';
@@ -159,7 +160,11 @@ r.get('/departments/:slug', h((req, res) => {
   if (!d) { const canon = resolveAlias(db, req.params.slug); if (canon && by.get(canon)) { redirectedFrom = String(req.params.slug); d = by.get(canon); } } // old URL -> canonical section (the page replaces its URL)
   if (!d || d.visibility === 'hidden') throw new AppError(404, 'not_found', 'Section not found.');
   const visible = new Set(customerDepartments().map((x) => x.slug));
-  if (!visible.has(d.slug)) throw new AppError(404, 'not_found', 'Section not found.');
+  if (!visible.has(d.slug)) { // an existing but empty section (e.g. a link to «ترنج» before it has products): land on the nearest section that has products instead of a dead 404 page
+    let up = by.get(d.parent); for (let i = 0; up && !visible.has(up.slug) && i < 10; i++) up = by.get(up.parent);
+    if (!up || up.visibility === 'hidden') throw new AppError(404, 'not_found', 'Section not found.');
+    redirectedFrom = reqSlug; d = up;
+  }
   const crumbs = []; for (let c = d, i = 0; c && i < 10; c = by.get(c.parent), i++) crumbs.unshift({ slug: publicSlug(c.slug), name: c.name });
   cache(res, 60);
   const covers = sectionCovers(); const withCover = (x) => { const o = publicDept(x); if (covers[x.slug]) o.cover = covers[x.slug]; return o; }; // a real product photo: shown when a section has no stored picture, and preferred on the small round tiles
@@ -1936,11 +1941,19 @@ r.post('/marketplace/orders', h((req, res) => {
 }));
 
 /** The platform coupon promoted on the marketplace home (if any). */
+/** Optional prize wheel (off unless WHEEL=1). Config is public; the spin is a POST so it is never cached or prefetched. */
+r.get('/wheel', h((_req, res) => { res.set('Cache-Control', 'no-store'); res.json(wheelConfig()); }));
+r.post('/wheel/spin', h((req, res) => {
+  const { phone } = z.object({ phone: z.string().trim().max(20) }).parse(req.body || {});
+  res.set('Cache-Control', 'no-store');
+  res.json(spinWheel(phone, { ip: req.ip }));
+}));
+
 r.get('/promo', h((_req, res) => {
   const d = new Date().toISOString().slice(0, 10);
   const c = q.get(`SELECT code, type, value, max_discount, min_subtotal, first_order_only, title_ar, title_en FROM platform_coupons
     WHERE promoted=1 AND active=1 AND (starts_at IS NULL OR starts_at<=?) AND (ends_at IS NULL OR ends_at>=?) AND (usage_limit IS NULL OR usage_count<usage_limit) ORDER BY id DESC LIMIT 1`, [d, d]);
-  res.json({ promo: c ? { code: c.code, type: c.type, value: c.value, minSubtotal: c.min_subtotal, firstOrderOnly: !!c.first_order_only, title: { ar: c.title_ar, en: c.title_en } } : null });
+  res.json({ promo: c ? { code: c.code, type: c.type, value: c.value, maxDiscount: c.max_discount || null, minSubtotal: c.min_subtotal, firstOrderOnly: !!c.first_order_only, title: { ar: c.title_ar, en: c.title_en } } : null });
 }));
 
 /* ------------------------------------------------------------ order tracking (no login)

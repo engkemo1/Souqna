@@ -16,6 +16,7 @@ import StylistChat from '../../components/market/StylistChat.jsx';
 import ModaAvatar from '../../components/market/ModaAvatar.jsx';
 import WearThis from '../../components/market/WearThis.jsx';
 import ServiceBanners from '../../components/market/ServiceBanners.jsx';
+import WheelCard from '../../components/market/WheelCard.jsx';
 import LookOfDay from '../../components/market/LookOfDay.jsx';
 // the illustrated street is heavy SVG: load it in its own chunk so the first paint of the page is not delayed
 const StreetScene = lazy(() => import('../../components/market/StreetScene.jsx'));
@@ -98,6 +99,7 @@ export default function MarketHome() {
       <FeaturedSlot placement="market_top" />
 
       <div className="container mt-4 sm:mt-6"><ServiceBanners /></div>
+      <WheelCard />
 
       {/* Hero */}
       {/* Hero: the headline, CTAs and search card were removed (the banner above, the header and the phone search bar already do that); the department street scene stays as the visual way into the departments. */}
