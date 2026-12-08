@@ -281,7 +281,6 @@ function Addresses() {
 function Security() {
   const { lang } = useI18n();
   const L = (ar, en) => (lang === 'ar' ? ar : en);
-  const inviteOn = Boolean(useReferralOn());
   const me = useBuyer();
   const toast = useToast();
   const [name, setName] = useState(me.buyer.name || '');
@@ -350,6 +349,7 @@ export default function Account() {
   const { t, lang } = useI18n();
   const L = (ar, en) => (lang === 'ar' ? ar : en);
   const me = useBuyer();
+  const inviteOn = Boolean(useReferralOn()); // a hook: must stay above the early returns below
   const [sp, setSp] = useSearchParams();
   const tab = ['orders', 'wardrobe', 'alerts', 'security'].includes(sp.get('tab')) ? sp.get('tab') : 'orders';
   if (!me.ready) return <Shell><Skeleton className="h-64 w-full rounded-3xl" /></Shell>;
