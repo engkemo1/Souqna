@@ -55,6 +55,7 @@ export default function WheelCard() {
   const [spinning, setSpinning] = useState(false);
   const [result, setResult] = useState(() => read());
   const [copied, setCopied] = useState(false);
+  const [imgOk, setImgOk] = useState(true); // /brand/wheel-fab.webp is optional art; the gift icon is the fallback
 
   const prizes = data?.prizes || [];
   const step = prizes.length ? 360 / prizes.length : 0;
@@ -78,33 +79,28 @@ export default function WheelCard() {
     try {
       const r = await api('/wheel/spin', { method: 'POST', body: { phone: cleanPhone(phone) } });
       if (r.already) { setErr(ar ? 'الرقم ده لفّ العجلة قبل كده. الجايزة بتتعطى مرة واحدة بس لكل رقم.' : 'This number already spun the wheel.'); setBusy(false); return; }
-      const idx = Math.max(0, prizes.findIndex((p) => p.key === r.prize.key));
+      const at = prizes.findIndex((p) => p.key === r.prize.key); // a prize admin removed meanwhile lands on the «no prize» slice
+      const idx = at >= 0 ? at : Math.max(0, prizes.findIndex((p) => p.key === 'none'));
       const land = 360 * 5 - (idx * step + step / 2);
       if (reduced()) { setAngle(land); } else { setSpinning(true); setAngle(land); }
       setBusy(false);
       setTimeout(() => { setSpinning(false); setResult(r); save(r); }, reduced() ? 0 : 4400);
     } catch (e) {
       setBusy(false);
-      setErr(e?.code === 'phone_invalid' ? (ar ? 'رقم الموبايل غير صحيح' : 'Invalid number') : e?.code === 'rate_limited' ? (ar ? 'محاولات كتير من نفس الاتصال. جرّب بكرة.' : 'Too many tries. Try tomorrow.') : (ar ? 'حصلت مشكلة. جرّب تاني بعد شوية.' : 'Something went wrong. Try again.'));
+      setErr(e?.code === 'phone_invalid' ? (ar ? 'رقم الموبايل غير صحيح' : 'Invalid number') : e?.code === 'wheel_blocked' ? (ar ? 'الرقم ده مش متاح له العجلة.' : 'This number can’t use the wheel.') : e?.code === 'rate_limited' ? (ar ? 'محاولات كتير من نفس الاتصال. جرّب بكرة.' : 'Too many tries. Try tomorrow.') : (ar ? 'حصلت مشكلة. جرّب تاني بعد شوية.' : 'Something went wrong. Try again.'));
     }
   };
 
   return (
     <>
-      <section className="container mt-4 sm:mt-6" aria-label={ar ? 'عجلة الجوايز' : 'Prize wheel'}>
-        <div className="flex flex-col items-start gap-3 rounded-[24px] bg-[#03244D] p-4 text-white shadow-[0_18px_40px_-26px_rgba(3,36,77,.9)] sm:flex-row sm:items-center sm:justify-between sm:p-5">
-          <div className="flex items-center gap-3">
-            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[#F8620A]"><Gift className="h-6 w-6" /></span>
-            <div className="min-w-0">
-              <p className="font-display text-lg font-extrabold leading-tight">{hasCode ? (ar ? 'جايزتك من العجلة' : 'Your wheel prize') : (ar ? 'لفّ العجلة واكسب جايزة' : 'Spin the wheel, win a prize')}</p>
-              <p className="mt-0.5 text-[13px] text-white/75">{hasCode ? `${win.label} · ${win.conditions}` : (ar ? 'اختياري. لفّة واحدة لكل رقم موبايل، والجوايز كوبونات بشروطها مكتوبة.' : 'Optional. One spin per mobile number.')}</p>
-            </div>
-          </div>
-          {hasCode
-            ? <button type="button" onClick={() => copy(win.code)} className="inline-flex min-h-11 items-center gap-2 rounded-xl border-2 border-dashed border-[#F8620A] bg-white px-4 font-mono text-base font-black tracking-[.12em] text-[#03244D]" dir="ltr">{win.code}{copied ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}</button>
-            : <button type="button" onClick={() => setOpen(true)} className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#F8620A] px-5 text-sm font-extrabold text-white transition hover:brightness-110 active:scale-[.98]">{ar ? 'لفّ العجلة' : 'Spin'}</button>}
-        </div>
-      </section>
+      {/* A small floating button instead of a banner: it takes no space in the page. The sheet below holds everything (spin, result, conditions). */}
+      <button type="button" onClick={() => setOpen(true)} aria-label={hasCode ? (ar ? 'جايزتك من العجلة' : 'Your wheel prize') : (ar ? 'لفّ العجلة واكسب جايزة' : 'Spin the wheel and win a prize')}
+        className="fixed bottom-24 start-3 z-30 grid h-14 w-14 place-items-center rounded-full bg-[#03244D] text-white shadow-[0_10px_24px_-8px_rgba(3,36,77,.8)] ring-2 ring-white transition active:scale-95 sm:bottom-6 sm:start-5 sm:h-16 sm:w-16">
+        {imgOk
+          ? <img src="/brand/wheel-fab.webp" alt="" width="64" height="64" className="h-full w-full rounded-full object-cover" onError={() => setImgOk(false)} />
+          : <Gift className="h-6 w-6" />}
+        <span aria-hidden="true" className={`absolute -top-0.5 -end-0.5 grid h-5 min-w-5 place-items-center rounded-full px-1 text-[10px] font-black text-white ring-2 ring-white ${hasCode ? 'bg-emerald-600' : 'animate-pulse bg-[#F8620A]'}`}>{hasCode ? '✓' : '1'}</span>
+      </button>
 
       <Sheet open={open} onClose={() => !spinning && setOpen(false)} title={ar ? 'عجلة الجوايز' : 'Prize wheel'} description={ar ? 'لفّة واحدة لكل رقم موبايل. مفيش إجبار: تقدر تقفل وتكمّل تسوق.' : 'One spin per number. Optional.'}>
         <div className="space-y-4">
