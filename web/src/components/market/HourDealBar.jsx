@@ -6,19 +6,29 @@ import { useI18n } from '../../lib/i18n.jsx';
 import { useToast } from '../ui/Toast.jsx';
 
 /** «عرض الساعة»: shown only while admin has a running hour deal. The server ends it on time; the countdown is just the clock. */
-export default function HourDealBar() {
-  const { lang } = useI18n();
-  const toast = useToast();
+let dealCache = { at: 0, p: null };
+/** One shared /growth/hour-deal call (cached 30s) so the bar and the home layout agree on whether a deal is running. */
+export function useHourDeal() {
   const [deal, setDeal] = useState(null);
-  const [now, setNow] = useState(Date.now());
-  const [done, setDone] = useState(false);
   useEffect(() => {
     let live = true;
-    const load = () => api('/growth/hour-deal').then((r) => { if (live) setDeal(r.deal || null); }).catch(() => {});
+    const load = () => {
+      if (!dealCache.p || Date.now() - dealCache.at > 30000) { dealCache = { at: Date.now(), p: api('/growth/hour-deal').then((r) => r.deal || null).catch(() => null) }; }
+      dealCache.p.then((d) => { if (live) setDeal(d); });
+    };
     load();
     const t = setInterval(load, 60000);
     return () => { live = false; clearInterval(t); };
   }, []);
+  return deal && deal.endsAt > Date.now() ? deal : null;
+}
+
+export default function HourDealBar() {
+  const { lang } = useI18n();
+  const toast = useToast();
+  const deal = useHourDeal();
+  const [now, setNow] = useState(Date.now());
+  const [done, setDone] = useState(false);
   useEffect(() => { if (!deal) return undefined; const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, [deal]);
   if (!deal || deal.endsAt <= now) return null;
   const s = Math.max(0, Math.floor((deal.endsAt - now) / 1000));

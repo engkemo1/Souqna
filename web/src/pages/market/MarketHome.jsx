@@ -17,7 +17,7 @@ import ModaAvatar from '../../components/market/ModaAvatar.jsx';
 import WearThis from '../../components/market/WearThis.jsx';
 import ServiceBanners from '../../components/market/ServiceBanners.jsx';
 import WheelCard from '../../components/market/WheelCard.jsx';
-import HourDealBar from '../../components/market/HourDealBar.jsx';
+import HourDealBar, { useHourDeal } from '../../components/market/HourDealBar.jsx';
 import InviteStrip from '../../components/market/InviteStrip.jsx';
 import LookOfDay from '../../components/market/LookOfDay.jsx';
 // the illustrated street is heavy SVG: load it in its own chunk so the first paint of the page is not delayed
@@ -60,6 +60,7 @@ function HeroStats({ stats = {}, lang }) {
 }
 
 export default function MarketHome() {
+  const hourDeal = useHourDeal();
   const { t, tr, lang } = useI18n();
   const location = useLocation();
   const nav = useNavigate();
@@ -102,7 +103,8 @@ export default function MarketHome() {
       <FeaturedSlot placement="market_top" />
 
       <div className="container mt-4 sm:mt-6"><ServiceBanners /></div>
-      <div className="container mt-3"><InviteStrip /></div>
+      {/* UX rule: at most two promos above the fold. The hour deal (urgent) wins; the invite strip stays up top only while no deal runs, otherwise it moves under the first shelf. */}
+      {!hourDeal && <div className="container mt-3"><InviteStrip /></div>}
       <WheelCard />
 
       {/* Hero */}
@@ -129,6 +131,7 @@ export default function MarketHome() {
           <div className={i % 2 === 0 ? '' : 'border-y border-line bg-secondary/50'}>
             <ProductRail title={r.bestSellers ? (lang === 'ar' ? `الأكثر طلباً في ${r.name?.ar}` : `Best sellers in ${r.name?.en || r.name?.ar}`) : (r.name?.[lang] || r.name?.ar)} items={r.items} to={r.href} />
           </div>
+          {i === 0 && hourDeal && <div className="container my-4"><InviteStrip /></div>}
           {/* UX: the photo-upload stylist is a side feature, so it sits after the first two shelves (never before products) and is desktop-only; mobile has the floating stylist button */}
           {i === 1 && showWearThis && <div className="container my-8 hidden md:block"><WearThis className="h-full" /></div>}
         </Fragment>
