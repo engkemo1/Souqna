@@ -281,5 +281,7 @@ export function wheelEconomics() {
   try { ({ defaultRate, subscribedRate } = commissionSettings()); } catch { /* keep the defaults */ }
   const o = q.get("SELECT COUNT(*) AS n, AVG(subtotal) AS a FROM orders WHERE status<>'cancelled' AND created_at >= datetime('now','-30 day')") || {};
   const sh = q.val("SELECT AVG(shipping) FROM orders WHERE status<>'cancelled' AND shipping>0 AND created_at >= datetime('now','-30 day')");
-  return { rates: { defaultRate, subscribedRate }, avgOrder: o.n >= 5 && o.a ? Math.round(o.a) : null, avgShipping: sh ? Math.round(sh) : null, orders30: o.n || 0 };
+  let overrides = []; // shops with their own rate (set per shop by admin): they win over the default and the subscribed rate
+  try { overrides = q.all('SELECT commission_rate_override AS rate, COUNT(*) AS n FROM stores WHERE commission_rate_override IS NOT NULL GROUP BY commission_rate_override ORDER BY rate'); } catch { /* no stores table */ }
+  return { rates: { defaultRate, subscribedRate }, overrides, avgOrder: o.n >= 5 && o.a ? Math.round(o.a) : null, avgShipping: sh ? Math.round(sh) : null, orders30: o.n || 0 };
 }

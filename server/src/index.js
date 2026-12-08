@@ -22,6 +22,8 @@ import posRoutes from './routes/pos.js';
 import posRemoteRoutes from './routes/pos-remote.js';
 import { errorHandler } from './lib/errors.js';
 import buyerRoutes from './routes/buyer.js';
+import growthRoutes from './routes/growth.js';
+import { startGrowthJobs } from './lib/growth.js';
 import waRoutes from './routes/wa.js';
 import { prefetchCutoutModel } from './lib/cutout.js';
 import { startReservationSweeper } from './lib/reserve.js';
@@ -326,6 +328,7 @@ startSaleExpiry(); // ends timed discounts on time (price goes back to the old p
 startReservationSweeper(); // releases in-store reservations nobody collected
 app.use('/api/wa', waRoutes);
 app.use('/api/buyer', buyerRoutes);
+app.use('/api/growth', growthRoutes); // referral, cashback, hour deal, win-back (all off until admin turns them on)
 app.use('/api/owner', ownerRoutes);
 app.use('/api', publicRoutes);
 app.use('/api', (_req, res) => res.status(404).json({ error: { code: 'not_found', message: 'Not found' } }));
@@ -600,6 +603,7 @@ export function startServer(existingServer) {
   if (config.workerRole !== 'web') {
     startDailySummary();
     startJourneyAlerts(); // live alerts from visitor journeys (stuck at checkout, payment failures); JOURNEY_ALERTS=0 turns it off
+    startGrowthJobs();
     startAutoRecovery(); // optional automatic cart reminders (off until the admin turns it on); JOURNEY_AUTO=0 turns it off for good
     startLateOrderAlerts(); // nudges stores (push) and the admin (WhatsApp) about orders nobody answered; LATE_ALERTS=0 turns it off
     startIndexNow(SITE_ORIGIN, newUrlsSince);

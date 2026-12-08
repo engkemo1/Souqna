@@ -33,6 +33,7 @@ import Button, { IconButton } from '../../components/ui/Button.jsx';
 import { useToast } from '../../components/ui/Toast.jsx';
 import PageTransition from '../../components/PageTransition.jsx';
 import { cx } from '../../components/ui/cx.js';
+import { shareLink } from '../../lib/share.js';
 import { rememberViewed } from '../../lib/recentlyViewed.js';
 import SmartLookCard from '../../components/market/SmartLookCard.jsx';
 import { displaySize, ageLabel, ageText } from '../../lib/childSize.js';
@@ -211,10 +212,10 @@ export default function Product() {
 
   const share = async () => {
     const url = window.location.href;
-    try {
-      if (navigator.share) await navigator.share({ title: tr(p.name), url });
-      else { await navigator.clipboard.writeText(url); toast({ title: t('common.copied') }); }
-    } catch { /* cancelled */ }
+    const price = formatMoney(p.price, lang);
+    const text = lang === 'ar' ? `${tr(p.name)} بـ ${price} من ${tr(store.name)} على Twist` : `${tr(p.name)} for ${price} from ${tr(store.name)} on Twist`;
+    const how = await shareLink({ title: tr(p.name), text, url });
+    if (how === 'copied') toast({ title: t('common.copied') });
   };
 
   const ctaLabel = soldOut || (!needsSize && available <= 0) ? t('product.outOfStock') : t('product.addToCart');

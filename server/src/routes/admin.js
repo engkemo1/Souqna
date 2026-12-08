@@ -42,6 +42,7 @@ import adminProductsRoutes, { countProductsWithIssues } from './admin-products.j
 import lookReviewRoutes from './admin-looks.js';
 import adminOrdersRoutes from './admin-orders.js';
 import adminWheelRoutes from './admin-wheel.js';
+import adminGrowthRoutes from './admin-growth.js';
 import { verifyTotp } from '../lib/totp.js';
 import { getObservabilityMetrics, formatPrometheusMetrics } from '../lib/logger.js';
 import { listJobStatuses } from '../lib/job-runner.js';
@@ -137,6 +138,7 @@ r.use(adminProductsRoutes);
 r.use(lookReviewRoutes);
 r.use(adminOrdersRoutes);
 r.use(adminWheelRoutes);
+r.use(adminGrowthRoutes);
 
 /** Step 2 of admin sign-in. The key (checked above) + a 6-digit authenticator code → a 4-hour session proof. */
 r.post('/login', h((req, res) => {

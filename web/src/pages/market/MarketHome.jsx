@@ -17,6 +17,8 @@ import ModaAvatar from '../../components/market/ModaAvatar.jsx';
 import WearThis from '../../components/market/WearThis.jsx';
 import ServiceBanners from '../../components/market/ServiceBanners.jsx';
 import WheelCard from '../../components/market/WheelCard.jsx';
+import HourDealBar from '../../components/market/HourDealBar.jsx';
+import InviteStrip from '../../components/market/InviteStrip.jsx';
 import LookOfDay from '../../components/market/LookOfDay.jsx';
 // the illustrated street is heavy SVG: load it in its own chunk so the first paint of the page is not delayed
 const StreetScene = lazy(() => import('../../components/market/StreetScene.jsx'));
@@ -94,11 +96,13 @@ export default function MarketHome() {
     <div className="min-h-dvh bg-[#F6F8FB] ">
       <MarketHeader />
       <MobileHomeSearch />
+      <HourDealBar />
       <CampaignHero />
       <StoriesBar />
       <FeaturedSlot placement="market_top" />
 
       <div className="container mt-4 sm:mt-6"><ServiceBanners /></div>
+      <div className="container mt-3"><InviteStrip /></div>
       <WheelCard />
 
       {/* Hero */}

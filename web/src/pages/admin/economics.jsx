@@ -25,10 +25,14 @@ export function useEconomics() {
 }
 
 /** The two commission rates in use: the default one and the subscribed-shops one (5% when admin hasn't set it). */
-export const ratesOf = (econ) => [
-  { rate: econ?.rates?.defaultRate ?? 8, label: `محلات ${fmtNum(econ?.rates?.defaultRate ?? 8)}٪` },
-  { rate: econ?.rates?.subscribedRate ?? 5, label: `محلات ${fmtNum(econ?.rates?.subscribedRate ?? 5)}٪` },
-];
+export const ratesOf = (econ) => {
+  const d = econ?.rates?.defaultRate ?? 8;
+  const sub = econ?.rates?.subscribedRate ?? 5;
+  const rows = [{ rate: d, label: `محلات ${fmtNum(d)}٪` }, { rate: sub, label: `محلات ${fmtNum(sub)}٪` }];
+  // shops with their own rate (set per shop) that is not one of the two above get their own line
+  for (const o of econ?.overrides || []) if (!rows.some((r) => r.rate === Number(o.rate))) rows.push({ rate: Number(o.rate), label: `${fmtNum(o.n)} محل بنسبة ${fmtNum(o.rate)}٪` });
+  return rows;
+};
 
 /** Discount (EGP) a coupon-like spec gives on an order of `x` EGP; free shipping costs Twist the delivery fee. */
 export const discountOn = (s, x, ship) => {
@@ -53,7 +57,7 @@ function Rows({ rows, d, x, compact }) {
     );
   }
   return (
-    <div className="grid gap-2 sm:grid-cols-2">
+    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
       {rows.map((r) => (
         <div key={r.rate} className={`rounded-xl border p-3 ${r.net >= 0 ? 'border-emerald-300 bg-emerald-50' : 'border-red-300 bg-red-50'}`}>
           <p className="text-[12px] font-semibold text-fg">{r.label} (عمولتك {fmtMoney(r.comm)})</p>

@@ -1,4 +1,4 @@
-import { Star, ListChecks, Percent, BarChart3, Ticket, Camera, Tags, LayoutDashboard, Store, ShoppingBag, Truck, MapPin, Wallet, PackagePlus, Package, Users, Megaphone, ScanSearch, Sparkles, CreditCard, Eye, TrendingUp, AlertTriangle, History, MessageCircle, Shirt, BookOpen, Wrench, Images, Film, Banknote, Bike, Activity, MessagesSquare, GraduationCap, Plug, Server, Compass, Gift } from 'lucide-react';
+import { Star, ListChecks, Percent, BarChart3, Ticket, Camera, Tags, LayoutDashboard, Store, ShoppingBag, Truck, MapPin, Wallet, PackagePlus, Package, Users, Megaphone, ScanSearch, Sparkles, CreditCard, Eye, TrendingUp, AlertTriangle, History, MessageCircle, Shirt, BookOpen, Wrench, Images, Film, Banknote, Bike, Activity, MessagesSquare, GraduationCap, Plug, Server, Compass, Gift, HeartHandshake } from 'lucide-react';
 
 /**
  * Single source of truth for the admin sidebar AND the in-app guide (/admin/guide).
@@ -32,6 +32,7 @@ export const NAV_GROUPS = [
     { to: '/admin/buyers', icon: Users, label: 'العملاء والحسابات', desc: 'حسابات العملاء المسجلين وبياناتهم الأساسية.' },
     { to: '/admin/sales', icon: Percent, label: 'حملات التخفيضات', desc: 'بلاك فرايدي وأي خصم أو شحن مجاني على كل المنتجات: حدد النسبة والمدة، شوف حاسبة الخسارة قبل التشغيل، وتابع التكلفة الفعلية.' },
     { to: '/admin/coupons', icon: Ticket, label: 'الكوبونات', desc: 'كوبونات خصم المنصة: اعمل كوبون وحدد قيمته ومدته أو وقّفه.' },
+    { to: '/admin/growth-tools', icon: HeartHandshake, label: 'أدوات النمو', desc: 'ادعُ صاحبك، رصيد تويست، عرض الساعة، وإشعار العملاء اللي اختفوا: شغّل أو اقفل كل أداة وشوف تكلفتها وخسارتها قصاد عمولتك.' },
     { to: '/admin/wheel', icon: Gift, label: 'عجلة الحظ', desc: 'شغّل أو اقفل العجلة، وعدّل الجوايز وفرصها وحدّها اليومي، وتابع اللفّات والتكلفة، وحظر أو إلغاء كوبون.' },
     { to: '/admin/featured', icon: Sparkles, label: 'الإعلانات', desc: 'كل الإعلانات في صفحة واحدة: اختار نوع الإعلان (مخصص، عرض محل، معلن خارجي)، وشكله، ومكانه، وإيه اللي يحصل لما العميل يضغط عليه.' },
     { to: '/admin/campaigns', icon: Megaphone, label: 'حملات الإحالة', desc: 'حملات الإعلان والإحالة وأثرها على الطلبات.' },

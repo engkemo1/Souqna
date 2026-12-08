@@ -24,6 +24,26 @@ function FreeShipBar({ over, subtotal, name }) {
 }
 
 
+/** Twist-wide free-delivery progress: a bar that fills as the basket grows. */
+function TwistShipBar({ over, total }) {
+  const { lang } = useI18n();
+  const ar = lang === 'ar';
+  const left = Math.max(0, over - total);
+  const pct = Math.min(100, Math.round((total / over) * 100));
+  return (
+    <div className={`mb-5 rounded-2xl px-4 py-3 ${left > 0 ? 'bg-secondary' : 'bg-success/10'}`}>
+      <p className={`text-sm font-semibold ${left > 0 ? '' : 'text-success'}`}>
+        {left > 0
+          ? (ar ? `ضيف ${formatMoney(left, lang)} كمان والتوصيل يبقى مجاني 🚚` : `Add ${formatMoney(left, lang)} more for free delivery 🚚`)
+          : (ar ? 'التوصيل مجاني على طلبك من Twist 🎉' : 'Delivery is free on your Twist order 🎉')}
+      </p>
+      <div className="mt-2 h-2 overflow-hidden rounded-full bg-fg/10" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+        <div className={`h-full rounded-full transition-all duration-500 ${left > 0 ? 'bg-brand' : 'bg-success'}`} style={{ width: `${pct}%` }} />
+      </div>
+    </div>
+  );
+}
+
 /** One store's lines + the server's verdict on its offers (prices, gifts, progress hints). */
 function StoreGroup({ group, cart, lang, ar, freeOver, onSaving }) {
   const { quote, gifts, setGifts } = useStoreQuote(group.slug, group.items);
@@ -65,9 +85,7 @@ export default function MarketCart() {
 
   return <div className="min-h-dvh"><MarketHeader /><main className="container max-w-4xl py-8 sm:py-12">
     <div className="mb-7 flex items-center gap-3"><span className="grid h-12 w-12 place-items-center rounded-2xl bg-secondary text-brand"><ShoppingBag className="h-6 w-6" /></span><div><h1 className="font-display text-2xl font-bold sm:text-3xl">{ar ? 'سلة Twist' : 'Twist basket'}</h1><p className="mt-1 text-sm text-muted">{ar ? 'منتجاتك من كل المحلات في مكان واحد' : 'Your picks from all stores, together'}</p></div></div>
-    {pfs?.enabled && groups.length > 0 && (cart.subtotal - totalSaving >= pfs.over
-      ? <p className="mb-5 rounded-2xl bg-success/10 px-4 py-3 text-sm font-semibold text-success">{ar ? 'التوصيل مجاني على طلبك من Twist' : 'Delivery is free on your Twist order'}</p>
-      : <p className="mb-5 rounded-2xl bg-secondary px-4 py-3 text-sm font-medium">{ar ? `ضيف ${formatMoney(pfs.over - (cart.subtotal - totalSaving), lang)} كمان والتوصيل يبقى مجاني` : `Add ${formatMoney(pfs.over - (cart.subtotal - totalSaving), lang)} more for free delivery`}</p>)}
+    {pfs?.enabled && groups.length > 0 && <TwistShipBar over={pfs.over} total={cart.subtotal - totalSaving} />}
     {!groups.length ? <div className="rounded-3xl border border-line bg-elevated px-5 py-16 text-center"><ShoppingBag className="mx-auto h-10 w-10 text-muted" /><h2 className="mt-4 text-lg font-semibold">{ar ? 'السلة لسه فاضية' : 'Your basket is empty'}</h2><p className="mt-2 text-sm text-muted">{ar ? 'ضيف منتجات من صفحات المحلات لسلة Twist.' : 'Add products from store pages to this basket.'}</p><Button to="/search" className="mt-6">{ar ? 'اكتشف المنتجات' : 'Explore products'}</Button></div> : <>
       <CartPushPrompt />
       {groups.length > 1 && (
