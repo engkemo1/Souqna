@@ -12,16 +12,16 @@ const fail = (out) => {
 };
 const view = () => { const cfg = getConfig(); return { cfg, ...growthStats(), exposure: exposure(cfg), hourDeal: activeHourDeal() }; };
 
-r.get('/growth', h((_req, res) => { try { processRewards(); } catch { /* the page still loads */ } res.json(view()); }));
-r.put('/growth/:section', h((req, res) => {
+r.get('/growth-tools', h((_req, res) => { try { processRewards(); } catch { /* the page still loads */ } res.json(view()); }));
+r.put('/growth-tools/:section', h((req, res) => {
   const body = z.object({}).passthrough().parse(req.body);
   fail(saveSection(req.params.section, body));
   res.json(view());
 }));
-r.post('/growth/hour-deal/start', h((_req, res) => { startHourDeal(); res.json(view()); }));
-r.post('/growth/hour-deal/stop', h((_req, res) => { stopHourDeal(); res.json(view()); }));
-r.post('/growth/dormant/run', h((_req, res) => { const sent = sweepDormant(); res.json({ sent, ...view() }); }));
-r.get('/growth/invites', h((_req, res) => { res.json({ items: listInvites() }); }));
-r.post('/growth/invites/:id/void', h((req, res) => { fail(voidInvite(Number(req.params.id))); res.json({ ok: true }); }));
+r.post('/growth-tools/hour-deal/start', h((_req, res) => { startHourDeal(); res.json(view()); }));
+r.post('/growth-tools/hour-deal/stop', h((_req, res) => { stopHourDeal(); res.json(view()); }));
+r.post('/growth-tools/dormant/run', h((_req, res) => { const sent = sweepDormant(); res.json({ sent, ...view() }); }));
+r.get('/growth-tools/invites', h((_req, res) => { res.json({ items: listInvites() }); }));
+r.post('/growth-tools/invites/:id/void', h((req, res) => { fail(voidInvite(Number(req.params.id))); res.json({ ok: true }); }));
 
 export default r;

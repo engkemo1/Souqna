@@ -64,7 +64,7 @@ function ToolCard({ id, icon: Icon, title, desc, how, cfg, fields, stats, worst,
   const dirty = fields.some((f) => String(draft[f.key] ?? '') !== String(cfg[f.key] ?? ''));
   const put = async (body, ok) => {
     setBusy(true);
-    try { const r = await adminApi(`/growth/${id}`, { method: 'PUT', body }); onChanged(r); if (ok) toast({ title: ok, tone: 'success' }); }
+    try { const r = await adminApi(`/growth-tools/${id}`, { method: 'PUT', body }); onChanged(r); if (ok) toast({ title: ok, tone: 'success' }); }
     catch (e) { toast({ title: errMsg(e), tone: 'error' }); }
     finally { setBusy(false); }
   };
@@ -107,7 +107,7 @@ function HourDealControls({ deal, enabled, onChanged }) {
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 15000); return () => clearInterval(t); }, []);
   const act = async (path) => {
     setBusy(true);
-    try { onChanged(await adminApi(`/growth/hour-deal/${path}`, { method: 'POST' })); } catch (e) { toast({ title: errMsg(e), tone: 'error' }); } finally { setBusy(false); }
+    try { onChanged(await adminApi(`/growth-tools/hour-deal/${path}`, { method: 'POST' })); } catch (e) { toast({ title: errMsg(e), tone: 'error' }); } finally { setBusy(false); }
   };
   const left = deal ? Math.max(0, Math.round((deal.endsAt - now) / 60000)) : 0;
   return (
@@ -134,7 +134,7 @@ function DormantControls({ onChanged, enabled }) {
   const [busy, setBusy] = useState(false);
   const run = async () => {
     setBusy(true);
-    try { const r = await adminApi('/growth/dormant/run', { method: 'POST' }); onChanged(r); toast({ title: `اتبعت لـ${fmtNum(r.sent)} عميل`, tone: 'success' }); } catch (e) { toast({ title: errMsg(e), tone: 'error' }); } finally { setBusy(false); }
+    try { const r = await adminApi('/growth-tools/dormant/run', { method: 'POST' }); onChanged(r); toast({ title: `اتبعت لـ${fmtNum(r.sent)} عميل`, tone: 'success' }); } catch (e) { toast({ title: errMsg(e), tone: 'error' }); } finally { setBusy(false); }
   };
   return <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface p-3"><p className="flex-1 text-[13px] text-muted">بيشتغل لوحده كل نص ساعة، ولا بيبعت لنفس العميل مرتين في نفس الفترة. العميل لازم يكون عنده حساب عشان يوصله الإشعار.</p><Button size="sm" variant="outline" disabled={!enabled} loading={busy} onClick={run}>ابعت دلوقتي</Button></div>;
 }
@@ -156,10 +156,10 @@ function Funnel({ r }) {
 }
 
 function Invites() {
-  const { data, error, loading, reload } = useAdminApi('/growth/invites');
+  const { data, error, loading, reload } = useAdminApi('/growth-tools/invites');
   const toast = useToast();
   const ST = { pending: ['منتظر أول طلب', 'default'], rewarded: ['اتكافأ', 'success'], capped: ['وصل الحد', 'warning'], void: ['ملغي', 'danger'] };
-  const voidIt = async (id) => { try { await adminApi(`/growth/invites/${id}/void`, { method: 'POST' }); reload(); } catch (e) { toast({ title: errMsg(e), tone: 'error' }); } };
+  const voidIt = async (id) => { try { await adminApi(`/growth-tools/invites/${id}/void`, { method: 'POST' }); reload(); } catch (e) { toast({ title: errMsg(e), tone: 'error' }); } };
   return (
     <Panel title="آخر الدعوات" subtitle="الداعي بيتكافأ بس لما صاحبه يستلم طلبه فعلًا. لو شككت في دعوة (نفس الشخص بأرقام مختلفة مثلًا) الغيها قبل ما تتكافأ.">
       {error ? <ErrorState onRetry={reload} /> : loading && !data ? <Skeleton className="h-24 w-full" /> : !data?.items?.length ? <EmptyState title="لسه مفيش دعوات" /> : (
@@ -179,7 +179,7 @@ function Invites() {
 }
 
 export default function GrowthTools() {
-  const { data, error, loading, reload } = useAdminApi('/growth');
+  const { data, error, loading, reload } = useAdminApi('/growth-tools');
   const [d, setD] = useState(null);
   useEffect(() => { if (data) setD(data); }, [data]);
   if (error && !d) return <ErrorState onRetry={reload} />;
