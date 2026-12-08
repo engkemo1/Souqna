@@ -343,3 +343,12 @@ export function voidInvite(id) {
   if (inv.invitee_code) q.run('UPDATE platform_coupons SET active=0 WHERE code=? AND usage_count=0', [inv.invitee_code]);
   return { ok: true };
 }
+
+/** The shopper's own unused, still valid coupons from the growth tools (cashback, referral rewards, win-back…): shown in their account. */
+export function myCredits(phone) {
+  const today = new Date().toISOString().slice(0, 10);
+  return q.all(`SELECT r.kind, c.code, c.type, c.value, c.max_discount, c.min_subtotal, c.ends_at
+      FROM growth_rewards r JOIN platform_coupons c ON c.code=r.code
+      WHERE r.phone=? AND r.code IS NOT NULL AND c.active=1 AND c.usage_count=0 AND (c.ends_at IS NULL OR c.ends_at >= ?)
+      ORDER BY c.ends_at LIMIT 20`, [phone, today]);
+}

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import { User, LogOut, Bell, Shirt, ShoppingBag, Sparkles, BellRing, BellOff, ShieldCheck, Heart, MapPin, LifeBuoy, Download, Trash2, Plus, Users } from 'lucide-react';
 import { useReferralOn } from '../../components/market/InviteStrip.jsx';
+import CreditsCard from '../../components/market/CreditsCard.jsx';
 import { api, buyerTokenStore } from '../../lib/api.js';
 import { useApi, invalidate } from '../../lib/hooks.js';
 import { useI18n } from '../../lib/i18n.jsx';
@@ -383,6 +384,7 @@ export default function Account() {
         {inviteOn && <Link to="/invite" className="inline-flex items-center gap-1.5"><Users className="h-3.5 w-3.5" />{L('ادعُ صاحبك', 'Invite a friend')}</Link>}
         <a href={`https://wa.me/${SALES_WHATSAPP}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5"><LifeBuoy className="h-3.5 w-3.5" />{L('مساعدة', 'Help')}</a>
       </div>
+      <CreditsCard className="mt-4" />
       <div className="mt-5">{tab === 'orders' ? <Orders /> : tab === 'wardrobe' ? <Wardrobe /> : tab === 'alerts' ? <Alerts /> : <Security />}</div>
     </Shell>
   );

@@ -159,3 +159,16 @@ test('growth: a claim needs a real visit of the invite link', async () => {
   assert.throws(() => g.claimReferral(a.code, ph(82), { ip: 'v', vt: v.vt }), (e) => e.code === 'visit_required', 'a visit can register only one friend');
   assert.equal(g.growthStats().referral.opened >= 1, true);
 });
+
+test('growth: my credits lists only the shopper’s own unused, valid coupons', async () => {
+  const { q } = await import('../src/db/index.js');
+  const g = await import('../src/lib/growth.js');
+  assert.ok(g.saveSection('cashback', { on: true, pct: 5, cap: 50, min: 100 }).ok);
+  q.run("INSERT INTO orders (phone,status,subtotal,created_at) VALUES (?, 'delivered', 800, datetime('now','+1 minute'))", [ph(90)]);
+  g.processRewards();
+  const mine = g.myCredits(ph(90));
+  assert.equal(mine.length, 1); assert.equal(mine[0].kind, 'cashback'); assert.equal(mine[0].value, 40);
+  assert.equal(g.myCredits(ph(91)).length, 0, 'nobody else sees it');
+  q.run('UPDATE platform_coupons SET usage_count=1 WHERE code=?', [mine[0].code]);
+  assert.equal(g.myCredits(ph(90)).length, 0, 'a used coupon disappears');
+});

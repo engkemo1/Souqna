@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Check, Copy, Gift, Share2, Users } from 'lucide-react';
+import { Check, Copy, Share2 } from 'lucide-react';
 import { api } from '../../lib/api.js';
 import { formatMoney } from '../../lib/format.js';
 import { useI18n } from '../../lib/i18n.jsx';
@@ -16,6 +16,15 @@ const cleanPhone = (v) => String(v || '').replace(/[٠-٩]/g, (d) => '٠١٢٣٤
 const VT = (code) => `twist.invite.vt.${code}`;
 const MSG = { visit_required: 'افتح رابط الدعوة تاني وجرّب', referral_off: 'الدعوات مش شغالة دلوقتي', phone_invalid: 'اكتب رقم موبايل مصري صحيح', referral_self: 'مينفعش تدعو نفسك', referral_not_new: 'الهدية للعملاء الجدد بس', referral_code_invalid: 'كود الدعوة مش صحيح', rate_limited: 'حاولت كتير، جرّب بعد شوية' };
 const errText = (e) => MSG[e?.code] || e?.message || 'حصل خطأ، جرّب تاني';
+
+function Hero() {
+  return (
+    <picture className="-m-5 mb-4 block h-28 overflow-hidden sm:-m-6 sm:mb-5 sm:h-36">
+      <source media="(min-width: 640px)" srcSet="/brand/invite-hero.webp" />
+      <img src="/brand/invite-hero-sm.webp" alt="" width="640" height="272" decoding="async" className="block h-full w-full object-cover object-left" />
+    </picture>
+  );
+}
 
 function Copyable({ text }) {
   const toast = useToast();
@@ -43,9 +52,9 @@ function Friend({ code, cfg }) {
     try { setRes(await api('/growth/referral/claim', { method: 'POST', body: { code, phone: cleanPhone(phone), vt } })); } catch (x) { setErr(errText(x)); } finally { setBusy(false); }
   };
   return (
-    <div className="rounded-3xl border border-line bg-elevated p-5 sm:p-6">
-      <span className="grid h-12 w-12 place-items-center rounded-2xl bg-brand/10 text-brand"><Gift className="h-6 w-6" /></span>
-      <h1 className="mt-3 font-display text-2xl font-bold">{cfg?.inviteeValue > 0 ? 'صاحبك باعتلك هدية 🎁' : 'صاحبك دعاك لـ Twist 🎁'}</h1>
+    <div className="overflow-hidden rounded-3xl border border-line bg-elevated p-5 sm:p-6">
+      <Hero />
+      <h1 className="mt-1 font-display text-2xl font-bold">{cfg?.inviteeValue > 0 ? 'صاحبك باعتلك هدية 🎁' : 'صاحبك دعاك لـ Twist 🎁'}</h1>
       {res && !res.code ? (
         <div className="mt-4 space-y-3">
           <p>اتسجّلت دعوة صاحبك ✅ اطلب أول طلب ليك{res.min ? ` (من ${formatMoney(res.min, lang)} فأكتر)` : ''} وأول ما تستلمه صاحبك بياخد هديته.</p>
@@ -90,9 +99,9 @@ function Inviter({ cfg }) {
     if (how === 'copied') toast({ title: 'اتنسخ الرابط' });
   };
   return (
-    <div className="rounded-3xl border border-line bg-elevated p-5 sm:p-6">
-      <span className="grid h-12 w-12 place-items-center rounded-2xl bg-brand/10 text-brand"><Users className="h-6 w-6" /></span>
-      <h1 className="mt-3 font-display text-2xl font-bold">{cfg?.inviteeValue > 0 ? 'ادعُ صاحبك وخدوا هدية' : 'ادعُ صاحبك وخد هدية'}</h1>
+    <div className="overflow-hidden rounded-3xl border border-line bg-elevated p-5 sm:p-6">
+      <Hero />
+      <h1 className="mt-1 font-display text-2xl font-bold">{cfg?.inviteeValue > 0 ? 'ادعُ صاحبك وخدوا هدية' : 'ادعُ صاحبك وخد هدية'}</h1>
       <p className="mt-2 text-muted">{cfg?.inviteeValue > 0 ? `صاحبك بياخد ${formatMoney(cfg.inviteeValue, lang)} خصم على أول طلب، وانت` : 'ابعت الرابط لصاحبك، ولما يطلب أول طلب ويستلمه، انت'} بتاخد كوبون خصم {formatMoney(cfg?.inviterValue || 0, lang)} على طلبك الجاي.</p>
       <p className="mt-1 text-[13px] text-muted">الدعوة للعملاء الجدد بس{cfg?.inviteeMin ? `، وطلب صاحبك لازم يكون من ${formatMoney(cfg.inviteeMin, lang)} فأكتر` : ''}. الكوبون له صلاحية وبيتستخدم مرة واحدة.</p>
       {!mine ? (

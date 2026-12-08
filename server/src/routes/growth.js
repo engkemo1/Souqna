@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { h } from '../lib/errors.js';
-import { getConfig, joinReferral, claimReferral, recordVisit, referralStatus, activeHourDeal } from '../lib/growth.js';
+import { requireBuyer } from '../lib/buyers.js';
+import { myCredits, getConfig, joinReferral, claimReferral, recordVisit, referralStatus, activeHourDeal } from '../lib/growth.js';
 
 /** Public side of the growth tools (Admin → النمو): everything answers "off" until admin turns a tool on. */
 const r = Router();
@@ -21,5 +22,7 @@ r.post('/referral/claim', h((req, res) => {
   res.json(claimReferral(d.code, d.phone, { ip: req.ip, vt: d.vt }));
 }));
 r.get('/referral/status', h((req, res) => { noStore(res); res.json(referralStatus(String(req.query.token || ''))); }));
+
+r.get('/my-credits', requireBuyer, h((req, res) => { noStore(res); res.json({ items: myCredits(req.buyer.phone) }); }));
 
 export default r;

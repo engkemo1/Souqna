@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, Copy, Zap } from 'lucide-react';
+import { Check, Copy } from 'lucide-react';
 import { api } from '../../lib/api.js';
 import { formatMoney } from '../../lib/format.js';
 import { useI18n } from '../../lib/i18n.jsx';
@@ -27,8 +27,8 @@ export default function HourDealBar() {
   const copy = async () => { try { await navigator.clipboard.writeText(deal.code); setDone(true); toast({ title: 'اتنسخ الكود' }); setTimeout(() => setDone(false), 2000); } catch { /* the code is on screen */ } };
   return (
     <div role="status" className="border-b border-brand/20 bg-gradient-to-l from-brand/10 via-brand/5 to-transparent">
-      <div className="container flex flex-wrap items-center justify-center gap-x-4 gap-y-1 py-2 text-[13px] sm:text-sm">
-        <span className="inline-flex items-center gap-1.5 font-bold text-brand"><Zap className="h-4 w-4" />عرض الساعة: خصم {off}{deal.minSubtotal ? ` للطلبات من ${formatMoney(deal.minSubtotal, lang)}` : ''}</span>
+      <div className="container flex flex-wrap items-center justify-center gap-x-3 gap-y-1 py-1.5 text-[12.5px] sm:gap-x-4 sm:text-sm">
+        <span className="inline-flex items-center gap-1.5 font-bold text-[#B84508]"><img src="/brand/hour-deal.webp" alt="" width="28" height="28" decoding="async" className="h-7 w-7" />عرض الساعة: خصم {off}<span className="hidden sm:inline">{deal.minSubtotal ? ` للطلبات من ${formatMoney(deal.minSubtotal, lang)}` : ''}</span></span>
         <span dir="ltr" className="rounded-lg bg-fg px-2 py-0.5 font-mono text-[13px] font-bold tabular-nums text-canvas" aria-label="الوقت المتبقي">{clock}</span>
         <button type="button" onClick={copy} className="inline-flex items-center gap-1.5 rounded-full border border-brand/40 bg-elevated px-3 py-1 font-mono text-[13px] font-bold">
           {deal.code}{done ? <Check className="h-3.5 w-3.5 text-success" /> : <Copy className="h-3.5 w-3.5" />}
