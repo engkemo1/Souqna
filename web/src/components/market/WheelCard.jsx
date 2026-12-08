@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Check, Copy, Gift, ShoppingBag, Volume2, VolumeX } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Check, ChevronDown, Copy, ShoppingBag, Volume2, VolumeX, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { api } from '../../lib/api.js';
 import { useApi } from '../../lib/hooks.js';
 import { useI18n } from '../../lib/i18n.jsx';
-import Sheet from '../ui/Sheet.jsx';
+import { useBuyer } from '../../lib/buyer.jsx';
 import { useToast } from '../ui/Toast.jsx';
 import { playNoPrize, playTicks, playWin, saveSoundPref, soundPref, unlock } from '../../lib/wheelSound.js';
 
@@ -14,47 +14,74 @@ const save = (v) => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catc
 const cleanPhone = (v) => String(v || '').replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\d+]/g, '').replace(/^(\+?20|0020)(?=1\d{9}$)/, '0'); // same rule as the server
 const reduced = () => { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
 
-const COLORS = ['#F8620A', '#03244D', '#FF8A3D', '#0B3D91', '#F8620A'];
-const short = (label) => { const l = String(label); return l.includes('شحن') ? 'شحن' : l.includes('حظ') ? 'حظ' : l.replace(/^خصم /, '').replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace('٪', '%'); }; // one short word; digits are Latin on the wheel so a rotated number never reads backwards
+// rich slice colours; neighbours never match (see fill())
+const COLORS = ['#F8620A', '#0B2F63', '#FFB23E', '#1A4F9C', '#F8620A'];
+const LIGHT = new Set(['#FFB23E', '#FFF1E3']);
+const short = (label) => { const l = String(label); return l.includes('شحن') ? 'شحن مجاني' : l.includes('حظ') ? 'حظ أوفر' : l.replace(/^خصم /, '').replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace('٪', '%'); }; // short slice words; digits Latin so rotated text never flips
 
-/** Slices are equal on screen; the chances are NOT equal and the sheet says so. The server draws the prize — this only animates it. */
+/** Slices are equal on screen; the chances are NOT equal and the terms say so. The server draws the prize: this only animates it.
+ *  Only transforms and opacity animate (bulbs blink with CSS), so the spin stays smooth on weak phones. */
 function Wheel({ prizes, angle, spinning }) {
   const n = prizes.length; const step = 360 / n; const R = 100;
   const pt = (deg, r) => { const a = ((deg - 90) * Math.PI) / 180; return [R + r * Math.cos(a), R + r * Math.sin(a)]; };
-  // neighbouring slices never share a colour (with an odd count the last one would meet the first): the last slice becomes cream with dark text
-  const fill = (i) => (n > 1 && i === n - 1 && COLORS[i % COLORS.length] === COLORS[0] ? '#FFE6D5' : COLORS[i % COLORS.length]);
-  const ink = (i) => (fill(i) === '#FFE6D5' || fill(i) === '#FF8A3D' ? '#03244D' : '#fff');
+  const fill = (i) => (n > 1 && i === n - 1 && COLORS[i % COLORS.length] === COLORS[0] ? '#FFF1E3' : COLORS[i % COLORS.length]);
+  const ink = (i) => (LIGHT.has(fill(i)) ? '#03244D' : '#fff');
   return (
-    <div className="relative mx-auto aspect-square w-[min(72vw,260px)]">
-      <svg viewBox="0 0 200 200" className="h-full w-full drop-shadow-[0_10px_18px_rgba(3,36,77,.35)]" role="img" aria-label="عجلة الجوايز"
-        style={{ transform: `rotate(${angle}deg)`, transition: spinning ? 'transform 4.2s cubic-bezier(.12,.7,.1,1)' : 'none' }}>
+    <div className="relative mx-auto aspect-square w-[min(80vw,330px)]">
+      <div aria-hidden="true" className="absolute inset-[-8%] rounded-full bg-[radial-gradient(circle,rgba(255,178,62,.55)_0%,rgba(248,98,10,.25)_45%,transparent_70%)]" />
+      <div className="absolute inset-0 rounded-full bg-gradient-to-b from-[#FFE9A8] via-[#F6B93B] to-[#B97308] shadow-[0_14px_30px_-8px_rgba(0,0,0,.7)]" />
+      <svg viewBox="0 0 200 200" aria-hidden="true" className="absolute inset-0 h-full w-full">
+        {Array.from({ length: 24 }, (_, k) => { const [bx, by] = pt(k * 15, 96); return <circle key={k} cx={bx} cy={by} r="2.6" fill="#FFF8DC" className={k % 2 ? 'tw-blink-a' : 'tw-blink-b'} />; })}
+      </svg>
+      <svg viewBox="0 0 200 200" className="absolute inset-[5.5%] h-[89%] w-[89%]" role="img" aria-label="عجلة الجوايز"
+        style={{ transform: `rotate(${angle}deg)`, transition: spinning ? 'transform 4.2s cubic-bezier(.12,.7,.1,1)' : 'none', willChange: spinning ? 'transform' : 'auto' }}>
         <circle cx={R} cy={R} r={R - 1} fill="#03244D" />
         {prizes.map((p, i) => {
-          const [x1, y1] = pt(i * step, R - 10); const [x2, y2] = pt((i + 1) * step, R - 10);
+          const [x1, y1] = pt(i * step, R - 3); const [x2, y2] = pt((i + 1) * step, R - 3);
           const mid = i * step + step / 2;
-          const [tx, ty] = pt(mid, 60);
+          const [tx, ty] = pt(mid, 62);
           const rot = mid - 90 + (mid > 180 ? 180 : 0); // text runs along the radius and is never upside down
           return (
             <g key={p.key}>
-              <path d={`M${R} ${R} L${x1} ${y1} A${R - 10} ${R - 10} 0 0 1 ${x2} ${y2} Z`} fill={fill(i)} stroke="#fff" strokeWidth="1.5" />
-              <text x={tx} y={ty} fill={ink(i)} fontSize="15" fontWeight="800" textAnchor="middle" dominantBaseline="central" style={{ direction: 'ltr', unicodeBidi: 'isolate' }} transform={`rotate(${rot} ${tx} ${ty})`}>{short(p.label)}</text>
+              <path d={`M${R} ${R} L${x1} ${y1} A${R - 3} ${R - 3} 0 0 1 ${x2} ${y2} Z`} fill={fill(i)} stroke="#fff" strokeOpacity=".9" strokeWidth="1.6" />
+              <text x={tx} y={ty} fill={ink(i)} fontSize={short(p.label).length > 6 ? 12.5 : 17} fontWeight="900" textAnchor="middle" dominantBaseline="central" style={{ direction: 'ltr', unicodeBidi: 'isolate' }} transform={`rotate(${rot} ${tx} ${ty})`}>{short(p.label)}</text>
             </g>
           );
         })}
-        {Array.from({ length: 20 }, (_, k) => { const [bx, by] = pt(k * 18 + 9, R - 5); return <circle key={k} cx={bx} cy={by} r="1.9" fill={k % 2 ? '#FFD9BF' : '#FF8A3D'} />; })}
-        <circle cx={R} cy={R} r="15" fill="#fff" stroke="#03244D" strokeWidth="3" />
-        <circle cx={R} cy={R} r="6" fill="#F8620A" />
+        <circle cx={R} cy={R} r="19" fill="#fff" stroke="#F6B93B" strokeWidth="4" />
+        <circle cx={R} cy={R} r="9" fill="#F8620A" />
+        <circle cx={R - 2.5} cy={R - 3} r="2.6" fill="#fff" opacity=".85" />
       </svg>
-      <span aria-hidden="true" className="absolute -top-1 left-1/2 h-0 w-0 -translate-x-1/2 border-x-[10px] border-t-[18px] border-x-transparent border-t-[#F8620A] drop-shadow" />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-[5.5%] rounded-full bg-[linear-gradient(150deg,rgba(255,255,255,.22)_0%,transparent_38%)]" />
+      <svg aria-hidden="true" viewBox="0 0 40 52" className="absolute -top-3 left-1/2 z-10 h-[52px] w-10 -translate-x-1/2 drop-shadow-[0_4px_6px_rgba(0,0,0,.5)]">
+        <path d="M20 50 L5 18 A16 16 0 1 1 35 18 Z" fill="#fff" />
+        <path d="M20 44 L9 19 A12.5 12.5 0 1 1 31 19 Z" fill="#F8620A" />
+        <circle cx="20" cy="15" r="4.5" fill="#fff" />
+      </svg>
     </div>
   );
 }
+
+const CSS = `
+@keyframes tw-blink-a{0%,100%{opacity:1}50%{opacity:.25}}
+@keyframes tw-blink-b{0%,100%{opacity:.25}50%{opacity:1}}
+@keyframes tw-shine{0%{transform:translateX(-140%) skewX(-20deg)}60%,100%{transform:translateX(260%) skewX(-20deg)}}
+@keyframes tw-fall{0%{transform:translateY(-10%) rotate(0);opacity:0}10%{opacity:1}100%{transform:translateY(115vh) rotate(540deg);opacity:.9}}
+@keyframes tw-pop{0%{transform:scale(.7);opacity:0}70%{transform:scale(1.06)}100%{transform:scale(1);opacity:1}}
+.tw-blink-a{animation:tw-blink-a 1.1s ease-in-out infinite}.tw-blink-b{animation:tw-blink-b 1.1s ease-in-out infinite}
+.tw-shine{animation:tw-shine 2.6s ease-in-out infinite}.tw-pop{animation:tw-pop .5s cubic-bezier(.2,.9,.3,1.2) both}
+@media (prefers-reduced-motion:reduce){.tw-blink-a,.tw-blink-b,.tw-shine,.tw-pop,.tw-confetti i{animation:none!important}}
+.tw-confetti i{position:absolute;top:-6%;width:7px;height:12px;border-radius:2px;animation:tw-fall 3.4s linear infinite}
+`;
+const CONFETTI = Array.from({ length: 16 }, (_, i) => ({ left: `${(i * 37) % 100}%`, bg: ['#FFB23E', '#F8620A', '#fff', '#4FC3F7'][i % 4], delay: `${(i % 8) * 0.35}s`, dur: `${3 + (i % 5) * 0.4}s` }));
 
 export default function WheelCard() {
   const { lang } = useI18n();
   const ar = lang === 'ar';
   const toast = useToast();
   const { data } = useApi('/wheel');
+  const accPhone = cleanPhone(useBuyer()?.buyer?.phone || ''); // signed-in shopper: the account number is used, nothing to type
+  const known = /^01[0125][0-9]{8}$/.test(accPhone);
   const [open, setOpen] = useState(false);
   const [phone, setPhone] = useState('');
   const [busy, setBusy] = useState(false);
@@ -65,11 +92,18 @@ export default function WheelCard() {
   const [copied, setCopied] = useState(false);
   const [soundOn, setSoundOn] = useState(soundPref);
   const toggleSound = () => { const v = !soundOn; setSoundOn(v); saveSoundPref(v); if (v) unlock(); };
-  const [imgOk, setImgOk] = useState(true); // /brand/wheel-fab.webp is optional art; the gift icon is the fallback
+  const panel = useRef(null);
 
   const prizes = data?.prizes || [];
   const step = prizes.length ? 360 / prizes.length : 0;
   useEffect(() => { if (!open) { setErr(''); } }, [open]);
+  useEffect(() => { // lock page scroll behind the modal; Esc closes (never mid-spin)
+    if (!open) return undefined;
+    const prev = document.body.style.overflow; document.body.style.overflow = 'hidden';
+    const onKey = (e) => { if (e.key === 'Escape' && !spinning) setOpen(false); };
+    window.addEventListener('keydown', onKey); panel.current?.focus();
+    return () => { document.body.style.overflow = prev; window.removeEventListener('keydown', onKey); };
+  }, [open, spinning]);
 
   const win = result?.prize;
   const hasCode = !!win?.code;
@@ -84,11 +118,12 @@ export default function WheelCard() {
 
   const spin = async () => {
     setErr('');
-    if (!/^01[0125][0-9]{8}$/.test(cleanPhone(phone))) { setErr(ar ? 'اكتب رقم موبايل مصري صحيح (١١ رقم)' : 'Enter a valid Egyptian mobile number'); return; }
+    const num = known ? accPhone : cleanPhone(phone);
+    if (!/^01[0125][0-9]{8}$/.test(num)) { setErr(ar ? 'اكتب رقم موبايل مصري صحيح (١١ رقم)' : 'Enter a valid Egyptian mobile number'); return; }
     setBusy(true);
     if (soundOn) unlock(); // inside the tap, so the browser lets the sounds play
     try {
-      const r = await api('/wheel/spin', { method: 'POST', body: { phone: cleanPhone(phone) } });
+      const r = await api('/wheel/spin', { method: 'POST', body: { phone: num } });
       if (r.already) { setErr(ar ? 'الرقم ده لفّ العجلة قبل كده. الجايزة بتتعطى مرة واحدة بس لكل رقم.' : 'This number already spun the wheel.'); setBusy(false); return; }
       const at = prizes.findIndex((p) => p.key === r.prize.key); // a prize admin removed meanwhile lands on the «no prize» slice
       const idx = at >= 0 ? at : Math.max(0, prizes.findIndex((p) => p.key === 'none'));
@@ -102,55 +137,92 @@ export default function WheelCard() {
     }
   };
 
+  const done = result && !spinning;
   return (
     <>
-      {/* A small floating button instead of a banner: it takes no space in the page. The sheet below holds everything (spin, result, conditions). */}
-      <button type="button" onClick={() => setOpen(true)} aria-label={hasCode ? (ar ? 'جايزتك من العجلة' : 'Your wheel prize') : (ar ? 'لفّ العجلة واكسب جايزة' : 'Spin the wheel and win a prize')}
-        className="fixed bottom-24 start-3 z-30 grid h-14 w-14 place-items-center rounded-full bg-[#03244D] text-white shadow-[0_10px_24px_-8px_rgba(3,36,77,.8)] ring-2 ring-white transition active:scale-95 sm:bottom-6 sm:start-5 sm:h-16 sm:w-16">
-        {imgOk
-          ? <img src="/brand/wheel-fab.webp" alt="" width="64" height="64" decoding="async" fetchpriority="low" className="h-full w-full rounded-full object-cover" onError={() => setImgOk(false)} />
-          : <Gift className="h-6 w-6" />}
-        <span aria-hidden="true" className={`absolute -top-0.5 -end-0.5 grid h-5 min-w-5 place-items-center rounded-full px-1 text-[10px] font-black text-white ring-2 ring-white ${hasCode ? 'bg-emerald-600' : 'animate-pulse bg-[#F8620A]'}`}>{hasCode ? '✓' : '1'}</span>
-      </button>
+      <style>{CSS}</style>
+      {/* UX: a slim card (about 72px) right under the main banner instead of a floating button: it never covers content or the chat button, and it is the first prompt a new visitor sees.
+          Once a prize is won it turns into a «your prize» card; a used spin with no prize hides it completely (see `hide`). */}
+      <div className="container mt-3">
+        <button type="button" onClick={() => setOpen(true)} aria-label={hasCode ? (ar ? 'جايزتك من العجلة' : 'Your wheel prize') : (ar ? 'لفّ العجلة واكسب جايزة' : 'Spin the wheel and win a prize')}
+          className="relative flex h-[72px] w-full items-center gap-3 overflow-hidden rounded-2xl bg-[radial-gradient(90%_140%_at_100%_0%,#F8620A_0%,#7A2A06_38%,#03244D_75%)] px-3.5 text-start text-white ring-1 ring-black/5 transition active:scale-[.99] sm:max-w-md">
+          <span aria-hidden="true" className="relative grid h-[52px] w-[52px] shrink-0 place-items-center rounded-full bg-[conic-gradient(#F8620A_0_72deg,#0B2F63_0_144deg,#FFB23E_0_216deg,#1A4F9C_0_288deg,#FFF1E3_0_360deg)] p-0 shadow-[0_0_0_3px_#F6B93B,0_6px_14px_-4px_rgba(0,0,0,.6)]">
+            <span className="h-4 w-4 rounded-full bg-white ring-2 ring-[#F6B93B]" />
+            <span className="absolute -top-1.5 h-0 w-0 border-x-[5px] border-t-[9px] border-x-transparent border-t-white drop-shadow" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <b className="block truncate text-[15px] font-extrabold leading-tight sm:text-base">{hasCode ? (ar ? `جايزتك جاهزة: ${win.label}` : `Your prize: ${win.label}`) : (ar ? 'لفّ واكسب جايزة!' : 'Spin & win!')}</b>
+            <span className="mt-0.5 block truncate text-[12px] font-semibold text-[#FFD9A0] sm:text-[13px]">{hasCode ? (ar ? 'دوس تشوف الكود وتستخدمه' : 'Tap to see your code') : (ar ? 'لفّة مجانية: خصم أو شحن مجاني' : 'A free spin: discount or free shipping')}</span>
+          </span>
+          <span className="shrink-0 rounded-full bg-gradient-to-b from-[#FFD15C] to-[#F8820A] px-3.5 py-1.5 text-[13px] font-black text-[#3A1500] shadow">{hasCode ? (ar ? 'الكود' : 'Code') : (ar ? 'لفّ الآن' : 'Spin')}</span>
+        </button>
+      </div>
 
-      <Sheet open={open} onClose={() => !spinning && setOpen(false)} title={ar ? 'عجلة الجوايز' : 'Prize wheel'} description={ar ? 'لفّة واحدة لكل رقم موبايل. مفيش إجبار: تقدر تقفل وتكمّل تسوق.' : 'One spin per number. Optional.'}>
-        <div className="space-y-4">
-          <Wheel prizes={prizes} angle={angle} spinning={spinning} />
-          <div className="-mt-1 flex justify-center">
-            <button type="button" onClick={toggleSound} aria-pressed={soundOn} className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line px-3 text-xs font-semibold text-[#43516a]">
-              {soundOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}{soundOn ? (ar ? 'الصوت شغّال' : 'Sound on') : (ar ? 'الصوت مقفول' : 'Sound off')}
-            </button>
-          </div>
+      {open && (
+        <div className="fixed inset-0 z-[60] flex items-end justify-center bg-[#020f22]/80 backdrop-blur-sm sm:items-center sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget && !spinning) setOpen(false); }}>
+          <div ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-label={ar ? 'عجلة الجوايز' : 'Prize wheel'}
+            className="relative max-h-[100dvh] w-full max-w-[430px] overflow-y-auto overflow-x-hidden rounded-t-[28px] bg-[radial-gradient(120%_55%_at_50%_0%,#F8620A_0%,#B03F08_26%,#03244D_66%,#021935_100%)] px-4 pb-6 pt-4 text-white shadow-2xl outline-none sm:rounded-[28px]">
+            <div aria-hidden="true" className="tw-confetti pointer-events-none absolute inset-0 overflow-hidden">{CONFETTI.map((c, i) => <i key={i} style={{ left: c.left, background: c.bg, animationDelay: c.delay, animationDuration: c.dur }} />)}</div>
 
-          {hasCode && !spinning ? (
-            <div className="rounded-2xl bg-emerald-50 p-4 text-center text-[#03244D]">
-              <p className="text-sm font-bold">{ar ? 'مبروك! كسبت' : 'You won'} {win.label}</p>
-              <button type="button" onClick={() => copy(win.code)} className="mx-auto mt-2 inline-flex min-h-11 items-center gap-2 rounded-xl border-2 border-dashed border-[#F8620A] bg-white px-4 font-mono text-lg font-black tracking-[.12em]" dir="ltr">{win.code}{copied ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}</button>
-              <p className="mt-2 text-xs text-[#43516a]">{win.conditions}{win.expires ? ` · ${ar ? 'لحد' : 'until'} ${win.expires}` : ''}</p>
-              <p className="mt-1 text-xs text-[#43516a]">{ar ? 'ادخل الكود في صفحة الدفع.' : 'Enter the code at checkout.'}</p>
-              <Link to="/search" onClick={() => setOpen(false)} className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#F8620A] px-5 text-sm font-extrabold text-white"><ShoppingBag className="h-4 w-4" />{ar ? 'ابدأ التسوق' : 'Start shopping'}</Link>
+            <div className="relative flex items-center justify-between">
+              <button type="button" onClick={() => !spinning && setOpen(false)} aria-label={ar ? 'إغلاق' : 'Close'} className="grid h-9 w-9 place-items-center rounded-full bg-white/15 transition hover:bg-white/25"><X className="h-5 w-5" /></button>
+              <button type="button" onClick={toggleSound} aria-pressed={soundOn} aria-label={soundOn ? (ar ? 'اقفل الصوت' : 'Mute') : (ar ? 'شغّل الصوت' : 'Sound on')} className="grid h-9 w-9 place-items-center rounded-full bg-white/15 transition hover:bg-white/25">
+                {soundOn ? <Volume2 className="h-[18px] w-[18px]" /> : <VolumeX className="h-[18px] w-[18px]" />}
+              </button>
             </div>
-          ) : result && !hasCode && !spinning ? (
-            <div className="rounded-2xl bg-[#F6F8FB] p-4 text-center text-[#03244D]"><p className="text-sm font-bold">{win?.label}</p><p className="mt-1 text-xs text-[#43516a]">{win?.conditions}</p></div>
-          ) : (
-            <>
-              <label className="block text-sm font-bold text-[#03244D]" htmlFor="wheel-phone">{ar ? 'رقم موبايلك' : 'Your mobile number'}</label>
-              <input id="wheel-phone" type="tel" inputMode="numeric" autoComplete="tel" dir="ltr" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="01XXXXXXXXX" disabled={busy || spinning}
-                className="h-12 w-full rounded-xl border border-line-strong bg-white px-3 text-start text-base tracking-wider" />
-              {err && <p className="text-sm font-semibold text-red-700" role="alert">{err}</p>}
-              <button type="button" onClick={spin} disabled={busy || spinning} className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-[#F8620A] text-base font-extrabold text-white transition hover:brightness-110 disabled:opacity-60">{busy || spinning ? (ar ? 'بتلف…' : 'Spinning…') : (ar ? 'لفّ العجلة' : 'Spin')}</button>
-              <p className="text-[11px] leading-5 text-[#43516a]">{ar ? 'الرقم بنستخدمه لمنع تكرار اللفّ وللتواصل بخصوص طلبك بس. الفرص مش متساوية بين الجوايز، وفيه حد يومي لكل جايزة، وممكن مفيش جايزة. الكوبون مش بيتجمع مع بعض عروض المحلات.' : 'We use the number only to prevent repeat spins. Chances are not equal and daily limits apply.'}</p>
-            </>
-          )}
 
-          <div>
-            <p className="mb-1.5 text-xs font-bold text-[#03244D]">{ar ? 'الجوايز وشروطها' : 'Prizes and conditions'}</p>
-            <ul className="divide-y divide-line rounded-xl border border-line text-[12.5px]">
-              {prizes.map((p) => <li key={p.key} className="flex items-start justify-between gap-3 px-3 py-2"><b className="shrink-0 text-[#03244D]">{p.label}</b><span className="text-end text-[#43516a]">{p.conditions}</span></li>)}
-            </ul>
+            <div className="relative -mt-1 text-center">
+              <h2 className="font-display text-[30px] font-black leading-tight drop-shadow-[0_3px_0_rgba(3,36,77,.5)]">{done ? (hasCode ? (ar ? 'مبروك!' : 'Congrats!') : (ar ? 'حظ أوفر المرة دي' : 'Better luck next time')) : (ar ? 'لفّ واكسب!' : 'Spin & win!')}</h2>
+              {!done && <p className="mx-auto mt-1 max-w-[18rem] text-[13.5px] font-semibold leading-6 text-white/90">{ar ? 'لفّة مجانية: خصومات وشحن مجاني على طلبك الجاي' : 'A free spin: discounts and free shipping on your next order'}</p>}
+            </div>
+
+            <div className="relative mt-5 pb-2"><Wheel prizes={prizes} angle={angle} spinning={spinning} /></div>
+
+            {hasCode && done ? (
+              <div className="tw-pop relative mt-4 rounded-3xl bg-white p-4 text-center text-[#03244D] shadow-[0_12px_30px_-10px_rgba(0,0,0,.6)]">
+                <p className="text-[13px] font-bold text-[#43516a]">{ar ? 'كسبت' : 'You won'}</p>
+                <p className="font-display text-[28px] font-black leading-tight text-[#F8620A]">{win.label}</p>
+                <button type="button" onClick={() => copy(win.code)} className="mx-auto mt-3 inline-flex min-h-12 items-center gap-2 rounded-2xl border-2 border-dashed border-[#F8620A] bg-[#FFF6EE] px-5 font-mono text-xl font-black tracking-[.14em]" dir="ltr">{win.code}{copied ? <Check className="h-5 w-5 text-emerald-600" /> : <Copy className="h-5 w-5" />}</button>
+                <p className="mt-2 text-xs leading-5 text-[#43516a]">{win.conditions}{win.expires ? <> · {ar ? 'لحد' : 'until'} <bdi dir="ltr">{win.expires}</bdi></> : ''}</p>
+                <p className="text-xs font-semibold text-[#03244D]">{ar ? 'ادخل الكود في صفحة الدفع.' : 'Enter the code at checkout.'}</p>
+                <Link to="/search" onClick={() => setOpen(false)} className="mt-3 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#F8620A] text-base font-black text-white"><ShoppingBag className="h-5 w-5" />{ar ? 'ابدأ التسوق' : 'Start shopping'}</Link>
+              </div>
+            ) : done ? (
+              <div className="tw-pop relative mt-4 rounded-3xl bg-white/10 p-4 text-center ring-1 ring-white/20">
+                <p className="text-sm font-bold">{win?.label}</p><p className="mt-1 text-xs leading-5 text-white/80">{win?.conditions}</p>
+                <Link to="/search" onClick={() => setOpen(false)} className="mt-3 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#F8620A] text-base font-black text-white"><ShoppingBag className="h-5 w-5" />{ar ? 'كمّل تسوق' : 'Keep shopping'}</Link>
+              </div>
+            ) : (
+              <div className="relative mt-3 space-y-3">
+                <ul className="flex flex-wrap justify-center gap-1.5" aria-label={ar ? 'الجوايز' : 'Prizes'}>
+                  {prizes.filter((p) => p.key !== 'none').map((p) => <li key={p.key} className="rounded-full bg-white/15 px-3 py-1 text-[12.5px] font-extrabold ring-1 ring-white/25">{p.label}</li>)}
+                </ul>
+                {known
+                  ? <p className="rounded-2xl bg-white/10 px-4 py-3 text-center text-[13.5px] font-bold ring-1 ring-white/20">{ar ? 'هنسجّل لفّتك على رقمك المسجّل' : 'Your spin is saved to your account number'} <bdi dir="ltr" className="mx-1 font-mono tracking-wider">{accPhone.slice(0, 3)}••••{accPhone.slice(-4)}</bdi></p>
+                  : <>
+                    <label className="block text-center text-[13px] font-bold text-white/90" htmlFor="wheel-phone">{ar ? 'اكتب رقم موبايلك وابدأ اللفّ' : 'Enter your mobile number'}</label>
+                    <input id="wheel-phone" type="tel" inputMode="numeric" autoComplete="tel" dir="ltr" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="01XXXXXXXXX" disabled={busy || spinning}
+                      className="h-[52px] w-full rounded-2xl border border-white/30 bg-white/15 px-4 text-center text-lg font-bold tracking-wider text-white outline-none placeholder:text-white/45 focus:border-[#FFB23E] focus:ring-2 focus:ring-[#FFB23E]/40" />
+                  </>}
+                {err && <p className="rounded-xl bg-red-500/25 px-3 py-2 text-center text-sm font-bold text-white" role="alert">{err}</p>}
+                <button type="button" onClick={spin} disabled={busy || spinning} className="relative inline-flex min-h-[56px] w-full items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-b from-[#FFD15C] to-[#F8820A] text-[19px] font-black text-[#3A1500] shadow-[0_8px_0_#A64E04,0_16px_24px_-8px_rgba(0,0,0,.6)] transition active:translate-y-[3px] active:shadow-[0_5px_0_#A64E04] disabled:opacity-70">
+                  <span aria-hidden="true" className="tw-shine pointer-events-none absolute inset-y-0 w-1/4 bg-white/50 blur-[2px]" />
+                  <span className="relative">{busy || spinning ? (ar ? 'بتلف…' : 'Spinning…') : (ar ? 'لفّ العجلة دلوقتي' : 'Spin now')}</span>
+                </button>
+                <p className="text-center text-[11.5px] font-semibold text-white/75">{ar ? 'لفّة واحدة لكل رقم · مجانًا · من غير إجبار' : 'One free spin per number'}</p>
+              </div>
+            )}
+
+            <details className="relative mt-4 rounded-2xl bg-black/20 px-3 py-2 text-[12px] ring-1 ring-white/10">
+              <summary className="flex cursor-pointer list-none items-center justify-between font-bold text-white/90">{ar ? 'الجوايز والشروط' : 'Prizes and terms'}<ChevronDown className="h-4 w-4" aria-hidden="true" /></summary>
+              <ul className="mt-2 divide-y divide-white/10">
+                {prizes.map((p) => <li key={p.key} className="flex items-start justify-between gap-3 py-1.5"><b className="shrink-0">{p.label}</b><span className="text-end text-white/75">{p.conditions}</span></li>)}
+              </ul>
+              <p className="mt-2 leading-5 text-white/65">{ar ? 'الرقم بنستخدمه لمنع تكرار اللفّ وللتواصل بخصوص طلبك بس. الفرص مش متساوية بين الجوايز، وفيه حد يومي لكل جايزة، وممكن مفيش جايزة. الكوبون مش بيتجمع مع بعض عروض المحلات.' : 'We use the number only to prevent repeat spins. Chances are not equal and daily limits apply.'}</p>
+            </details>
           </div>
         </div>
-      </Sheet>
+      )}
     </>
   );
 }
