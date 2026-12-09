@@ -569,8 +569,11 @@ r.get('/search', h((req, res) => {
   }
   const rel = scoreSql.length ? `(${scoreSql.join(' + ')}) DESC, ` : '';
   const orderParams = [];
+  // inside رجالي / حريمي the products marked «للجنسين» come after the ones made for that audience (a men's tracksuit filed as unisex must not sit among the women's)
+  const forOneGender = ['men', 'women'].includes(audKey) || ['men', 'women'].includes(deptSlug);
+  const unisexLast = forOneGender ? "(CASE WHEN p.audience='unisex' THEN 1 ELSE 0 END) ASC, " : '';
   const order = {
-    relevance: `${rel}${DEMOTE_LAST}, ${CASUAL_FIRST}, ${AFTER_CASUAL}, ${SHUFFLED_FAIRLY()}, p.sold_count DESC, p.id DESC`, price_asc: 'p.price ASC', price_desc: 'p.price DESC', newest: `${DEMOTE_LAST}, p.created_at DESC`, best: `${DEMOTE_LAST}, p.sold_count DESC`,
+    relevance: `${rel}${DEMOTE_LAST}, ${CASUAL_FIRST}, ${AFTER_CASUAL}, ${unisexLast}${SHUFFLED_FAIRLY()}, p.sold_count DESC, p.id DESC`, price_asc: 'p.price ASC', price_desc: 'p.price DESC', newest: `${DEMOTE_LAST}, p.created_at DESC`, best: `${DEMOTE_LAST}, p.sold_count DESC`,
     discount: '(1.0*p.price/COALESCE(p.compare_at_price,p.price)) ASC, p.sold_count DESC', rating: 'p.rating DESC, p.rating_count DESC, p.sold_count DESC',
   }[sort] || `${DEMOTE_LAST}, p.sold_count DESC`;
   if (sort === 'relevance' || !['price_asc', 'price_desc', 'newest', 'best', 'discount', 'rating'].includes(sort)) orderParams.push(...scoreParams);

@@ -24,6 +24,7 @@ test('sections: casual first, every casual type takes turns, then the rest in a 
       for (let i = 0; i < 6; i++) mk(`ترنج رياضي ${i}`, '', { sold_count: 500 - i, featured: 1 });
       for (let i = 0; i < 3; i++) mk(`تيشيرت قطن ${i}`); for (let i = 0; i < 3; i++) mk(`بنطلون جينز ${i}`); for (let i = 0; i < 3; i++) mk(`هودي شتوي ${i}`); for (let i = 0; i < 3; i++) mk(`جاكيت ${i}`); for (let i = 0; i < 3; i++) mk(`سوت كاجوال ${i}`);
       for (let i = 0; i < 5; i++) mk(`عباية سوداء ${i}`, '', { sold_count: 900 }); for (let i = 0; i < 5; i++) mk(`فستان سهرة ${i}`); for (let i = 0; i < 3; i++) mk(`بجامه قطيفه ${i}`); mk('طرحة قطن');
+      mk('ترنج رياضي للجنسين', '', { audience: 'unisex', featured: 1, sold_count: 9999 }); mk('ترنج رياضي حريمي بنات', '', { audience: dept === 'kids' ? 'girls' : dept, featured: 0 });
       const get = async (page) => (await (await fetch(`${base}/search?department=${dept}&page=${page}`)).json()).items.map((x) => x.name?.ar || x.name);
       const names = [...await get(1), ...await get(2)];
       const casual = (n) => /تيشيرت|بنطلون|هودي|جاكيت|سوت/.test(n);
@@ -41,6 +42,8 @@ test('sections: casual first, every casual type takes turns, then the rest in a 
       const lastAbaya = rest.map((n) => /عباية/.test(n)).lastIndexOf(true); const firstTrack = rest.findIndex((n) => /ترنج/.test(n));
       assert.ok(firstTrack > lastAbaya, `${dept}: tracksuits come after the abayas`);
       assert.ok(firstAbaya < firstOther3, `${dept}: abayas come before the remaining kinds`);
+      const trk = names.filter((n) => /ترنج/.test(n)); const u = trk.findIndex((n) => /للجنسين/.test(n));
+      if (dept !== 'kids') assert.ok(u === -1 || u > trk.findIndex((n) => /حريمي بنات/.test(n)), `${dept}: a unisex tracksuit comes after the ones made for this audience`);
     }
   } finally { server.close(); }
 });
