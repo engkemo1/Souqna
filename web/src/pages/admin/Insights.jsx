@@ -80,7 +80,7 @@ function SearchTeach({ days }) {
                 ))}
               </ul>
             )}
-            {alt && <p className="mt-4 rounded-xl bg-fg/[0.04] p-3 text-xs text-muted">{alt.enabled ? `ترجمة كلمات البحث للّغة التانية شغّالة: ${fmtNum(alt.done)} منتج اتجهّز، و${fmtNum(alt.waiting)} مستني دوره (بيتعمل على دفعات تلقائي).` : 'ترجمة كلمات البحث التلقائية مقفولة (محتاجة مفتاح Gemini أو Claude).'}</p>}
+            {alt && <p className="mt-4 rounded-xl bg-fg/[0.04] p-3 text-xs text-muted">{alt.enabled ? `ترجمة كلمات البحث للّغة التانية شغّالة: ${fmtNum(alt.done)} منتج اتجهّز، و${fmtNum(alt.waiting)} مستني دوره (بيتعمل على دفعات تلقائي).${alt.lastError ? ` آخر خطأ: ${alt.lastError}` : ''}` : 'ترجمة كلمات البحث التلقائية مقفولة (محتاجة مفتاح ذكاء اصطناعي واحد على الأقل: Gemini أو Claude أو Groq أو Mistral…).'}</p>}
           </div>
         </div>
       )}

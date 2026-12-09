@@ -18,7 +18,10 @@ export function ensureSearchAltColumns() {
 
 const gkey = () => process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '';
 const akey = () => process.env.ANTHROPIC_API_KEY || '';
-export const searchAltEnabled = () => process.env.SEARCH_ALT !== '0' && Boolean(gkey() || akey());
+let chain = null; // the stylist's provider chain (Mistral, Groq, Cerebras, … whichever keys the server has), loaded on first use
+const loadChain = async () => { if (!chain) { try { const m = await import('./stylist.js'); chain = { call: m.llmFallbackCall, ready: () => Object.values(m.providerReady).some((f) => { try { return f(); } catch { return false; } }) }; } catch (e) { lastError = `stylist: ${e.message}`.slice(0, 200); } } return chain; };
+export const searchAltEnabled = () => process.env.SEARCH_ALT !== '0' && Boolean(gkey() || akey() || chain?.ready());
+let lastError = '';
 const MODELS = () => [...new Set([process.env.SEARCH_ALT_MODEL, 'gemini-flash-lite-latest', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-2.5-flash-lite', 'gemini-flash-latest'].filter(Boolean))];
 
 const AR = /[؀-ۿ]/; const LAT = /[a-z]/i;
@@ -84,7 +87,9 @@ async function askClaude(prompt) {
 async function ask(prompt) {
   let err = null;
   if (gkey()) { try { return await askGemini(prompt); } catch (e) { err = e; } }
-  if (akey()) return askClaude(prompt);
+  if (akey()) { try { return await askClaude(prompt); } catch (e) { err = e; } }
+  const c = await loadChain();
+  if (c?.ready()) { const text = await c.call('You return JSON only.', [{ role: 'user', content: prompt }]); return parse(String(text || '')); }
   throw err || new Error('no AI key');
 }
 
@@ -93,10 +98,11 @@ async function ask(prompt) {
 export const onlyScript = (alt, lang) => String(alt || '').split(/\s+/).filter((w) => (lang === 'ar' ? AR.test(w) && !LAT.test(w) : LAT.test(w) && !AR.test(w))).join(' ');
 export const cleanAlt = (s) => String(s ?? '').replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim().split(' ').slice(0, 12).join(' ').slice(0, 140);
 
+const note = (e) => { const m = String(e?.message || e).slice(0, 200); if (m !== lastError) console.warn(`[search-alt] ${m}`); lastError = m; };
 const tries = new Map(); // product id → failed rounds (after 3 the product is marked done without keywords, so one odd name cannot stall the queue)
 let running = false;
 /** One round: products whose name changed (or that were never checked) → mark / translate a batch. Returns { translated, pending }. */
-export async function runSearchAltOnce({ limit = 20 } = {}) {
+export async function runSearchAltOnce({ limit = 10 } = {}) {
   ensureSearchAltColumns();
   if (running) return { translated: 0, pending: 0, busy: true };
   running = true;
@@ -110,17 +116,18 @@ export async function runSearchAltOnce({ limit = 20 } = {}) {
       else need.push({ ...r, key: k });
     }
     if (!need.length) return { translated: 0, pending: 0 };
+    if (!gkey() && !akey()) await loadChain();
     if (!searchAltEnabled()) return { translated: 0, pending: need.length, off: true };
     const batch = need.slice(0, limit);
     const input = batch.map((r) => ({ id: r.id, name: `${r.name_ar || ''} ${r.name_en || ''}`.replace(/\s+/g, ' ').trim().slice(0, 140) }));
     let out = [];
-    try { out = (await ask(PROMPT(input))).items || []; } catch { out = []; }
+    try { out = (await ask(PROMPT(input))).items || []; lastError = ''; } catch (e) { out = []; note(e); }
     const langOf = new Map(batch.map((r) => [r.id, missingLang(r)]));
     const draft = out.map((o) => ({ id: Number(o.id), alt: onlyScript(cleanAlt(o.alt), langOf.get(Number(o.id))) })).filter((o) => o.alt && langOf.has(o.id));
     let checked = null;
     if (draft.length) {
       const nameOf = new Map(input.map((i) => [i.id, i.name]));
-      try { checked = (await ask(CHECK(draft.map((d) => ({ ...d, name: nameOf.get(d.id) }))))).items || []; } catch { checked = null; } // reviewer unavailable: retry the whole round later rather than save unchecked words
+      try { checked = (await ask(CHECK(draft.map((d) => ({ ...d, name: nameOf.get(d.id) }))))).items || []; } catch (e) { checked = null; note(e); } // reviewer unavailable: retry the whole round later rather than save unchecked words
     }
     if (draft.length && !checked) return { translated: 0, pending: need.length, retry: true };
     const byId = new Map((checked || []).map((o) => [Number(o.id), onlyScript(cleanAlt(o.alt), langOf.get(Number(o.id)))]));
@@ -140,14 +147,15 @@ export function searchAltStatus() {
   const rows = q.all("SELECT id, name_ar, name_en, search_alt, search_alt_key FROM products WHERE status='active'");
   let done = 0; let waiting = 0;
   for (const r of rows) { if (r.search_alt) done += 1; else if (missingLang(r) && r.search_alt_key !== keyOf(r)) waiting += 1; }
-  return { enabled: searchAltEnabled(), done, waiting };
+  return { enabled: searchAltEnabled(), done, waiting, lastError };
 }
 
 let timer = null;
 export function startSearchAltJobs() {
   if (timer || process.env.NODE_ENV === 'test') return;
   ensureSearchAltColumns();
+  loadChain().catch(() => {});
   const tick = () => { runSearchAltOnce().catch(() => {}); };
-  setTimeout(tick, 60e3).unref?.();
-  timer = setInterval(tick, 3 * 60e3); timer.unref?.();
+  setTimeout(tick, 20e3).unref?.();
+  timer = setInterval(tick, 60e3); timer.unref?.();
 }
