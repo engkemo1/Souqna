@@ -15,7 +15,7 @@ const read = () => { try { return JSON.parse(localStorage.getItem(KEY) || 'null'
 const save = (v) => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* private mode */ } };
 const cleanPhone = (v) => String(v || '').replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\d+]/g, '').replace(/^(\+?20|0020)(?=1\d{9}$)/, '0');
 const VT = (code) => `twist.invite.vt.${code}`;
-const MSG = { visit_required: 'افتح رابط الدعوة تاني وجرّب', referral_off: 'الدعوات مش شغالة دلوقتي', phone_invalid: 'اكتب رقم موبايل مصري صحيح', referral_self: 'مينفعش تدعو نفسك', referral_not_new: 'الهدية للعملاء الجدد بس', referral_code_invalid: 'كود الدعوة مش صحيح', rate_limited: 'حاولت كتير، جرّب بعد شوية' };
+const MSG = { visit_required: 'افتح رابط الدعوة تاني وجرّب', referral_off: 'الدعوات مش شغالة دلوقتي', phone_invalid: 'ضيف رقم موبايلك في حسابك الأول وجرّب تاني', unauthorized: 'سجّل دخول الأول', referral_self: 'مينفعش تدعو نفسك', referral_not_new: 'الهدية للعملاء الجدد بس', referral_code_invalid: 'كود الدعوة مش صحيح', rate_limited: 'حاولت كتير، جرّب بعد شوية' };
 const errText = (e) => MSG[e?.code] || e?.message || 'حصل خطأ، جرّب تاني';
 
 function Hero() {
@@ -37,7 +37,7 @@ function Copyable({ text }) {
 /** A friend arrived through an invite link: leave a number, get the gift coupon. */
 function Friend({ code, cfg }) {
   const { lang } = useI18n();
-  const [phone, setPhone] = useState('');
+  const acc = useBuyer()?.buyer; const hasAcc = !!acc?.hasPhone;
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [res, setRes] = useState(null);
@@ -49,8 +49,8 @@ function Friend({ code, cfg }) {
       .catch(() => {});
   }, [code]);
   const go = async (e) => {
-    e.preventDefault(); setBusy(true); setErr('');
-    try { setRes(await api('/growth/referral/claim', { method: 'POST', body: { code, phone: cleanPhone(phone), vt } })); } catch (x) { setErr(errText(x)); } finally { setBusy(false); }
+    e?.preventDefault?.(); setBusy(true); setErr('');
+    try { setRes(await api('/growth/referral/claim', { method: 'POST', body: { code, vt } })); } catch (x) { setErr(errText(x)); } finally { setBusy(false); }
   };
   return (
     <div className="overflow-hidden rounded-3xl border border-line bg-elevated p-5 sm:p-6">
@@ -68,13 +68,13 @@ function Friend({ code, cfg }) {
           <p><Button to="/search">ابدأ التسوق</Button></p>
         </div>
       ) : (
-        <form onSubmit={go} className="mt-3 space-y-3">
-          <p className="text-muted">{cfg?.inviteeValue > 0 ? <>اكتب رقم موبايلك وخد خصم {formatMoney(cfg.inviteeValue, lang)} على أول طلب{cfg?.inviteeMin ? ` (للطلبات من ${formatMoney(cfg.inviteeMin, lang)})` : ''}. للعملاء الجدد بس.</> : <>اكتب رقم موبايلك عشان نسجّل إنك جيت من دعوة صاحبك. للعملاء الجدد بس.</>}</p>
-          <label className="block text-sm font-semibold" htmlFor="inv-phone">رقم موبايلك</label>
-          <input id="inv-phone" dir="ltr" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="01XXXXXXXXX" className="h-12 w-full rounded-xl border border-line bg-surface px-3 text-start" />
+        <div className="mt-3 space-y-3">
+          <p className="text-muted">{cfg?.inviteeValue > 0 ? <>سجّل دخول وخد خصم {formatMoney(cfg.inviteeValue, lang)} على أول طلب{cfg?.inviteeMin ? ` (للطلبات من ${formatMoney(cfg.inviteeMin, lang)})` : ''}. للعملاء الجدد بس.</> : <>سجّل دخول عشان نسجّل إنك جيت من دعوة صاحبك. للعملاء الجدد بس.</>}</p>
           {err && <p role="alert" className="text-sm text-danger">{err}</p>}
-          <Button type="submit" loading={busy} disabled={!phone || !vt}>{cfg?.inviteeValue > 0 ? 'هات الهدية' : 'سجّل دعوتي'}</Button>
-        </form>
+          {hasAcc
+            ? <Button onClick={go} loading={busy} disabled={!vt} size="lg" full>{cfg?.inviteeValue > 0 ? 'هات الهدية' : 'سجّل دعوتي'}</Button>
+            : <><Button to="/account" size="lg" full>سجّل دخول وخد الهدية</Button><p className="text-center text-[12.5px] text-muted">بعد ما تسجّل، ارجع لنفس رابط الدعوة وهتلاقي هديتك جاهزة.</p></>}
+        </div>
       )}
     </div>
   );
@@ -85,21 +85,14 @@ function Inviter({ cfg }) {
   const { lang } = useI18n();
   const toast = useToast();
   const [mine, setMine] = useState(read());
-  const [phone, setPhone] = useState('');
-  const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [st, setSt] = useState(null);
-  const [typed, setTyped] = useState(false); // guests can still type a number instead of signing in
   const acc = useBuyer()?.buyer; const accPhone = acc?.hasPhone ? cleanPhone(acc.phone) : ''; // signed-in shopper: the account number is used, nothing to type
   useEffect(() => {
     if (mine || !accPhone) return;
-    api('/growth/referral/join', { method: 'POST', body: { phone: accPhone } }).then((r) => { save({ code: r.code, token: r.token }); setMine({ code: r.code, token: r.token }); }).catch((x) => setErr(errText(x)));
+    api('/growth/referral/join', { method: 'POST', body: {} }).then((r) => { save({ code: r.code, token: r.token }); setMine({ code: r.code, token: r.token }); }).catch((x) => setErr(errText(x)));
   }, [accPhone, mine]);
   useEffect(() => { if (mine?.token) api(`/growth/referral/status?token=${encodeURIComponent(mine.token)}`).then(setSt).catch(() => {}); }, [mine?.token]);
-  const go = async (e) => {
-    e.preventDefault(); setBusy(true); setErr('');
-    try { const r = await api('/growth/referral/join', { method: 'POST', body: { phone: cleanPhone(phone) } }); save({ code: r.code, token: r.token }); setMine({ code: r.code, token: r.token }); } catch (x) { setErr(errText(x)); } finally { setBusy(false); }
-  };
   const link = mine ? `${window.location.origin}/invite?ref=${mine.code}` : '';
   const share = async () => {
     const how = await shareLink({ title: 'هدية من Twist', text: cfg?.inviteeValue > 0 ? `خد ${formatMoney(cfg.inviteeValue, lang)} خصم على أول طلب ليك من Twist بنها 🎁` : 'جرّب Twist بنها: كل محلات بنها في مكان واحد 🎁', url: link });
@@ -116,18 +109,8 @@ function Inviter({ cfg }) {
           <p className="mt-4 rounded-2xl bg-surface p-4 text-center text-sm text-muted" role="status">{err ? <span className="text-danger">{err}</span> : 'بنجهّز رابطك على حسابك…'}</p>
         ) : (
           <div className="mt-4 space-y-3">
-            <Button to="/account" size="lg" full>سجّل دخول وخد رابطك</Button>
-            <p className="text-center text-[12.5px] text-muted">رابطك بيتحفظ على حسابك، وكوبونات المكافأة بتوصلك فيه.</p>
-            {!typed
-              ? <button type="button" onClick={() => setTyped(true)} className="mx-auto block text-[13px] font-semibold text-brand underline-offset-2 hover:underline">أو اكتب رقم موبايلك بس</button>
-              : (
-                <form onSubmit={go} className="space-y-3 border-t border-line pt-3">
-                  <label className="block text-sm font-semibold" htmlFor="inv-phone">رقم موبايلك</label>
-                  <input id="inv-phone" dir="ltr" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="01XXXXXXXXX" className="h-12 w-full rounded-xl border border-line bg-surface px-3 text-base" />
-                  {err && <p role="alert" className="text-sm text-danger">{err}</p>}
-                  <Button type="submit" loading={busy} disabled={!phone}>هات رابط الدعوة</Button>
-                </form>
-              )}
+            <Button to="/account" size="lg" full>{acc ? 'ضيف رقم موبايلك لحسابك' : 'سجّل دخول وخد رابطك'}</Button>
+            <p className="text-center text-[12.5px] text-muted">{acc ? 'محتاجين رقم موبايل على حسابك عشان نبعتلك المكافأة.' : 'رابطك بيتحفظ على حسابك، وكوبونات المكافأة بتوصلك فيه.'}</p>
           </div>
         )
       ) : (
