@@ -1,3 +1,4 @@
+import { UserCog } from 'lucide-react';
 import { Star, ListChecks, Percent, BarChart3, Ticket, Camera, Tags, LayoutDashboard, Store, ShoppingBag, Truck, MapPin, Wallet, PackagePlus, Package, Users, Megaphone, ScanSearch, Sparkles, CreditCard, Eye, TrendingUp, AlertTriangle, History, MessageCircle, Shirt, BookOpen, Wrench, Images, Film, Banknote, Bike, Activity, MessagesSquare, GraduationCap, Plug, Server, Compass, Gift, HeartHandshake } from 'lucide-react';
 
 /**
@@ -62,6 +63,28 @@ export const NAV_GROUPS = [
   { label: 'الربط والإعدادات', items: [
     { to: '/admin/system?section=whatsapp', icon: MessageCircle, label: 'واتساب', badge: 'wa', desc: 'ربط واتساب (Meta): رسايل الأوردرات والتكلفة والاختبار.' },
     { to: '/admin/system?section=cashier', icon: Plug, label: 'ربط الكاشير', desc: 'حالة أجهزة الكاشير المربوطة والمزامنة مع المحلات.' },
+    { to: '/admin/staff', icon: UserCog, label: 'الموظفين والصلاحيات', ownerOnly: true, desc: 'اعمل حساب لكل موظف باسم مستخدم وباسورد، وحدد يشوف إيه ويعدّل إيه.' },
     { to: '/admin/system?section=security', icon: Server, label: 'السيرفر والنسخ', desc: 'صحة السيرفر والنسخ الاحتياطي واستخدام المساحة.' },
   ] },
 ];
+
+/** Which permission section a panel address belongs to ('*' = open to every signed-in user). Mirrors the server's rules. */
+export function navSection(to) {
+  const [pathPart, query = ''] = String(to).split('?');
+  const seg = pathPart.replace(/^\/admin\/?/, '').split('/')[0];
+  const map = {
+    '': 'home', alerts: 'home', guide: '*', orders: 'orders', deliveries: 'deliveries',
+    sourcing: 'requests', 'custom-requests': 'requests', services: 'requests',
+    stores: 'stores', manage: 'stores', subscriptions: 'stores',
+    products: 'catalog', departments: 'catalog', 'image-library': 'catalog', photos: 'catalog', stories: 'catalog',
+    buyers: 'customers',
+    sales: 'marketing', coupons: 'marketing', wheel: 'marketing', 'growth-tools': 'marketing', featured: 'marketing', ads: 'marketing', advertisers: 'marketing', campaigns: 'marketing',
+    'delivery-zones': 'network', 'delivery-rates': 'network', 'delivery-people': 'network',
+    couriers: 'finance',
+    growth: 'analytics', traffic: 'analytics', visitors: 'analytics', insights: 'analytics', reports: 'analytics',
+    reviews: 'reviews', 'stylist-log': 'ai', 'look-review': 'ai', stylist: 'ai',
+    audit: 'system', staff: 'owner',
+  };
+  if (seg === 'system') { const sec = new URLSearchParams(query).get('section') || 'security'; return sec === 'moda' || sec === 'visual' ? 'ai' : 'system'; }
+  return map[seg] ?? 'system';
+}

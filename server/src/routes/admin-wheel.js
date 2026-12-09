@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { h, AppError } from '../lib/errors.js';
-import { wheelOn, setWheelOn, listPrizes, prizeText, oddsAndCost, addPrize, savePrize, deletePrize, wheelStats, recentSpins, wheelEconomics, voidSpin, resetSpin, blockPhone, unblockPhone, MAX_ACTIVE_PRIZES } from '../lib/wheel.js';
+import { wheelOn, setWheelOn, wheelNeedsLogin, setWheelNeedsLogin, listPrizes, prizeText, oddsAndCost, addPrize, savePrize, deletePrize, wheelStats, recentSpins, wheelEconomics, voidSpin, resetSpin, blockPhone, unblockPhone, MAX_ACTIVE_PRIZES } from '../lib/wheel.js';
 
 /** Admin → عجلة الحظ. Mounted inside the admin router, so the admin key / 2-step check and the audit log have already run. */
 const r = Router();
@@ -29,6 +29,7 @@ function view() {
   const odds = oddsAndCost();
   return {
     enabled: wheelOn(),
+    requireLogin: wheelNeedsLogin(),
     envOn: process.env.WHEEL === '1',
     maxActive: MAX_ACTIVE_PRIZES,
     prizes: prizes.map((p) => ({ ...p, ...prizeText(p), chance: p.active ? (odds.chances[p.key] ?? 0) : 0, stats: stats.byPrize[p.key] || { total: 0, today: 0, used: 0, cost: 0 } })),
@@ -44,6 +45,12 @@ r.get('/wheel', h((_req, res) => { res.json(view()); }));
 r.put('/wheel/enabled', h((req, res) => {
   const { enabled } = z.object({ enabled: z.boolean() }).parse(req.body);
   setWheelOn(enabled);
+  res.json(view());
+}));
+
+r.put('/wheel/login', h((req, res) => {
+  const { required } = z.object({ required: z.boolean() }).parse(req.body);
+  setWheelNeedsLogin(required);
   res.json(view());
 }));
 

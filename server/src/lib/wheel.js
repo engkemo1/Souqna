@@ -72,6 +72,13 @@ export function setWheelOn(on) {
   return wheelOn();
 }
 
+/** «Sign in to spin» (like Temu): on by default. Guests then cannot spin, so one account = one identity and typed fake numbers stop. Admin can turn it off. */
+export const wheelNeedsLogin = () => q.val("SELECT v FROM wheel_settings WHERE k='login'") !== '0';
+export function setWheelNeedsLogin(on) {
+  q.run("INSERT INTO wheel_settings (k, v) VALUES ('login', ?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", [on ? '1' : '0']);
+  return wheelNeedsLogin();
+}
+
 /* ───────── prizes ───────── */
 const row = (r) => ({ ...r, active: !!r.active });
 export const listPrizes = ({ activeOnly = false } = {}) => q.all(`SELECT * FROM wheel_prizes ${activeOnly ? 'WHERE active=1' : ''} ORDER BY position, id`).map(row);
@@ -91,7 +98,7 @@ export function prizeText(p) {
 }
 
 export function wheelConfig() {
-  return { enabled: wheelOn(), prizes: listPrizes({ activeOnly: true }).map((p) => ({ key: p.key, ...prizeText(p) })) };
+  return { enabled: wheelOn(), needsLogin: wheelNeedsLogin(), prizes: listPrizes({ activeOnly: true }).map((p) => ({ key: p.key, ...prizeText(p) })) };
 }
 
 /** Admin's view of the odds: each prize's real chance among the prizes that can still be drawn, and the worst-case daily cost. */

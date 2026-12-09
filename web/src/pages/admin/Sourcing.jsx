@@ -3,11 +3,12 @@ import { Phone, MessageCircle, PackagePlus, ExternalLink, FileText, Copy, Send, 
 import { PageHeader, FilterTabs } from '../../components/dash/Kit.jsx';
 import Button from '../../components/ui/Button.jsx';
 import Badge from '../../components/ui/Badge.jsx';
-import { Input, Textarea } from '../../components/ui/Field.jsx';
+import { Input, Textarea, Select } from '../../components/ui/Field.jsx';
 import Sheet from '../../components/ui/Sheet.jsx';
 import { ErrorState, EmptyState } from '../../components/ui/States.jsx';
 import Skeleton from '../../components/ui/Skeleton.jsx';
 import { useToast } from '../../components/ui/Toast.jsx';
+import DeleteButton from './DeleteButton.jsx';
 import { adminApi, useAdminApi, fmtNum, fmtDateTime, waLink } from './adminApi.js';
 
 export const SRC_STATUS_AR = { new: 'جديد', quoted: 'اتبعت السعر', approved: 'العميل وافق', ordered: 'اتطلب', arrived: 'وصل (للمعاينة)', delivered: 'اتسلّم', cancelled: 'ملغي' };
@@ -191,21 +192,24 @@ function Row({ r, onChanged, askReady }) {
           <p className="rounded-lg bg-amber-50 p-2.5 text-amber-900">{r.name} · <span dir="ltr">{r.phone}</span><br />{address}</p>
         </div>
       </div>
-      <div className="mt-3 flex flex-wrap gap-2">
+      <div className="mt-3 flex flex-wrap items-center gap-2">
         <Button size="xs" variant="primary" icon={FileText} onClick={() => setOpen(true)}>تفاصيل الطلب</Button>
         <Button size="xs" variant="outline" icon={Phone} href={`tel:${r.phone}`}><span dir="ltr">{r.phone}</span></Button>
         <Button size="xs" variant="outline" icon={MessageCircle} href={waLink(r.phone, `أهلاً ${r.name}، بخصوص طلبك (${r.title}) من Twist. تابع الطلب من هنا: ${trackLink}`)} target="_blank" rel="noreferrer">واتساب</Button>
+        <select value={r.status} onChange={(e) => patch({ status: e.target.value }, 'status')} disabled={busy === 'status'} aria-label="حالة الطلب" className="h-8 rounded-lg border border-line bg-elevated px-2 text-[13px] font-semibold text-fg">
+          {Object.entries(SRC_STATUS_AR).map(([s, label]) => <option key={s} value={s}>الحالة: {label}</option>)}
+        </select>
+        <DeleteButton path={`/sourcing/${r.id}`} what="الطلب ده" onDone={onChanged} className="ms-auto" />
       </div>
-      <div className="mt-3 flex flex-wrap gap-1.5">
-        {Object.entries(SRC_STATUS_AR).map(([s, label]) => <Button key={s} size="xs" variant={r.status === s ? 'primary' : 'outline'} loading={busy === s} onClick={() => r.status !== s && patch({ status: s }, s)}>{label}</Button>)}
-      </div>
-      <div className="mt-3 flex flex-wrap gap-2">
-        <Input dir="ltr" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value.replace(/\D/g, ''))} placeholder="السعر للعميل (ج.م)" className="!h-10 w-44 text-start" />
-        <Button size="sm" variant="outline" loading={busy === 'quote'} disabled={price === '' || Number(price) === r.quote_price} onClick={() => patch({ quote_price: Number(price), status: r.status === 'new' ? 'quoted' : r.status }, 'quote')}>ابعت السعر</Button>
-      </div>
-      <div className="mt-3 flex gap-2">
-        <Textarea rows={1} value={note} onChange={(e) => setNote(e.target.value)} placeholder="رسالة للعميل (بتظهر في صفحة متابعة طلبه): المدة المتوقعة، تفاصيل…" />
-        <Button size="sm" variant="outline" loading={busy === 'note'} disabled={note === (r.admin_note || '')} onClick={() => patch({ admin_note: note }, 'note')}>حفظ</Button>
+      <div className="mt-3 space-y-2 border-t border-line pt-3">
+        <div className="flex items-center gap-2">
+          <Input dir="ltr" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value.replace(/\D/g, ''))} placeholder="السعر للعميل (ج.م)" className="!h-10 text-start sm:max-w-56" />
+          <Button size="sm" variant="outline" className="shrink-0" loading={busy === 'quote'} disabled={price === '' || Number(price) === r.quote_price} onClick={() => patch({ quote_price: Number(price), status: r.status === 'new' ? 'quoted' : r.status }, 'quote')}>ابعت السعر</Button>
+        </div>
+        <div className="flex items-center gap-2">
+          <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="رسالة للعميل (بتظهر في متابعة طلبه)" className="!h-10" />
+          <Button size="sm" variant="outline" className="shrink-0" loading={busy === 'note'} disabled={note === (r.admin_note || '')} onClick={() => patch({ admin_note: note }, 'note')}>حفظ</Button>
+        </div>
       </div>
       {open && <DetailsSheet r={r} onClose={() => setOpen(false)} trackLink={trackLink} askReady={askReady} onChanged={onChanged} />}
     </li>

@@ -240,6 +240,11 @@ export default function Wheel() {
     try { await adminApi('/wheel/enabled', { method: 'PUT', body: { enabled: v } }); toast({ title: v ? 'العجلة شغالة دلوقتي' : 'العجلة اتقفلت' }); reload(); } catch (x) { toast({ tone: 'error', title: errText(x) }); }
     setBusy(false);
   };
+  const toggleLogin = async (v) => {
+    setBusy(true);
+    try { await adminApi('/wheel/login', { method: 'PUT', body: { required: v } }); toast({ title: v ? 'اللفّ بقى لحسابات العملاء المسجّلة بس' : 'أي حد يقدر يلف برقم موبايله' }); reload(); } catch (x) { toast({ tone: 'error', title: errText(x) }); }
+    setBusy(false);
+  };
   const remove = async (p) => {
     if (!window.confirm(`حذف جايزة «${describe(p)}»؟ اللفّات اللي حصلت قبل كده بتفضل في السجل.`)) return;
     try { await adminApi(`/wheel/prizes/${p.id}`, { method: 'DELETE' }); toast({ title: 'اتحذفت' }); reload(); } catch (x) { toast({ tone: 'error', title: errText(x) }); }
@@ -270,6 +275,16 @@ export default function Wheel() {
             <Switch checked={!!data?.enabled} onChange={toggle} disabled={busy} label={data?.enabled ? 'شغالة' : 'مقفولة'} />
           </div>
         )}
+      </div>
+
+      <div className="rounded-2xl border border-line bg-elevated p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <p className="font-bold">اللفّ بتسجيل الدخول بس</p>
+            <p className="max-w-2xl text-[13px] leading-6 text-muted">{data?.requireLogin !== false ? 'العميل لازم يكون مسجّل دخول برقم موبايل متأكّد منه، واللفّة بتتسجّل على حسابه. ده بيمنع الأرقام المزيّفة واللفّ بأرقام ناس تانية، لكن بيقلّل عدد اللي بيلفّوا.' : 'أي زائر يقدر يلف بكتابة رقم موبايله من غير حساب. أكتر لفّات، لكن ممكن حد يلف بأرقام مش بتاعته.'}</p>
+          </div>
+          <Switch checked={data?.requireLogin !== false} onChange={toggleLogin} disabled={busy || !data} label={data?.requireLogin !== false ? 'تسجيل دخول' : 'برقم بس'} />
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">

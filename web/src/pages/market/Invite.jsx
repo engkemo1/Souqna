@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { useBuyer } from '../../lib/buyer.jsx';
 import { Check, Copy, Share2 } from 'lucide-react';
 import { api } from '../../lib/api.js';
 import { formatMoney } from '../../lib/format.js';
@@ -88,6 +89,12 @@ function Inviter({ cfg }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [st, setSt] = useState(null);
+  const [typed, setTyped] = useState(false); // guests can still type a number instead of signing in
+  const acc = useBuyer()?.buyer; const accPhone = acc?.hasPhone ? cleanPhone(acc.phone) : ''; // signed-in shopper: the account number is used, nothing to type
+  useEffect(() => {
+    if (mine || !accPhone) return;
+    api('/growth/referral/join', { method: 'POST', body: { phone: accPhone } }).then((r) => { save({ code: r.code, token: r.token }); setMine({ code: r.code, token: r.token }); }).catch((x) => setErr(errText(x)));
+  }, [accPhone, mine]);
   useEffect(() => { if (mine?.token) api(`/growth/referral/status?token=${encodeURIComponent(mine.token)}`).then(setSt).catch(() => {}); }, [mine?.token]);
   const go = async (e) => {
     e.preventDefault(); setBusy(true); setErr('');
@@ -105,12 +112,24 @@ function Inviter({ cfg }) {
       <p className="mt-2 text-muted">{cfg?.inviteeValue > 0 ? `صاحبك بياخد ${formatMoney(cfg.inviteeValue, lang)} خصم على أول طلب، وانت` : 'ابعت الرابط لصاحبك، ولما يطلب أول طلب ويستلمه، انت'} بتاخد كوبون خصم {formatMoney(cfg?.inviterValue || 0, lang)} على طلبك الجاي.</p>
       <p className="mt-1 text-[13px] text-muted">الدعوة للعملاء الجدد بس{cfg?.inviteeMin ? `، وطلب صاحبك لازم يكون من ${formatMoney(cfg.inviteeMin, lang)} فأكتر` : ''}. الكوبون له صلاحية وبيتستخدم مرة واحدة.</p>
       {!mine ? (
-        <form onSubmit={go} className="mt-4 space-y-3">
-          <label className="block text-sm font-semibold" htmlFor="inv-phone">رقم موبايلك</label>
-          <input id="inv-phone" dir="ltr" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="01XXXXXXXXX" className="h-12 w-full rounded-xl border border-line bg-surface px-3 text-start" />
-          {err && <p role="alert" className="text-sm text-danger">{err}</p>}
-          <Button type="submit" loading={busy} disabled={!phone}>هات رابط الدعوة</Button>
-        </form>
+        accPhone ? (
+          <p className="mt-4 rounded-2xl bg-surface p-4 text-center text-sm text-muted" role="status">{err ? <span className="text-danger">{err}</span> : 'بنجهّز رابطك على حسابك…'}</p>
+        ) : (
+          <div className="mt-4 space-y-3">
+            <Button to="/account" size="lg" full>سجّل دخول وخد رابطك</Button>
+            <p className="text-center text-[12.5px] text-muted">رابطك بيتحفظ على حسابك، وكوبونات المكافأة بتوصلك فيه.</p>
+            {!typed
+              ? <button type="button" onClick={() => setTyped(true)} className="mx-auto block text-[13px] font-semibold text-brand underline-offset-2 hover:underline">أو اكتب رقم موبايلك بس</button>
+              : (
+                <form onSubmit={go} className="space-y-3 border-t border-line pt-3">
+                  <label className="block text-sm font-semibold" htmlFor="inv-phone">رقم موبايلك</label>
+                  <input id="inv-phone" dir="ltr" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="01XXXXXXXXX" className="h-12 w-full rounded-xl border border-line bg-surface px-3 text-base" />
+                  {err && <p role="alert" className="text-sm text-danger">{err}</p>}
+                  <Button type="submit" loading={busy} disabled={!phone}>هات رابط الدعوة</Button>
+                </form>
+              )}
+          </div>
+        )
       ) : (
         <div className="mt-4 space-y-4">
           <div className="flex flex-wrap items-center gap-3"><Copyable text={link} /><Button icon={Share2} onClick={share}>ابعته لصاحبك</Button></div>

@@ -70,7 +70,7 @@ export default function MarketOrderSuccess() {
     </section>
 
     {/* Invite entry: the customer just ordered and is in a good mood; shows only while the admin has the referral tool on */}
-    <InviteStrip className="mt-6 sm:max-w-none" />
+    <InviteStrip wide className="mt-6" />
 
     {/* The system already messaged the store (and the customer) on WhatsApp: just tell the customer, no action needed */}
     {state.orders.some((o) => o.waAuto || o.customerWa) && <div className="mt-6 rounded-2xl border border-[#25D366]/40 bg-[#25D366]/10 p-4 text-center sm:p-5">

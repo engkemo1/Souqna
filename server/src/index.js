@@ -378,6 +378,8 @@ if (fs.existsSync(config.webDist)) {
     } catch { /* ignore */ }
   };
   const notFoundPage = (res) => res.status(404).set('X-Robots-Tag', 'noindex').set('Cache-Control', 'no-cache').type('html').send(readIndexHtml());
+  /** Closed/suspended store: 410 Gone so Google drops its pages quickly (a plain 404 is retried for weeks). */
+  const goneStorePage = (res) => res.status(410).set('X-Robots-Tag', 'noindex, noarchive').set('Cache-Control', 'no-cache').type('html').send(readIndexHtml());
   const ldTag = (o) => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`;
   const withLd = (html, objs) => html.replace('</head>', `${objs.map(ldTag).join('')}</head>`);
   const trunc = (x, n = 155) => { const t = String(x || '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t; };
@@ -391,10 +393,11 @@ if (fs.existsSync(config.webDist)) {
       FROM products p JOIN stores s ON s.id=p.store_id
       WHERE s.slug=? AND p.slug=?`, [req.params.slug, req.params.pslug]);
 
-    if (!item || item.store_status !== 'active') {
+    if (!item) {
       logNotFound(req);
       return notFoundPage(res);
     }
+    if (item.store_status !== 'active') return goneStorePage(res);
 
     if (item.status === 'archived') {
       logNotFound(req);
@@ -465,7 +468,11 @@ if (fs.existsSync(config.webDist)) {
   });
   app.get('/s/:slug', (req, res, next) => {
     const store = q.get("SELECT id, name_ar, description_ar, logo_media_id, cover_media_id FROM stores WHERE slug=? AND status='active' AND hidden=0 AND search_indexable=1", [req.params.slug]);
-    if (!store) return q.get("SELECT 1 AS x FROM stores WHERE slug=? AND status='active'", [req.params.slug]) ? next() : notFoundPage(res);
+    if (!store) {
+      const any = q.get('SELECT status FROM stores WHERE slug=?', [req.params.slug]);
+      if (!any) return notFoundPage(res);
+      return any.status === 'active' ? next() : goneStorePage(res);
+    }
     const images = mediaMap([store.cover_media_id, store.logo_media_id]);
     const imageBase = images.get(store.cover_media_id)?.base || images.get(store.logo_media_id)?.base;
     const url = `${SITE_ORIGIN}${req.path}`;

@@ -78,7 +78,7 @@ export const MIN_SCORE = 80;
 /** Chat only: when EVERY outfit misses the bar but none has a hard failure (only soft penalties: a missing colour tag, a mild style spread), the best one is still shown — with an honest note — instead of «nothing found». */
 export const SOFT_MIN_SCORE = 70;
 // bump when any look rule/score changes: golden-set results are always reported against a rules version
-export const RULES_VERSION = 'r2-2026-11-visual';
+export const RULES_VERSION = 'r3-2026-12-tie-cuff';
 
 // ---------------------------------------------------------------------------------------------------------------------
 // What makes a look COMPLETE depends on the hero garment (slot templates), never on one global piece count.
@@ -206,6 +206,8 @@ export function reviewLook(pieces, ctx = {}) {
   // no two pieces of one kind, no more than two accessories
   const keys = list.map((p) => p.key).filter(Boolean);
   if (new Set(keys).size !== keys.length) fail('duplicate_type');
+  // a double-cuff / wing-collar / tuxedo shirt is worn with a bow tie, never an ordinary tie (rule from the Golden Set reviewers)
+  if (keys.includes('tie') && list.some((p) => p.frenchCuff)) fail('tie_with_french_cuff');
   // visual compatibility (print / loudness / style tier). Opt-in per call: Smart Look and full-outfit chat tabs pass `visual: true`; unknown upper-body tags are a rejection, never a guess.
   let visualInfo = null;
   if (ctx.visual || ctx.visualObserve) {

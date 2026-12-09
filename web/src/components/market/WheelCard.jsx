@@ -80,8 +80,10 @@ export default function WheelCard() {
   const ar = lang === 'ar';
   const toast = useToast();
   const { data } = useApi('/wheel');
-  const accPhone = cleanPhone(useBuyer()?.buyer?.phone || ''); // signed-in shopper: the account number is used, nothing to type
+  const buyer = useBuyer()?.buyer;
+  const accPhone = cleanPhone(buyer?.phone || ''); // signed-in shopper: the account number is used, nothing to type
   const known = /^01[0125][0-9]{8}$/.test(accPhone);
+  const needLogin = data?.needsLogin !== false; // server default: only signed-in shoppers can spin
   const [open, setOpen] = useState(false);
   const [phone, setPhone] = useState('');
   const [busy, setBusy] = useState(false);
@@ -118,6 +120,7 @@ export default function WheelCard() {
 
   const spin = async () => {
     setErr('');
+    if (needLogin && !known) return;
     const num = known ? accPhone : cleanPhone(phone);
     if (!/^01[0125][0-9]{8}$/.test(num)) { setErr(ar ? 'اكتب رقم موبايل مصري صحيح (١١ رقم)' : 'Enter a valid Egyptian mobile number'); return; }
     setBusy(true);
@@ -133,7 +136,7 @@ export default function WheelCard() {
       setTimeout(() => { setSpinning(false); setResult(r); save(r); if (soundOn) (r.prize.code ? playWin() : playNoPrize()); }, reduced() ? 0 : 4400);
     } catch (e) {
       setBusy(false);
-      setErr(e?.code === 'phone_invalid' ? (ar ? 'رقم الموبايل غير صحيح' : 'Invalid number') : e?.code === 'wheel_blocked' ? (ar ? 'الرقم ده مش متاح له العجلة.' : 'This number can’t use the wheel.') : e?.code === 'rate_limited' ? (ar ? 'محاولات كتير من نفس الاتصال. جرّب بكرة.' : 'Too many tries. Try tomorrow.') : (ar ? 'حصلت مشكلة. جرّب تاني بعد شوية.' : 'Something went wrong. Try again.'));
+      setErr(e?.code === 'login_required' ? (ar ? 'سجّل دخولك الأول عشان تلف العجلة.' : 'Sign in first to spin.') : e?.code === 'phone_required' ? (ar ? 'ضيف رقم موبايلك لحسابك الأول.' : 'Add your mobile number to your account first.') : e?.code === 'phone_invalid' ? (ar ? 'رقم الموبايل غير صحيح' : 'Invalid number') : e?.code === 'wheel_blocked' ? (ar ? 'الرقم ده مش متاح له العجلة.' : 'This number can’t use the wheel.') : e?.code === 'rate_limited' ? (ar ? 'محاولات كتير من نفس الاتصال. جرّب بكرة.' : 'Too many tries. Try tomorrow.') : (ar ? 'حصلت مشكلة. جرّب تاني بعد شوية.' : 'Something went wrong. Try again.'));
     }
   };
 
@@ -199,16 +202,22 @@ export default function WheelCard() {
                 </ul>
                 {known
                   ? <p className="rounded-2xl bg-white/10 px-4 py-3 text-center text-[13.5px] font-bold ring-1 ring-white/20">{ar ? 'هنسجّل لفّتك على رقمك المسجّل' : 'Your spin is saved to your account number'} <bdi dir="ltr" className="mx-1 font-mono tracking-wider">{accPhone.slice(0, 3)}••••{accPhone.slice(-4)}</bdi></p>
-                  : <>
-                    <label className="block text-center text-[13px] font-bold text-white/90" htmlFor="wheel-phone">{ar ? 'اكتب رقم موبايلك وابدأ اللفّ' : 'Enter your mobile number'}</label>
-                    <input id="wheel-phone" type="tel" inputMode="numeric" autoComplete="tel" dir="ltr" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="01XXXXXXXXX" disabled={busy || spinning}
-                      className="h-[52px] w-full rounded-2xl border border-white/30 bg-white/15 px-4 text-center text-lg font-bold tracking-wider text-white outline-none placeholder:text-white/45 focus:border-[#FFB23E] focus:ring-2 focus:ring-[#FFB23E]/40" />
-                  </>}
+                  : needLogin
+                    ? <p className="rounded-2xl bg-white/10 px-4 py-3 text-center text-[13.5px] font-bold leading-6 ring-1 ring-white/20">{buyer ? (ar ? 'ضيف رقم موبايل متأكّد منه لحسابك عشان تلف.' : 'Add a verified mobile number to your account to spin.') : (ar ? 'سجّل دخولك الأول، واللفّة بتتسجّل على حسابك.' : 'Sign in first. Your spin is saved to your account.')}</p>
+                    : <>
+                      <label className="block text-center text-[13px] font-bold text-white/90" htmlFor="wheel-phone">{ar ? 'اكتب رقم موبايلك وابدأ اللفّ' : 'Enter your mobile number'}</label>
+                      <input id="wheel-phone" type="tel" inputMode="numeric" autoComplete="tel" dir="ltr" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="01XXXXXXXXX" disabled={busy || spinning}
+                        className="h-[52px] w-full rounded-2xl border border-white/30 bg-white/15 px-4 text-center text-lg font-bold tracking-wider text-white outline-none placeholder:text-white/45 focus:border-[#FFB23E] focus:ring-2 focus:ring-[#FFB23E]/40" />
+                    </>}
                 {err && <p className="rounded-xl bg-red-500/25 px-3 py-2 text-center text-sm font-bold text-white" role="alert">{err}</p>}
-                <button type="button" onClick={spin} disabled={busy || spinning} className="relative inline-flex min-h-[56px] w-full items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-b from-[#FFD15C] to-[#F8820A] text-[19px] font-black text-[#3A1500] shadow-[0_8px_0_#A64E04,0_16px_24px_-8px_rgba(0,0,0,.6)] transition active:translate-y-[3px] active:shadow-[0_5px_0_#A64E04] disabled:opacity-70">
+                {needLogin && !known
+                  ? <Link to="/account" onClick={() => setOpen(false)} className="relative inline-flex min-h-[56px] w-full items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-b from-[#FFD15C] to-[#F8820A] text-[19px] font-black text-[#3A1500] shadow-[0_8px_0_#A64E04,0_16px_24px_-8px_rgba(0,0,0,.6)] transition active:translate-y-[3px] active:shadow-[0_5px_0_#A64E04]"><span aria-hidden="true" className="tw-shine pointer-events-none absolute inset-y-0 w-1/4 bg-white/50 blur-[2px]" /><span className="relative">{buyer ? (ar ? 'ضيف رقمك من حسابك' : 'Add your number') : (ar ? 'سجّل دخول والف العجلة' : 'Sign in to spin')}</span></Link>
+                  : (
+                  <button type="button" onClick={spin} disabled={busy || spinning} className="relative inline-flex min-h-[56px] w-full items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-b from-[#FFD15C] to-[#F8820A] text-[19px] font-black text-[#3A1500] shadow-[0_8px_0_#A64E04,0_16px_24px_-8px_rgba(0,0,0,.6)] transition active:translate-y-[3px] active:shadow-[0_5px_0_#A64E04] disabled:opacity-70">
                   <span aria-hidden="true" className="tw-shine pointer-events-none absolute inset-y-0 w-1/4 bg-white/50 blur-[2px]" />
                   <span className="relative">{busy || spinning ? (ar ? 'بتلف…' : 'Spinning…') : (ar ? 'لفّ العجلة دلوقتي' : 'Spin now')}</span>
                 </button>
+                  )}
                 <p className="text-center text-[11.5px] font-semibold text-white/75">{ar ? 'لفّة واحدة لكل رقم · مجانًا · من غير إجبار' : 'One free spin per number'}</p>
               </div>
             )}

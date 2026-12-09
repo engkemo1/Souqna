@@ -320,3 +320,12 @@ test('stock tracking OFF: variant counts of 0 do not make a product unavailable 
   const wanted = reviewLook(l, ctx({ audience: 'men', wantedSizes: { top: 'L' }, variantsOf: (id) => (id === 1 ? zero : []) }));
   assert.equal(wanted.ok, true, 'explicit size is not blocked by an untracked 0 count');
 });
+
+test('a double-cuff / wing-collar shirt is never shown with an ordinary tie (bow tie is fine)', () => {
+  const dressy = (tieKey) => [piece(1, 'suit', { colorKeys: ['navy'], formality: 4 }), piece(2, 'shirt', { colorKeys: ['white'], formality: 4, frenchCuff: true }), piece(3, tieKey, { colorKeys: ['red'], formality: 4 }), piece(4, 'formal_shoes', { colorKeys: ['black'], formality: 4 })];
+  const withTie = reviewLook(dressy('tie'), ctx());
+  assert.equal(withTie.ok, false); assert.match(reasons(withTie), /tie_with_french_cuff/);
+  assert.doesNotMatch(reasons(reviewLook(dressy('bow_tie'), ctx())), /tie_with_french_cuff/);
+  const plain = dressy('tie'); plain[1].frenchCuff = false;
+  assert.doesNotMatch(reasons(reviewLook(plain, ctx())), /tie_with_french_cuff/);
+});

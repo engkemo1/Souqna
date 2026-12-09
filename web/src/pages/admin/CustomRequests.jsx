@@ -7,6 +7,7 @@ import { Input, Textarea, Select } from '../../components/ui/Field.jsx';
 import { ErrorState, EmptyState } from '../../components/ui/States.jsx';
 import Skeleton from '../../components/ui/Skeleton.jsx';
 import { useToast } from '../../components/ui/Toast.jsx';
+import DeleteButton from './DeleteButton.jsx';
 import { adminApi, useAdminApi, fmtNum, fmtDateTime, waLink } from './adminApi.js';
 
 export const CUSTOM_STATUS_AR = { new: 'جديد', contacted: 'اتكلمنا معاه', quoted: 'اتبعت السعر', agreed: 'اتفقنا', in_progress: 'بيتنفّذ', done: 'اتسلّم', cancelled: 'ملغي' };
@@ -38,29 +39,35 @@ function Row({ r, stores, onChanged }) {
         <p className="text-muted">{[r.budget != null && `الميزانية: ${fmtNum(r.budget)} ج.م`, r.needed_by && `محتاجه: ${r.needed_by}`].filter(Boolean).join(' · ')}</p>
         <p className="rounded-lg bg-amber-50 p-2.5 text-amber-900">{r.name} · <span dir="ltr">{r.phone}</span></p>
       </div>
-      <div className="mt-3 flex flex-wrap gap-2">
+      <div className="mt-3 flex flex-wrap items-center gap-2">
         <Button size="xs" variant="outline" icon={Phone} href={`tel:${r.phone}`}><span dir="ltr">{r.phone}</span></Button>
         <Button size="xs" variant="outline" icon={MessageCircle} href={waLink(r.phone, `أهلاً ${r.name}، بخصوص طلب التصميم (${r.number}) من Twist.`)} target="_blank" rel="noreferrer">واتساب</Button>
+        <select value={r.status} onChange={(e) => patch({ status: e.target.value }, 'status')} disabled={busy === 'status'} aria-label="حالة الطلب" className="h-8 rounded-lg border border-line bg-elevated px-2 text-[13px] font-semibold text-fg">
+          {Object.entries(CUSTOM_STATUS_AR).map(([s, label]) => <option key={s} value={s}>الحالة: {label}</option>)}
+        </select>
+        <DeleteButton path={`/custom-requests/${r.id}`} what="الطلب ده" onDone={onChanged} className="ms-auto" />
       </div>
-      <div className="mt-3 flex flex-wrap gap-1.5">
-        {Object.entries(CUSTOM_STATUS_AR).map(([s, label]) => <Button key={s} size="xs" variant={r.status === s ? 'primary' : 'outline'} loading={busy === s} onClick={() => r.status !== s && patch({ status: s }, s)}>{label}</Button>)}
-      </div>
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <Select value={r.store_id || ''} onChange={(e) => patch({ store_id: e.target.value ? Number(e.target.value) : null }, 'store')} className="!h-10 w-56">
-          <option value="">المنفّذ: لسه (محل / ورشة)</option>
-          {stores.map((s) => <option key={s.id} value={s.id}>{s.name_ar}</option>)}
-        </Select>
-        {r.store_id && r.store_whatsapp && <Button size="xs" variant="outline" icon={MessageCircle} href={waLink(r.store_whatsapp, `أهلاً ${r.store_name}، عندنا طلب تصميم مخصص (${r.number}): ${r.details}`)} target="_blank" rel="noreferrer">كلّم {r.store_name}</Button>}
-      </div>
-      <div className="mt-3 flex flex-wrap gap-2">
-        <Input dir="ltr" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value.replace(/\D/g, ''))} placeholder="السعر المتفق عليه" className="!h-10 w-44 text-start" />
-        <Input dir="ltr" inputMode="numeric" value={deposit} onChange={(e) => setDeposit(e.target.value.replace(/\D/g, ''))} placeholder="العربون" className="!h-10 w-36 text-start" />
-        <Button size="sm" variant="outline" loading={busy === 'money'} disabled={!moneyDirty} onClick={() => patch({ agreed_price: num(price), deposit: num(deposit) }, 'money')}>حفظ السعر</Button>
-      </div>
-      <div className="mt-3 flex gap-2">
-        <Textarea rows={1} value={note} onChange={(e) => setNote(e.target.value)} placeholder="ملاحظات داخلية (مش بتظهر للعميل)" />
-        <Button size="sm" variant="outline" loading={busy === 'note'} disabled={note === (r.admin_note || '')} onClick={() => patch({ admin_note: note }, 'note')}>حفظ</Button>
-      </div>
+      <details className="group mt-3 rounded-xl border border-line">
+        <summary className="cursor-pointer select-none px-3 py-2.5 text-sm font-semibold text-brand">المنفّذ والسعر والملاحظات {r.agreed_price != null ? `· ${fmtNum(r.agreed_price)} ج.م` : ''}</summary>
+        <div className="space-y-3 border-t border-line p-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <Select value={r.store_id || ''} onChange={(e) => patch({ store_id: e.target.value ? Number(e.target.value) : null }, 'store')} className="!h-10 w-56">
+              <option value="">المنفّذ: لسه (محل / ورشة)</option>
+              {stores.map((s) => <option key={s.id} value={s.id}>{s.name_ar}</option>)}
+            </Select>
+            {r.store_id && r.store_whatsapp && <Button size="xs" variant="outline" icon={MessageCircle} href={waLink(r.store_whatsapp, `أهلاً ${r.store_name}، عندنا طلب تصميم مخصص (${r.number}): ${r.details}`)} target="_blank" rel="noreferrer">ابعت للمنفّذ</Button>}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Input dir="ltr" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value.replace(/\D/g, ''))} placeholder="السعر المتفق عليه" className="!h-10 w-44 text-start" />
+            <Input dir="ltr" inputMode="numeric" value={deposit} onChange={(e) => setDeposit(e.target.value.replace(/\D/g, ''))} placeholder="العربون" className="!h-10 w-36 text-start" />
+            <Button size="sm" variant="outline" loading={busy === 'money'} disabled={!moneyDirty} onClick={() => patch({ agreed_price: num(price), deposit: num(deposit) }, 'money')}>حفظ السعر</Button>
+          </div>
+          <div className="flex gap-2">
+            <Textarea rows={1} value={note} onChange={(e) => setNote(e.target.value)} placeholder="ملاحظات داخلية (مش بتظهر للعميل)" />
+            <Button size="sm" variant="outline" loading={busy === 'note'} disabled={note === (r.admin_note || '')} onClick={() => patch({ admin_note: note }, 'note')}>حفظ</Button>
+          </div>
+        </div>
+      </details>
     </li>
   );
 }

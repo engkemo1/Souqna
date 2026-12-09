@@ -42,7 +42,7 @@ function NumField({ label, hint, value, onChange, suffix, min, max }) {
 function How({ how }) {
   if (!how) return null;
   return (
-    <details open className="mt-4 rounded-xl border border-line bg-surface p-3 text-[13px] leading-6">
+    <details className="mt-4 rounded-xl border border-line bg-surface p-3 text-[13px] leading-6">
       <summary className="cursor-pointer font-bold">شرح الأداة وإزاي بتشتغل</summary>
       <div className="mt-2 space-y-2">
         <p>{how.what}</p>
@@ -181,6 +181,7 @@ function Invites() {
 export default function GrowthTools() {
   const { data, error, loading, reload } = useAdminApi('/growth-tools');
   const [d, setD] = useState(null);
+  const [tab, setTab] = useState('referral');
   useEffect(() => { if (data) setD(data); }, [data]);
   if (error && !d) return <ErrorState onRetry={reload} />;
   if (!d) return <div className="space-y-4"><Skeleton className="h-40 w-full" /><Skeleton className="h-40 w-full" /></div>;
@@ -192,6 +193,15 @@ export default function GrowthTools() {
       <PageHeader title="النمو" subtitle="أدوات تجيبلك عملاء وتخليهم يرجعوا. كلها مقفولة لحد ما تشغّلها، وكل أداة بتوريك تكلفتها الفعلية وأسوأ حالة وخسارتها قصاد عمولتك 8٪ و5٪." />
       <p className="rounded-2xl bg-secondary p-3 text-[13px] leading-6">كل المكافآت كوبونات لمرة واحدة بتتخصم من عمولتك، والمحل بياخد حقه كامل. الأرقام اللي تحت بتتحسب على متوسط طلباتك الفعلي والنسبتين المضبوطتين في إعدادات العمولة.</p>
 
+      <div role="tablist" className="sticky top-0 z-10 -mx-1 flex gap-2 overflow-x-auto bg-canvas/95 px-1 py-2 backdrop-blur">
+        {[['referral', 'ادعُ صاحبك', cfg.referral], ['cashback', 'رصيد تويست', cfg.cashback], ['hourDeal', 'عرض الساعة', cfg.hourDeal], ['dormant', 'وحشتنا', cfg.dormant]].map(([k, label, c]) => (
+          <button key={k} role="tab" aria-selected={tab === k} type="button" onClick={() => setTab(k)} className={`inline-flex h-10 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-bold transition ${tab === k ? 'bg-fg text-white' : 'bg-elevated text-fg ring-1 ring-line hover:bg-secondary'}`}>
+            <span className={`h-2 w-2 rounded-full ${c?.on ? 'bg-emerald-500' : 'bg-fg/25'}`} aria-hidden="true" />{label}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'referral' && (<>
       <ToolCard
         how={{
           what: 'كل عميل يقدر ياخد رابط دعوة يبعته لصحابه. لما صاحبه ده (عميل جديد) يطلب ويستلم طلبه، العميل اللي دعاه بياخد كوبون خصم.',
@@ -224,7 +234,9 @@ export default function GrowthTools() {
         specTitle={rf.inviteeValue > 0 ? "دعوة ناجحة: كوبون الصاحب + مكافأة الداعي" : "مكافأة الداعي لما صاحبه يستلم طلبه"}
         onChanged={on}
       />
+      </>)}
 
+      {tab === 'cashback' && (<>
       <ToolCard
         how={{
           what: 'بعد ما العميل يستلم طلبه، بياخد «رصيد» على شكل كوبون بنسبة من قيمة الطلب يستخدمه في طلبه الجاي. هدفه إن العميل يرجع يشتري تاني.',
@@ -252,7 +264,9 @@ export default function GrowthTools() {
         specTitle="الرصيد لما يتستخدم في الطلب الجاي"
         onChanged={on}
       />
+      </>)}
 
+      {tab === 'hourDeal' && (<>
       <ToolCard
         how={{
           what: 'خصم قصير المدة بيظهر لكل زوار الموقع في شريط فوق الصفحة الرئيسية فيه كود وعدّاد تنازلي. بيخلق إحساس بالاستعجال.',
@@ -282,7 +296,9 @@ export default function GrowthTools() {
         extra={<HourDealControls deal={d.hourDeal} enabled={cfg.hourDeal.on} onChanged={on} />}
         onChanged={on}
       />
+      </>)}
 
+      {tab === 'dormant' && (<>
       <ToolCard
         how={{
           what: 'بيدوّر على العملاء اللي طلبوا قبل كده وبطّلوا يطلبوا من فترة (90 يوم مثلًا)، وبيبعتلهم إشعار في حسابهم بكوبون يرجّعهم.',
@@ -311,9 +327,9 @@ export default function GrowthTools() {
         extra={<DormantControls onChanged={on} enabled={cfg.dormant.on} />}
         onChanged={on}
       />
+      </>)}
 
-      <Funnel r={d.referral} />
-      <Invites />
+      {tab === 'referral' && (<><Funnel r={d.referral} /><Invites /></>)}
       <p className="flex items-center gap-2 text-[12px] text-muted"><Gift className="h-4 w-4" />لو عايز تقفل أي أداة فجأة، اقفل مفتاحها: الكوبونات اللي اتوزعت بتفضل شغالة لحد ما تنتهي، ومن الأدمن في صفحة الكوبونات تقدر توقفها لو لزم.</p>
     </div>
   );

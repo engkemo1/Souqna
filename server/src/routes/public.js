@@ -25,7 +25,7 @@ import { buyerFromReq, assertCustomerAllowed } from '../lib/buyers.js';
 import { recordSiteVisit, recordConversion, cairoDay } from '../lib/traffic.js';
 import { recordJourney } from '../lib/journeys.js';
 import { subscribeVisitor } from '../lib/journey-offers.js';
-import { wheelConfig, spinWheel } from '../lib/wheel.js';
+import { wheelConfig, spinWheel, wheelNeedsLogin } from '../lib/wheel.js';
 import { logSearch, trackEvent } from '../lib/insights.js';
 import { buildQuery, matchProducts, prepareRow, vocabFrom, suggestCorrection } from '../lib/search-text.js';
 import { recomputeRatings } from '../lib/reviews.js';
@@ -1610,6 +1610,14 @@ r.post('/marketplace/returning', h((req, res) => {
   res.json(returningFor(body.phone, body.token));
 }));
 
+/** Which stores in a shopper's basket are no longer open (closed, suspended or removed), so the checkout can drop them instead of getting stuck. */
+r.post('/marketplace/cart-check', h((req, res) => {
+  const { slugs } = z.object({ slugs: z.array(z.string().trim().min(1).max(80)).min(1).max(40) }).parse(req.body);
+  const closed = [];
+  for (const slug of new Set(slugs)) { try { loadStore(slug); } catch { closed.push(slug); } }
+  res.json({ closed });
+}));
+
 r.post('/marketplace/delivery-fee', h((req, res) => {
   const body = z.object({ governorate: z.string().trim().min(2).max(40), city: z.string().trim().min(2).max(60), phone: z.string().max(20).optional().nullable(), stores: z.array(z.object({ slug: z.string().trim().min(1).max(80), items: cartItems, coupon: z.string().trim().max(40).optional().nullable(), gifts: giftChoices })).min(1).max(20) }).parse(req.body);
   if (new Set(body.stores.map((s) => s.slug)).size !== body.stores.length) throw badRequest('duplicate_store', 'A store can only appear once.');
@@ -1944,7 +1952,13 @@ r.post('/marketplace/orders', h((req, res) => {
 /** Optional prize wheel (off unless WHEEL=1). Config is public; the spin is a POST so it is never cached or prefetched. */
 r.get('/wheel', h((_req, res) => { res.set('Cache-Control', 'no-store'); res.json(wheelConfig()); }));
 r.post('/wheel/spin', h((req, res) => {
-  const { phone } = z.object({ phone: z.string().trim().max(20) }).parse(req.body || {});
+  let { phone } = z.object({ phone: z.string().trim().max(20).default('') }).parse(req.body || {});
+  if (wheelNeedsLogin()) { // signed-in shoppers only: the spin is tied to the account's own number, a number typed in the request is ignored
+    const b = buyerFromReq(req);
+    if (!b) throw new AppError(401, 'login_required', 'Please sign in to spin the wheel.');
+    if (!b.phone || String(b.phone).startsWith('g_')) throw new AppError(422, 'phone_required', 'Add a verified mobile number to your account first.');
+    phone = b.phone;
+  }
   res.set('Cache-Control', 'no-store');
   res.json(spinWheel(phone, { ip: req.ip }));
 }));

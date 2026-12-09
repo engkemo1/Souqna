@@ -180,3 +180,13 @@ test('wheel admin: on/off, editable prizes with guards, odds and cost, support t
   assert.ok(st.total >= 5 && st.today >= 5 && st.coupons >= 3);
   assert.equal(typeof st.cost, 'number');
 });
+
+
+test('sign-in requirement: on by default, admin can turn it off, and the public config says so', async () => {
+  const w = await import('../src/lib/wheel.js');
+  assert.equal(w.wheelNeedsLogin(), true);
+  assert.equal(w.wheelConfig().needsLogin, true);
+  assert.equal(w.setWheelNeedsLogin(false), false);
+  assert.equal(w.wheelConfig().needsLogin, false);
+  assert.equal(w.setWheelNeedsLogin(true), true);
+});

@@ -70,6 +70,19 @@ export default function MarketCheckout() {
     return acc;
   }, {})), [cart.items]);
   const groupKey = JSON.stringify(groups.map((g) => [g.slug, g.items.map((i) => [i.productId, i.variantId, i.qty])]));
+  // A store that closed while its pieces sat in the basket would block pricing and delivery: drop it and tell the shopper.
+  const slugKey = groups.map((g) => g.slug).sort().join(',');
+  useEffect(() => {
+    if (!slugKey) return undefined;
+    let alive = true;
+    api('/marketplace/cart-check', { method: 'POST', body: { slugs: slugKey.split(',') } }).then((r) => {
+      if (!alive || !r?.closed?.length) return;
+      const gone = new Set(r.closed);
+      cart.items.filter((l) => gone.has(l.storeSlug)).forEach((l) => cart.remove(l.key));
+      toast({ tone: 'error', title: ar ? 'شيلنا من سلتك منتجات من محل اتقفل. كمّل طلبك بالباقي.' : 'We removed items from a store that has closed. You can continue with the rest.' });
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, [slugKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const phoneForQuote = PHONE.test(form.phone.trim()) ? form.phone.trim() : '';
   useEffect(() => { if (!phoneForQuote) return undefined; const id = setTimeout(() => journeyContact(form.name, phoneForQuote), 1500); return () => clearTimeout(id); }, [phoneForQuote, form.name]); // admin «رحلة الزوار»: lets the team follow up on an abandoned cart
   // Returning buyer: a known number pre-fills the form. Anyone gets first name + area; full details only on the device that ordered (token kept after an order).

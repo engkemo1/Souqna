@@ -298,13 +298,13 @@ export function auditMiddleware(req, res, next) {
     try {
       if (SKIP_AUDIT.test(req.path)) return;
       const body = req.body && typeof req.body === 'object' ? Object.keys(req.body).slice(0, 12).join(',') : '';
-      db.prepare('INSERT INTO admin_audit (method, path, status, fields) VALUES (?, ?, ?, ?)').run(req.method, String(req.originalUrl || req.path).replace(/^\/api\/admin/, '').split('?')[0].slice(0, 200), res.statusCode, body || null);
+      db.prepare('INSERT INTO admin_audit (method, path, status, fields, actor) VALUES (?, ?, ?, ?, ?)').run(req.method, String(req.originalUrl || req.path).replace(/^\/api\/admin/, '').split('?')[0].slice(0, 200), res.statusCode, body || null, req.adminUser?.username || null);
       if (Math.random() < 0.01) db.prepare("DELETE FROM admin_audit WHERE at < datetime('now','-120 days')").run();
     } catch { /* never break a request over logging */ }
   });
   next();
 }
-export const auditList = (limit = 300) => q.all('SELECT id, at, method, path, status, fields FROM admin_audit ORDER BY id DESC LIMIT ?', [Math.min(1000, Math.max(1, limit))]);
+export const auditList = (limit = 300) => q.all('SELECT id, at, method, path, status, fields, actor FROM admin_audit ORDER BY id DESC LIMIT ?', [Math.min(1000, Math.max(1, limit))]);
 
 /* =========================================================== CSV export */
 

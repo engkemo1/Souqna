@@ -114,6 +114,7 @@ const AdminStylistTraining = lazy(() => import('./pages/admin/StylistTraining.js
 const AdminFeatured = lazy(() => import('./pages/admin/AdsHub.jsx'));
 const AdvertiserPage = lazy(() => import('./pages/market/AdvertiserPage.jsx'));
 const StoreManage = lazy(() => import('./pages/admin/StoreManage.jsx'));
+const AdminStaff = lazy(() => import('./pages/admin/Staff.jsx'));
 const AdminSystem = lazy(() => import('./pages/admin/System.jsx'));
 const More = lazy(() => import('./pages/dashboard/More.jsx'));
 
@@ -224,6 +225,7 @@ const router = createBrowserRouter([
         element: <AdminApp />,
         children: [
           { index: true, element: <AdminOverview /> },
+          { path: 'staff', element: <AdminStaff /> },
           { path: 'stores', element: <AdminStores /> },
           { path: 'products', element: <AdminProducts /> },
           { path: 'departments', element: <AdminDepartments /> },

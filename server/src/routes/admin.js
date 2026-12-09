@@ -35,6 +35,8 @@ import { alertsView, markAlertsSeen } from '../lib/journey-alerts.js';
 import { sendOffer } from '../lib/journey-offers.js';
 import { extras as journeyExtras, autoSettings, saveAutoSettings, sweepAuto } from '../lib/journey-extras.js';
 import { auditMiddleware } from '../lib/insights.js';
+import adminStaffRoutes, { staffLogin } from './admin-staff.js';
+import { isStaffToken, verifyStaffToken, denyReason } from '../lib/admin-staff.js';
 import insightsRoutes from './admin-insights.js';
 import { commissionSettings, saveCommissionSettings, commissionReport, payoutState, markShopPaid } from '../lib/commission.js';
 import featuredRoutes from './admin-featured.js';
@@ -111,6 +113,17 @@ r.use((req, _res, next) => {
     logAdminAuthEvent(req, 403, `ip_blocked:${req.ip}`);
     return next(new AppError(403, 'ip_not_allowed', 'Access from this IP address is not allowed.'));
   }
+  // Staff accounts: the token rides in x-admin-key, so it is checked here instead of the owner key (no authenticator step: they sign in with a password).
+  if (req.method === 'POST' && req.path === '/staff/login') return next();
+  const presented = req.headers['x-admin-key'];
+  if (isStaffToken(presented)) {
+    const u = verifyStaffToken(presented);
+    if (!u) return next(new AppError(401, 'unauthorized', 'الجلسة خلصت. سجّل دخول تاني.'));
+    const why = denyReason(u, req.method, req.path);
+    if (why) { logAdminAuthEvent(req, 403, `denied:${u.username}`); return next(new AppError(403, 'forbidden', why)); }
+    req.adminUser = u;
+    return next();
+  }
   const keyBucket = `admin:key:${req.ip}`;
   try {
     checkRateLimit(keyBucket, { max: 15, windowMs: 10 * 60e3, record: false, code: 'too_many_attempts', message: 'Too many wrong keys. Wait a few minutes.' });
@@ -131,6 +144,8 @@ r.use((req, _res, next) => {
 });
 
 /* Everything below this line is behind the admin key. Record writes in the audit log, then the insights endpoints. */
+r.post('/staff/login', staffLogin);
+r.use(adminStaffRoutes);
 r.use(auditMiddleware);
 r.use(insightsRoutes);
 r.use(featuredRoutes);
@@ -1577,6 +1592,47 @@ r.patch('/custom-requests/:id', h((req, res) => {
   if (b.store_id && !q.get('SELECT id FROM stores WHERE id=?', [b.store_id])) throw new AppError(422, 'validation_failed', 'Store not found.');
   update('custom_requests', row.id, { ...b, updated_at: new Date().toISOString().slice(0, 19).replace('T', ' ') });
   res.json({ ok: true });
+}));
+
+r.delete('/sourcing/:id', h((req, res) => {
+  const row = q.get('SELECT id FROM sourcing_requests WHERE id=?', [Number(req.params.id)]);
+  if (!row) throw new AppError(404, 'not_found', 'Request not found.');
+  q.run('DELETE FROM sourcing_requests WHERE id=?', [row.id]);
+  res.json({ deleted: true });
+}));
+r.delete('/custom-requests/:id', h((req, res) => {
+  const row = q.get('SELECT id FROM custom_requests WHERE id=?', [Number(req.params.id)]);
+  if (!row) throw new AppError(404, 'not_found', 'Request not found.');
+  q.run('DELETE FROM custom_requests WHERE id=?', [row.id]);
+  res.json({ deleted: true });
+}));
+
+/** What every courier still owes Twist (all delivered, not-yet-settled orders, any date): the home-page card. */
+r.get('/deliveries/owed', h((_req, res) => {
+  const pct = courierPct();
+  const ids = q.all(`SELECT o.id FROM orders o WHERE o.delivery_by='platform' AND o.status='delivered' AND o.courier_settled_at IS NULL AND o.delivery_person_id IS NOT NULL AND o.created_at >= date('now','-120 days') ORDER BY o.id`);
+  const people = new Map(q.all('SELECT id,name,phone FROM delivery_people').map((p) => [p.id, p]));
+  const by = new Map();
+  for (const { id } of ids) {
+    const o = q.get('SELECT * FROM orders WHERE id=?', [id]);
+    const ps = payoutState(o);
+    const c = by.get(o.delivery_person_id) || { id: o.delivery_person_id, orders: 0, collected: 0, discount: 0, commission: 0, paidShops: 0, wage: 0 };
+    c.orders += 1; c.collected += o.total || 0; c.discount += o.discount || 0; c.commission += ps.commission || 0;
+    c.paidShops += o.shop_paid_at ? 0 : (ps.due || 0); c.wage += o.courier_cost || 0;
+    by.set(o.delivery_person_id, c);
+  }
+  const r2 = (n) => Math.round(n * 100) / 100;
+  const couriers = [...by.values()].map((c) => {
+    const shipShare = r2((c.wage * pct) / 100);
+    return { ...people.get(c.id), ...c, name: people.get(c.id)?.name || 'مندوب', shipShare, owes: r2(c.collected - c.paidShops - c.wage + shipShare) };
+  }).sort((a, b) => b.owes - a.owes);
+  res.json({ pct, couriers, total: r2(couriers.reduce((a, c) => a + c.owes, 0)) });
+}));
+r.post('/deliveries/settle-courier/:id', h((req, res) => {
+  const now = new Date().toISOString();
+  const rows = q.all("SELECT id FROM orders WHERE delivery_by='platform' AND status='delivered' AND courier_settled_at IS NULL AND delivery_person_id=?", [Number(req.params.id)]);
+  tx(() => { for (const { id } of rows) q.run('UPDATE orders SET courier_settled_at=? WHERE id=?', [now, id]); });
+  res.json({ ok: true, count: rows.length });
 }));
 
 /** Polled by the admin UI: new delivery requests since a timestamp + live counters. */

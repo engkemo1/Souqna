@@ -13,7 +13,7 @@ export default function AuditLog() {
   const [text, setText] = useState('');
   const items = useMemo(() => {
     const t = text.trim().toLowerCase();
-    return (data?.items || []).filter((i) => !t || i.path.toLowerCase().includes(t) || (i.fields || '').toLowerCase().includes(t));
+    return (data?.items || []).filter((i) => !t || i.path.toLowerCase().includes(t) || (i.actor || '').toLowerCase().includes(t) || (i.fields || '').toLowerCase().includes(t));
   }, [data, text]);
   if (error && !data) return <ErrorState error={error} onRetry={reload} />;
   return (
@@ -31,6 +31,7 @@ export default function AuditLog() {
                   <Badge tone={tone} size="sm">{label}</Badge>
                   <span className="min-w-0 flex-1 break-all font-mono text-[13px]" dir="ltr">{i.path}</span>
                   {!ok && <Badge tone="danger" size="sm">فشل {i.status}</Badge>}
+                  {i.actor && <Badge tone="violet" size="sm">{i.actor}</Badge>}
                   <span className="text-xs text-muted">{fmtDateTime(i.at)}</span>
                   {i.fields && <span className="w-full text-xs text-muted" dir="ltr">fields: {i.fields}</span>}
                 </li>

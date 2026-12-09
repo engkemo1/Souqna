@@ -45,6 +45,8 @@ export function addAlert({ kind, sid = null, text, wa = false }) {
 
 const lastAlert = new Map(); // payment-failure label → when we last raised it
 const lastWa = new Map();
+/** Side requests that never block an order (a 502 during a restart must not read as a payment failure). */
+const QUIET_ERR = /(final-sale|returning|free-shipping|delivery-areas|cart-check|try-sizes|campaigns)/;
 const PAY_ERR = /\/(marketplace\/orders|orders|market\/orders)\b|\/stores\/[^/ ]+\/orders\b|delivery-fee/;
 
 /** Called after every stored beacon. Cheap: only looks at failed requests on the checkout. */
@@ -53,6 +55,7 @@ export function afterJourney(sid, events) {
     if (process.env.JOURNEY_ALERTS === '0') return;
     for (const e of events) {
       if (e.type !== 'api_error' || !e.label) continue;
+      if (QUIET_ERR.test(e.label)) continue;
       if (!(PAY_ERR.test(e.label) || /checkout/.test(e.path || ''))) continue;
       const key = e.label.replace(/\d{3,}/g, '#').slice(0, 120);
       const now = Date.now();

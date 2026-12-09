@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Store, ShoppingBag, Truck, ShieldCheck, Bell, LogOut, KeyRound, BellRing, Volume2, VolumeX, Menu, X } from 'lucide-react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Navigate, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { User, Lock, LayoutDashboard, Store, ShoppingBag, Truck, ShieldCheck, Bell, LogOut, KeyRound, BellRing, Volume2, VolumeX, Menu, X } from 'lucide-react';
 import { useTheme, DASHBOARD_THEME } from '../../lib/theme.js';
 import { ToastProvider, useToast } from '../../components/ui/Toast.jsx';
 import Button from '../../components/ui/Button.jsx';
@@ -9,10 +9,28 @@ import Brand from '../../components/market/Brand.jsx';
 import { cx } from '../../components/ui/cx.js';
 import { useAppManifest } from '../../lib/pwa.js';
 import PageHelp from './PageHelp.jsx';
-import { NAV_GROUPS } from './adminNav.js';
+import { NAV_GROUPS, navSection } from './adminNav.js';
 import { adminApi, adminKey, adminSession, setAdminAuthFail, fmtMoney } from './adminApi.js';
 
+/** Who is signed in and what they may open. `perms` is a level per section: none / view / edit. */
+const AdminMeContext = createContext(null);
+export const useAdminMe = () => useContext(AdminMeContext);
+const canOpen = (me, to) => {
+  if (!me) return false;
+  const sec = navSection(to);
+  if (sec === '*') return true;
+  if (sec === 'owner') return !!me.canManageStaff;
+  return (me.perms?.[sec] || 'none') !== 'none';
+};
+function useVisibleGroups() {
+  const me = useAdminMe();
+  return useMemo(() => NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((n) => canOpen(me, n.to)) })).filter((g) => g.items.length), [me]);
+}
+
 function Gate({ onAuthed }) {
+  const [mode, setMode] = useState('staff'); // staff = username + password, key = the owner's emergency key
+  const [user, setUser] = useState('');
+  const [pass, setPass] = useState('');
   const [key, setKey] = useState('');
   const [code, setCode] = useState('');
   const [step2, setStep2] = useState(false);
@@ -22,32 +40,49 @@ function Gate({ onAuthed }) {
     e.preventDefault();
     setBusy(true); setErr('');
     try {
-      const r = await adminApi('/login', { method: 'POST', key, session: '', body: step2 ? { code } : {} });
-      adminKey.set(key); adminSession.set(r.session || ''); onAuthed();
+      if (mode === 'staff') {
+        const r = await adminApi('/staff/login', { method: 'POST', key: '', session: '', body: { username: user, password: pass } });
+        adminKey.set(r.token); adminSession.set(''); onAuthed();
+      } else {
+        const r = await adminApi('/login', { method: 'POST', key, session: '', body: step2 ? { code } : {} });
+        adminKey.set(key); adminSession.set(r.session || ''); onAuthed();
+      }
     } catch (x) {
-      if (x.code === 'totp_required') { setStep2(true); setErr(step2 ? 'اكتب الكود' : ''); }
+      if (mode === 'key' && x.code === 'totp_required') { setStep2(true); setErr(step2 ? 'اكتب الكود' : ''); }
       else if (x.code === 'bad_code') { setErr(x.message.includes('already') ? 'الكود ده اتستخدم، استنى الكود الجديد' : 'الكود غلط'); setCode(''); }
-      else setErr(x.status === 401 ? 'المفتاح غلط' : x.status === 429 ? 'محاولات كتير، استنى شوية' : x.status === 503 ? 'ADMIN_KEY مش مضبوط على السيرفر' : x.message);
+      else if (x.code === 'bad_credentials') setErr('اسم المستخدم أو الباسورد غلط');
+      else setErr(x.status === 401 ? 'المفتاح غلط' : x.status === 429 ? (x.message || 'محاولات كتير، استنى شوية') : x.status === 503 ? 'ADMIN_KEY مش مضبوط على السيرفر' : x.message);
     }
     setBusy(false);
   };
+  const staff = mode === 'staff';
   return (
     <div className="grid min-h-dvh place-items-center bg-canvas px-4" dir="rtl">
       <form onSubmit={submit} className="w-full max-w-sm rounded-3xl border border-line bg-elevated p-7 shadow-soft">
         <div className="mb-6 flex justify-center"><Brand to="/admin" /></div>
         <h1 className="mb-1 text-center text-xl font-bold">لوحة إدارة المنصة</h1>
-        <p className="mb-6 text-center text-sm text-muted">{step2 ? 'افتح تطبيق المصادقة واكتب الكود المكوّن من ٦ أرقام' : 'للفريق فقط — ادخل مفتاح الإدارة'}</p>
-        {!step2 ? (
+        <p className="mb-6 text-center text-sm text-muted">{step2 ? 'افتح تطبيق المصادقة واكتب الكود المكوّن من ٦ أرقام' : staff ? 'ادخل باسم المستخدم والباسورد بتوعك' : 'دخول المالك بمفتاح الإدارة'}</p>
+        {staff ? (
+          <div className="space-y-4">
+            <Field label="اسم المستخدم">
+              <Input dir="ltr" autoFocus autoComplete="username" autoCapitalize="none" spellCheck={false} value={user} onChange={(e) => setUser(e.target.value)} prefix={<User className="h-4 w-4" />} />
+            </Field>
+            <Field label="الباسورد" error={err}>
+              <Input type="password" dir="ltr" autoComplete="current-password" value={pass} onChange={(e) => setPass(e.target.value)} invalid={!!err} prefix={<Lock className="h-4 w-4" />} />
+            </Field>
+          </div>
+        ) : !step2 ? (
           <Field label="مفتاح الإدارة" error={err}>
             <Input type="password" dir="ltr" autoFocus autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} invalid={!!err} prefix={<KeyRound className="h-4 w-4" />} />
           </Field>
         ) : (
           <Field label="كود التأكيد" error={err}>
-            <Input dir="ltr" autoFocus autoComplete="one-time-code" inputMode="numeric" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} invalid={!!err} prefix={<ShieldCheck className="h-4 w-4" />} className="text-center tracking-[0.4em]" />
+            <Input dir="ltr" autoFocus autoComplete="one-time-code" inputMode="numeric" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} invalid={!!err} prefix={<ShieldCheck className="h-4 w-4" />} />
           </Field>
         )}
-        <Button type="submit" full className="mt-5" loading={busy} disabled={step2 ? code.length !== 6 : !key}>{step2 ? 'تأكيد' : 'دخول'}</Button>
+        <Button type="submit" full className="mt-5" loading={busy} disabled={staff ? !user || !pass : step2 ? code.length !== 6 : !key}>{step2 ? 'تأكيد' : 'دخول'}</Button>
         {step2 && <button type="button" onClick={() => { setStep2(false); setCode(''); setErr(''); }} className="mt-3 w-full text-center text-sm text-muted hover:text-fg">رجوع</button>}
+        {!step2 && <button type="button" onClick={() => { setMode(staff ? 'key' : 'staff'); setErr(''); }} className="mt-4 w-full text-center text-[13px] text-muted hover:text-fg">{staff ? 'دخول المالك بمفتاح الإدارة' : 'رجوع لتسجيل الدخول بالباسورد'}</button>}
       </form>
     </div>
   );
@@ -176,6 +211,7 @@ const MOBILE_NAV_PRIMARY = [
 ];
 
 function MobileDrawer({ open, onClose, alerts, onLogout, location }) {
+  const groups = useVisibleGroups();
   // Close on route change
   const prevPath = useRef(location.pathname + location.search);
   useEffect(() => {
@@ -218,7 +254,7 @@ function MobileDrawer({ open, onClose, alerts, onLogout, location }) {
         </div>
         <p className="px-5 py-2 text-xs font-medium text-muted">لوحة إدارة المنصة</p>
         <nav className="min-h-0 flex-1 space-y-5 overflow-y-auto px-3 pb-4">
-          {NAV_GROUPS.map((group) => (
+          {groups.map((group) => (
             <section key={group.label}>
               <p className="mb-1.5 px-3 text-[11px] font-bold tracking-wide text-muted">{group.label}</p>
               <div className="space-y-0.5">
@@ -250,17 +286,21 @@ function MobileDrawer({ open, onClose, alerts, onLogout, location }) {
 
 function Shell({ onLogout }) {
   const alerts = useDeliveryAlerts();
+  const me = useAdminMe();
+  const groups = useVisibleGroups();
   const location = useLocation();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
+  const firstAllowed = groups[0]?.items[0]?.to;
+  if (location.pathname.replace(/\/$/, '') === '/admin' && !canOpen(me, '/admin') && firstAllowed) return <Navigate to={firstAllowed} replace />;
 
   return (
     <div className="min-h-dvh bg-canvas" dir="rtl">
       {/* ── Desktop Sidebar ─────────────────────────── */}
       <aside className="fixed inset-y-0 start-0 z-30 hidden w-[240px] flex-col border-e border-line bg-elevated p-4 lg:flex">
-        <div className="mb-6 px-2 pt-1"><Brand to="/admin" /><p className="mt-1 text-xs font-medium text-muted">لوحة إدارة المنصة</p></div>
+        <div className="mb-6 px-2 pt-1"><Brand to="/admin" /><p className="mt-1 text-xs font-medium text-muted">{me?.viaKey ? 'لوحة إدارة المنصة' : `أهلًا ${me?.name || ''}`}</p></div>
         <nav className="min-h-0 flex-1 space-y-5 overflow-y-auto pb-3">
-          {NAV_GROUPS.map((group) => (
+          {groups.map((group) => (
             <section key={group.label}>
               <p className="mb-1.5 px-3 text-[11px] font-bold tracking-wide text-muted">{group.label}</p>
               <div className="space-y-1">
@@ -308,13 +348,13 @@ function Shell({ onLogout }) {
           </div>
         </header>
         {/* pb-28 on mobile for bottom nav; lg:pb-12 for desktop */}
-        <main className="mx-auto w-full max-w-[1400px] px-4 pb-28 pt-6 sm:px-6 lg:px-8 lg:pb-12 lg:pt-8"><PageHelp /><Outlet context={alerts} /></main>
+        <main className="mx-auto w-full max-w-[1400px] px-4 pb-28 pt-6 sm:px-6 lg:px-8 lg:pb-12 lg:pt-8"><PageHelp />{canOpen(me, location.pathname + location.search) ? <Outlet context={alerts} /> : <NoAccess />}</main>
       </div>
 
       {/* ── Mobile Bottom Nav (5 primary items + menu) ── */}
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-elevated/95 pb-[var(--safe-b)] backdrop-blur-md lg:hidden" aria-label="التنقل" style={{ direction: 'rtl' }}>
         <ul className="flex h-16">
-          {MOBILE_NAV_PRIMARY.map((n) => (
+          {MOBILE_NAV_PRIMARY.filter((n) => canOpen(me, n.to)).map((n) => (
             <li key={n.to} className="flex-1">
               <NavLink to={n.to} end={n.end} className={({ isActive }) => cx('relative flex h-full flex-col items-center justify-center gap-1 text-[11px] font-medium', isActive ? 'text-brand' : 'text-muted')}>
                 <span className="relative">
@@ -344,15 +384,33 @@ function Shell({ onLogout }) {
   );
 }
 
+function NoAccess() {
+  return (
+    <div className="mx-auto mt-16 max-w-sm rounded-3xl border border-line bg-elevated p-8 text-center">
+      <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-fg/[0.06] text-muted"><Lock className="h-6 w-6" /></span>
+      <h2 className="mt-4 text-lg font-bold">مفيش عندك صلاحية على القسم ده</h2>
+      <p className="mt-1 text-sm text-muted">لو محتاجه، كلّم المسؤول يضيفهولك من «الموظفين والصلاحيات».</p>
+    </div>
+  );
+}
+
 export default function AdminApp() {
   useTheme(DASHBOARD_THEME);
   useAppManifest('/admin-app.webmanifest', 'إدارة Twist');
   const [authed, setAuthed] = useState(() => !!adminKey.get());
-  useEffect(() => { setAdminAuthFail(() => { adminKey.set(''); setAuthed(false); }); }, []);
-  const logout = () => { adminKey.set(''); setAuthed(false); };
+  const [me, setMe] = useState(null);
+  const [meErr, setMeErr] = useState(0);
+  useEffect(() => { setAdminAuthFail(() => { adminKey.set(''); setMe(null); setAuthed(false); }); }, []);
+  useEffect(() => {
+    if (!authed) { setMe(null); return undefined; }
+    let alive = true;
+    adminApi('/me').then((m) => { if (alive) setMe(m); }).catch((x) => { if (alive && x.status !== 401) setMeErr((n) => n + 1); });
+    return () => { alive = false; };
+  }, [authed]);
+  const logout = () => { adminKey.set(''); adminSession.set(''); setMe(null); setAuthed(false); };
   return (
     <ToastProvider>
-      {authed ? <Shell onLogout={logout} /> : <Gate onAuthed={() => setAuthed(true)} />}
+      {!authed ? <Gate onAuthed={() => setAuthed(true)} /> : !me ? <div className="grid min-h-dvh place-items-center bg-canvas text-sm text-muted">{meErr ? <div className="text-center"><p>مقدرتش أحمّل اللوحة.</p><Button className="mt-3" onClick={() => window.location.reload()}>جرّب تاني</Button></div> : 'بحمّل…'}</div> : <AdminMeContext.Provider value={me}><Shell onLogout={logout} /></AdminMeContext.Provider>}
     </ToastProvider>
   );
 }

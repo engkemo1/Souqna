@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import DeleteButton from './DeleteButton.jsx';
 import { Phone, MessageCircle, MapPin, PackageCheck, PackageOpen, Banknote } from 'lucide-react';
 import { PageHeader, KpiCard } from '../../components/dash/Kit.jsx';
 import Button from '../../components/ui/Button.jsx';
@@ -346,6 +347,7 @@ export default function Deliveries() {
                         {o.status === 'shipped' && (!o.delivery_group || (o.delivery_mode === 'split' ? runKey(o) === o.delivery_collection_route_id && o.delivery_group_all_shipped : o.delivery_route_shipped_count === o.delivery_route_count)) && <Button variant="brand" loading={busy === o.id} icon={PackageCheck} onClick={() => act(o, 'delivered')}>{o.delivery_mode === 'split' ? 'تسليم السلة والتحصيل مرة واحدة' : o.delivery_group ? 'تم تسليم المسار للعميل' : 'تم التسليم للعميل'}</Button>}
                         {(o.status === 'pending' || o.status === 'confirmed') && <span className="text-sm text-muted">{fmtDateTime(o.handoff_at || o.created_at)}</span>}
                       </div>
+                      <div className="mt-2 flex justify-end"><DeleteButton path={`/orders/${o.id}`} what={`الأوردر #${o.number}`} note="(المخزون هيرجع)" onDone={reload} /></div>
                     </li>
                   ))}
                 </ul>

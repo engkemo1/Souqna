@@ -1,7 +1,7 @@
 import { ageLabel } from '../../lib/childSize.js';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams, useNavigate } from 'react-router-dom';
-import { User, LogOut, Bell, Shirt, ShoppingBag, Sparkles, BellRing, BellOff, ShieldCheck, Heart, MapPin, LifeBuoy, Download, Trash2, Plus, Users } from 'lucide-react';
+import { User, LogOut, Package, Ticket, Bell, Shirt, ShoppingBag, Sparkles, BellRing, BellOff, ShieldCheck, Heart, MapPin, LifeBuoy, Download, Trash2, Plus, Users } from 'lucide-react';
 import { useReferralOn } from '../../components/market/InviteStrip.jsx';
 import CreditsCard from '../../components/market/CreditsCard.jsx';
 import { api, buyerTokenStore } from '../../lib/api.js';
@@ -31,7 +31,8 @@ function Shell({ children }) {
 }
 
 function AuthForm() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const L = (ar, en) => (lang === 'ar' ? ar : en);
   const { login, register } = useBuyer();
   const [mode, setMode] = useState('login');
   const { data: otp } = useApi('/buyer/otp/available');
@@ -47,30 +48,39 @@ function AuthForm() {
     catch (x) { setErrors(fieldErrors(t, x)); setMsg(x.code === 'invalid_credentials' ? t('acc.badLogin') : errorMessage(t, x)); }
     setBusy(false);
   };
+  const perks = [[Package, L('تابع طلباتك', 'Track orders')], [Ticket, L('كوبونات ورصيد', 'Coupons & credit')], [BellRing, L('تنبيهات الأسعار', 'Price alerts')]];
   return (
-    <Shell>
-      <div className="text-center">
-        <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-secondary text-brand"><User className="h-7 w-7" /></span>
-        <h1 className="mt-4 font-display text-2xl font-bold sm:text-3xl">{t('acc.title')}</h1>
-        <p className="mt-2 text-muted">{t('acc.sub')}</p>
-      </div>
-      <p className="mt-5 rounded-2xl bg-secondary p-4 text-sm text-on-secondary">{t('acc.why')}</p>
-      {otp?.google && <GoogleSignIn clientId={otp.google} />}
-      {viaWa ? <WhatsAppSignIn onPassword={() => setUsePassword(true)} /> : (<>
-      <div role="tablist" className="mt-5 grid grid-cols-2 gap-1 rounded-2xl bg-secondary p-1">
-        {['login', 'register'].map((m) => <button key={m} role="tab" aria-selected={mode === m} type="button" onClick={() => { setMode(m); setMsg(''); }} className={cx('h-11 rounded-xl text-sm font-semibold transition', mode === m ? 'bg-elevated shadow-sm' : 'text-muted')}>{t(`acc.tab.${m}`)}</button>)}
-      </div>
-      <form onSubmit={submit} className="mt-4 space-y-4 rounded-3xl border border-line bg-elevated p-5 sm:p-6">
-        {mode === 'register' && <Field label={t('acc.name')} error={errors.name}><Input value={f.name} onChange={set('name')} required minLength={2} autoComplete="name" /></Field>}
-        <Field label={t('acc.phone')} error={errors.phone}><Input dir="ltr" inputMode="tel" value={f.phone} onChange={set('phone')} placeholder="01XXXXXXXXX" className="text-start" required autoComplete="tel" /></Field>
-        <Field label={mode === 'login' ? t('acc.password') : t('acc.password6')} error={errors.password}><Input dir="ltr" type="password" value={f.password} onChange={set('password')} required minLength={mode === 'login' ? 1 : 6} className="text-start" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} /></Field>
-        {msg && !Object.keys(errors).length && <p role="alert" className="text-[13px] font-medium text-sale">{msg}</p>}
-        <Button type="submit" size="lg" full loading={busy}>{mode === 'login' ? t('acc.login') : t('acc.register')}</Button>
-        {mode === 'login' && <a className="block text-center text-[13px] text-brand" href={`https://wa.me/${SALES_WHATSAPP}?text=${encodeURIComponent(t('acc.forgot'))}`} target="_blank" rel="noreferrer">{t('acc.forgot')}</a>}
-        {otp?.whatsapp && <button type="button" onClick={() => setUsePassword(false)} className="block w-full text-center text-[13px] font-semibold text-muted hover:text-fg">{t('acc.viaWa')}</button>}
-      </form>
-      </>)}
-    </Shell>
+    <div className="min-h-dvh bg-canvas bg-[radial-gradient(70%_36%_at_50%_0%,#FFE6D3_0%,transparent_72%)]">
+      <MarketHeader />
+      <main className="container max-w-md pb-20 pt-8 sm:pt-12">
+        <div className="text-center">
+          <img src="/brand/twist-512.png" width="64" height="64" alt="Twist" className="mx-auto h-16 w-16 rounded-2xl shadow-md ring-1 ring-black/5" />
+          <h1 className="mt-4 font-display text-[26px] font-black leading-tight sm:text-3xl">{L('أهلًا بيك في Twist', 'Welcome to Twist')}</h1>
+          <p className="mt-1.5 text-[15px] text-muted">{L('ادخل بحسابك وتابع طلباتك وخد كوبوناتك', 'Sign in to follow your orders and get your coupons')}</p>
+        </div>
+        <ul className="mt-5 flex flex-wrap justify-center gap-2">
+          {perks.map(([Icon, label]) => <li key={label} className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[12.5px] font-bold text-[#03244D] shadow-sm ring-1 ring-black/5"><Icon className="h-3.5 w-3.5 text-brand" aria-hidden="true" />{label}</li>)}
+        </ul>
+        <div className="mt-6 rounded-3xl border border-line bg-elevated p-5 shadow-[0_18px_40px_-24px_rgba(3,36,77,.35)] sm:p-6">
+          {otp?.google && <div className="[&>div]:mt-0"><GoogleSignIn clientId={otp.google} /></div>}
+          {viaWa ? <WhatsAppSignIn className="space-y-4" onPassword={() => setUsePassword(true)} /> : (<>
+            <div role="tablist" className="grid grid-cols-2 gap-1 rounded-2xl bg-secondary p-1">
+              {['login', 'register'].map((m) => <button key={m} role="tab" aria-selected={mode === m} type="button" onClick={() => { setMode(m); setMsg(''); }} className={cx('h-11 rounded-xl text-sm font-semibold transition', mode === m ? 'bg-elevated text-fg shadow-sm' : 'text-muted hover:text-fg')}>{m === 'login' ? t('acc.login') : t('acc.register')}</button>)}
+            </div>
+            <form onSubmit={submit} className="mt-4 space-y-4">
+              {mode === 'register' && <Field label={t('acc.name')} error={errors.name}><Input value={f.name} onChange={set('name')} required minLength={2} autoComplete="name" /></Field>}
+              <Field label={t('acc.phone')} error={errors.phone}><Input dir="ltr" inputMode="tel" value={f.phone} onChange={set('phone')} placeholder="01XXXXXXXXX" className="text-start" required autoComplete="tel" /></Field>
+              <Field label={mode === 'login' ? t('acc.password') : t('acc.password6')} error={errors.password}><Input dir="ltr" type="password" value={f.password} onChange={set('password')} required minLength={mode === 'login' ? 1 : 6} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} /></Field>
+              {msg && !Object.keys(errors).length && <p role="alert" className="text-[13px] font-medium text-sale">{msg}</p>}
+              <Button type="submit" size="lg" full loading={busy}>{mode === 'login' ? t('acc.login') : t('acc.register')}</Button>
+              {mode === 'login' && <a className="block text-center text-[13px] text-brand" href={`https://wa.me/${SALES_WHATSAPP}?text=${encodeURIComponent(t('acc.forgot'))}`} target="_blank" rel="noreferrer">{t('acc.forgot')}</a>}
+              {otp?.whatsapp && <button type="button" onClick={() => setUsePassword(false)} className="block w-full text-center text-[13px] font-semibold text-muted hover:text-fg">{t('acc.viaWa')}</button>}
+            </form>
+          </>)}
+        </div>
+        <p className="mt-4 text-center text-[13px] text-muted">{L('الحساب اختياري، تقدر', 'An account is optional. You can')} <Link to="/" className="font-bold text-brand">{L('تكمّل تسوق', 'keep shopping')}</Link> {L('من غير حساب.', 'without one.')}</p>
+      </main>
+    </div>
   );
 }
 
