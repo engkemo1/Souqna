@@ -146,7 +146,7 @@ export default function WheelCard() {
       <style>{CSS}</style>
       {/* UX: a slim card (about 72px) right under the main banner instead of a floating button: it never covers content or the chat button, and it is the first prompt a new visitor sees.
           Once a prize is won it turns into a «your prize» card; a used spin with no prize hides it completely (see `hide`). */}
-      <div className="container mt-3">
+      <div className="container mt-3 md:hidden">
         <button type="button" onClick={() => setOpen(true)} aria-label={hasCode ? (ar ? 'جايزتك من العجلة' : 'Your wheel prize') : (ar ? 'لفّ العجلة واكسب جايزة' : 'Spin the wheel and win a prize')}
           className="relative flex h-[72px] w-full items-center gap-3 overflow-hidden rounded-2xl bg-[radial-gradient(90%_140%_at_100%_0%,#F8620A_0%,#7A2A06_38%,#03244D_75%)] px-3.5 text-start text-white ring-1 ring-black/5 transition active:scale-[.99] sm:max-w-md">
           <span aria-hidden="true" className="relative grid h-[52px] w-[52px] shrink-0 place-items-center rounded-full bg-[conic-gradient(#F8620A_0_72deg,#0B2F63_0_144deg,#FFB23E_0_216deg,#1A4F9C_0_288deg,#FFF1E3_0_360deg)] p-0 shadow-[0_0_0_3px_#F6B93B,0_6px_14px_-4px_rgba(0,0,0,.6)]">
@@ -160,6 +160,19 @@ export default function WheelCard() {
           <span className="shrink-0 rounded-full bg-gradient-to-b from-[#FFD15C] to-[#F8820A] px-3.5 py-1.5 text-[13px] font-black text-[#3A1500] shadow">{hasCode ? (ar ? 'الكود' : 'Code') : (ar ? 'لفّ الآن' : 'Spin')}</span>
         </button>
       </div>
+
+      {/* desktop: a compact floating pill above the Twyla chat button (a full-width strip looked heavy on a wide screen); phones keep the strip above */}
+      <button type="button" onClick={() => setOpen(true)} aria-label={hasCode ? (ar ? 'جايزتك من العجلة' : 'Your wheel prize') : (ar ? 'لفّ العجلة واكسب جايزة' : 'Spin the wheel and win a prize')}
+        className="fixed bottom-[84px] left-4 z-40 hidden h-14 max-w-[260px] items-center gap-2.5 rounded-full bg-[radial-gradient(90%_160%_at_100%_0%,#F8620A_0%,#7A2A06_45%,#03244D_85%)] p-1.5 pe-4 text-start text-white shadow-[0_8px_22px_-8px_rgba(3,36,77,.7)] ring-1 ring-black/10 transition hover:-translate-y-0.5 active:scale-[.98] md:flex">
+          <span aria-hidden="true" className="relative grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[conic-gradient(#F8620A_0_72deg,#0B2F63_0_144deg,#FFB23E_0_216deg,#1A4F9C_0_288deg,#FFF1E3_0_360deg)] p-0 shadow-[0_0_0_3px_#F6B93B,0_6px_14px_-4px_rgba(0,0,0,.6)]">
+            <span className="h-4 w-4 rounded-full bg-white ring-2 ring-[#F6B93B]" />
+            <span className="absolute -top-1.5 h-0 w-0 border-x-[5px] border-t-[9px] border-x-transparent border-t-white drop-shadow" />
+          </span>
+        <span className="min-w-0">
+          <b className="block truncate text-[14px] font-extrabold leading-tight">{hasCode ? (ar ? `جايزتك: ${win.label}` : `Your prize: ${win.label}`) : (ar ? 'لفّ واكسب جايزة!' : 'Spin & win!')}</b>
+          <span className="block truncate text-[11.5px] font-semibold text-[#FFD9A0]">{hasCode ? (ar ? 'دوس تشوف الكود' : 'Tap for your code') : (ar ? 'لفّة مجانية، دوس' : 'A free spin')}</span>
+        </span>
+      </button>
 
       {open && (
         <div className="fixed inset-0 z-[60] flex items-end justify-center bg-[#020f22]/80 backdrop-blur-sm sm:items-center sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget && !spinning) setOpen(false); }}>

@@ -60,7 +60,7 @@ export const GROUPS = [
   ['بنطلون', 'بنطال', 'بنطلونات', 'بناطيل', 'بنطلونه', 'pants', 'pant', 'trouser', 'trousers', 'برمودا'],
   ['جينز', 'جنز', 'جينزات', 'دنيم', 'jeans', 'jean', 'denim', 'جينس', 'وايد ليج', 'وايت ليج'],
   ['شورت', 'شورتات', 'شورتس', 'short', 'shorts'],
-  ['ترنج', 'ترينج', 'ترنجات', 'تراك', 'تراكسوت', 'tracksuit', 'sweatpants', 'سويت بانتس', 'سويتبانتس', 'جوجر', 'jogger', 'joggers'],
+  ['ترنج', 'ترينج', 'ترنجات', 'تراك', 'تراكسوت', 'tracksuit', 'sweatpants', 'سويت بانتس', 'سويتبانتس', 'سويت بنطلون', 'بنطلون سويت', 'سويت بنتس', 'sweat pants', 'sweat pant', 'sweatpant', 'جوجر', 'jogger', 'joggers'],
   ['شروال', 'سروال', 'شراويل', 'سراويل'],
   // night / home
   ['بيجامه', 'بيجاما', 'بجامه', 'بجاما', 'بيجامات', 'بيجامة', 'pijama', 'pajama', 'pyjama', 'pajamas', 'لبس نوم', 'ملابس نوم', 'قميص نوم', 'nightwear', 'sleepwear'],
@@ -128,6 +128,78 @@ export const GROUPS = [
   ['صيفي', 'صيفيه', 'صيف', 'summer', 'خفيف'],
   ['جونله', 'جيبه', 'تنوره', 'skirt', '=skirts', 'سكيرت', 'ميني سكيرت'],
   ['مايوه', 'مايو', 'بيكيني', 'swimsuit', 'swimwear'],
+  // ── English product names ↔ the Arabic words people type (a shop may name «Trench Coat» while the customer searches «كوت» or «ترنش»)
+  ['كوت', 'معطف', 'معاطف', 'بالطو', 'بلطو', 'بالطوه', '=coat', '=coats', 'overcoat', 'ترنش', 'ترينش', 'trench', 'trench coat', 'trenchcoat'],
+  ['باركا', 'باركه', 'parka', 'parkas'],
+  ['فيست', 'فست', 'جيليه', 'جليه', 'جيلي', 'صديري', 'صديريه', 'سديري', 'vest', 'vests', '=waistcoat', 'جيليهات'],
+  ['بافر', 'بافي', 'puffer', 'puffy', 'مبطن هواء', 'quilted', 'دوان', 'down jacket'],
+  ['بومبر', 'بومبار', 'بمبر', 'bomber', 'بومبر جاكيت'],
+  ['بليزر', 'بلايزر', 'بلزر', 'blazer', 'blazers'],
+  ['كارديجان', 'كارديجن', 'كاردجان', 'كرديجان', 'كاردجن', 'cardigan', 'cardigans'],
+  ['بولو', 'بولوهات', 'بولوشيرت', 'polo', 'polo shirt'],
+  ['ليجن', 'ليجينج', 'ليجنج', 'ليغنج', 'لجن', 'كلون', 'كولون', 'كالون', 'leggings', 'legging', 'leggins', 'ليجينز', 'tights'],
+  ['جمبسوت', 'جامبسوت', 'سالوبيت', 'سالوبت', 'اوفرول', 'اوفرال', 'jumpsuit', 'jumpsuits', 'salopette', 'overall', 'overalls', 'dungaree', 'dungarees', 'romper', 'playsuit', 'بلاي سوت'],
+  ['بادي', 'بوديسوت', 'بودي سوت', 'bodysuit', 'body suit', '=body'],
+  ['كروب', 'كروب توب', 'كرب', 'مقصوص', 'crop', 'cropped', 'croptop', 'crop top'],
+  ['كورسيه', 'كورست', 'bustier', 'corset', 'بستيه'],
+  ['كيمونو', 'كيمونوه', 'kimono'],
+  ['كيب', 'بونشو', 'cape', 'poncho'],
+  ['تونيك', 'تونيكه', 'tunic', 'tunik'],
+  ['هود', 'كابوشون', 'بغطاء راس', 'hooded', '=hood', 'capuche'],
+  ['ويند بريكر', 'ويندبريكر', 'windbreaker', 'wind breaker', 'برجاله'],
+  ['تيرتل', 'تيرتلنك', 'رقبه عاليه', 'ياقه عاليه', 'نص رقبه', 'هاي نك', 'turtleneck', 'turtle neck', 'high neck', 'polo neck'],
+  ['فليس', 'فلييس', 'fleece'],
+  ['تريكو', 'محبوك', 'كنيت', 'knit', 'knitted', 'knitwear', 'كروشيه', 'crochet'],
+  ['ماكسي', 'ميدي', 'maxi', 'midi'],
+  ['بليسيه', 'بليسيهات', 'مكسر', 'كسرات', 'pleated', 'pleats', 'plisse'],
+  ['كارجو', 'كارجوه', 'cargo'],
+  ['واسع', 'واسعه', 'وايد', 'باجي', 'بالازو', 'بالاتزو', 'baggy', 'palazzo', 'wide', 'loose'],
+  ['اوفر سايز', 'اوفرسايز', 'اوفر', 'فضفاض', 'فضفاضه', 'oversize', 'oversized', 'over size', 'relaxed'],
+  ['سليم', 'سلم', 'سكيني', 'ضيق', 'ضيقه', 'slim', 'skinny', 'fitted'],
+  ['مستقيم', 'مستقيمه', 'ستريت', 'استريت', 'straight'],
+  ['كم طويل', 'بكم طويل', 'كم كامل', 'long sleeve', 'long sleeves', 'longsleeve'],
+  ['كم قصير', 'نص كم', 'half sleeve', 'short sleeve', 'short sleeves'],
+  ['بدون كم', 'سليف ليس', 'سليفليس', 'تانك', 'تانك توب', 'sleeveless', 'tank', 'tank top'],
+  // materials and patterns
+  ['جلد', 'جلدي', 'جلديه', 'ليذر', 'لذر', 'leather', 'سويد', 'suede', 'شمواه'],
+  ['كتان', 'لينان', 'linen'],
+  ['قطن', 'قطني', 'قطنيه', 'كوتن', 'كوتون', 'cotton'],
+  ['صوف', 'صوفي', 'صوفيه', 'wool', 'woolen', 'wooly'],
+  ['ليكرا', 'استريتش', 'مطاط', 'lycra', 'spandex', 'stretch'],
+  ['دانتيل', 'دنتيل', 'دانتيله', 'لاس', 'lace'],
+  ['شبك', 'شبكي', 'mesh'],
+  ['بوليستر', 'polyester'],
+  ['فيسكوز', 'ريون', 'viscose', 'rayon'],
+  ['مقلم', 'مقلمه', 'مخطط', 'خطوط', 'ستراي', 'stripe', 'striped', 'stripes'],
+  ['كاروهات', 'كاروه', 'مربعات', 'تارتان', 'plaid', 'check', 'checked', 'checkered', 'tartan'],
+  ['منقوش', 'مطبوع', 'مطبوعه', 'نقوش', 'برنت', 'print', 'prints', 'printed'],
+  ['ورد', 'ورود', 'زهور', 'مورد', 'مزهر', 'فلورال', 'floral', 'flower', 'flowers'],
+  ['منقط', 'منقطه', 'نقاط', 'بولكا', 'dots', 'dotted', 'polka'],
+  ['ساده', 'سادا', 'بيسيك', 'بيزيك', 'سيمبل', 'plain', 'basic', 'solid'],
+  // colours (Arabic ↔ English)
+  ['اسود', 'سوده', 'سودا', 'black'],
+  ['ابيض', 'بيضا', 'white'],
+  ['احمر', 'حمرا', 'red'],
+  ['ازرق', 'زرقا', 'blue'],
+  ['كحلي', 'نيفي', 'navy', 'navy blue'],
+  ['اخضر', 'خضرا', 'green'],
+  ['زيتي', 'زيتوني', 'olive'],
+  ['كاكي', 'خاكي', 'khaki'],
+  ['اصفر', 'صفرا', 'yellow'],
+  ['خردل', 'خردلي', 'mustard'],
+  ['بيج', 'سكني', 'نود', 'beige', 'nude'],
+  ['اوف وايت', 'اوفوايت', 'عاجي', 'ايفوري', 'off white', 'ivory'],
+  ['رمادي', 'رصاصي', 'grey', 'gray'],
+  ['بني', 'قهوي', 'شوكولاته', 'موكا', 'brown', 'mocha'],
+  ['وردي', 'بمبي', 'فوشيا', 'pink', 'fuchsia'],
+  ['برتقالي', 'اورانج', 'اورنج', 'orange'],
+  ['بنفسجي', 'موف', 'ليلكي', 'purple', 'mauve', 'violet', 'lilac'],
+  ['عنابي', 'نبيتي', 'خمري', 'وينو', 'burgundy', 'maroon', 'bordeaux', 'wine'],
+  ['ذهبي', 'دهبي', 'دهب', 'gold', 'golden'],
+  ['فضي', 'سلفر', 'silver'],
+  ['جملي', 'كاميل', 'تان', 'camel', '=tan'],
+  ['تركواز', 'فيروزي', 'تيركواز', 'turquoise', 'teal'],
+  ['منت', 'نعناعي', 'mint'],
 ];
 
 const prep = () => {
@@ -276,7 +348,8 @@ export function buildQuery(term, { vocab = null, prefix = false } = {}) {
 
 /** Words that describe a product rather than say what it is. If nothing matches them together with the type, they are dropped first. */
 const SOFT_WORDS = new Set(['اسود', 'ابيض', 'احمر', 'ازرق', 'اخضر', 'اصفر', 'بيج', 'رمادي', 'بني', 'وردي', 'برتقالي', 'بنفسجي', 'كحلي', 'نبيتي', 'بمبي', 'فضي', 'دهبي', 'ذهبي', 'جلد', 'قطن', 'صوف', 'كتان', 'لينن', 'بوليستر', 'جينز مستورد', 'مستورد', 'تركي', 'جديد', 'احدث', 'شيك', 'حلو', 'جميل', 'رخيص', 'غالي', 'كبير', 'صغير', 'سايز', 'مقاس', 'مقاسات', 'black', 'white', 'red', 'blue', 'green', 'beige', 'brown', 'pink', 'yellow']);
-const SOFT_GROUPS = new Set(GROUPS.map((g, i) => ({ g, i })).filter(({ g }) => g.some((v) => ['رجالي', 'حريمي', 'اطفال', '=ولد', '=بنت'].includes(v))).map(({ i }) => i));
+const SOFT_MARKERS = ['رجالي', 'حريمي', 'اطفال', '=ولد', '=بنت', 'اسود', 'ابيض', 'احمر', 'ازرق', 'كحلي', 'اخضر', 'زيتي', 'كاكي', 'اصفر', 'خردل', 'بيج', 'اوف وايت', 'رمادي', 'بني', 'وردي', 'برتقالي', 'بنفسجي', 'عنابي', 'ذهبي', 'فضي', 'جملي', 'تركواز', 'منت', 'جلد', 'كتان', 'قطن', 'صوف', 'ليكرا', 'دانتيل', 'شبك', 'بوليستر', 'فيسكوز', 'مقلم', 'كاروهات', 'منقوش', 'ورد', 'منقط', 'ساده', 'واسع', 'اوفر سايز', 'سليم', 'مستقيم'];
+const SOFT_GROUPS = new Set(GROUPS.map((g, i) => ({ g, i })).filter(({ g }) => g.some((v) => SOFT_MARKERS.includes(v))).map(({ i }) => i));
 const isSoft = (tk) => SOFT_WORDS.has(tk.raw) || (tk.groups || []).some((gi) => SOFT_GROUPS.has(gi));
 
 /** Pre-compute the searchable text of a product row once (cached by the caller). */
