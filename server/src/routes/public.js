@@ -358,12 +358,47 @@ const CASUAL_KEYS = ['tshirt', 'polo', 'shirt', 'hoodie', 'sweater', 'jeans', 'c
 const CASUAL_AR = ['تيشرت', 'تيشيرت', 'تي شيرت', 'بولو', 'سويت', 'هودي', 'بنطلون', 'بناطيل', 'بنطال', 'جينز', 'جاكيت', 'جاكت', 'شورت', 'بلوفر', 'سويتر', 'كارديجان', 'ترنج', 'ترينج', 'جوجر', 'كارجو', 'قميص', 'تيرتل', 'ستره', 'ليجن'];
 const CASUAL_EN = ['t-shirt', 'tshirt', 't shirt', ' tee ', ' tees ', 'polo', 'hoodie', 'sweatshirt', 'sweater', 'jeans', ' pants', 'sweatpants', 'trouser', 'jacket', 'cargo', 'jogger', 'cardigan', 'shorts', 'shirt', 'denim', 'tracksuit', 'legging', 'turtleneck', 'parka', 'bomber', 'puffer', ' vest'];
 const NOT_CASUAL_EN = ['pajama', 'pyjama', 'nightwear', 'sleepwear', 'nightgown', 'nightshirt', 'night shirt', 'swim', 'lingerie', 'underwear', 'undershirt', 'underpants', 'boxer', 'briefs', 'dress', 'gown', 'skirt']; // a «shirt dress» is a dress, not a shirt
+const TRACKSUIT_COND = (() => {
+  const ar = NORM("COALESCE(p.name_ar,'')"); const en = "(' ' || LOWER(COALESCE(p.name_ar,'')) || ' ' || LOWER(COALESCE(p.name_en,'')) || ' ')";
+  return `(COALESCE(p.moda_key,'')='tracksuit' OR ${ar} LIKE '%ترنج%' OR ${ar} LIKE '%ترينج%' OR ${en} LIKE '%tracksuit%')`;
+})();
+// «سوت» = a matching top + bottom set for going out (not a tracksuit): treated as casual wear, its own type in the rotation
+const SUIT_COND = `((' ' || ${NORM("COALESCE(p.name_ar,'')")} || ' ') LIKE '% سوت %' OR EXISTS (SELECT 1 FROM categories sc WHERE sc.id=p.category_id AND TRIM(sc.name_ar)='سوت'))`;
+let CASUAL_NOT_AND_HIT = '0';
 const CASUAL_FIRST = (() => {
   const ar = NORM("COALESCE(p.name_ar,'')"); const en = "(' ' || LOWER(COALESCE(p.name_ar,'')) || ' ' || LOWER(COALESCE(p.name_en,'')) || ' ')"; // shops often write the English name in either field
-  const hit = `(p.moda_key IN (${CASUAL_KEYS.map((k) => `'${k}'`).join(',')}) OR ${CASUAL_AR.map((w) => `${ar} LIKE '%${normText(w)}%'`).join(' OR ')} OR ${CASUAL_EN.map((w) => `${en} LIKE '%${w}%'`).join(' OR ')})`;
+  const hit = `(${SUIT_COND} OR p.moda_key IN (${CASUAL_KEYS.map((k) => `'${k}'`).join(',')}) OR ${CASUAL_AR.map((w) => `${ar} LIKE '%${normText(w)}%'`).join(' OR ')} OR ${CASUAL_EN.map((w) => `${en} LIKE '%${w}%'`).join(' OR ')})`;
   const not = `${ar} NOT LIKE '%نوم%' AND ${ar} NOT LIKE '%بيجام%' AND ${ar} NOT LIKE '%فستان%' AND ${ar} NOT LIKE '%جيبه%' AND ${CASUAL_EN.length ? NOT_CASUAL_EN.map((w) => `${en} NOT LIKE '%${w}%'`).join(' AND ') : '1'}`;
-  return `(CASE WHEN ${not} AND ${hit} THEN 0 ELSE 1 END) ASC`;
+  CASUAL_NOT_AND_HIT = `(${not} AND ${hit} AND NOT ${TRACKSUIT_COND})`; // tracksuits are listed after the dresses and abayas
+  return `(CASE WHEN ${CASUAL_NOT_AND_HIT} THEN 0 ELSE 1 END) ASC`;
 })();
+
+// Casual first, but not one kind on top and not the same order every visit: every casual TYPE (tops, bottoms, sweats, jackets, tracksuits, …) takes turns,
+// then everything else (abayas, dresses, shoes…) takes turns per category in a shuffled order that changes daily (stable all day, so paging never repeats).
+// Inside a type the featured / good-photo products come first. This is only the order of equals: text relevance, sold-out and demotions still rule.
+const TYPE_GROUP = (() => {
+  const ar = NORM("COALESCE(p.name_ar,'')"); const en = "(' ' || LOWER(COALESCE(p.name_ar,'')) || ' ' || LOWER(COALESCE(p.name_en,'')) || ' ')";
+  const has = (arW, enW) => `(${[...arW.map((w) => `${ar} LIKE '%${normText(w)}%'`), ...enW.map((w) => `${en} LIKE '%${w}%'`)].join(' OR ')})`;
+  const byKey = (keys) => `p.moda_key IN (${keys.map((k) => `'${k}'`).join(',')})`;
+  return `(CASE WHEN ${TRACKSUIT_COND} THEN 'trk' WHEN ${CASUAL_NOT_AND_HIT} THEN (CASE
+    WHEN ${SUIT_COND} THEN 'sut'
+    WHEN ${byKey(['tracksuit'])} OR ${has(['ترنج', 'ترينج'], ['tracksuit'])} THEN 'trk'
+    WHEN ${byKey(['jeans', 'chinos', 'trousers', 'shorts', 'leggings', 'joggers', 'sport_bottom'])} OR ${has(['بنطلون', 'بناطيل', 'بنطال', 'جينز', 'شورت', 'جوجر', 'كارجو', 'ليجن'], [' pants', 'jeans', 'jogger', 'cargo', 'shorts', 'legging', 'denim', 'trouser'])} THEN 'btm'
+    WHEN ${byKey(['hoodie', 'sweater', 'cardigan'])} OR ${has(['سويت', 'هودي', 'بلوفر', 'كارديجان', 'تيرتل'], ['hoodie', 'sweatshirt', 'sweater', 'cardigan', 'turtleneck'])} THEN 'swt'
+    WHEN ${byKey(['jacket'])} OR ${has(['جاكيت', 'جاكت'], ['jacket', 'bomber', 'puffer', 'parka', ' vest'])} THEN 'jkt'
+    WHEN ${byKey(['shirt', 'blouse'])} OR ${has(['قميص'], ['shirt'])} THEN 'shr'
+    ELSE 'top' END)
+  ELSE 'c' || COALESCE(p.category_id, 0) END)`;
+})();
+// after the casual wear: dresses, then abayas, then tracksuits, then everything else
+const AFTER_CASUAL = (() => {
+  const ar = NORM("COALESCE(p.name_ar,'')"); const en = "(' ' || LOWER(COALESCE(p.name_ar,'')) || ' ' || LOWER(COALESCE(p.name_en,'')) || ' ')";
+  const abaya = `(${['عباي', 'عبايه', 'ابايه', 'ابايا'].map((w) => `${ar} LIKE '%${normText(w)}%'`).join(' OR ')} OR ${en} LIKE '%abaya%' OR ${en} LIKE '%abayah%')`;
+  const dress = `(COALESCE(p.moda_key,'')='dress' OR ${ar} LIKE '%فستان%' OR ${ar} LIKE '%فساتين%' OR ${en} LIKE '%dress%' OR ${en} LIKE '%gown%')`;
+  return `(CASE WHEN ${abaya} THEN 2 WHEN ${dress} THEN 1 WHEN ${TRACKSUIT_COND} THEN 3 ELSE 4 END) ASC`;
+})();
+const DAILY_HASH = () => `((p.id * 7919 + ${Math.floor(Date.now() / 86400000)}) * 2654435761 % 1000003)`;
+const SHUFFLED_FAIRLY = () => `ROW_NUMBER() OVER (PARTITION BY ${TYPE_GROUP} ORDER BY p.featured DESC, ${WEAK_PHOTO} ASC, ${DAILY_HASH()}), ${DAILY_HASH()}`;
 
 // العطور: صف مستقل في الرئيسية (بعد مستحضرات التجميل). بنعرفها بالقسم (perfumes…) أو باسم المنتج، لأن القسم القديم «عطور ومكياج» فيه الاتنين.
 const PERFUME_WORDS = ['عطر', 'عطور', 'برفيوم', 'برفان', 'بارفان', 'بيرفيوم', 'بخور', 'perfume', 'parfum', 'cologne', 'eau de', 'body mist', 'بودي ميست', 'بودي سبراي'];
@@ -535,7 +570,7 @@ r.get('/search', h((req, res) => {
   const rel = scoreSql.length ? `(${scoreSql.join(' + ')}) DESC, ` : '';
   const orderParams = [];
   const order = {
-    relevance: `${rel}${DEMOTE_LAST}, ${CASUAL_FIRST}, p.featured DESC, ${WEAK_PHOTO} ASC, p.sold_count DESC, p.id DESC`, price_asc: 'p.price ASC', price_desc: 'p.price DESC', newest: `${DEMOTE_LAST}, p.created_at DESC`, best: `${DEMOTE_LAST}, p.sold_count DESC`,
+    relevance: `${rel}${DEMOTE_LAST}, ${CASUAL_FIRST}, ${AFTER_CASUAL}, ${SHUFFLED_FAIRLY()}, p.sold_count DESC, p.id DESC`, price_asc: 'p.price ASC', price_desc: 'p.price DESC', newest: `${DEMOTE_LAST}, p.created_at DESC`, best: `${DEMOTE_LAST}, p.sold_count DESC`,
     discount: '(1.0*p.price/COALESCE(p.compare_at_price,p.price)) ASC, p.sold_count DESC', rating: 'p.rating DESC, p.rating_count DESC, p.sold_count DESC',
   }[sort] || `${DEMOTE_LAST}, p.sold_count DESC`;
   if (sort === 'relevance' || !['price_asc', 'price_desc', 'newest', 'best', 'discount', 'rating'].includes(sort)) orderParams.push(...scoreParams);

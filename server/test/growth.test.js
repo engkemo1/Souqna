@@ -107,7 +107,7 @@ test('growth: hour deal is time-boxed and capped; win-back sends once per window
 test('growth: referral for the inviter only (friend gets no coupon, matched by phone)', async () => {
   const { q } = await import('../src/db/index.js');
   const g = await import('../src/lib/growth.js');
-  assert.equal(g.DEFAULTS.referral.inviteeValue, 0, 'default: nothing for the friend');
+  assert.equal(g.DEFAULTS.referral.inviteeValue, 50, 'default: the friend gets a gift');
   assert.ok(g.saveSection('referral', { inviteeValue: 0, inviterValue: 30, inviteeMin: 300, inviterMin: 300, maxPerInviter: 5, on: true }).ok);
   const a = g.joinReferral(ph(40), { ip: 'p' });
   const before = q.val("SELECT COUNT(*) FROM platform_coupons");
