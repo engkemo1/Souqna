@@ -361,6 +361,12 @@ export default function Account() {
   const me = useBuyer();
   const inviteOn = Boolean(useReferralOn()); // a hook: must stay above the early returns below
   const [sp, setSp] = useSearchParams();
+  const goBack = useNavigate();
+  useEffect(() => { // came from an invite page: send them back once they are signed in
+    if (!me.buyer) return;
+    let to = null; try { to = sessionStorage.getItem('twist.after.login'); sessionStorage.removeItem('twist.after.login'); } catch { /* ok */ }
+    if (to && to.startsWith('/invite')) goBack(to, { replace: true });
+  }, [me.buyer]); // eslint-disable-line react-hooks/exhaustive-deps
   const tab = ['orders', 'wardrobe', 'alerts', 'security'].includes(sp.get('tab')) ? sp.get('tab') : 'orders';
   if (!me.ready) return <Shell><Skeleton className="h-64 w-full rounded-3xl" /></Shell>;
   if (!me.buyer) return <AuthForm />;

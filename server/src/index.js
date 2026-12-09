@@ -23,7 +23,7 @@ import posRemoteRoutes from './routes/pos-remote.js';
 import { errorHandler } from './lib/errors.js';
 import buyerRoutes from './routes/buyer.js';
 import growthRoutes from './routes/growth.js';
-import { startGrowthJobs } from './lib/growth.js';
+import { startGrowthJobs, getConfig as getGrowthConfig } from './lib/growth.js';
 import waRoutes from './routes/wa.js';
 import { prefetchCutoutModel } from './lib/cutout.js';
 import { startReservationSweeper } from './lib/reserve.js';
@@ -516,6 +516,21 @@ if (fs.existsSync(config.webDist)) {
     res.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=1800').type('html').send(withSeo(html, {
       title, description, url: `${SITE_ORIGIN}/join`, image: `${SITE_ORIGIN}/brand/twist-share.png`, h1: 'افتح متجرك الإلكتروني لمحلك على Twist', intro: description,
     }));
+  });
+  // an invite link opens with a card that makes the friend want to tap it (WhatsApp / Facebook read these tags, not the SPA)
+  app.get('/invite', (req, res, next) => {
+    try {
+      const ref = String(req.query.ref || '').trim();
+      const c = getGrowthConfig().referral;
+      if (!ref || !c.on) return next();
+      const gift = Number(c.inviteeValue) || 0;
+      const title = gift > 0 ? `🎁 صاحبك باعتلك ${gift} جنيه هدية من Twist` : '🎁 صاحبك دعاك لـ Twist بنها';
+      const desc = gift > 0 ? `خد ${gift} ج.م خصم على أول طلب ليك${c.inviteeMin ? ` (للطلبات من ${c.inviteeMin} ج.م)` : ''}. كل محلات بنها في مكان واحد، والدفع عند الاستلام. الهدية بتستنّاك، افتح الرابط.` : 'كل محلات بنها في مكان واحد، والدفع عند الاستلام. افتح الرابط وجرّب.';
+      const img = `${SITE_ORIGIN}/brand/twist-share.png`;
+      const tags = `<meta property="og:type" content="website" /><meta property="og:title" content="${esc(title)}" /><meta property="og:description" content="${esc(desc)}" /><meta property="og:image" content="${esc(img)}" /><meta property="og:url" content="${esc(`${SITE_ORIGIN}/invite`)}" /><meta name="twitter:card" content="summary_large_image" /><meta name="robots" content="noindex" />`;
+      const html = fs.readFileSync(path.join(config.webDist, 'index.html'), 'utf8').replace(/<title>.*?<\/title>/, `<title>${esc(title)}</title>${tags}`);
+      res.set('Cache-Control', 'no-cache').type('html').send(html);
+    } catch (e) { next(); }
   });
   // shared looks get their own preview card (WhatsApp / Facebook read the OG tags, not the SPA)
   app.get('/look/:token', (req, res, next) => {

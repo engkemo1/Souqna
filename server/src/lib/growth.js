@@ -37,7 +37,7 @@ CREATE TABLE IF NOT EXISTS growth_deals (
 
 /* ───────── settings ───────── */
 export const DEFAULTS = {
-  referral: { on: false, inviteeValue: 0, inviteeMin: 300, inviterValue: 30, inviterMin: 300, days: 30, maxPerInviter: 10, milestoneCount: 0, milestoneValue: 0 },
+  referral: { on: false, inviteeValue: 50, inviteeMin: 300, inviterValue: 30, inviterMin: 300, days: 30, maxPerInviter: 10, milestoneCount: 0, milestoneValue: 0 },
   cashback: { on: false, pct: 2, cap: 30, min: 300, days: 30, since: null },
   hourDeal: { on: false, type: 'percentage', value: 10, max_discount: 50, min_subtotal: 300, minutes: 60, maxUses: 50 },
   dormant: { on: false, days: 90, value: 50, min: 300, validDays: 14, perDay: 30 },

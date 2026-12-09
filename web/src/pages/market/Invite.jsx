@@ -14,6 +14,7 @@ const KEY = 'twist.invite.v1';
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { return null; } };
 const save = (v) => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* private mode */ } };
 const cleanPhone = (v) => String(v || '').replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\d+]/g, '').replace(/^(\+?20|0020)(?=1\d{9}$)/, '0');
+const goLogin = (code) => { try { sessionStorage.setItem('twist.after.login', `/invite?ref=${code}`); } catch { /* ok */ } };
 const VT = (code) => `twist.invite.vt.${code}`;
 const MSG = { visit_required: 'افتح رابط الدعوة تاني وجرّب', referral_off: 'الدعوات مش شغالة دلوقتي', phone_invalid: 'ضيف رقم موبايلك في حسابك الأول وجرّب تاني', unauthorized: 'سجّل دخول الأول', referral_self: 'مينفعش تدعو نفسك', referral_not_new: 'الهدية للعملاء الجدد بس', referral_code_invalid: 'كود الدعوة مش صحيح', rate_limited: 'حاولت كتير، جرّب بعد شوية' };
 const errText = (e) => MSG[e?.code] || e?.message || 'حصل خطأ، جرّب تاني';
@@ -50,12 +51,19 @@ function Friend({ code, cfg }) {
   }, [code]);
   const go = async (e) => {
     e?.preventDefault?.(); setBusy(true); setErr('');
-    try { setRes(await api('/growth/referral/claim', { method: 'POST', body: { code, vt } })); } catch (x) { setErr(errText(x)); } finally { setBusy(false); }
+    try { const r = await api('/growth/referral/claim', { method: 'POST', body: { code, vt } }); if (r.code) { try { localStorage.setItem('twist.pending.coupon', r.code); localStorage.setItem('twist.pending.gift', String(r.value || 0)); } catch { /* ok */ } } setRes(r); } catch (x) { setErr(errText(x)); } finally { setBusy(false); }
   };
   return (
     <div className="overflow-hidden rounded-3xl border border-line bg-elevated p-5 sm:p-6">
       <Hero />
-      <h1 className="mt-1 font-display text-2xl font-bold">{cfg?.inviteeValue > 0 ? 'صاحبك باعتلك هدية 🎁' : 'صاحبك دعاك لـ Twist 🎁'}</h1>
+      {cfg?.inviteeValue > 0 ? (
+        <div className="mt-1 text-center">
+          <p className="text-sm font-semibold text-muted">صاحبك باعتلك هدية 🎁</p>
+          <p className="my-1 font-display text-5xl font-extrabold text-brand">{formatMoney(cfg.inviteeValue, lang)}</p>
+          <p className="font-display text-lg font-bold">خصم على أول طلب ليك من Twist</p>
+          <p className="mt-1 text-[13px] text-muted">كل محلات بنها في مكان واحد · الدفع عند الاستلام</p>
+        </div>
+      ) : <h1 className="mt-1 font-display text-2xl font-bold">صاحبك دعاك لـ Twist 🎁</h1>}
       {res && !res.code ? (
         <div className="mt-4 space-y-3">
           <p>اتسجّلت دعوة صاحبك ✅ اطلب أول طلب ليك{res.min ? ` (من ${formatMoney(res.min, lang)} فأكتر)` : ''} وأول ما تستلمه صاحبك بياخد هديته.</p>
@@ -63,7 +71,7 @@ function Friend({ code, cfg }) {
         </div>
       ) : res ? (
         <div className="mt-4 space-y-3">
-          <p>كوبونك: خصم <b>{formatMoney(res.value, lang)}</b> على طلبك الأول{res.min ? ` (للطلبات من ${formatMoney(res.min, lang)})` : ''}. اكتب الكود ده في السلة:</p>
+          <p>🎉 هديتك جاهزة: خصم <b>{formatMoney(res.value, lang)}</b> على طلبك الأول{res.min ? ` (للطلبات من ${formatMoney(res.min, lang)})` : ''}. هتتطبّق لوحدها في السلة، ولو احتجته الكود هنا:</p>
           <Copyable text={res.code} />
           <p><Button to="/search">ابدأ التسوق</Button></p>
         </div>
@@ -73,7 +81,7 @@ function Friend({ code, cfg }) {
           {err && <p role="alert" className="text-sm text-danger">{err}</p>}
           {hasAcc
             ? <Button onClick={go} loading={busy} disabled={!vt} size="lg" full>{cfg?.inviteeValue > 0 ? 'هات الهدية' : 'سجّل دعوتي'}</Button>
-            : <><Button to="/account" size="lg" full>سجّل دخول وخد الهدية</Button><p className="text-center text-[12.5px] text-muted">بعد ما تسجّل، ارجع لنفس رابط الدعوة وهتلاقي هديتك جاهزة.</p></>}
+            : <><Button to="/account" size="lg" full onClick={() => goLogin(code)}>سجّل دخول وخد الهدية</Button><p className="text-center text-[12.5px] text-muted">بعد التسجيل هترجع هنا لوحدك وتاخد هديتك.</p></>}
         </div>
       )}
     </div>
@@ -95,7 +103,7 @@ function Inviter({ cfg }) {
   useEffect(() => { if (mine?.token) api(`/growth/referral/status?token=${encodeURIComponent(mine.token)}`).then(setSt).catch(() => {}); }, [mine?.token]);
   const link = mine ? `${window.location.origin}/invite?ref=${mine.code}` : '';
   const share = async () => {
-    const how = await shareLink({ title: 'هدية من Twist', text: cfg?.inviteeValue > 0 ? `خد ${formatMoney(cfg.inviteeValue, lang)} خصم على أول طلب ليك من Twist بنها 🎁` : 'جرّب Twist بنها: كل محلات بنها في مكان واحد 🎁', url: link });
+    const how = await shareLink({ title: 'هدية من Twist', text: cfg?.inviteeValue > 0 ? `🎁 باعتلك هدية ${formatMoney(cfg.inviteeValue, lang)} خصم على أول طلب ليك من Twist بنها! كل محلات بنها في مكان واحد والدفع عند الاستلام. افتح الرابط وخدها:` : '🎁 جرّب Twist بنها: كل محلات بنها في مكان واحد والدفع عند الاستلام. افتح الرابط:', url: link });
     if (how === 'copied') toast({ title: 'اتنسخ الرابط' });
   };
   return (
@@ -109,7 +117,7 @@ function Inviter({ cfg }) {
           <p className="mt-4 rounded-2xl bg-surface p-4 text-center text-sm text-muted" role="status">{err ? <span className="text-danger">{err}</span> : 'بنجهّز رابطك على حسابك…'}</p>
         ) : (
           <div className="mt-4 space-y-3">
-            <Button to="/account" size="lg" full>{acc ? 'ضيف رقم موبايلك لحسابك' : 'سجّل دخول وخد رابطك'}</Button>
+            <Button to="/account" size="lg" full onClick={() => { try { sessionStorage.setItem('twist.after.login', '/invite'); } catch { /* ok */ } }}>{acc ? 'ضيف رقم موبايلك لحسابك' : 'سجّل دخول وخد رابطك'}</Button>
             <p className="text-center text-[12.5px] text-muted">{acc ? 'محتاجين رقم موبايل على حسابك عشان نبعتلك المكافأة.' : 'رابطك بيتحفظ على حسابك، وكوبونات المكافأة بتوصلك فيه.'}</p>
           </div>
         )

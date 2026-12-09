@@ -59,7 +59,7 @@ export default function MarketCheckout() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [codeInput, setCodeInput] = useState('');
-  const [appliedCode, setAppliedCode] = useState(null);
+  const [appliedCode, setAppliedCode] = useState(() => { try { return localStorage.getItem('twist.pending.coupon') || null; } catch { return null; } }); // the friend's invite gift is applied for them
   const [codes, setCodes] = useState({});
   const [couponMsg, setCouponMsg] = useState('');
   const [tryPick, setTryPick] = useState(null);   // { key, altVariantId, size } - one piece sent in two sizes
@@ -225,7 +225,7 @@ export default function MarketCheckout() {
     setAppliedCode(code);
     setTimeout(() => setApplying(false), 600);
   };
-  const removeCode = () => { setAppliedCode(null); setCouponMsg(''); setCodeInput(''); };
+  const removeCode = () => { try { localStorage.removeItem('twist.pending.coupon'); localStorage.removeItem('twist.pending.gift'); } catch { /* ok */ } setAppliedCode(null); setCouponMsg(''); setCodeInput(''); };
 
   const placeOrder = async (event) => {
     event.preventDefault(); setError('');
@@ -247,6 +247,7 @@ export default function MarketCheckout() {
       for (const order of result.orders) rememberOrder({ number: order.number, token: order.trackToken, store: order.store?.[lang] || order.store?.ar || order.storeSlug });
       syncOrderPush(result.orders.map((order) => order.trackToken).filter(Boolean));
       cart.clear();
+      try { localStorage.removeItem('twist.pending.coupon'); localStorage.removeItem('twist.pending.gift'); } catch { /* ok */ }
       navigate('/market-order-success', { replace: true, state: { orders: result.orders, name: form.name.split(' ')[0], phone: form.phone, autoOpenWa: true } });
     } catch (e) {
       if (e.code?.startsWith('coupon_')) { setCouponMsg(couponErrorText(e.code)); setAppliedCode(null); setError(couponErrorText(e.code)); setBusy(false); return; }
@@ -322,7 +323,7 @@ export default function MarketCheckout() {
         <div className="mt-4 border-t border-line pt-4">
           {appliedCode && codeSaved > 0 ? (
             <div className="flex items-center justify-between rounded-xl bg-success/10 px-3 py-2.5 text-sm text-success">
-              <span className="inline-flex items-center gap-2 font-semibold"><Tag className="h-4 w-4" />{ar ? `كود ${appliedCode} اتطبّق` : `Code ${appliedCode} applied`}</span>
+              <span className="inline-flex items-center gap-2 font-semibold"><Tag className="h-4 w-4" />{ar ? `كود ${appliedCode} اتطبّق، كمّل طلبك وخد الخصم 🎁` : `Code ${appliedCode} applied. Place your order to get the discount 🎁`}</span>
               <button type="button" onClick={removeCode} aria-label={ar ? 'شيل الكود' : 'Remove code'} className="grid h-8 w-8 place-items-center rounded-full hover:bg-success/10"><X className="h-4 w-4" /></button>
             </div>
           ) : (
