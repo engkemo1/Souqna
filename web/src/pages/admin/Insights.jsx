@@ -6,6 +6,10 @@ import Skeleton from '../../components/ui/Skeleton.jsx';
 import Badge from '../../components/ui/Badge.jsx';
 import { useAdminApi, fmtNum, fmtMoney } from './adminApi.js';
 import ExportButton from './ExportButton.jsx';
+import DeleteButton from './DeleteButton.jsx';
+import Button from '../../components/ui/Button.jsx';
+import { useToast } from '../../components/ui/Toast.jsx';
+import { adminApi } from './adminApi.js';
 
 const BADGE = { fast: ['سريع الرد', 'success', Zap], reliable: ['ملتزم', 'info', ShieldCheck], top_rated: ['تقييم عالي', 'violet', Award] };
 const BRAND = '#F8620A';
@@ -13,6 +17,75 @@ const num1 = (n) => new Intl.NumberFormat('ar-EG', { maximumFractionDigits: 1 })
 
 function Row({ label, value, tone, strong }) {
   return <li className="flex items-center justify-between gap-3 py-2.5"><span className={strong ? 'font-semibold' : 'text-muted'}>{label}</span><span className={`tabular ${strong ? 'text-lg font-bold' : 'font-semibold'} ${tone === 'neg' ? 'text-red-600' : tone === 'pos' ? 'text-emerald-600' : ''}`}>{value}</span></li>;
+}
+
+
+/** علّم البحث: كل كلمة الناس دوّروا عليها ومالقوش، والأدمن يكتب «تقصد إيه» بضغطة، فيلاقوا المنتج من بعدها. */
+function SearchTeach({ days }) {
+  const toast = useToast();
+  const { data, loading, reload } = useAdminApi(`/search-fix?days=${days}`);
+  const [open, setOpen] = useState(null);
+  const [means, setMeans] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [manual, setManual] = useState('');
+  const save = async (term, text) => {
+    if (!term.trim() || !text.trim()) return;
+    setBusy(true);
+    try {
+      const out = await adminApi('/search-synonyms', { method: 'POST', body: { term, means: text } });
+      toast({ tone: out.matches ? 'success' : 'info', title: out.matches ? `تمام، «${term}» بقت تجيب المنتجات دي (${fmtNum(out.matches)} منتج)` : `اتحفظت، بس مفيش منتج فيه «${text}» دلوقتي` });
+      setOpen(null); setMeans(''); setManual(''); reload();
+    } catch (x) { toast({ tone: 'error', title: x.status === 409 ? 'الكلمة دي متعلّمة قبل كده' : x.message }); }
+    setBusy(false);
+  };
+  const alt = data?.alt;
+  return (
+    <Panel title="علّم البحث كلمة جديدة" className="mt-6" subtitle="اكتب الكلمة اللي الناس بتقولها وتقصد إيه، ومن بعدها البحث يلاقي المنتج (بيشتغل في الاتجاهين)">
+      {loading && !data ? <Skeleton className="h-32 w-full rounded-xl" /> : (
+        <div className="grid gap-6 md:grid-cols-2">
+          <div>
+            <p className="mb-2 text-sm font-semibold">كلمات بدون نتيجة</p>
+            {!data?.gaps?.length ? <p className="text-sm text-muted">مفيش كلمات بدون نتيجة في الفترة دي.</p> : (
+              <ul className="divide-y divide-line">
+                {data.gaps.slice(0, 15).map((g) => (
+                  <li key={g.term} className="py-2.5">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="truncate font-medium">{g.term} <span className="tabular text-xs text-muted">· {fmtNum(g.misses)} مرة</span></span>
+                      {g.taught ? <Badge tone="success">متعلّمة</Badge> : <Button size="xs" variant="outline" onClick={() => { setOpen(open === g.term ? null : g.term); setMeans(''); }}>ضيف معنى</Button>}
+                    </div>
+                    {open === g.term && (
+                      <form className="mt-2 flex gap-2" onSubmit={(e) => { e.preventDefault(); save(g.term, means); }}>
+                        <input autoFocus value={means} onChange={(e) => setMeans(e.target.value)} placeholder="تقصد إيه؟ مثلًا: جاكيت" maxLength={120} className="min-w-0 flex-1 rounded-xl border border-line bg-surface px-3 py-2 text-sm" />
+                        <Button size="xs" type="submit" loading={busy}>حفظ</Button>
+                      </form>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <form className="mt-4 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); const [t, m] = manual.split('=').map((x) => x.trim()); save(t || '', m || ''); }}>
+              <input value={manual} onChange={(e) => setManual(e.target.value)} placeholder="أو اكتب بإيدك: الكلمة = معناها" maxLength={170} className="min-w-0 flex-1 rounded-xl border border-line bg-surface px-3 py-2 text-sm" />
+              <Button size="xs" type="submit" variant="outline" loading={busy}>إضافة</Button>
+            </form>
+          </div>
+          <div>
+            <p className="mb-2 text-sm font-semibold">الكلمات اللي علّمتها</p>
+            {!data?.synonyms?.length ? <p className="text-sm text-muted">لسه ما علّمتش كلمات.</p> : (
+              <ul className="divide-y divide-line">
+                {data.synonyms.slice(0, 30).map((x) => (
+                  <li key={x.id} className="flex items-center justify-between gap-3 py-2">
+                    <span className="min-w-0 truncate">{x.term} <span className="text-muted">←</span> {x.means}</span>
+                    <DeleteButton path={`/search-synonyms/${x.id}`} what="الكلمة دي" label="" onDone={reload} />
+                  </li>
+                ))}
+              </ul>
+            )}
+            {alt && <p className="mt-4 rounded-xl bg-fg/[0.04] p-3 text-xs text-muted">{alt.enabled ? `ترجمة كلمات البحث للّغة التانية شغّالة: ${fmtNum(alt.done)} منتج اتجهّز، و${fmtNum(alt.waiting)} مستني دوره (بيتعمل على دفعات تلقائي).` : 'ترجمة كلمات البحث التلقائية مقفولة (محتاجة مفتاح Gemini أو Claude).'}</p>}
+          </div>
+        </div>
+      )}
+    </Panel>
+  );
 }
 
 export default function Insights() {
@@ -98,6 +171,8 @@ export default function Insights() {
           </div>
         )}
       </Panel>
+
+      <SearchTeach days={days} />
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <Panel title="العملاء" subtitle="بيتحسبوا برقم التليفون، والسلة المقسومة على كذا محل بتتحسب شراء واحد">

@@ -202,11 +202,11 @@ export const GROUPS = [
   ['منت', 'نعناعي', 'mint'],
 ];
 
-const prep = () => {
-  const groups = GROUPS.map((g) => g.map((v) => {
+const prep = (extra = []) => {
+  const groups = [...GROUPS, ...extra].map((g) => g.map((v) => {
     const text = wordNorm(v.startsWith('=') ? v.slice(1) : v);
     const exact = v.startsWith('=') || (text.length <= 3 && !text.includes(' ')); // very short words must match as a whole word ("كاب" is not "كابلز")
-    return { text, exact };
+    return { text, exact, explicit: v.startsWith('=') };
   }).filter((v) => v.text));
   const byWord = new Map(); // single normalised word → group indexes
   const phrases = []; // multi-word variants (matched inside the query text)
@@ -217,7 +217,9 @@ const prep = () => {
   phrases.sort((a, b) => b.text.length - a.text.length);
   return { groups, byWord, phrases };
 };
-const P = prep();
+let P = prep();
+/** Words the admin taught the search (Admin → كلمات بدون نتيجة): groups of words that mean the same, added after the built-in ones. */
+export function setExtraGroups(groups) { P = prep((groups || []).filter((g) => Array.isArray(g) && g.length > 1)); }
 
 const altKey = (a) => (a.exact ? `=${a.text}` : a.text);
 
@@ -313,7 +315,7 @@ export function buildQuery(term, { vocab = null, prefix = false } = {}) {
     const gis = tk.group !== undefined ? new Set([tk.group]) : (P.byWord.get(tk.raw) || new Set());
     // a typed word also joins groups through its spelling variants (جاكيتات → جاكيت)
     if (tk.group === undefined) for (const t of typedAlts) for (const gi of P.byWord.get(t) || []) gis.add(gi);
-    for (const gi of gis) for (const v of P.groups[gi]) add(v.text, v.exact);
+    for (const gi of gis) for (const v of P.groups[gi]) add(v.text, v.exact && !(prefix && v.text === tk.raw && !v.explicit)); // (the word being typed is only the start of a longer one)
     // Franco-Arabic: a Latin word that is not a known English type word may be an Arabic word typed with Latin letters («kotshi» = كوتشي)
     if (tk.group === undefined && !gis.size && /^[a-z0-9']+$/.test(tk.raw)) {
       for (const w of francoCandidates(tk.raw, vocab)) { add(w); for (const gi of P.byWord.get(w) || []) { gis.add(gi); for (const v of P.groups[gi]) add(v.text, v.exact); } }
@@ -357,7 +359,7 @@ export function prepareRow(r) {
   const words = (t) => ` ${norm(t).split(' ').map(stripAl).join(' ')} `;
   return {
     id: r.id, department: r.department || null, category: r.category_id ?? null, store: r.store_id ?? null,
-    name: words(`${r.name_ar || ''} ${r.name_en || ''}`),
+    name: words(`${r.name_ar || ''} ${r.name_en || ''} ${r.search_alt || ''}`), // search_alt = keywords in the other language (lib/search-alt.js)
     desc: words(`${r.description_ar || ''} ${r.description_en || ''} ${r.badge_text || ''}`),
   };
 }

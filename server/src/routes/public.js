@@ -27,7 +27,11 @@ import { recordJourney } from '../lib/journeys.js';
 import { subscribeVisitor } from '../lib/journey-offers.js';
 import { wheelConfig, spinWheel, wheelNeedsLogin } from '../lib/wheel.js';
 import { logSearch, trackEvent } from '../lib/insights.js';
-import { buildQuery, matchProducts, prepareRow, vocabFrom, suggestCorrection } from '../lib/search-text.js';
+import { buildQuery, matchProducts, prepareRow, vocabFrom, suggestCorrection, setExtraGroups } from '../lib/search-text.js';
+import { ensureSearchAltColumns, startSearchAltJobs } from '../lib/search-alt.js';
+import { synonymGroups, synonymVersion } from '../lib/search-synonyms.js';
+ensureSearchAltColumns(); // products.search_alt (keywords in the other language) must exist before the first search
+startSearchAltJobs();
 import { recomputeRatings } from '../lib/reviews.js';
 import { topicsOf, mentions } from '../lib/review-topics.js';
 import { publicCampaigns, recordEvent, PLACEMENT_KEYS } from '../lib/featured.js';
@@ -222,25 +226,28 @@ let searchCache = { at: 0, vocab: new Map(), rows: [], depts: [], cats: [], stor
 // Rebuilding this index walks every product, so on a big catalogue it freezes the server for a moment. It is rebuilt only when the catalogue
 // actually changed (cheap fingerprint below), and in any case at most every 5 minutes.
 const searchFingerprint = () => {
-  const p = q.get("SELECT COUNT(*) AS n, COALESCE(MAX(updated_at),'') AS u, COALESCE(MAX(id),0) AS m FROM products WHERE status='active'");
+  const p = q.get("SELECT COUNT(*) AS n, COALESCE(MAX(updated_at),'') AS u, COALESCE(MAX(id),0) AS m, COALESCE(SUM(search_alt IS NOT NULL),0) AS a FROM products WHERE status='active'");
   const s = q.get("SELECT COUNT(*) AS n FROM stores WHERE status='active' AND hidden=0");
-  return `${p.n}|${p.u}|${p.m}|${s.n}`;
+  return `${p.n}|${p.u}|${p.m}|${p.a}|${s.n}|${synonymVersion()}`;
 };
 const searchLookups = () => {
   const now = Date.now();
   if (now - searchCache.at < 20000) return searchCache;
   const fp = searchFingerprint();
   if (searchCache.fp === fp && now - searchCache.built < 300000) { searchCache.at = now; return searchCache; }
-  const prods = q.all("SELECT p.id, p.name_ar, p.name_en, p.description_ar, p.description_en, p.badge_text, p.department, p.category_id, p.store_id FROM products p JOIN stores s ON s.id=p.store_id WHERE p.status='active' AND s.status='active' AND s.hidden=0");
+  const prods = q.all("SELECT p.id, p.name_ar, p.name_en, p.description_ar, p.description_en, p.badge_text, p.search_alt, p.department, p.category_id, p.store_id FROM products p JOIN stores s ON s.id=p.store_id WHERE p.status='active' AND s.status='active' AND s.hidden=0");
+  setExtraGroups(synonymGroups());
   const depts = q.all('SELECT slug, name_ar, name_en FROM departments WHERE active=1');
   const cats = q.all("SELECT c.id, c.name_ar, c.name_en FROM categories c WHERE EXISTS (SELECT 1 FROM products p WHERE p.category_id=c.id AND p.status='active')");
   const stores = q.all("SELECT id, name_ar, name_en FROM stores WHERE status='active' AND hidden=0");
   searchCache = {
     at: Date.now(), built: Date.now(), fp, rows: prods.map(prepareRow), depts, cats, stores,
-    vocab: vocabFrom([...prods.flatMap((n) => [n.name_ar, n.name_en]), ...depts.flatMap((d) => [d.name_ar, d.name_en]), ...cats.flatMap((c) => [c.name_ar, c.name_en])]),
+    vocab: vocabFrom([...prods.flatMap((n) => [n.name_ar, n.name_en, n.search_alt]), ...depts.flatMap((d) => [d.name_ar, d.name_en]), ...cats.flatMap((c) => [c.name_ar, c.name_en])]),
   };
   return searchCache;
 };
+/** Forget the cached search index (tests; the index otherwise refreshes itself within 20 seconds). */
+export const _resetSearchCache = () => { searchCache.at = 0; searchCache.fp = null; };
 /** Products matching what the customer typed (optionally only one shop's). `ids` is ready to drop into a WHERE, `score` into an ORDER BY. */
 const searchPlan = (term, onlyStore = null, opts = {}) => {
   const L = searchLookups();
@@ -344,6 +351,19 @@ const SHABKA_COND = `(${SHABKA_HAS('p.name_ar')} OR EXISTS (SELECT 1 FROM catego
 const BOUQUET_HAS = (col) => { const t = `(' ' || ${NORM(`COALESCE(${col},'')`)} || ' ')`; return `(${t} LIKE '% بوكي%' OR ${t} LIKE '% باقه ورد%' OR ${t} LIKE '% باقات ورد%' OR ${t} LIKE '%bouquet%')`; };
 const BOUQUET_COND = `(${BOUQUET_HAS('p.name_ar')} OR ${BOUQUET_HAS('p.name_en')} OR EXISTS (SELECT 1 FROM categories bc WHERE bc.id=p.category_id AND ${BOUQUET_HAS('bc.name_ar')}))`;
 const DEMOTE_LAST = `(CASE WHEN ${SHABKA_COND} THEN 1 ELSE 0 END) ASC, (CASE WHEN ${BOUQUET_COND} THEN 1 ELSE 0 END) ASC, ${LINGERIE_LAST}`;
+// Everyday casual wear (t-shirts, pants, jeans, sweatshirts, hoodies, jackets, shorts, knitwear, tracksuits…) comes first in the default order of
+// search and section listings (حريمي / رجالي / أطفال). Nothing is hidden: dresses, abayas, shoes, bags… follow right after it.
+// A product counts as casual by its explicit type (moda_key) or by words in its Arabic / English name; sleepwear and lingerie never do.
+const CASUAL_KEYS = ['tshirt', 'polo', 'shirt', 'hoodie', 'sweater', 'jeans', 'chinos', 'trousers', 'shorts', 'leggings', 'joggers', 'jacket', 'cardigan', 'tracksuit', 'sport_top', 'sport_bottom', 'top', 'blouse'];
+const CASUAL_AR = ['تيشرت', 'تيشيرت', 'تي شيرت', 'بولو', 'سويت', 'هودي', 'بنطلون', 'بناطيل', 'بنطال', 'جينز', 'جاكيت', 'جاكت', 'شورت', 'بلوفر', 'سويتر', 'كارديجان', 'ترنج', 'ترينج', 'جوجر', 'كارجو', 'قميص', 'تيرتل', 'ستره', 'ليجن'];
+const CASUAL_EN = ['t-shirt', 'tshirt', 't shirt', ' tee ', ' tees ', 'polo', 'hoodie', 'sweatshirt', 'sweater', 'jeans', ' pants', 'sweatpants', 'trouser', 'jacket', 'cargo', 'jogger', 'cardigan', 'shorts', 'shirt', 'denim', 'tracksuit', 'legging', 'turtleneck', 'parka', 'bomber', 'puffer', ' vest'];
+const NOT_CASUAL_EN = ['pajama', 'pyjama', 'nightwear', 'sleepwear', 'nightgown', 'nightshirt', 'night shirt', 'swim', 'lingerie', 'underwear', 'undershirt', 'underpants', 'boxer', 'briefs', 'dress', 'gown', 'skirt']; // a «shirt dress» is a dress, not a shirt
+const CASUAL_FIRST = (() => {
+  const ar = NORM("COALESCE(p.name_ar,'')"); const en = "(' ' || LOWER(COALESCE(p.name_ar,'')) || ' ' || LOWER(COALESCE(p.name_en,'')) || ' ')"; // shops often write the English name in either field
+  const hit = `(p.moda_key IN (${CASUAL_KEYS.map((k) => `'${k}'`).join(',')}) OR ${CASUAL_AR.map((w) => `${ar} LIKE '%${normText(w)}%'`).join(' OR ')} OR ${CASUAL_EN.map((w) => `${en} LIKE '%${w}%'`).join(' OR ')})`;
+  const not = `${ar} NOT LIKE '%نوم%' AND ${ar} NOT LIKE '%بيجام%' AND ${ar} NOT LIKE '%فستان%' AND ${ar} NOT LIKE '%جيبه%' AND ${CASUAL_EN.length ? NOT_CASUAL_EN.map((w) => `${en} NOT LIKE '%${w}%'`).join(' AND ') : '1'}`;
+  return `(CASE WHEN ${not} AND ${hit} THEN 0 ELSE 1 END) ASC`;
+})();
 
 // العطور: صف مستقل في الرئيسية (بعد مستحضرات التجميل). بنعرفها بالقسم (perfumes…) أو باسم المنتج، لأن القسم القديم «عطور ومكياج» فيه الاتنين.
 const PERFUME_WORDS = ['عطر', 'عطور', 'برفيوم', 'برفان', 'بارفان', 'بيرفيوم', 'بخور', 'perfume', 'parfum', 'cologne', 'eau de', 'body mist', 'بودي ميست', 'بودي سبراي'];
@@ -515,7 +535,7 @@ r.get('/search', h((req, res) => {
   const rel = scoreSql.length ? `(${scoreSql.join(' + ')}) DESC, ` : '';
   const orderParams = [];
   const order = {
-    relevance: `${rel}${DEMOTE_LAST}, p.featured DESC, ${WEAK_PHOTO} ASC, p.sold_count DESC, p.id DESC`, price_asc: 'p.price ASC', price_desc: 'p.price DESC', newest: `${DEMOTE_LAST}, p.created_at DESC`, best: `${DEMOTE_LAST}, p.sold_count DESC`,
+    relevance: `${rel}${DEMOTE_LAST}, ${CASUAL_FIRST}, p.featured DESC, ${WEAK_PHOTO} ASC, p.sold_count DESC, p.id DESC`, price_asc: 'p.price ASC', price_desc: 'p.price DESC', newest: `${DEMOTE_LAST}, p.created_at DESC`, best: `${DEMOTE_LAST}, p.sold_count DESC`,
     discount: '(1.0*p.price/COALESCE(p.compare_at_price,p.price)) ASC, p.sold_count DESC', rating: 'p.rating DESC, p.rating_count DESC, p.sold_count DESC',
   }[sort] || `${DEMOTE_LAST}, p.sold_count DESC`;
   if (sort === 'relevance' || !['price_asc', 'price_desc', 'newest', 'best', 'discount', 'rating'].includes(sort)) orderParams.push(...scoreParams);
