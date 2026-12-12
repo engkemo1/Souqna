@@ -1429,7 +1429,17 @@ r.get('/stores/:slug/products/:pslug', h((req, res) => {
   );
   const offers = productOffers(s.id, p.id);
   const media = mediaMap(offers.map((o) => o.imageMediaId));
-  res.json({ product: serializeProductDetail(p), related: withBadges(s.id, related), offers: offers.map(({ imageMediaId, ...o }) => ({ ...o, image: media.get(imageMediaId) || null })) });
+  const product = serializeProductDetail(p);
+  // Internal product and variant codes are for store/platform staff only.
+  const publicProduct = { ...product, variants: product.variants.map((variant) => {
+    const publicVariant = { ...variant };
+    delete publicVariant.sku;
+    delete publicVariant.barcode;
+    return publicVariant;
+  }) };
+  delete publicProduct.sku;
+  delete publicProduct.barcode;
+  res.json({ product: publicProduct, related: withBadges(s.id, related), offers: offers.map(({ imageMediaId, ...o }) => ({ ...o, image: media.get(imageMediaId) || null })) });
 }));
 
 /** "Similar to what you looked at": buyable products from the same sections as the given (recently viewed) products, best sellers first. */

@@ -1926,6 +1926,7 @@ export default function AdminProducts() {
                         <button type="button" onClick={() => setEditingId(p.id)} className="text-start font-bold hover:underline">
                           {p.name_ar}
                         </button>
+                        {p.sku && <p className="mt-0.5 text-xs text-muted" dir="ltr">كود المنتج: {p.sku}</p>}
                         <p className="mt-0.5 text-sm font-bold tabular text-brand">{fmtMoney(p.price)}</p>
                         <p className="mt-0.5 text-xs text-muted">
                           {p.store.name_ar} · {fmtRelativeTime(p.created_at)}
@@ -1945,6 +1946,7 @@ export default function AdminProducts() {
                           >
                             {p.name_ar}
                           </button>
+                          {p.sku && <span className="text-xs text-muted" dir="ltr">كود المنتج: {p.sku}</span>}
                           <span className="text-xs text-muted" dir="ltr">#{p.id}</span>
                           {p.featured && <Badge tone="brand" size="sm">مثبت ★</Badge>}
                           <Badge tone={stMeta.tone} size="sm">{stMeta.label}</Badge>

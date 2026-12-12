@@ -1,5 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import os from 'node:os';
+import path from 'node:path';
+import { randomUUID } from 'node:crypto';
+
+// own throw-away database: the test switches rooms on and must never touch the dev data/souqna.db
+process.env.DB_FILE = path.join(os.tmpdir(), `souqna-rooms-${randomUUID()}.db`);
+process.env.JWT_SECRET = `rooms-${randomUUID()}`;
 
 const ph = (n) => `0112000${String(n).padStart(4, '0')}`;
 

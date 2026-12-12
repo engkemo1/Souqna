@@ -19,6 +19,7 @@ const store = opt('store', 'ana-store');
 const base = opt('base', 'https://twistegy.com').replace(/\/$/, '');
 const limit = Number(opt('limit', 0)) || Infinity;
 const markup = Number(opt('markup', 150));
+const fixColors = args.includes('--fix-colors'); // products created by older runs: make each variant's colour the swatch HEX (what the storefront matches on)
 const rename = args.includes('--rename'); // rename already-created products: no supplier code in name/description
 const resumeArg = opt('resume', ''); // e.g. --resume H592=1596 : the product already exists without (all) photos, only upload them
 const key = process.env.ADMIN_KEY;
@@ -74,10 +75,12 @@ const COLORS = {
   'رمادي': ['Gray', '#808080'], 'جراي': ['Gray', '#808080'], 'لبني': ['Light blue', '#A7C7E7'], 'لبنى': ['Light blue', '#A7C7E7'], 'سماوي': ['Sky blue', '#87CEEB'],
   'جملي': ['Camel', '#C19A6B'], 'بني': ['Brown', '#6B4423'], 'كحلي': ['Navy', '#1F2A44'], 'احمر': ['Red', '#C0392B'], 'أحمر': ['Red', '#C0392B'],
   'بينك': ['Pink', '#F4A6C0'], 'وردي': ['Pink', '#F4A6C0'], 'اخضر': ['Green', '#2E7D32'], 'أخضر': ['Green', '#2E7D32'], 'زيتي': ['Olive', '#556B2F'],
-  'اوف وايت': ['Off white', '#F5F5DC'], 'ذهبي': ['Gold', '#D4AF37'], 'فضي': ['Silver', '#C0C0C0'], 'موف': ['Purple', '#8E6BBF'], 'اصفر': ['Yellow', '#F1C40F'],
-  'برتقالي': ['Orange', '#E67E22'], 'نبيتي': ['Burgundy', '#6D1A36'], 'عنابي': ['Burgundy', '#6D1A36'], 'ازرق': ['Blue', '#2980B9'], 'أزرق': ['Blue', '#2980B9'],
+  'اوف وايت': ['Off white', '#F5F5DC'], 'ذهبي': ['Gold', '#D4AF37'], 'فضي': ['Silver', '#C0C0C0'], 'موف': ['Purple', '#8E6BBF'], 'بنفسجي': ['Purple', '#8E6BBF'], 'اصفر': ['Yellow', '#F1C40F'],
+  'برتقالي': ['Orange', '#E67E22'], 'كافيه': ['Cafe', '#8B6B4A'], 'هافان': ['Havana', '#A0714F'], 'روز': ['Rose', '#E8A0BF'], 'كشمير': ['Cashmere', '#C8B6A6'],
+  'جينز': ['Denim', '#4A6FA5'], 'اكسداي': ['Oxide', '#6B6B6B'], 'نبيتي': ['Burgundy', '#6D1A36'], 'عنابي': ['Burgundy', '#6D1A36'], 'ازرق': ['Blue', '#2980B9'], 'أزرق': ['Blue', '#2980B9'],
 };
-const CANON = { 'اسود': 'أسود', 'ابيض': 'أبيض', 'احمر': 'أحمر', 'اخضر': 'أخضر', 'ازرق': 'أزرق', 'اصفر': 'أصفر', 'بنفسجي': 'بنفسجي', 'موف': 'بنفسجي', 'جراي': 'رمادي', 'وردي': 'بينك', 'عنابي': 'نبيتي', 'لبنى': 'لبني' }; // match the palette names in the product editor
+const CANON = { 'كحلى': 'كحلي', 'بنى': 'بني', 'سيلفر': 'فضي', 'جولد': 'ذهبي', 'دهبي': 'ذهبي', 'بلو': 'أزرق', 'اكسدى': 'اكسداي', 'اسود': 'أسود', 'ابيض': 'أبيض', 'احمر': 'أحمر', 'اخضر': 'أخضر', 'ازرق': 'أزرق', 'اصفر': 'أصفر', 'بنفسجي': 'بنفسجي', 'موف': 'بنفسجي', 'جراي': 'رمادي', 'وردي': 'بينك', 'عنابي': 'نبيتي', 'لبنى': 'لبني' }; // match the palette names in the product editor
+const canonColor = (n) => { n = String(n).trim().replace(/^و(?=\S{3})/, ''); return CANON[n] || CANON[n.replace(/ى$/, 'ي')] || n.replace(/ى$/, 'ي'); };
 function parseVariants(desc) {
   const colors = [], variants = [], sizes = new Set();
   for (const raw of String(desc || '').split('\n')) {
@@ -85,16 +88,49 @@ function parseVariants(desc) {
     const m = line.match(/^([^\d]+?)\s*((?:\d{2}[\s,،/-]*)+)$/);
     if (!m || /^(من|المقاسات|الألوان)/.test(m[1].trim())) continue;
     const rawName = m[1].trim().replace(/\s+/g, ' ');
-    const name = CANON[rawName] || rawName;
+    const canon = (n) => { n = n.trim().replace(/^و(?=\S{3})/, ''); return CANON[n] || CANON[n.replace(/ى$/, 'ي')] || n.replace(/ى$/, 'ي'); };
+    // two-tone names ("اسود * ابيض", "ابيض في اسود"): one colour entry named after both, swatch = the first colour
+    const parts = rawName.split(/\s*\*\s*|\s+في\s+/).map(canon).filter(Boolean);
+    const name = parts.join(' / ').slice(0, 30);
     if (name.length > 25) continue;
     const sz = [...new Set(m[2].match(/\d{2}/g))];
     if (!sz.length || sz.some((x) => +x < 20 || +x > 50)) continue;
-    if (!colors.find((c) => c.name_ar === name)) { const [en, hex] = COLORS[name] || COLORS[rawName] || [name, '#999999']; colors.push({ name_ar: name, name_en: en, hex }); }
+    if (!colors.find((c) => c.name_ar === name)) { const [en0, hex] = COLORS[parts[0]] || [parts[0], '#999999']; const en = parts.length > 1 ? parts.map((x) => (COLORS[x] || [x])[0]).join(' / ') : en0; colors.push({ name_ar: name, name_en: en, hex }); }
     // the storefront matches a variant to its colour swatch by the HEX value, not by the name
     const hex = colors.find((c) => c.name_ar === name).hex;
     for (const x of sz) if (!variants.find((v) => v.color === hex && v.size === x)) { variants.push({ color: hex, size: x, stock: 5 }); sizes.add(x); }
   }
   return { colors: colors.slice(0, 12), sizes: [...sizes].sort(), variants: variants.slice(0, 200) };
+}
+
+if (fixColors) {
+  let ok = 0, same = 0, bad = 0;
+  for (const p of manifest) {
+    const d = done[p.code];
+    const id = typeof d === 'object' ? d?.id : d;
+    if (!id) continue;
+    try {
+      const gr = await call(`${base}/api/admin/products/${id}`, { headers });
+      if (gr.status !== 200) throw new Error(`get ${gr.status}`);
+      const prod = (await gr.json()).product;
+      const sw = prod.colors || [];
+      const want = parseVariants(p.description_ar || '');
+      const toHex = (n) => (sw.find((c) => c.name_ar === n) || want.colors.find((c) => c.name_ar === n) || sw.find((c) => c.name_ar === canonColor(n)) || want.colors.find((c) => c.name_ar === canonColor(n)) || {}).hex;
+      const rename = [];
+      for (const v of prod.variants || []) {
+        if (!v.color || /^#[0-9a-fA-F]{6}$/.test(v.color)) continue;
+        const hex = toHex(v.color);
+        if (hex) rename.push({ id: v.id, color: hex });
+      }
+      if (!rename.length) { same++; continue; }
+      if (!go) { console.log(`[dry] ${p.code} (product ${id}): ${rename.length} variants -> hex`); ok++; continue; }
+      const r = await call(`${base}/api/admin/products/${id}`, { method: 'PATCH', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify({ variants_edit: { rename } }) });
+      if (r.status !== 200) throw new Error(`patch ${r.status} ${(await r.text()).slice(0, 200)}`);
+      ok++; console.log(`fixed colours ${p.code} (product ${id}): ${rename.length} variants`); await sleep(250);
+    } catch (e) { bad++; console.error(`FAIL colours ${p.code}: ${e.message}`); }
+  }
+  console.log(`\n${go ? 'Fixed' : 'Would fix'}: ${ok}   already fine: ${same}   failed: ${bad}`);
+  process.exit(0);
 }
 
 let created = 0, skipped = 0, failed = 0;
