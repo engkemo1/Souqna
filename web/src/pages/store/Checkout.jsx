@@ -3,7 +3,7 @@ import OrderComments from '../../components/OrderComments.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Banknote, ChevronDown, Lock, Tag, X, ShoppingBag } from 'lucide-react';
+import { Banknote, ChevronDown, Lock, Tag, X, ShoppingBag, Truck } from 'lucide-react';
 import { GOVERNORATES } from '@souqna/shared';
 import { useStore, sp } from '../../lib/store.jsx';
 import { useCart } from '../../lib/cart.jsx';
@@ -25,6 +25,7 @@ import { errorMessage, fieldErrors } from '../../components/ui/States.jsx';
 import PageTransition from '../../components/PageTransition.jsx';
 import { cx } from '../../components/ui/cx.js';
 import { useBuyer } from '../../lib/buyer.jsx';
+import { daysText } from '../../lib/deliveryDays.js';
 import { journeyPlace, journeyContact, journeyLog } from '../../lib/journey.js';
 
 const PHONE = /^01[0125][0-9]{8}$/;
@@ -248,6 +249,7 @@ export default function Checkout() {
             </label>
           </section>
 
+          <p className="mt-6 flex items-center gap-2 rounded-xl bg-secondary px-3 py-2.5 text-[13px] font-semibold text-on-secondary" role="status"><Truck className="h-4 w-4 shrink-0" />{daysText(store.deliveryDays, lang === 'ar')}</p>
           <FinalSaleNote items={cart.items.map((l) => ({ ...l, storeSlug: l.storeSlug || store.slug }))} className="mt-6" />
           <div className="mt-8 hidden lg:block">
             <Button type="submit" size="lg" full loading={placing} disabled={blocked || !quote}>{t('checkout.placeOrder', { v: total })}</Button>

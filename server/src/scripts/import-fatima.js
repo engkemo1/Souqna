@@ -19,6 +19,8 @@ const store = opt('store', 'ana-store');
 const base = opt('base', 'https://twistegy.com').replace(/\/$/, '');
 const limit = Number(opt('limit', 0)) || Infinity;
 const markup = Number(opt('markup', 150));
+const rename = args.includes('--rename'); // rename already-created products: no supplier code in name/description
+const resumeArg = opt('resume', ''); // e.g. --resume H592=1596 : the product already exists without (all) photos, only upload them
 const key = process.env.ADMIN_KEY;
 
 if (!dir || !fs.existsSync(path.join(dir, 'manifest.json'))) { console.error('Usage: node import-fatima.js <folder with manifest.json> [--go]'); process.exit(1); }
@@ -28,6 +30,12 @@ const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'ut
 const doneFile = path.join(dir, 'imported.json');
 const done = fs.existsSync(doneFile) ? JSON.parse(fs.readFileSync(doneFile, 'utf8')) : {};
 const save = () => fs.writeFileSync(doneFile, JSON.stringify(done, null, 1));
+if (resumeArg) {
+  const [rc, rid] = resumeArg.split('=');
+  const mp = manifest.find((m) => m.code === rc);
+  if (!mp || !Number(rid)) { console.error('Use: --resume CODE=PRODUCT_ID'); process.exit(1); }
+  done[rc] = { id: Number(rid), price: mp.channelPrice + markup, photosDone: 0, complete: false }; save();
+}
 const headers = { 'x-admin-key': key || '' };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // every request has a timeout (a stuck connection used to freeze the whole run) and is retried a few times
@@ -38,6 +46,55 @@ async function call(url, init, tries = 3) {
     catch (e) { last = e; console.error(`  (network problem: ${e.cause?.code || e.message}, retry ${a}/${tries})`); await sleep(2000 * a); }
   }
   throw last;
+}
+
+if (rename) {
+  // PATCH /api/admin/products/:id  (admin): neutral name + description (size only), supplier code stays only in the SKU
+  let ok = 0, bad = 0;
+  for (const p of manifest) {
+    const d = done[p.code];
+    const id = typeof d === 'object' ? d?.id : d;
+    if (!id || (typeof d === 'object' && d.complete === false)) { console.log(`- ${p.code}: not imported yet, skipped`); continue; }
+    const body = { name_ar: p.name_ar || 'شنطة حريمي', name_en: p.name_en || "Women's bag", description_ar: p.description_ar ?? `المقاس ${p.size} سم.`, description_en: p.description_en ?? `Size ${p.size} cm.` };
+    if (!go) { console.log(`[dry] ${p.code} (product ${id}) -> ${body.name_ar} | ${body.description_ar}`); ok++; continue; }
+    try {
+      const r = await call(`${base}/api/admin/products/${id}`, { method: 'PATCH', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      if (r.status !== 200) throw new Error(`${r.status} ${(await r.text()).slice(0, 200)}`);
+      ok++; console.log(`renamed ${p.code} (product ${id})`); await sleep(250);
+    } catch (e) { bad++; console.error(`FAIL rename ${p.code}: ${e.message}`); }
+  }
+  console.log(`\n${go ? 'Renamed' : 'Would rename'}: ${ok}   failed: ${bad}`);
+  process.exit(0);
+}
+
+
+// ---- colours + sizes: read "لبنى 38 39 40" style lines from the description and turn them into real colours/sizes/variants ----
+const COLORS = {
+  'بيج': ['Beige', '#D8C3A5'], 'اسود': ['Black', '#111111'], 'أسود': ['Black', '#111111'], 'ابيض': ['White', '#FFFFFF'], 'أبيض': ['White', '#FFFFFF'],
+  'رمادي': ['Gray', '#808080'], 'جراي': ['Gray', '#808080'], 'لبني': ['Light blue', '#A7C7E7'], 'لبنى': ['Light blue', '#A7C7E7'], 'سماوي': ['Sky blue', '#87CEEB'],
+  'جملي': ['Camel', '#C19A6B'], 'بني': ['Brown', '#6B4423'], 'كحلي': ['Navy', '#1F2A44'], 'احمر': ['Red', '#C0392B'], 'أحمر': ['Red', '#C0392B'],
+  'بينك': ['Pink', '#F4A6C0'], 'وردي': ['Pink', '#F4A6C0'], 'اخضر': ['Green', '#2E7D32'], 'أخضر': ['Green', '#2E7D32'], 'زيتي': ['Olive', '#556B2F'],
+  'اوف وايت': ['Off white', '#F5F5DC'], 'ذهبي': ['Gold', '#D4AF37'], 'فضي': ['Silver', '#C0C0C0'], 'موف': ['Purple', '#8E6BBF'], 'اصفر': ['Yellow', '#F1C40F'],
+  'برتقالي': ['Orange', '#E67E22'], 'نبيتي': ['Burgundy', '#6D1A36'], 'عنابي': ['Burgundy', '#6D1A36'], 'ازرق': ['Blue', '#2980B9'], 'أزرق': ['Blue', '#2980B9'],
+};
+const CANON = { 'اسود': 'أسود', 'ابيض': 'أبيض', 'احمر': 'أحمر', 'اخضر': 'أخضر', 'ازرق': 'أزرق', 'اصفر': 'أصفر', 'بنفسجي': 'بنفسجي', 'موف': 'بنفسجي', 'جراي': 'رمادي', 'وردي': 'بينك', 'عنابي': 'نبيتي', 'لبنى': 'لبني' }; // match the palette names in the product editor
+function parseVariants(desc) {
+  const colors = [], variants = [], sizes = new Set();
+  for (const raw of String(desc || '').split('\n')) {
+    const line = raw.replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).trim();
+    const m = line.match(/^([^\d]+?)\s*((?:\d{2}[\s,،/-]*)+)$/);
+    if (!m || /^(من|المقاسات|الألوان)/.test(m[1].trim())) continue;
+    const rawName = m[1].trim().replace(/\s+/g, ' ');
+    const name = CANON[rawName] || rawName;
+    if (name.length > 25) continue;
+    const sz = [...new Set(m[2].match(/\d{2}/g))];
+    if (!sz.length || sz.some((x) => +x < 20 || +x > 50)) continue;
+    if (!colors.find((c) => c.name_ar === name)) { const [en, hex] = COLORS[name] || COLORS[rawName] || [name, '#999999']; colors.push({ name_ar: name, name_en: en, hex }); }
+    // the storefront matches a variant to its colour swatch by the HEX value, not by the name
+    const hex = colors.find((c) => c.name_ar === name).hex;
+    for (const x of sz) if (!variants.find((v) => v.color === hex && v.size === x)) { variants.push({ color: hex, size: x, stock: 5 }); sizes.add(x); }
+  }
+  return { colors: colors.slice(0, 12), sizes: [...sizes].sort(), variants: variants.slice(0, 200) };
 }
 
 let created = 0, skipped = 0, failed = 0;
@@ -62,17 +119,19 @@ for (const p of manifest) {
   const files = p.photos.map((f) => path.join(dir, f)).filter((f) => fs.existsSync(f));
   if (!files.length) { console.log(`- ${p.code}: no photos on disk, skipped`); failed++; continue; }
   const body = {
-    name_ar: `شنطة ${p.code}`,
-    name_en: `Bag ${p.code}`,
-    description_ar: `شنطة موديل ${p.code} - المقاس ${p.size} سم.`,
-    description_en: `Bag model ${p.code} - size ${p.size} cm.`,
+    // manifests may carry their own neutral name/description/sku (e.g. the sneakers); bags fall back to the defaults
+    name_ar: p.name_ar || `شنطة ${p.code}`,
+    name_en: p.name_en || `Bag ${p.code}`,
+    description_ar: p.description_ar ?? `شنطة موديل ${p.code} - المقاس ${p.size} سم.`,
+    description_en: p.description_en ?? `Bag model ${p.code} - size ${p.size} cm.`,
     price,
-    sku: p.code,
+    sku: p.sku || p.code,
     status: 'draft',
     track_stock: false,
     stock: 0,
+    ...(p.description_ar ? parseVariants(p.description_ar) : {}),
   };
-  if (!go) { console.log(`[dry] ${p.code}  size ${p.size}  channel ${p.channelPrice} -> ${price} EGP  photos ${files.length}`); created++; continue; }
+  if (!go) { console.log(`[dry] ${p.code}  size ${p.size || '-'}  channel ${p.channelPrice} -> ${price} EGP  photos ${files.length}  colours ${(body.colors || []).length} variants ${(body.variants || []).length}`); created++; continue; }
   try {
     const all = files.slice(0, 30);
     let id, from = 0;

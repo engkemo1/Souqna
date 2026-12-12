@@ -23,7 +23,7 @@ import posRemoteRoutes from './routes/pos-remote.js';
 import { errorHandler } from './lib/errors.js';
 import buyerRoutes from './routes/buyer.js';
 import growthRoutes from './routes/growth.js';
-import { startGrowthJobs, getConfig as getGrowthConfig } from './lib/growth.js';
+import { startGrowthJobs, getConfig as getGrowthConfig, roomView } from './lib/growth.js';
 import waRoutes from './routes/wa.js';
 import { prefetchCutoutModel } from './lib/cutout.js';
 import { startReservationSweeper } from './lib/reserve.js';
@@ -528,6 +528,20 @@ if (fs.existsSync(config.webDist)) {
       const desc = gift > 0 ? `خد ${gift} ج.م خصم على أول طلب ليك${c.inviteeMin ? ` (للطلبات من ${c.inviteeMin} ج.م)` : ''}. كل محلات بنها في مكان واحد، والدفع عند الاستلام. الهدية بتستنّاك، افتح الرابط.` : 'كل محلات بنها في مكان واحد، والدفع عند الاستلام. افتح الرابط وجرّب.';
       const img = `${SITE_ORIGIN}/brand/twist-share.png`;
       const tags = `<meta property="og:type" content="website" /><meta property="og:title" content="${esc(title)}" /><meta property="og:description" content="${esc(desc)}" /><meta property="og:image" content="${esc(img)}" /><meta property="og:url" content="${esc(`${SITE_ORIGIN}/invite`)}" /><meta name="twitter:card" content="summary_large_image" /><meta name="robots" content="noindex" />`;
+      const html = fs.readFileSync(path.join(config.webDist, 'index.html'), 'utf8').replace(/<title>.*?<\/title>/, `<title>${esc(title)}</title>${tags}`);
+      res.set('Cache-Control', 'no-cache').type('html').send(html);
+    } catch (e) { next(); }
+  });
+  // a friends-room link opens with a card (host, area, the discount ladder) so the friend wants to tap it in WhatsApp
+  app.get('/room/:code', (req, res, next) => {
+    try {
+      if (!/^[A-Za-z0-9]{4,10}$/.test(req.params.code) || !getGrowthConfig().rooms.on) return next();
+      const room = roomView(req.params.code);
+      const top = room.tiers[room.tiers.length - 1]?.off || 0;
+      const title = room.status === 'open' ? `👯 ${room.hostName} عزمك على غرفة طلب جماعي في ${room.city}` : '👯 غرفة الصحاب من Twist';
+      const desc = `ادخل الغرفة ووفّروا سوا في التوصيل${top ? `: الخصم بيكبر مع كل صاحب لحد ${top} ج.م لكل واحد` : ''}. كل محلات بنها في مكان واحد، والدفع عند الاستلام.`;
+      const img = `${SITE_ORIGIN}/brand/room-og.jpg`;
+      const tags = `<meta property="og:type" content="website" /><meta property="og:title" content="${esc(title)}" /><meta property="og:description" content="${esc(desc)}" /><meta property="og:image" content="${esc(img)}" /><meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" /><meta property="og:url" content="${esc(`${SITE_ORIGIN}/room/${room.code}`)}" /><meta name="twitter:card" content="summary_large_image" /><meta name="robots" content="noindex" />`;
       const html = fs.readFileSync(path.join(config.webDist, 'index.html'), 'utf8').replace(/<title>.*?<\/title>/, `<title>${esc(title)}</title>${tags}`);
       res.set('Cache-Control', 'no-cache').type('html').send(html);
     } catch (e) { next(); }

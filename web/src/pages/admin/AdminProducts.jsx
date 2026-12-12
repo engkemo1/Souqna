@@ -8,6 +8,7 @@ import {
 import { PageHeader, FilterTabs, SearchInput, Pagination, KpiCard } from '../../components/dash/Kit.jsx';
 import Button from '../../components/ui/Button.jsx';
 import Badge from '../../components/ui/Badge.jsx';
+import DeleteButton from './DeleteButton.jsx';
 import BulkBar from '../../components/ui/BulkBar.jsx';
 import Sheet, { ConfirmDialog } from '../../components/ui/Sheet.jsx';
 import { Field, Input, Select, Textarea, Switch, Segmented } from '../../components/ui/Field.jsx';
@@ -693,6 +694,7 @@ function AdminProductSheet({ productId, onClose, onSaved, depts, issueTypes, aud
   const [origPreview, setOrigPreview] = useState({});
   const [busy, setBusy] = useState('');
   const [confirmDel, setConfirmDel] = useState(false);
+  const [zoomMedia, setZoomMedia] = useState(null);
   const [photoStyle, setPhotoStyle] = useState('asis'); // must stay above the early return below (hooks order)
   const [vEdit, setVEdit] = useState({ removed: [], renames: {}, added: [] });
 
@@ -1069,6 +1071,13 @@ function AdminProductSheet({ productId, onClose, onSaved, depts, issueTypes, aud
                         ) : (
                           <SmartImage media={m} ratio="4 / 5" sizes="180px" />
                         )}
+                        <button
+                          type="button"
+                          onClick={() => setZoomMedia(m)}
+                          aria-label="تكبير الصورة"
+                          className="absolute inset-0 z-[1] cursor-zoom-in"
+                        />
+                        <span className="pointer-events-none absolute end-1.5 top-1.5 z-[2] grid h-7 w-7 place-items-center rounded-full bg-black/55 text-white"><Search className="h-3.5 w-3.5" /></span>
                         {qb && (
                           <span className={cx('absolute bottom-1.5 end-1.5 rounded-full px-2 py-0.5 text-[10px] font-bold shadow-sm', qb.cls)}>
                             {qb.label}
@@ -1296,6 +1305,13 @@ function AdminProductSheet({ productId, onClose, onSaved, depts, issueTypes, aud
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {zoomMedia && (
+        <div className="fixed inset-0 z-[300] flex items-center justify-center bg-black/85 p-4" role="dialog" aria-label="عرض الصورة" onClick={() => setZoomMedia(null)}>
+          <button type="button" aria-label="إغلاق" className="absolute end-4 top-4 grid h-10 w-10 place-items-center rounded-full bg-white/15 text-white hover:bg-white/25" onClick={() => setZoomMedia(null)}><X className="h-5 w-5" /></button>
+          <img src={`${zoomMedia.base}/source.jpg`} alt="" className="max-h-full max-w-full rounded-lg object-contain" onClick={(e) => e.stopPropagation()} onError={(e) => { e.currentTarget.style.display = 'none'; }} />
         </div>
       )}
 
@@ -2100,6 +2116,7 @@ export default function AdminProducts() {
                           إعادة الإظهار
                         </Button>
                       )}
+                      <DeleteButton path={`/products/${p.id}`} what={`«${p.name_ar}»`} note="لو عليه طلبات سابقة هيتحوّل للأرشيف." onDone={() => reload()} />
                       {p.moderation?.reviewStatus !== 'approved' && p.status === 'active' && (
                         <Button
                           size="xs"
