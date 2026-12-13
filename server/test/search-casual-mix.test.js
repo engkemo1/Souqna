@@ -27,18 +27,18 @@ test('sections: casual first, every casual type takes turns, then the rest in a 
       mk('ترنج رياضي للجنسين', '', { audience: 'unisex', featured: 1, sold_count: 9999 }); mk('ترنج رياضي حريمي بنات', '', { audience: dept === 'kids' ? 'girls' : dept, featured: 0 });
       const get = async (page) => (await (await fetch(`${base}/search?department=${dept}&page=${page}`)).json()).items.map((x) => x.name?.ar || x.name);
       const names = [...await get(1), ...await get(2)];
-      const casual = (n) => /تيشيرت|بنطلون|هودي|جاكيت|سوت/.test(n);
+      const casual = (n) => /تيشيرت|بنطلون|هودي|جاكيت|سوت|فستان/.test(n); // going-out dresses now sit with the casual wear at the top
       const firstOther = names.findIndex((n) => !casual(n));
-      assert.ok(firstOther >= 15, `${dept}: all 15 casual products come first, got first non-casual at ${firstOther}`);
+      assert.ok(firstOther >= 20, `${dept}: all 15 casual products and the 5 dresses come first, got first non-casual at ${firstOther}`);
       assert.ok(names.slice(firstOther).every((n) => !casual(n)), `${dept}: nothing casual after the others start`);
       const top5 = names.slice(0, 5).map((n) => n.split(' ')[0]);
       assert.ok(new Set(top5).size >= 5, `${dept}: the first screen mixes types, got ${top5}`);
       assert.deepEqual([...await get(1), ...await get(2)], names, `${dept}: same order on a second visit (stable all day)`);
       assert.equal(new Set(names).size, names.length, `${dept}: paging never repeats a product`);
       const rest = names.slice(firstOther);
-      const lastDress = rest.map((n) => /فستان/.test(n)).lastIndexOf(true); const firstAbaya = rest.findIndex((n) => /عباية/.test(n)); const firstOther3 = rest.findIndex((n) => !/فستان|عباية/.test(n));
-      assert.ok(rest.slice(0, 5).every((n) => /فستان/.test(n)), `${dept}: dresses come right after the casual wear, got ${rest.slice(0, 5)}`);
-      assert.ok(lastDress < firstAbaya, `${dept}: abayas come after the dresses`);
+      const firstAbaya = rest.findIndex((n) => /عباية/.test(n)); const firstOther3 = rest.findIndex((n) => !/عباية/.test(n));
+      assert.ok(names.slice(0, 8).some((n) => /فستان/.test(n)), `${dept}: a dress shows on the first screen, got ${names.slice(0, 8)}`);
+      assert.equal(firstAbaya, 0, `${dept}: abayas come right after the casual wear and the dresses`);
       const lastAbaya = rest.map((n) => /عباية/.test(n)).lastIndexOf(true); const firstTrack = rest.findIndex((n) => /ترنج/.test(n));
       assert.ok(firstTrack > lastAbaya, `${dept}: tracksuits come after the abayas`);
       assert.ok(firstAbaya < firstOther3, `${dept}: abayas come before the remaining kinds`);

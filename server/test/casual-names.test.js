@@ -1,0 +1,33 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import express from 'express';
+import { createServer } from 'node:http';
+import { randomUUID } from 'node:crypto';
+import os from 'node:os';
+import path from 'node:path';
+
+test('women: matching sets («طقم»), shirts spelled شيميز, coats, tunics, basics and «دريس» dresses come first; sneakers (كوتشي) and abayas do not', async () => {
+  process.env.DB_FILE = path.join(os.tmpdir(), `souqna-mix-${randomUUID()}.db`);
+  process.env.JWT_SECRET = `mix-${randomUUID()}`;
+  const { default: routes } = await import('../src/routes/public.js');
+  const { errorHandler } = await import('../src/lib/errors.js');
+  const { insert } = await import('../src/db/index.js');
+  const app = express(); app.use(express.json()); app.use('/api', routes); app.use(errorHandler);
+  const server = createServer(app); await new Promise((r) => server.listen(0, r));
+  const base = `http://127.0.0.1:${server.address().port}/api`;
+  try {
+    const user = insert('users', { name: 'Mix', email: `${randomUUID()}@example.test`, password_hash: 'x' });
+    const store = insert('stores', { owner_id: user, slug: `mix-${randomUUID().slice(0, 8)}`, code: 'MIX', name_ar: 'محل', name_en: 'Shop' });
+    const mk = (name_ar, extra = {}) => insert('products', { store_id: store, slug: `p-${randomUUID().slice(0, 8)}`, name_ar, name_en: '', price: 400, status: 'active', department: 'women', ...extra });
+    for (let i = 0; i < 6; i++) mk(`كوتشي حريمي ${i}`, { sold_count: 900, featured: 1 });
+    for (let i = 0; i < 6; i++) mk(`عباية سوداء ${i}`, { sold_count: 800 });
+    for (let i = 0; i < 4; i++) mk(`ترنج رياضي ${i}`, { sold_count: 700 });
+    for (let i = 0; i < 3; i++) mk(`إسدال ${i}`);
+    mk('شيميز ميسون'); mk('شيميز صدفة'); mk('كوت جوخ شموخ'); mk('تونيك محجبات'); mk('بيزيك كم'); mk('دريس لانا'); mk('دريس روز'); mk('عباية كاچوال لارا'); mk('طقم كارلا'); mk('سوت دارين'); mk('سوتات كاچوال'); mk('سوتيان قطن', { sold_count: 950 }); mk('طقم رنيم'); mk('طقم اكسسوار ذهبي', { sold_count: 950 }); mk('طقم حلق وخاتم', { sold_count: 950 }); mk('طقم أواني تقديم', { sold_count: 950 });
+    const get = async (page) => (await (await fetch(`${base}/search?department=women&page=${page}`)).json()).items.map((x) => x.name?.ar || x.name);
+    const names = [...await get(1), ...await get(2)];
+    const wanted = ['شيميز ميسون', 'شيميز صدفة', 'كوت جوخ شموخ', 'تونيك محجبات', 'بيزيك كم', 'دريس لانا', 'دريس روز', 'طقم كارلا', 'طقم رنيم', 'سوت دارين', 'سوتات كاچوال'];
+    for (const w of wanted) assert.ok(names.indexOf(w) >= 0 && names.indexOf(w) < 11, `${w} must be in the first 11, got index ${names.indexOf(w)} of ${names.slice(0, 12)}`);
+    assert.ok(names.findIndex((n) => /كوتشي|عباية|ترنج|إسدال|اكسسوار|حلق|أواني|سوتيان/.test(n)) >= 11, 'sneakers, abayas, tracksuits and the prayer dress start only after the casual wear and the dresses');
+  } finally { server.close(); }
+});

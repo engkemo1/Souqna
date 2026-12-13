@@ -1,0 +1,119 @@
+[
+ {
+  "code": "sx214",
+  "sku": "S-SX214",
+  "channelPrice": 320,
+  "name_ar": "كوتشي أطفال شوكس أبيض",
+  "name_en": "Kids Shox sneakers - white",
+  "description_ar": "كوتشي أطفال شوكس تريندي بنعل مميز وشكل عصري، شغل برندات على الطبيعة. المقاسات من 32 إلى 36.",
+  "description_en": "Trendy kids Shox sneakers with a chunky sole. Sizes 32-36.",
+  "department": "c55_mwnvcpcz",
+  "sizes": [
+   "32",
+   "33",
+   "34",
+   "35",
+   "36"
+  ],
+  "photos": [
+   "sx214_125298.jpg",
+   "sx214_125299.jpg",
+   "sx214_125300.jpg",
+   "sx214_125301.jpg",
+   "sx214_125302.jpg",
+   "sx214_125303.jpg",
+   "sx214_125304.jpg",
+   "sx214_125305.jpg",
+   "sx214_125306.jpg",
+   "sx214_125307.jpg",
+   "sx214_125308.jpg",
+   "sx214_125309.jpg"
+  ]
+ },
+ {
+  "code": "R102",
+  "sku": "S-R102",
+  "channelPrice": 210,
+  "name_ar": "كوتشي أطفال فاشون أبيض وأسود",
+  "name_en": "Kids fashion sneakers - white / black",
+  "description_ar": "كوتشي أطفال فاشون شيك جدًا في اللبس، ماتريال مستورد وشكل رايق للأطفال. المقاسات من 31 إلى 34.",
+  "description_en": "Stylish kids fashion sneakers in imported material. Sizes 31-34.",
+  "department": "c55_mwnvcpcz",
+  "sizes": [
+   "31",
+   "32",
+   "33",
+   "34"
+  ],
+  "photos": [
+   "R102_125310.jpg",
+   "R102_125311.jpg",
+   "R102_125312.jpg",
+   "R102_125313.jpg",
+   "R102_125314.jpg"
+  ]
+ },
+ {
+  "code": "x16",
+  "sku": "S-X16",
+  "channelPrice": 220,
+  "name_ar": "كوتشي أطفال نيو بالانس",
+  "name_en": "Kids New Balance style sneakers",
+  "description_ar": "اسنيكرز أطفال بتصميم نيو بالانس شغل برندات على الطبيعة وشيك جدًا في اللبس. المقاسات من 33 إلى 35.",
+  "description_en": "Kids New Balance style sneakers, great look. Sizes 33-35.",
+  "department": "c55_mwnvcpcz",
+  "sizes": [
+   "33",
+   "34",
+   "35"
+  ],
+  "photos": [
+   "x16_125337.jpg",
+   "x16_125338.jpg",
+   "x16_125339.jpg",
+   "x16_125340.jpg",
+   "x16_125341.jpg",
+   "x16_125342.jpg",
+   "x16_125343.jpg",
+   "x16_125344.jpg",
+   "x16_125345.jpg",
+   "x16_125346.jpg",
+   "x16_125347.jpg",
+   "x16_125348.jpg"
+  ]
+ },
+ {
+  "code": "x15",
+  "sku": "S-X15",
+  "channelPrice": 350,
+  "name_ar": "كوتشي أطفال نيكد ولف بإضاءة",
+  "name_en": "Kids Naked Wolf light-up sneakers",
+  "description_ar": "كوتشي أطفال نيكد ولف بنعل مضيء، شغل برندات على الطبيعة وماتريال مستورد خفيف وعملي. المقاسات من 27 إلى 34.",
+  "description_en": "Kids Naked Wolf sneakers with a light-up sole, light and practical. Sizes 27-34.",
+  "department": "c55_mwnvcpcz",
+  "sizes": [
+   "27",
+   "28",
+   "29",
+   "30",
+   "31",
+   "32",
+   "33",
+   "34"
+  ],
+  "photos": [
+   "x15_125362.jpg",
+   "x15_125363.jpg",
+   "x15_125364.jpg",
+   "x15_125365.jpg",
+   "x15_125366.jpg",
+   "x15_125367.jpg",
+   "x15_125368.jpg",
+   "x15_125369.jpg",
+   "x15_125370.jpg",
+   "x15_125371.jpg",
+   "x15_125372.jpg",
+   "x15_125373.jpg"
+  ]
+ }
+]
