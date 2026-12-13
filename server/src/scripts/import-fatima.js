@@ -368,7 +368,7 @@ for (const p of manifest) {
     status: 'draft',
     track_stock: false,
     stock: 0,
-    ...(p.description_ar ? parseVariants(p.description_ar) : {}),
+    ...(p.department ? { department: p.department, sizes: p.sizes || ['One size'], ...(p.material_ar ? { material_ar: p.material_ar } : {}) } : (p.description_ar ? parseVariants(p.description_ar) : {})),
   };
   if (!go) { console.log(`[dry] ${p.code}  size ${p.size || '-'}  channel ${p.channelPrice} -> ${price} EGP  photos ${files.length}  colours ${(body.colors || []).length} variants ${(body.variants || []).length}`); created++; continue; }
   try {
