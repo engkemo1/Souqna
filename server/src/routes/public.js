@@ -1180,7 +1180,7 @@ r.get('/marketplace', h((req, res) => {
     { re: /^slippers_women(\s|$)|(شباشب|بشبوشة)\s*(حريمي|نسائي|بناتي)/i, name: { ar: 'شباشب نسائي', en: "Women's Slippers" }, all: true, shoes: true },
     { re: /^kids_shoes(\s|$)|أحذية\s*أطفال|احذية\s*اطفال/i, name: { ar: 'أحذية أطفال', en: "Kids' Shoes" }, all: true, shoes: true },
     { re: /^slippers_kids(\s|$)|(شباشب|بشبوشة)\s*(أطفال|اطفال|أطفالي)/i, name: { ar: 'شباشب أطفال', en: "Kids' Slippers" }, all: true, shoes: true },
-    { re: /^shoes_women(\s|$)|(أحذية|احذية|جزم|كوتش)\s*(حريمي|نسائي|بناتي)/i, name: { ar: 'أحذية حريمي', en: "Women's shoes" }, all: true, shoes: true }, // الأحذية زي نون ونمشي: قسم لكل فئة (حريمي/رجالي)، وأحذية الأطفال تفضل في رف الأطفال
+    { re: /^(shoes_women|women_shoes)(_|\s|$)|(أحذية|احذية|جزم|كوتش)\s*(حريمي|نسائي|بناتي)/i, name: { ar: 'أحذية حريمي', en: "Women's shoes" }, all: true, shoes: true }, // الأحذية زي نون ونمشي: قسم لكل فئة (حريمي/رجالي)، وأحذية الأطفال تفضل في رف الأطفال
     { re: /^shoes(_men)?(\s|$)|(أحذية|احذية|جزم|كوتش)\s*(رجالي|رجالى)/i, name: { ar: 'أحذية رجالي', en: "Men's shoes" }, all: true, shoes: true },
     // الشنط: كل نوع (حريمي/رجالي) ليه صفه لو فيه منتجات كفاية، ولو ولا واحد كفاية بس القسم الكبير كفاية يبقى صف واحد «شنط ومحافظ»
     ...(bagRows.length ? bagRows.map((sl) => BAG_GROUPS[sl]) : bagsTotal >= BAG_ROW_MIN ? [{ re: BAG_RE, name: null }] : []),

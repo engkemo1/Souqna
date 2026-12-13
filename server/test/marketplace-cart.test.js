@@ -22,8 +22,8 @@ test('multi-store checkout prices delivery per pickup zone up front and rolls al
 
   try {
     const userId = insert('users', { name: 'Marketplace Test', email: `${randomUUID()}@example.test`, password_hash: 'test' });
-    const storeA = insert('stores', { owner_id: userId, slug: `test-a-${randomUUID()}`, code: 'TSTA', name_ar: 'محل أ', name_en: 'Store A', shipping_fee: 100, free_shipping_over: 300 });
-    const storeB = insert('stores', { owner_id: userId, slug: `test-b-${randomUUID()}`, code: 'TSTB', name_ar: 'محل ب', name_en: 'Store B', shipping_fee: 50, free_shipping_over: 1500 });
+    const storeA = insert('stores', { owner_id: userId, slug: `test-a-${randomUUID()}`, code: 'TSTA', name_ar: 'محل أ', name_en: 'Store A', shipping_fee: 100, free_shipping_over: 300, lat: 30.47, lng: 31.185 });
+    const storeB = insert('stores', { owner_id: userId, slug: `test-b-${randomUUID()}`, code: 'TSTB', name_ar: 'محل ب', name_en: 'Store B', shipping_fee: 50, free_shipping_over: 1500, lat: 30.4742, lng: 31.1999 });
     const productA = insert('products', { store_id: storeA, slug: 'item-a', name_ar: 'منتج أ', name_en: 'Item A', price: 400, stock: 3 });
     const productB = insert('products', { store_id: storeB, slug: 'item-b', name_ar: 'منتج ب', name_en: 'Item B', price: 500, stock: 2 });
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -42,7 +42,7 @@ test('multi-store checkout prices delivery per pickup zone up front and rolls al
     assert.equal(feePreview.status, 200);
     const fee = await feePreview.json();
     assert.equal(fee.feeStatus, 'confirmed');
-    assert.equal(fee.fullRouteFee, 30); // وسط البلد base 25 + 5 extra stop
+    assert.equal(fee.fullRouteFee, 30); // وسط البلد base 30 (price sheet), second stop free: both stores sit in the same area
     assert.equal(fee.fee, 15); // store A qualifies for free shipping and sponsors its half (15 of 30)
     assert.equal(fee.breakdown.zones.length, 2);
     const first = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
@@ -63,8 +63,8 @@ test('multi-store checkout prices delivery per pickup zone up front and rolls al
     q.run('INSERT INTO pickup_zones(key,name,fee,courier_cost,extra_fee) VALUES(?,?,?,?,?)', [`store:${storeA}`, 'Zone A', 30, 20, 10]);
     q.run('INSERT INTO pickup_zones(key,name,fee,courier_cost,extra_fee) VALUES(?,?,?,?,?)', [`store:${storeB}`, 'Zone B', 50, 35, 15]);
     const zoned = await (await fetch(`${apiUrl}/marketplace/delivery-fee`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ governorate: body.governorate, city: body.city, stores: body.stores }) })).json();
-    assert.equal(zoned.breakdown.subtotal, 40); // base 25 + second zone extra_fee 15
-    assert.equal(zoned.fullRouteFee, 40);
+    assert.equal(zoned.breakdown.subtotal, 45); // base 30 (price sheet) + second zone extra_fee 15
+    assert.equal(zoned.fullRouteFee, 45);
     assert.ok(zoned.breakdown.zones.every((z) => z.courierCost === undefined)); // our cost is never exposed
 
     const beforeA = q.get('SELECT stock FROM products WHERE id=?', [productA]).stock;

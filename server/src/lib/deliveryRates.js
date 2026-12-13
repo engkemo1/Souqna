@@ -233,7 +233,7 @@ export function computeBasketDelivery(storeSlugs, governorate, city) {
       for (const g of groups.values()) if (g.stores.some((o) => hasCoords(o) && kmBetween(pt(o), pt(s)) <= sameKm)) { key = g.key; break; }
       if (!key) key = `loc:${s.id}`;
     } else key = `store:${s.id}`;
-    if (!groups.has(key)) groups.set(key, { key, name: named || s.name_ar, explicit: savedExtra.get(key) ?? null, stores: [] });
+    if (!groups.has(key)) groups.set(key, { key, name: named || s.name_ar, explicit: savedExtra.get(key) ?? savedExtra.get(`store:${s.id}`) ?? null, stores: [] });
     groups.get(key).stores.push(s);
   }
   const list = [...groups.values()].map((g) => {

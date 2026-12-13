@@ -20,6 +20,7 @@ const base = opt('base', 'https://twistegy.com').replace(/\/$/, '');
 const limit = Number(opt('limit', 0)) || Infinity;
 const markup = Number(opt('markup', 150));
 const fixColors = args.includes('--fix-colors'); // products created by older runs: make each variant's colour the swatch HEX (what the storefront matches on)
+const polish = args.includes('--polish'); // give every imported product a real descriptive name + description (colours, sizes) built from the manifest
 const rename = args.includes('--rename'); // rename already-created products: no supplier code in name/description
 const resumeArg = opt('resume', ''); // e.g. --resume H592=1596 : the product already exists without (all) photos, only upload them
 const key = process.env.ADMIN_KEY;
@@ -101,6 +102,51 @@ function parseVariants(desc) {
     for (const x of sz) if (!variants.find((v) => v.color === hex && v.size === x)) { variants.push({ color: hex, size: x, stock: 5 }); sizes.add(x); }
   }
   return { colors: colors.slice(0, 12), sizes: [...sizes].sort(), variants: variants.slice(0, 200) };
+}
+
+if (polish) {
+  // PATCH /api/admin/products/:id : descriptive name (type + colours / size) and a proper description. Supplier code stays only in the SKU.
+  const list = (a, and) => a.length < 2 ? a.join('') : a.slice(0, -1).join('، ') + ` ${and}` + a[a.length - 1];
+  const norm = (s) => String(s || '').replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+  const build = (p) => {
+    const isBag = !p.name_ar || /شنط/.test(p.name_ar);
+    if (isBag) {
+      const sz = String(p.size || '').replace('*', '×');
+      return {
+        name_ar: sz ? `شنطة حريمي عملية مقاس ${sz} سم` : 'شنطة حريمي عملية',
+        name_en: sz ? `Women's bag ${sz} cm` : "Women's bag",
+        description_ar: `شنطة حريمي بتصميم عملي وأنيق تناسب الخروج واليوم العادي.${sz ? `\nالمقاس: ${sz} سم.` : ''}`,
+        description_en: `A practical, stylish women's bag.${sz ? ` Size: ${sz} cm.` : ''}`,
+      };
+    }
+    const kids = /أطفال/.test(p.name_ar);
+    const who = kids ? 'أطفال' : 'حريمي', whoEn = kids ? "Kids'" : "Women's";
+    const v = parseVariants(p.description_ar || '');
+    const cn = v.colors.map((c) => c.name_ar), ce = v.colors.map((c) => c.name_en);
+    const sz = v.sizes.length ? (v.sizes.length > 1 ? `من ${v.sizes[0]} إلى ${v.sizes[v.sizes.length - 1]}` : v.sizes[0]) : '';
+    const top = cn.slice(0, 3);
+    return {
+      name_ar: `كوتشي ${who} سبور${top.length ? ' ' + list(top, 'و') : ''}`.slice(0, 80),
+      name_en: `${whoEn} sneakers${ce.length ? ' - ' + ce.slice(0, 3).join(' / ') : ''}`.slice(0, 80),
+      description_ar: `كوتشي ${who} سبور بتصميم عصري ومريح في المشي والاستخدام اليومي.${cn.length ? `\nالألوان المتاحة: ${list(cn, 'و')}.` : ''}${sz ? `\nالمقاسات المتاحة: ${sz}.` : ''}\nاختار اللون والمقاس وتابع التوفر من صفحة المنتج.`,
+      description_en: `Comfortable, modern ${whoEn.toLowerCase().replace("'", '')} sports sneakers for everyday wear.${ce.length ? ` Colours: ${ce.join(', ')}.` : ''}${v.sizes.length ? ` Sizes: ${v.sizes[0]}-${v.sizes[v.sizes.length - 1]}.` : ''}`,
+    };
+  };
+  let ok = 0, bad = 0;
+  for (const p of manifest) {
+    const d = done[p.code];
+    const id = typeof d === 'object' ? d?.id : d;
+    if (!id || (typeof d === 'object' && d.complete === false)) continue;
+    const body = build(p);
+    if (!go) { console.log(`[dry] ${p.code} (product ${id}) -> ${body.name_ar}\n      ${body.description_ar.replace(/\n/g, ' | ')}`); ok++; continue; }
+    try {
+      const r = await call(`${base}/api/admin/products/${id}`, { method: 'PATCH', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      if (r.status !== 200) throw new Error(`${r.status} ${(await r.text()).slice(0, 200)}`);
+      ok++; console.log(`polished ${p.code} (product ${id}): ${body.name_ar}`); await sleep(250);
+    } catch (e) { bad++; console.error(`FAIL polish ${p.code}: ${e.message}`); }
+  }
+  console.log(`\n${go ? 'Polished' : 'Would polish'}: ${ok}   failed: ${bad}`);
+  process.exit(0);
 }
 
 if (fixColors) {
