@@ -23,11 +23,16 @@ test('women: matching sets («طقم»), shirts spelled شيميز, coats, tunic
     for (let i = 0; i < 6; i++) mk(`عباية سوداء ${i}`, { sold_count: 800 });
     for (let i = 0; i < 4; i++) mk(`ترنج رياضي ${i}`, { sold_count: 700 });
     for (let i = 0; i < 3; i++) mk(`إسدال ${i}`);
-    mk('شيميز ميسون'); mk('شيميز صدفة'); mk('كوت جوخ شموخ'); mk('تونيك محجبات'); mk('بيزيك كم'); mk('دريس لانا'); mk('دريس روز'); mk('عباية كاچوال لارا'); mk('طقم كارلا'); mk('سوت دارين'); mk('سوتات كاچوال'); mk('سوتيان قطن', { sold_count: 950 }); mk('طقم رنيم'); mk('طقم اكسسوار ذهبي', { sold_count: 950 }); mk('طقم حلق وخاتم', { sold_count: 950 }); mk('طقم أواني تقديم', { sold_count: 950 });
+    mk('شيميز ميسون'); mk('شيميز صدفة'); mk('كوت جوخ شموخ'); mk('تونيك محجبات'); mk('بيزيك كم'); mk('دريس لانا'); mk('دريس روز'); mk('عباية كاچوال لارا'); mk('طقم كارلا'); for (let i = 0; i < 3; i++) mk(`فستان سهرة طويل ${i}`, { sold_count: 990 }); mk('دريس سواريه', { sold_count: 990 }); mk('فستان زفاف'); mk('سوت دارين'); mk('سوتات كاچوال'); mk('سوتيان قطن', { sold_count: 950 }); mk('طقم رنيم'); mk('طقم اكسسوار ذهبي', { sold_count: 950 }); mk('طقم حلق وخاتم', { sold_count: 950 }); mk('طقم أواني تقديم', { sold_count: 950 });
     const get = async (page) => (await (await fetch(`${base}/search?department=women&page=${page}`)).json()).items.map((x) => x.name?.ar || x.name);
     const names = [...await get(1), ...await get(2)];
     const wanted = ['شيميز ميسون', 'شيميز صدفة', 'كوت جوخ شموخ', 'تونيك محجبات', 'بيزيك كم', 'دريس لانا', 'دريس روز', 'طقم كارلا', 'طقم رنيم', 'سوت دارين', 'سوتات كاچوال'];
     for (const w of wanted) assert.ok(names.indexOf(w) >= 0 && names.indexOf(w) < 11, `${w} must be in the first 11, got index ${names.indexOf(w)} of ${names.slice(0, 12)}`);
-    assert.ok(names.findIndex((n) => /كوتشي|عباية|ترنج|إسدال|اكسسوار|حلق|أواني|سوتيان/.test(n)) >= 11, 'sneakers, abayas, tracksuits and the prayer dress start only after the casual wear and the dresses');
+    const evening = names.map((n, k) => (/سهرة|سواريه|زفاف/.test(n) ? k : -1)).filter((k) => k >= 0);
+    const lastWanted = Math.max(...wanted.map((w) => names.indexOf(w)));
+    const firstOther = names.findIndex((n) => /كوتشي|عباية|ترنج|إسدال|اكسسوار|حلق|أواني|سوتيان/.test(n));
+    assert.equal(evening.length, 5, 'all 5 evening / occasion dresses are listed');
+    assert.ok(Math.min(...evening) > lastWanted, `evening dresses come AFTER the casual wear and everyday dresses (last casual at ${lastWanted}, first evening at ${Math.min(...evening)})`);
+    assert.ok(Math.max(...evening) < firstOther, `evening dresses come BEFORE sneakers, abayas, tracksuits and the rest (last evening at ${Math.max(...evening)}, first other at ${firstOther})`);
   } finally { server.close(); }
 });
