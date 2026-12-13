@@ -26,10 +26,11 @@ const rename = args.includes('--rename'); // rename already-created products: no
 const resumeArg = opt('resume', ''); // e.g. --resume H592=1596 : the product already exists without (all) photos, only upload them
 const key = process.env.ADMIN_KEY;
 
-if (!dir || !fs.existsSync(path.join(dir, 'manifest.json'))) { console.error('Usage: node import-fatima.js <folder with manifest.json> [--go]'); process.exit(1); }
+const manifestFile = opt('manifest', dir ? path.join(dir, 'manifest.json') : '');
+if (!dir || !fs.existsSync(manifestFile)) { console.error('Usage: node import-fatima.js <folder with manifest.json> [--go]'); process.exit(1); }
 if ((go || args.includes('--sync')) && !key) { console.error('Set ADMIN_KEY first:  $env:ADMIN_KEY = "..."'); process.exit(1); }
 
-const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
+const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
 const doneFile = path.join(dir, 'imported.json');
 const done = fs.existsSync(doneFile) ? JSON.parse(fs.readFileSync(doneFile, 'utf8')) : {};
 const save = () => fs.writeFileSync(doneFile, JSON.stringify(done, null, 1));
@@ -38,6 +39,12 @@ if (resumeArg) {
   const mp = manifest.find((m) => m.code === rc);
   if (!mp || !Number(rid)) { console.error('Use: --resume CODE=PRODUCT_ID'); process.exit(1); }
   done[rc] = { id: Number(rid), price: mp.channelPrice + markup, photosDone: 0, complete: false }; save();
+}
+const mapArg = opt('map', ''); // e.g. --map 000102=1503 : an OLDER product that is not in imported.json; only the mapped codes are processed (in memory, nothing saved)
+if (mapArg) {
+  const only = [];
+  for (const pair of mapArg.split(',')) { const [mc, mid] = pair.split('='); if (!Number(mid)) { console.error('Use: --map CODE=ID[,CODE=ID]'); process.exit(1); } done[mc] = { id: Number(mid), complete: true }; only.push(mc); }
+  for (let i = manifest.length - 1; i >= 0; i--) if (!only.includes(manifest[i].code)) manifest.splice(i, 1);
 }
 const headers = { 'x-admin-key': key || '' };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -94,8 +101,9 @@ const COLORS = {
   'رمادي': ['Gray', '#808080'], 'جراي': ['Gray', '#808080'], 'لبني': ['Light blue', '#A7C7E7'], 'لبنى': ['Light blue', '#A7C7E7'], 'سماوي': ['Sky blue', '#87CEEB'],
   'جملي': ['Camel', '#C19A6B'], 'بني': ['Brown', '#6B4423'], 'كحلي': ['Navy', '#1F2A44'], 'احمر': ['Red', '#C0392B'], 'أحمر': ['Red', '#C0392B'],
   'بينك': ['Pink', '#F4A6C0'], 'وردي': ['Pink', '#F4A6C0'], 'اخضر': ['Green', '#2E7D32'], 'أخضر': ['Green', '#2E7D32'], 'زيتي': ['Olive', '#556B2F'],
-  'اوف وايت': ['Off white', '#F5F5DC'], 'ذهبي': ['Gold', '#D4AF37'], 'فضي': ['Silver', '#C0C0C0'], 'موف': ['Purple', '#8E6BBF'], 'بنفسجي': ['Purple', '#8E6BBF'], 'اصفر': ['Yellow', '#F1C40F'],
+  'اوف وايت': ['Off white', '#F5F5DC'], 'ذهبي': ['Gold', '#D4AF37'], 'فضي': ['Silver', '#C0C0C0'], 'موف': ['Purple', '#8E6BBF'], 'بنفسجي': ['Purple', '#8E6BBF'], 'اصفر': ['Yellow', '#F1C40F'], 'أصفر': ['Yellow', '#F1C40F'],
   'برتقالي': ['Orange', '#E67E22'], 'كافيه': ['Cafe', '#8B6B4A'], 'هافان': ['Havana', '#A0714F'], 'روز': ['Rose', '#E8A0BF'], 'كشمير': ['Cashmere', '#C8B6A6'],
+  'بترولي': ['Petrol', '#1F5F6B'], 'مينت': ['Mint', '#A8D8C0'], 'ليوبارد': ['Leopard', '#B8860B'],
   'جينز': ['Denim', '#4A6FA5'], 'اكسداي': ['Oxide', '#6B6B6B'], 'نبيتي': ['Burgundy', '#6D1A36'], 'عنابي': ['Burgundy', '#6D1A36'], 'ازرق': ['Blue', '#2980B9'], 'أزرق': ['Blue', '#2980B9'],
 };
 const CANON = { 'كحلى': 'كحلي', 'بنى': 'بني', 'سيلفر': 'فضي', 'جولد': 'ذهبي', 'دهبي': 'ذهبي', 'بلو': 'أزرق', 'اكسدى': 'اكسداي', 'اسود': 'أسود', 'ابيض': 'أبيض', 'احمر': 'أحمر', 'اخضر': 'أخضر', 'ازرق': 'أزرق', 'اصفر': 'أصفر', 'بنفسجي': 'بنفسجي', 'موف': 'بنفسجي', 'جراي': 'رمادي', 'وردي': 'بينك', 'عنابي': 'نبيتي', 'لبنى': 'لبني' }; // match the palette names in the product editor
@@ -164,6 +172,132 @@ if (polish) {
     } catch (e) { bad++; console.error(`FAIL polish ${p.code}: ${e.message}`); }
   }
   console.log(`\n${go ? 'Polished' : 'Would polish'}: ${ok}   failed: ${bad}`);
+  process.exit(0);
+}
+
+const hideArg = opt('hide', ''); // --hide 1503[,1504] : turn these products into drafts (hidden from the shop, nothing deleted)
+if (hideArg) {
+  for (const id of hideArg.split(',').map(Number).filter(Boolean)) {
+    try {
+      const r = await call(`${base}/api/admin/products/${id}`, { method: 'PATCH', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify({ status: 'draft' }) });
+      if (r.status !== 200) throw new Error(`${r.status} ${(await r.text()).slice(0, 200)}`);
+      console.log(`hidden (draft): product ${id}`);
+    } catch (e) { console.error(`FAIL hide ${id}: ${e.message}`); }
+  }
+  process.exit(0);
+}
+
+
+// --replace-photos <hq folder with RNxxxx_NN.jpg>  : swap each product's photos for the high-resolution copies (same order, NN = the old photo number).
+// A photo that has no high-resolution copy keeps its old file. Logo cards (tiny files) are dropped. The same picture is never used twice in the shop:
+// if two products share an identical old photo it stays only in the product with the smaller code. Dry run unless --go. Safe to re-run (state in <dir>/hq-state.json).
+const hqDir = opt('replace-photos', '');
+if (hqDir) {
+  const crypto = await import('node:crypto');
+  const md5 = (f) => crypto.createHash('md5').update(fs.readFileSync(f)).digest('hex');
+  const only = (opt('only', '') || '').split(',').filter(Boolean);
+  const stateFile = path.join(dir, 'hq-state.json');
+  const st = fs.existsSync(stateFile) ? JSON.parse(fs.readFileSync(stateFile, 'utf8')) : {};
+  const saveSt = () => fs.writeFileSync(stateFile, JSON.stringify(st, null, 1));
+  // which product keeps a shared old photo: the smallest code
+  const owner = {};
+  for (const p of [...manifest].sort((a, b) => a.code.localeCompare(b.code))) for (const f of p.photos) { const fp = path.join(dir, f); if (fs.existsSync(fp) && fs.statSync(fp).size >= 20000) { const h = md5(fp); if (!owner[h]) owner[h] = p.code; } }
+  let ok = 0, bad = 0;
+  for (const p of manifest) {
+    if (only.length && !only.includes(p.code)) continue;
+    const d = done[p.code]; const id = typeof d === 'object' ? d?.id : d;
+    if (!id) { console.error(`- ${p.code}: not created yet, skipped`); continue; }
+    const plan = []; let hq = 0, old = 0, dropped = 0;
+    for (const f of p.photos) {
+      const fp = path.join(dir, f); if (!fs.existsSync(fp)) continue;
+      if (fs.statSync(fp).size < 20000) { dropped++; continue; }                     // logo card
+      if (owner[md5(fp)] !== p.code) { dropped++; continue; }                          // identical picture belongs to another product
+      const n = path.basename(f, '.jpg');
+      const hf = path.join(hqDir, `${p.code}_${n}.jpg`);
+      if (fs.existsSync(hf)) { plan.push(hf); hq++; } else { plan.push(fp); old++; }
+    }
+    // never use the very same file twice inside a product
+    const seen = new Set(); const files = plan.filter((f) => { const h = md5(f); if (seen.has(h)) { dropped++; return false; } seen.add(h); return true; }).slice(0, 30);
+    console.log(`${go ? '' : '[dry] '}${p.code} (#${id}): ${files.length} photos = ${hq} high-res + ${old} old-only, dropped ${dropped} (logo/duplicates)`);
+    if (!go) { ok++; continue; }
+    try {
+      const gr = await call(`${base}/api/admin/products/${id}`, { headers });
+      if (gr.status !== 200) throw new Error(`get ${gr.status}`);
+      const cur = (await gr.json()).product;
+      const curIds = (cur.media || []).map((m) => (typeof m === 'object' ? m.id : m));
+      if (!st[p.code]) { st[p.code] = { oldIds: curIds, uploaded: 0 }; saveSt(); }
+      const oldIds = st[p.code].oldIds;
+      for (let i = st[p.code].uploaded; i < files.length; i += 6) {
+        const fd = new FormData();
+        for (const f of files.slice(i, i + 6)) fd.append('files', new Blob([fs.readFileSync(f)], { type: 'image/jpeg' }), path.basename(f));
+        fd.append('style', 'asis');
+        const pr = await call(`${base}/api/admin/products/${id}/photos`, { method: 'POST', headers, body: fd });
+        if (pr.status !== 201) throw new Error(`photos ${pr.status} ${(await pr.text()).slice(0, 200)} (run again to resume)`);
+        st[p.code].uploaded = Math.min(i + 6, files.length); saveSt();
+      }
+      const mid = (await (await call(`${base}/api/admin/products/${id}`, { headers })).json()).product;
+      const allIds = (mid.media || []).map((m) => (typeof m === 'object' ? m.id : m));
+      const newIds = allIds.filter((x) => !oldIds.includes(x));
+      if (newIds.length !== files.length) throw new Error(`expected ${files.length} new photos, found ${newIds.length} - nothing removed, check the product`);
+      const body = {
+        name_ar: cur.name_ar, name_en: cur.name_en, description_ar: cur.description_ar, description_en: cur.description_en || '',
+        price: cur.price, sku: cur.sku, barcode: cur.barcode || null, department: cur.department, category_id: cur.category_id || null,
+        audience: cur.audience || null, moda_key: cur.moda_key || null, status: cur.status || 'draft', featured: !!cur.featured, cost: cur.cost ?? null,
+        compare_at_price: cur.compare_at_price || null, material: cur.material_ar || null, care: cur.care_ar || null,
+        seo_title: cur.seo_title || null, seo_description: cur.seo_description || null,
+        colors: cur.colors || [], sizes: (cur.sizes && cur.sizes.length) ? cur.sizes : ['One size'], variants: cur.variants || [], track_stock: false, stock: 0,
+        media: newIds, primary_media_id: newIds[0],
+      };
+      const put = await call(`${base}/api/admin/stores/${store}/as/products/${id}`, { method: 'PUT', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      if (put.status !== 200) throw new Error(`put ${put.status} ${(await put.text()).slice(0, 300)}`);
+      const after = (await (await call(`${base}/api/admin/products/${id}`, { headers })).json()).product;
+      const n = (after.media || []).length;
+      if (n !== files.length) console.error(`  !! ${p.code}: ${n} photos on the product, expected ${files.length}`);
+      await call(`${base}/api/admin/products/${id}`, { method: 'PATCH', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify({ department: cur.department }) });
+      console.log(`ok ${p.code} (#${id}): ${n} photos`); ok++;
+    } catch (e) { bad++; console.error(`FAIL ${p.code}: ${e.message}`); }
+  }
+  console.log(`\n${go ? 'Replaced' : 'Would replace'}: ${ok}   failed: ${bad}`);
+  process.exit(0);
+}
+
+const colorsFile = opt('colors', ''); // --colors clothes-colors.json : set swatch colours (looked at in the telegram photos) on the clothes products, nothing else changes
+if (colorsFile) {
+  const map = JSON.parse(fs.readFileSync(colorsFile, 'utf8'));
+  let ok = 0, bad = 0;
+  const byId = args.includes('--by-id'); // keys are product ids (the bags), the manifest folder is not used
+  const items = byId ? Object.keys(map).map((k) => ({ code: '#' + k, forceId: Number(k), key: k })) : manifest.map((p) => ({ code: p.code, key: p.code }));
+  for (const p of items) {
+    const d = done[p.code]; const id = p.forceId || (typeof d === 'object' ? d?.id : d);
+    const entry = map[p.key]; const names = Array.isArray(entry) ? entry : entry?.colors; const ov = Array.isArray(entry) ? {} : (entry || {});
+    if (!id || !names) { if (!names) console.error(`- ${p.code}: no colours listed, skipped`); continue; }
+    try {
+      const colors = []; const used = new Set();
+      for (const n of names) { const c = COLORS[n]; if (!c || used.has(c[1])) { console.error(`  ${p.code}: unknown/duplicate colour "${n}"`); continue; } used.add(c[1]); colors.push({ name_ar: n === 'اسود' ? 'أسود' : n, name_en: c[0], hex: c[1].toUpperCase() }); }
+      const gr = await call(`${base}/api/admin/products/${id}`, { headers });
+      if (gr.status !== 200) throw new Error(`get ${gr.status}`);
+      const cur = (await gr.json()).product;
+      if (!go) { console.log(`[dry] ${p.code} (#${id}) ${cur.name_ar}: ${(cur.colors || []).length} -> ${colors.map((c) => c.name_ar).join('، ')}`); ok++; continue; }
+      const media = (cur.media || []).map((m) => (typeof m === 'object' ? m.id : m));
+      if (!media.length || media.some((m) => !Number.isInteger(m))) throw new Error('could not read the photo ids - skipped to protect the photos');
+      const body = {
+        name_ar: ov.name_ar || cur.name_ar, name_en: cur.name_en, description_ar: ov.description_ar || cur.description_ar, description_en: cur.description_en || '',
+        price: cur.price, sku: cur.sku, barcode: cur.barcode || null, department: cur.department, category_id: cur.category_id || null,
+        audience: cur.audience || null, moda_key: cur.moda_key || null, status: cur.status || 'draft', featured: !!cur.featured, cost: cur.cost ?? null,
+        compare_at_price: cur.compare_at_price || null, material: cur.material_ar || null, care: cur.care_ar || null,
+        seo_title: cur.seo_title || null, seo_description: cur.seo_description || null,
+        colors, sizes: (cur.sizes && cur.sizes.length) ? cur.sizes : ['One size'], variants: [], track_stock: false, stock: 0,
+        media, primary_media_id: (cur.media.find((m) => m.is_primary) || cur.media[0]).id,
+      };
+      const pr = await call(`${base}/api/admin/stores/${store}/as/products/${id}`, { method: 'PUT', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      if (pr.status !== 200) throw new Error(`put ${pr.status} ${(await pr.text()).slice(0, 300)}`);
+      const dr = await call(`${base}/api/admin/products/${id}`, { method: 'PATCH', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify({ department: cur.department }) });
+      const after = (await (await call(`${base}/api/admin/products/${id}`, { headers })).json()).product;
+      if ((after.media || []).length !== media.length) console.error(`  !! PHOTOS CHANGED ${media.length} -> ${(after.media || []).length} for ${p.code}`);
+      console.log(`ok ${p.code} (#${id}): ${colors.length} colours`); ok++; await sleep(250);
+    } catch (err) { bad++; console.error(`FAIL colours ${p.code}: ${err.message}`); }
+  }
+  console.log(`\n${go ? 'Coloured' : 'Would colour'}: ${ok}   failed: ${bad}`);
   process.exit(0);
 }
 
@@ -265,7 +399,7 @@ if (sync) {
       const newVar = e.variants.map((v) => `${v.color}/${v.size}`);
       const diffs = [];
       if (cmpSet(curVar) !== cmpSet(newVar)) diffs.push(`variants ${curVar.length}->${newVar.length}`);
-      if ((cur.sku || '') !== p.code) diffs.push(`sku ${cur.sku}->${p.code}`);
+      if (!mapArg && (cur.sku || '') !== p.code) diffs.push(`sku ${cur.sku}->${p.code}`);
       if ((cur.department || '') !== e.dept) diffs.push(`dept ${cur.department}->${e.dept}`);
       if (e.price != null && Number(cur.price) !== e.price) diffs.push(`price ${cur.price}->${e.price}`);
       if (cur.name_ar !== e.name_ar) diffs.push('name');
@@ -281,7 +415,7 @@ if (sync) {
       if (!media.length || media.some((m) => !Number.isInteger(m))) throw new Error('could not read the photo ids - skipped to protect the photos');
       const body = {
         name_ar: e.name_ar, name_en: e.name_en, description_ar: e.description_ar, description_en: e.description_en,
-        price: e.price ?? cur.price, sku: p.code, // the exact telegram code, so it can be searched in telegram
+        price: e.price ?? cur.price, sku: mapArg ? (cur.sku || null) : p.code, // the exact telegram code, so it can be searched in telegram
          barcode: cur.barcode || null, department: e.dept, category_id: cur.category_id || null,
         audience: cur.audience || null, moda_key: cur.moda_key || null,
         status: cur.status || 'draft', featured: !!cur.featured, cost: cur.cost ?? null,

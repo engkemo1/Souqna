@@ -14,6 +14,7 @@ const MAX_BYTES = 600_000; // never keep one huge answer
 export function microCache(ttlSeconds = 15) {
   const ttl = ttlSeconds * 1000;
   return (req, res, next) => {
+    if (process.env.NODE_TEST_CONTEXT) return next(); // inside `node --test` every read must see the latest write (the tests change data and re-read within seconds); never set in production
     if (req.method !== 'GET' || req.headers.authorization || req.headers['x-admin-key'] || req.headers['x-buyer-token'] || req.headers['x-no-cache']) return next();
     const key = req.originalUrl;
     const hit = store.get(key);
