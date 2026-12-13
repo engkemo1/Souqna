@@ -1162,7 +1162,7 @@ r.get('/marketplace', h((req, res) => {
   const hijabRow = departments.some((d) => d.slug === 'women_hijab' && d.products >= BAG_ROW_MIN); // الطرح والإيشاربات: صف مستقل بعد الشنط لو فيه منتجات كفاية
   const bagRows = ['women_bags', 'men_bags'].filter((sl) => departments.some((d) => d.slug === sl && d.products >= BAG_ROW_MIN));
   const bagsTotal = Math.max(0, ...departments.filter((d) => !d.parent && BAG_RE.test(`${d.slug || ''} ${d.name?.ar || ''} ${d.name?.en || ''}`)).map((d) => d.products || 0));
-  const BAG_GROUPS = { women_bags: { re: /^women_bags$/, name: { ar: 'شنط حريمي', en: "Women's bags" }, sub: true }, men_bags: { re: /^men_bags$/, name: { ar: 'شنط رجالي', en: "Men's bags" }, sub: true } };
+  const BAG_GROUPS = { women_bags: { re: /^women_bags$/, name: { ar: 'شنط حريمي', en: "Women's bags" }, sub: true, plainTitle: true }, men_bags: { re: /^men_bags$/, name: { ar: 'شنط رجالي', en: "Men's bags" }, sub: true, plainTitle: true } };
   const COSM_RE = /cosmetic|beauty|make-?up|skin|perfume|fragrance|تجميل|مكياج|ماك ?اب|ميك ?اب|عطور|عطر|برفان|بيرفيوم|عناية|بشرة/i;
   const PERFUME_ROW_MIN = 6; // رف العطور ما يظهرش إلا لو فيه منتجات كفاية
   const perfumeDepts = deptSubtree('perfumes');
@@ -1176,14 +1176,14 @@ r.get('/marketplace', h((req, res) => {
     { re: /^men(_|$)|رجالي/i, name: null },
     { re: /^women(_|$)|حريمي/i, name: null },
     { re: /^kids(_|$)|أطفال|اطفال/i, name: null },
+    // الشنط: كل نوع (حريمي/رجالي) ليه صفه لو فيه منتجات كفاية، ولو ولا واحد كفاية بس القسم الكبير كفاية يبقى صف واحد «شنط ومحافظ»
+    ...(bagRows.length ? bagRows.map((sl) => BAG_GROUPS[sl]) : bagsTotal >= BAG_ROW_MIN ? [{ re: BAG_RE, name: null, plainTitle: true }] : []),
     { re: /^slippers_men(\s|$)|(شباشب|بشبوشة)\s*(رجالي|رجالى)/i, name: { ar: 'شباشب رجالي', en: "Men's Slippers" }, all: true, shoes: true },
     { re: /^slippers_women(\s|$)|(شباشب|بشبوشة)\s*(حريمي|نسائي|بناتي)/i, name: { ar: 'شباشب نسائي', en: "Women's Slippers" }, all: true, shoes: true },
     { re: /^kids_shoes(\s|$)|أحذية\s*أطفال|احذية\s*اطفال/i, name: { ar: 'أحذية أطفال', en: "Kids' Shoes" }, all: true, shoes: true },
     { re: /^slippers_kids(\s|$)|(شباشب|بشبوشة)\s*(أطفال|اطفال|أطفالي)/i, name: { ar: 'شباشب أطفال', en: "Kids' Slippers" }, all: true, shoes: true },
     { re: /^(shoes_women|women_shoes)(_|\s|$)|(أحذية|احذية|جزم|كوتش)\s*(حريمي|نسائي|بناتي)/i, name: { ar: 'أحذية حريمي', en: "Women's shoes" }, all: true, shoes: true }, // الأحذية زي نون ونمشي: قسم لكل فئة (حريمي/رجالي)، وأحذية الأطفال تفضل في رف الأطفال
     { re: /^shoes(_men)?(\s|$)|(أحذية|احذية|جزم|كوتش)\s*(رجالي|رجالى)/i, name: { ar: 'أحذية رجالي', en: "Men's shoes" }, all: true, shoes: true },
-    // الشنط: كل نوع (حريمي/رجالي) ليه صفه لو فيه منتجات كفاية، ولو ولا واحد كفاية بس القسم الكبير كفاية يبقى صف واحد «شنط ومحافظ»
-    ...(bagRows.length ? bagRows.map((sl) => BAG_GROUPS[sl]) : bagsTotal >= BAG_ROW_MIN ? [{ re: BAG_RE, name: null }] : []),
     ...(hijabRow ? [{ re: /^women_hijab$/, name: { ar: 'طرح وإيشاربات', en: 'Hijabs & scarves' }, sub: true, hijab: true }] : []),
     { re: /^accessories(\s|$)/i, name: null }, // إكسسوارات: صف مستقل بعد الشنط وقبل التجميل
     { re: COSM_RE, name: { ar: 'مستحضرات تجميل', en: 'Cosmetics' }, cosmetics: true },
@@ -1210,7 +1210,7 @@ r.get('/marketplace', h((req, res) => {
     if (g.perfume) { scope = `AND ${PERFUME_SCOPE}`; scopeParams = perfumeDepts; } // العطور: القسم أو الاسم، من أي قسم
     else if (g.cosmetics && perfumeRow) { scope += ` AND NOT ${PERFUME_NAME_COND} AND p.department NOT IN (${perfumePh})`; scopeParams = [...sub, ...perfumeDepts]; } // والتجميل من غير العطور
     const sold = railRows(`AND p.sold_count > 0 ${scope} ORDER BY ${DEMOTE_LAST}, p.sold_count DESC, p.id DESC LIMIT 40`, scopeParams, BEST_MIN);
-    if (sold.length >= BEST_MIN) return { slug: hits[0].slug, href: g.href || `/search?department=${encodeURIComponent(hits[0].slug)}`, name, bestSellers: true, items: sold };
+    if (sold.length >= BEST_MIN) return { slug: hits[0].slug, href: g.href || `/search?department=${encodeURIComponent(hits[0].slug)}`, name, bestSellers: !g.plainTitle, items: sold }; // the bag shelves keep a plain title («شنط حريمي»), still filled with their best sellers
     return { slug: hits[0].slug, href: g.href || `/search?department=${encodeURIComponent(hits[0].slug)}`, name, bestSellers: false, items: railRows(`${scope} ORDER BY ${DEMOTE_LAST}, p.created_at DESC, p.id DESC LIMIT 40`, scopeParams, BEST_MIN) };
   }).filter(Boolean);
   cache(res, 60);

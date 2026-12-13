@@ -37,7 +37,7 @@ test('wheel: off by default, then validates, spins once per phone, caps and coup
   assert.equal(q.val('SELECT COUNT(*) FROM wheel_spins WHERE phone=?', [phone(2)]), 1);
 
   // free shipping prize and the no-prize slice
-  const ship = spinWheel(phone(3), { ip: 'c', rand: () => (32 + 18 + 4 + 1) / 100 });
+  const ship = spinWheel(phone(3), { ip: 'c', rand: () => (32 + 18 + 4 + 1) / 85 });
   assert.equal(ship.prize.key, 'ship');
   assert.equal(q.get('SELECT type, value FROM platform_coupons WHERE code=?', [ship.prize.code]).type, 'free_shipping');
   const none = spinWheel(phone(4), { ip: 'd', rand: () => 0.999 });

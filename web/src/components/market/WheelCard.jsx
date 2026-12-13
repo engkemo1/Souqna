@@ -75,6 +75,34 @@ const CSS = `
 `;
 const CONFETTI = Array.from({ length: 16 }, (_, i) => ({ left: `${(i * 37) % 100}%`, bg: ['#FFB23E', '#F8620A', '#fff', '#4FC3F7'][i % 4], delay: `${(i % 8) * 0.35}s`, dur: `${3 + (i % 5) * 0.4}s` }));
 
+/** End of the coupon's last valid Cairo day, as a timestamp (the server sends «YYYY-MM-DD»). */
+function endOfCairoDay(ymd) {
+  const guess = Date.parse(`${ymd}T23:59:59Z`);
+  if (Number.isNaN(guess)) return null;
+  try {
+    const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'Africa/Cairo', hour12: false, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(new Date(guess)).map((x) => [x.type, x.value]));
+    const asUtc = Date.UTC(+parts.year, +parts.month - 1, +parts.day, parts.hour === '24' ? 0 : +parts.hour, +parts.minute, +parts.second);
+    return guess - (asUtc - guess);
+  } catch { return guess - 2 * 3600e3; }
+}
+
+/** «ينتهي بعد 2 يوم 05:12:33» — a live countdown on the prize coupon (null once there is nothing to count down to). */
+function useCountdown(expires, ar) {
+  const end = useMemo(() => (expires ? endOfCairoDay(expires) : null), [expires]);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!end) return undefined;
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [end]);
+  if (!end) return null;
+  const ms = end - now;
+  if (ms <= 0) return ar ? 'الكوبون انتهى' : 'Coupon expired';
+  const d = Math.floor(ms / 864e5), h = Math.floor(ms / 36e5) % 24, m = Math.floor(ms / 6e4) % 60, sec = Math.floor(ms / 1e3) % 60;
+  const hms = [h, m, sec].map((n) => String(n).padStart(2, '0')).join(':');
+  return ar ? `ينتهي بعد ${d > 0 ? `${d} ${d <= 10 ? 'أيام' : 'يوم'} ` : ''}${hms}` : `Ends in ${d > 0 ? `${d}d ` : ''}${hms}`;
+}
+
 export default function WheelCard() {
   const { lang } = useI18n();
   const ar = lang === 'ar';
@@ -110,6 +138,7 @@ export default function WheelCard() {
   }, [open, spinning]);
 
   const win = result?.prize;
+  const left = useCountdown(win?.code ? win.expires : null, ar);
   const hasCode = !!win?.code;
   const hide = useMemo(() => !data?.enabled || (result && !hasCode && !open), [data, result, hasCode, open]); // a used spin with no prize leaves nothing to show
   if (hide) return null;
@@ -157,7 +186,7 @@ export default function WheelCard() {
           </span>
           <span className="min-w-0 flex-1">
             <b className="block truncate text-[15px] font-extrabold leading-tight sm:text-base">{hasCode ? (ar ? `جايزتك جاهزة: ${win.label}` : `Your prize: ${win.label}`) : (ar ? 'لفّ واكسب جايزة!' : 'Spin & win!')}</b>
-            <span className="mt-0.5 block truncate text-[12px] font-semibold text-[#FFD9A0] sm:text-[13px]">{hasCode ? (ar ? 'دوس تشوف الكود وتستخدمه' : 'Tap to see your code') : (ar ? 'لفّة مجانية: خصم أو شحن مجاني' : 'A free spin: discount or free shipping')}</span>
+            <span className="mt-0.5 block truncate text-[12px] font-semibold text-[#FFD9A0] sm:text-[13px]">{hasCode ? (left || (ar ? 'دوس تشوف الكود وتستخدمه' : 'Tap to see your code')) : (ar ? 'لفّة مجانية: خصم أو شحن مجاني' : 'A free spin: discount or free shipping')}</span>
           </span>
           <span className="shrink-0 rounded-full bg-gradient-to-b from-[#FFD15C] to-[#F8820A] px-3.5 py-1.5 text-[13px] font-black text-[#3A1500] shadow">{hasCode ? (ar ? 'الكود' : 'Code') : (ar ? 'لفّ الآن' : 'Spin')}</span>
         </button>
@@ -172,7 +201,7 @@ export default function WheelCard() {
           </span>
         <span className="min-w-0">
           <b className="block truncate text-[14px] font-extrabold leading-tight">{hasCode ? (ar ? `جايزتك: ${win.label}` : `Your prize: ${win.label}`) : (ar ? 'لفّ واكسب جايزة!' : 'Spin & win!')}</b>
-          <span className="block truncate text-[11.5px] font-semibold text-[#FFD9A0]">{hasCode ? (ar ? 'دوس تشوف الكود' : 'Tap for your code') : (ar ? 'لفّة مجانية، دوس' : 'A free spin')}</span>
+          <span className="block truncate text-[11.5px] font-semibold text-[#FFD9A0]">{hasCode ? (left || (ar ? 'دوس تشوف الكود' : 'Tap for your code')) : (ar ? 'لفّة مجانية، دوس' : 'A free spin')}</span>
         </span>
       </button>
 
@@ -202,6 +231,7 @@ export default function WheelCard() {
                 <p className="font-display text-[28px] font-black leading-tight text-[#F8620A]">{win.label}</p>
                 <button type="button" onClick={() => copy(win.code)} className="mx-auto mt-3 inline-flex min-h-12 items-center gap-2 rounded-2xl border-2 border-dashed border-[#F8620A] bg-[#FFF6EE] px-5 font-mono text-xl font-black tracking-[.14em]" dir="ltr">{win.code}{copied ? <Check className="h-5 w-5 text-emerald-600" /> : <Copy className="h-5 w-5" />}</button>
                 <p className="mt-2 text-xs leading-5 text-[#43516a]">{win.conditions}{win.expires ? <> · {ar ? 'لحد' : 'until'} <bdi dir="ltr">{win.expires}</bdi></> : ''}</p>
+                {left && <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[#FFF0E0] px-3 py-1 text-[13px] font-extrabold tabular text-[#B03F08]" role="timer"><span aria-hidden="true">⏳</span>{left}</p>}
                 <p className="text-xs font-semibold text-[#03244D]">{ar ? 'ادخل الكود في صفحة الدفع.' : 'Enter the code at checkout.'}</p>
                 <Link to="/search" onClick={() => setOpen(false)} className="mt-3 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#F8620A] text-base font-black text-white"><ShoppingBag className="h-5 w-5" />{ar ? 'ابدأ التسوق' : 'Start shopping'}</Link>
               </div>

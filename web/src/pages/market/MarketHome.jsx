@@ -16,6 +16,7 @@ import StylistChat from '../../components/market/StylistChat.jsx';
 import ModaAvatar from '../../components/market/ModaAvatar.jsx';
 import WearThis from '../../components/market/WearThis.jsx';
 import ServiceBanners from '../../components/market/ServiceBanners.jsx';
+import TrustStrip from '../../components/market/TrustStrip.jsx';
 import WheelCard from '../../components/market/WheelCard.jsx';
 import HourDealBar from '../../components/market/HourDealBar.jsx';
 import InviteStrip from '../../components/market/InviteStrip.jsx';
@@ -96,6 +97,7 @@ export default function MarketHome() {
     <div className="min-h-dvh bg-[#F6F8FB] ">
       <MarketHeader />
       <MobileHomeSearch />
+      <TrustStrip />
       <HourDealBar />
       <CampaignHero />
       <WheelCard />

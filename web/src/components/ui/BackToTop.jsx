@@ -21,7 +21,7 @@ export default function BackToTop() {
   return (
     <button type="button" aria-label={ar ? 'ارجع لفوق' : 'Back to top'}
       onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-      className="fixed end-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 grid h-11 w-11 place-items-center rounded-full bg-btn text-on-btn shadow-lg ring-1 ring-black/10 transition hover:scale-105 active:scale-95 md:bottom-6">
+      className="fixed right-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 grid h-11 w-11 place-items-center rounded-full bg-btn text-on-btn shadow-lg ring-1 ring-black/10 transition hover:scale-105 active:scale-95 md:bottom-6">
       <ArrowUp className="h-5 w-5" />
     </button>
   );

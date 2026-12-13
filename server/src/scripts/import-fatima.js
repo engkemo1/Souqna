@@ -203,7 +203,7 @@ if (sync) {
     return { kids, rows, keep, unknown, price, range, lines };
   };
   const TYPES = [
-    ['kids', (t) => /اطفال|أطفال|for baby|baby/i.test(t), 'shoes_kids', 'كوتشي أطفال', "Kids' sneakers"],
+    ['kids', (t) => /اطفال|أطفال|for baby|baby/i.test(t), 'c55_mwnvcpcz', 'كوتشي أطفال', "Kids' sneakers"],
     ['heels', (t) => /هيلز/.test(t), 'women_shoes_heels', 'هيلز حريمي', "Women's heels"],
     ['clog', (t) => /صابو|سابو/.test(t), 'women_shoes_clogs', 'صابو حريمي', "Women's clogs"],
     ['slipper', (t) => /سيلبر|سليبر|شبشب/.test(t), 'women_shoes_slippers', 'سليبر حريمي', "Women's slippers"],
@@ -269,10 +269,14 @@ if (sync) {
       if ((cur.department || '') !== e.dept) diffs.push(`dept ${cur.department}->${e.dept}`);
       if (e.price != null && Number(cur.price) !== e.price) diffs.push(`price ${cur.price}->${e.price}`);
       if (cur.name_ar !== e.name_ar) diffs.push('name');
+      const ws = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+      if (ws(cur.description_ar) !== ws(e.description_ar)) diffs.push('description');
+      if (cmpSet((cur.colors || []).map((c) => `${c.name_ar}${String(c.hex).toUpperCase()}`)) !== cmpSet(e.colors.map((c) => `${c.name_ar}${c.hex.toUpperCase()}`))) diffs.push('colours');
       if (e.c.unknown.length) diffs.push(`UNPARSED colour lines: ${e.c.unknown.join(' | ')}`);
       if (!e.colors.length) diffs.push('NO COLOURS FOUND');
       console.log(`${p.code} (#${id}) [${e.kind}] ${e.name_ar}${diffs.length ? '\n     fix: ' + diffs.join('; ') : ''}`);
       if (!go) { ok++; continue; }
+      if (!diffs.length) { ok++; console.log('     (already correct, skipped)'); continue; }
       const media = (cur.media || []).map((m) => (typeof m === 'object' ? m.id : m));
       if (!media.length || media.some((m) => !Number.isInteger(m))) throw new Error('could not read the photo ids - skipped to protect the photos');
       const body = {

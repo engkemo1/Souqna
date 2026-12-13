@@ -51,10 +51,10 @@ export const MAX_ACTIVE_PRIZES = 12;
 
 /** The starting set (seeded once into wheel_prizes). weight = relative chance; daily = max coupons of this kind handed out per Cairo day (null = unlimited). */
 export const PRIZES = [
-  { key: 'p2',   type: 'percentage',    value: 2,  max_discount: 20, min_subtotal: 300, weight: 32, daily: 100, days: 7 },
-  { key: 'p5',   type: 'percentage',    value: 5,  max_discount: 40, min_subtotal: 500, weight: 18, daily: 40,  days: 7 },
-  { key: 'p10',  type: 'percentage',    value: 10, max_discount: 60, min_subtotal: 800, weight: 4,  daily: 8,   days: 7 },
-  { key: 'ship', type: 'free_shipping', value: 0,  max_discount: null, min_subtotal: 500, weight: 22, daily: 40, days: 7 },
+  { key: 'p2',   type: 'percentage',    value: 2,  max_discount: 20, min_subtotal: 300, weight: 32, daily: 100, days: 2 },
+  { key: 'p5',   type: 'percentage',    value: 5,  max_discount: 40, min_subtotal: 500, weight: 18, daily: 40,  days: 2 },
+  { key: 'p10',  type: 'percentage',    value: 10, max_discount: 60, min_subtotal: 800, weight: 4,  daily: 8,   days: 2 },
+  { key: 'ship', type: 'free_shipping', value: 0,  max_discount: null, min_subtotal: 600, weight: 7, daily: 40, days: 2 },
   { key: 'none', type: 'none',          value: 0,  max_discount: null, min_subtotal: 0,   weight: 24, daily: null, days: 0 },
 ];
 if (!q.val('SELECT COUNT(*) FROM wheel_prizes')) PRIZES.forEach((p, i) => insert('wheel_prizes', { ...p, active: 1, position: i }));
@@ -122,7 +122,7 @@ export function cleanPrize(b = {}, current = null) {
   const errors = {};
   const type = current?.type === 'none' ? 'none' : ['percentage', 'fixed', 'free_shipping'].includes(b.type) ? b.type : null;
   if (!type) errors.type = 'type_invalid';
-  const out = { type, value: 0, max_discount: null, min_subtotal: 0, weight: 1, daily: null, days: 7 };
+  const out = { type, value: 0, max_discount: null, min_subtotal: 0, weight: 1, daily: null, days: 2 };
   if (type === 'percentage') { out.value = num(b.value, 1, 100); if (out.value == null) { errors.value = 'percent_range'; out.value = 0; } }
   if (type === 'fixed') { out.value = num(b.value, 1, 5000); if (out.value == null) { errors.value = 'value_required'; out.value = 0; } }
   if (type === 'percentage' && b.max_discount !== '' && b.max_discount != null) { out.max_discount = num(b.max_discount, 1, 100000); if (out.max_discount == null) errors.max_discount = 'value_required'; }
