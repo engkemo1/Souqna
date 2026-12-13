@@ -409,9 +409,43 @@ function VariantsEditor({ f, set, sizeKind, typeChosen, mode = 'general', hasCol
           </div>
           <p className="mb-2.5 rounded-xl bg-secondary/60 px-3.5 py-2.5 text-[13px] leading-relaxed text-muted">
             {f.colors.length && f.sizes.length
-              ? L('اكتب عدد القطع المتاحة في كل خانة: الصف هو اللون والعمود هو المقاس. اللي خلص اكتب له 0. ولو الكمية واحدة للكل، اكتب الرقم فوق واضغط «نفس الكمية للكل». ولو كل مقاسات لون واحد كميتها واحدة، اكتبها جنب اسم اللون واضغط «طبّق».', 'Enter how many pieces you have in each cell: the row is the colour and the column is the size. Put 0 for sold out. If every cell is the same, type the number above and press “Same quantity for all”.')
+              ? L('كل لون ليه سطر. دوس على المقاس عشان يتفتح أو يتقفل لللون ده (المقاس المشطوب مش متاح)، واكتب الكمية جنبه. مثال: الأسود 32 و34 والأحمر 38 بس.', 'Each colour has its own row. Tap a size to turn it on or off for that colour (crossed out = not available) and type the quantity next to it. Example: black 32 and 34, red 38 only.')
               : L('اكتب عدد القطع المتاحة من كل اختيار. اللي خلص اكتب له 0.', 'Enter how many pieces you have of each option. Put 0 for sold out.')}
           </p>
+          {f.colors.length > 0 && f.sizes.length > 0 ? (
+            <div className="space-y-3">
+              {rows.map((c) => {
+                const on = cols.filter((s) => Number(f.matrix[vkey(c.hex, s)] || 0) > 0);
+                const toggle = (s) => { const k = vkey(c.hex, s); const cur = Number(f.matrix[k] || 0); set({ matrix: { ...f.matrix, [k]: cur > 0 ? '0' : (rowFill[c.hex] || '1') } }); };
+                const applyOn = () => { const v = rowFill[c.hex] ?? ''; if (v === '') return; const m = { ...f.matrix }; on.forEach((s) => { m[vkey(c.hex, s)] = v; }); set({ matrix: m }); setRowFill((r) => ({ ...r, [c.hex]: '' })); };
+                return (
+                  <div key={c.hex} className="rounded-2xl border border-line bg-elevated p-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-2 text-sm font-semibold"><span className="h-5 w-5 rounded-full ring-1 ring-inset ring-black/10" style={{ background: c.hex }} />{tr({ ar: c.name_ar, en: c.name_en })}<span className="text-[12px] font-normal text-muted">· {on.length ? L(`${on.length} مقاس متاح`, `${on.length} sizes available`) : L('مفيش مقاس متاح', 'no sizes available')}</span></span>
+                      {on.length > 1 && (
+                        <form className="flex items-center gap-1.5" onSubmit={(e) => { e.preventDefault(); applyOn(); }}>
+                          <input inputMode="numeric" value={rowFill[c.hex] ?? ''} onChange={(e) => setRowFill((r) => ({ ...r, [c.hex]: e.target.value.replace(/\D/g, '') }))} placeholder="0" aria-label={L('نفس الكمية لكل المقاسات المتاحة', 'Same quantity for every available size')} className="h-9 w-14 rounded-lg border border-line bg-elevated text-center tabular outline-none focus:border-ring" />
+                          <button type="submit" className="h-9 rounded-lg border border-line-strong px-2.5 text-[12.5px] font-semibold hover:border-fg active:scale-95">{L('نفس الكمية للكل', 'Same for all')}</button>
+                        </form>
+                      )}
+                    </div>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {cols.map((s) => {
+                        const q = Number(f.matrix[vkey(c.hex, s)] || 0);
+                        const avail = q > 0;
+                        return (
+                          <div key={s} className={cx('flex items-center overflow-hidden rounded-xl border', avail ? 'border-fg' : 'border-line')}>
+                            <button type="button" onClick={() => toggle(s)} aria-pressed={avail} className={cx('h-10 min-w-[2.9rem] px-3 text-sm font-semibold transition', avail ? 'bg-fg text-canvas' : 'text-muted/70 line-through decoration-1 hover:text-fg')}>{ageLabel(s, lang)}</button>
+                            {avail && <input inputMode="numeric" value={f.matrix[vkey(c.hex, s)] ?? ''} onChange={(e) => setCell(c, s, e.target.value)} aria-label={`${c.name_en || ''} ${s} ${L('الكمية', 'quantity')}`} className="h-10 w-12 border-s border-line bg-elevated text-center tabular outline-none focus:bg-secondary/40" />}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
           <div className="-mx-5 overflow-x-auto px-5 sm:mx-0 sm:px-0">
             <table className="min-w-full border-separate border-spacing-0 overflow-hidden rounded-xl border border-line text-sm">
               <thead><tr className="bg-surface">
@@ -444,6 +478,7 @@ function VariantsEditor({ f, set, sizeKind, typeChosen, mode = 'general', hasCol
               </tbody>
             </table>
           </div>
+          )}
         </div>
       ) : null}
       <ColorPicker open={picker} onClose={() => setPicker(false)} existing={f.colors} onAdd={(c) => set({ colors: [...f.colors, c] })} />

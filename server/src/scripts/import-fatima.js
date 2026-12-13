@@ -21,12 +21,13 @@ const limit = Number(opt('limit', 0)) || Infinity;
 const markup = Number(opt('markup', 150));
 const fixColors = args.includes('--fix-colors'); // products created by older runs: make each variant's colour the swatch HEX (what the storefront matches on)
 const polish = args.includes('--polish'); // give every imported product a real descriptive name + description (colours, sizes) built from the manifest
+const sync = args.includes('--sync'); // re-read each product's ORIGINAL telegram caption (--captions file) and fix name, description, type/department, colours, sizes
 const rename = args.includes('--rename'); // rename already-created products: no supplier code in name/description
 const resumeArg = opt('resume', ''); // e.g. --resume H592=1596 : the product already exists without (all) photos, only upload them
 const key = process.env.ADMIN_KEY;
 
 if (!dir || !fs.existsSync(path.join(dir, 'manifest.json'))) { console.error('Usage: node import-fatima.js <folder with manifest.json> [--go]'); process.exit(1); }
-if (go && !key) { console.error('Set ADMIN_KEY first:  $env:ADMIN_KEY = "..."'); process.exit(1); }
+if ((go || args.includes('--sync')) && !key) { console.error('Set ADMIN_KEY first:  $env:ADMIN_KEY = "..."'); process.exit(1); }
 
 const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
 const doneFile = path.join(dir, 'imported.json');
@@ -42,12 +43,29 @@ const headers = { 'x-admin-key': key || '' };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // every request has a timeout (a stuck connection used to freeze the whole run) and is retried a few times
 async function call(url, init, tries = 3) {
-  let last;
+  await sleep(350);
+  let last, rl = 0;
   for (let a = 1; a <= tries; a++) {
-    try { return await fetch(url, { ...init, signal: AbortSignal.timeout(90_000) }); }
+    try {
+      const r = await fetch(url, { ...init, signal: AbortSignal.timeout(90_000) });
+      if (r.status === 429 && rl++ < 6) { console.error(`  (rate limited, waiting ${5 * a}s)`); await sleep(5000 * a); tries = Math.max(tries, a + 1); continue; }
+      return r;
+    }
     catch (e) { last = e; console.error(`  (network problem: ${e.cause?.code || e.message}, retry ${a}/${tries})`); await sleep(2000 * a); }
   }
   throw last;
+}
+
+// stop at once if the admin key is not accepted (hammering the server with a wrong key gets this computer rate-limited)
+if (key && (go || sync)) {
+  const k = key.trim();
+  const hint = (/^["']|["']$/.test(key) ? ' The key seems to contain quote marks: in CMD write  set ADMIN_KEY=abc  (no quotes).' : '') + (key !== k ? ' The key has a space at its start/end.' : '');
+  try {
+    const pr = await fetch(`${base}/api/admin/stores/${store}/me`, { headers: { 'x-admin-key': key }, signal: AbortSignal.timeout(30_000) });
+    if (pr.status === 401 || pr.status === 403) { console.error(`\nThe admin key was NOT accepted (${pr.status}).${hint}\nSet it again in this window, then re-run. Nothing was changed.`); process.exit(1); }
+    if (pr.status === 429) { console.error('\nThe server is rate-limiting this computer right now (429). Wait 10-15 minutes and run again. Nothing was changed.'); process.exit(1); }
+    if (pr.status !== 200) console.error(`(key check answered ${pr.status})`);
+  } catch (e) { console.error(`(key check failed: ${e.cause?.code || e.message})`); }
 }
 
 if (rename) {
@@ -146,6 +164,141 @@ if (polish) {
     } catch (e) { bad++; console.error(`FAIL polish ${p.code}: ${e.message}`); }
   }
   console.log(`\n${go ? 'Polished' : 'Would polish'}: ${ok}   failed: ${bad}`);
+  process.exit(0);
+}
+
+if (sync) {
+  const capFile = opt('captions', '');
+  if (!capFile || !fs.existsSync(capFile)) { console.error('Use: --sync --captions C:\\path\\sneaker-captions.json'); process.exit(1); }
+  const caps = {}; for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(capFile, 'utf8')))) caps[k.toLowerCase()] = v;
+  const AR = (t) => String(t).replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[\u200e\u200f\u202a-\u202e]/g, '');
+  const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const rgbHex = (a) => '#' + a.map((x) => Math.max(0, Math.min(255, Math.round(x))).toString(16).padStart(2, '0')).join('').toUpperCase();
+  const KNOWN = new Set(Object.keys(COLORS));
+  const parseCaption = (raw) => {
+    const lines = AR(raw).split('\n').map((l) => l.trim()).filter(Boolean);
+    const kids = /اطفال|أطفال|for baby|baby/i.test(raw);
+    const lo = kids ? 20 : 34, hi = kids ? 38 : 46;
+    const rows = [], keep = [], unknown = [];
+    let price = null, range = null;
+    for (const l of lines) {
+      const pm = l.match(/^(?:السعر|price)\s*:?\s*(\d{2,5})/i);
+      if (pm) { if (price == null) price = Number(pm[1]); continue; }
+      if (/^code\b/i.test(l) || /^size\s*:/i.test(l) || /^edited$/i.test(l) || /^\d{1,4}$/.test(l) || /^\d{1,2}:\d{2}$/.test(l)) continue;
+      const rg = l.match(/^(?:من\s*)?(\d{2})\s*(?:الي|إلى|الى|ل)\s*(\d{2})$/);
+      if (rg) { range = [rg[1], rg[2]]; continue; }
+      const m = l.match(/^و?([^\d]+?)\s*((?:\d{2}[\s,،/-]*)+)$/);
+      if (m && !/^(من|المقاسات|الألوان)/.test(m[1].trim())) {
+        const rawName = m[1].trim().replace(/\s+/g, ' ');
+        const parts = rawName.split(/\s*\*\s*|\s+في\s+/).map(canonColor).filter(Boolean);
+        const szs = m[2].match(/\d{2}/g) || [];
+        if (parts.length && szs.every((x) => +x >= lo && +x <= hi) && parts.every((x) => KNOWN.has(x))) {
+          const qty = {}; for (const z of szs) qty[z] = (qty[z] || 0) + 1;
+          rows.push({ parts, qty }); continue;
+        }
+        if (szs.length && /^[\u0600-\u06FF\s*]+$/.test(rawName) && rawName.length < 22) unknown.push(l);
+      }
+      if (/[\p{L}\p{N}]/u.test(l)) keep.push(l);
+    }
+    return { kids, rows, keep, unknown, price, range, lines };
+  };
+  const TYPES = [
+    ['kids', (t) => /اطفال|أطفال|for baby|baby/i.test(t), 'shoes_kids', 'كوتشي أطفال', "Kids' sneakers"],
+    ['heels', (t) => /هيلز/.test(t), 'women_shoes_heels', 'هيلز حريمي', "Women's heels"],
+    ['clog', (t) => /صابو|سابو/.test(t), 'women_shoes_clogs', 'صابو حريمي', "Women's clogs"],
+    ['slipper', (t) => /سيلبر|سليبر|شبشب/.test(t), 'women_shoes_slippers', 'سليبر حريمي', "Women's slippers"],
+    ['sneaker', (t) => /كوتش|اسنيكرز|سنيكرز|راننج|running|سامبا|فانس|اسكتشر|سكيتشر/i.test(t), 'women_shoes_sneakers', 'كوتشي حريمي', "Women's sneakers"],
+    ['ballerina', (t) => /بلارينا|بالرينا|باليرينا/.test(t), 'women_shoes_flats', 'باليرينا حريمي', "Women's ballerina flats"],
+    ['heels', (t) => /كعب\s*(?!داخلي)/.test(t), 'women_shoes_heels', 'حذاء حريمي بكعب', "Women's heeled shoes"],
+    ['flat', () => true, 'women_shoes_flats', 'حذاء حريمي', "Women's shoes"],
+  ];
+  const FEATS = [[/تريكو/, 'تريكو', 'knit'], [/running|راننج/i, 'راننج', 'running'], [/فلات/, 'فلات', 'flat'], [/شراب/, 'شراب', 'sock'], [/فيونكه/, 'بفيونكة', 'bow'], [/جلد/, 'جلد', 'leather']];
+  const build = (p, cap) => {
+    const c = parseCaption(cap.raw);
+    const typ = /^(kh|gk)\d/i.test(p.code) ? TYPES.find((t) => t[0] === 'sneaker') : TYPES.find((t) => t[1](cap.raw)); // kh* (Vans-style) and Gk123 (lace-up) are sneakers
+    const [, , dept, wordAr, wordEn] = typ;
+    // colours: swatch hex per colour (two-tone = blend of both, so it never clashes with a plain colour)
+    const colors = [], variants = [], sizes = new Set(), usedHex = new Set();
+    for (const r of c.rows) {
+      const name_ar = r.parts.join(' / ');
+      if (colors.find((x) => x.name_ar === name_ar)) { /* same colour twice: merge sizes */ }
+      let col = colors.find((x) => x.name_ar === name_ar);
+      if (!col) {
+        const base = r.parts.map((x) => hexRgb(COLORS[x][1]));
+        let hex = r.parts.length > 1 ? rgbHex(base[0].map((v, i) => v * 0.6 + base[1][i] * 0.4)) : COLORS[r.parts[0]][1].toUpperCase();
+        while (usedHex.has(hex)) hex = rgbHex(hexRgb(hex).map((v) => v + 3));
+        usedHex.add(hex);
+        col = { name_ar, name_en: r.parts.map((x) => COLORS[x][0]).join(' / '), hex };
+        colors.push(col);
+      }
+      for (const [z, n] of Object.entries(r.qty)) { if (!variants.find((v) => v.color === col.hex && v.size === z)) { variants.push({ color: col.hex, size: z, stock: n }); sizes.add(z); } }
+    }
+    const feat = FEATS.filter((f) => f[0].test(cap.raw)).slice(0, 1);
+    const heelNote = (cap.raw.match(/كعب\s*(?:جولف\s*)?([0-9٠-٩]+)\s*سم/) || [])[1];
+    const heelTxt = heelNote && typ[0] === 'heels' ? ` ${AR(heelNote)} سم` : '';
+    const top = colors.slice(0, 3).map((x) => x.name_ar);
+    const joinAr = (a) => (a.length < 2 ? a.join('') : a.slice(0, -1).join('، ') + ' و' + a[a.length - 1]);
+    const name_ar = `${wordAr}${heelTxt}${feat.length ? ' ' + feat[0][1] : ''}${top.length ? ' ' + joinAr(top) : ''}`.slice(0, 100);
+    const name_en = `${wordEn}${feat.length ? ' ' + feat[0][2] : ''}${colors.length ? ' - ' + colors.slice(0, 3).map((x) => x.name_en).join(' / ') : ''}`.slice(0, 100);
+    const sorted = [...sizes].sort((a, b) => a - b);
+    const block = colors.length ? 'الألوان والمقاسات المتاحة:\n' + c.rows.reduce((acc, r) => { const nm = r.parts.join(' / '); const line = `• ${nm}: ${Object.keys(r.qty).sort((a, b) => a - b).join('، ')}`; if (!acc.includes(line)) acc.push(line); return acc; }, []).join('\n') : '';
+    const rangeLine = c.range ? `المقاسات من ${c.range[0]} إلى ${c.range[1]}` : '';
+    const description_ar = [c.keep.join('\n'), rangeLine, block].filter(Boolean).join('\n\n').replace(/\n\s*\n(?:\s*\n)+/g, '\n\n').slice(0, 3900);
+    const description_en = `${wordEn}.${colors.length ? ' Colours: ' + colors.map((x) => x.name_en).join(', ') + '.' : ''}${sorted.length ? ` Sizes: ${sorted[0]}-${sorted[sorted.length - 1]}.` : ''}`;
+    return { c, dept, kind: typ[0], name_ar, name_en, description_ar, description_en, colors, variants, sizes: sorted, price: c.price == null ? null : c.price + markup };
+  };
+  const cmpSet = (a) => [...a].sort().join(',');
+  let ok = 0, bad = 0, changed = 0;
+  for (const p of manifest) {
+    const d = done[p.code];
+    const id = typeof d === 'object' ? d?.id : d;
+    if (!id || (typeof d === 'object' && d.complete === false)) continue;
+    if (ok + bad >= limit) break;
+    const cap = caps[p.code.toLowerCase()];
+    if (!cap) { console.error(`- ${p.code}: no telegram caption in the file, skipped`); bad++; continue; }
+    try {
+      const e = build(p, cap);
+      const gr = await call(`${base}/api/admin/products/${id}`, { headers });
+      if (gr.status !== 200) throw new Error(`get ${gr.status}`);
+      const cur = (await gr.json()).product;
+      const curVar = (cur.variants || []).map((v) => `${v.color}/${v.size}`);
+      const newVar = e.variants.map((v) => `${v.color}/${v.size}`);
+      const diffs = [];
+      if (cmpSet(curVar) !== cmpSet(newVar)) diffs.push(`variants ${curVar.length}->${newVar.length}`);
+      if ((cur.sku || '') !== p.code) diffs.push(`sku ${cur.sku}->${p.code}`);
+      if ((cur.department || '') !== e.dept) diffs.push(`dept ${cur.department}->${e.dept}`);
+      if (e.price != null && Number(cur.price) !== e.price) diffs.push(`price ${cur.price}->${e.price}`);
+      if (cur.name_ar !== e.name_ar) diffs.push('name');
+      if (e.c.unknown.length) diffs.push(`UNPARSED colour lines: ${e.c.unknown.join(' | ')}`);
+      if (!e.colors.length) diffs.push('NO COLOURS FOUND');
+      console.log(`${p.code} (#${id}) [${e.kind}] ${e.name_ar}${diffs.length ? '\n     fix: ' + diffs.join('; ') : ''}`);
+      if (!go) { ok++; continue; }
+      const media = (cur.media || []).map((m) => (typeof m === 'object' ? m.id : m));
+      if (!media.length || media.some((m) => !Number.isInteger(m))) throw new Error('could not read the photo ids - skipped to protect the photos');
+      const body = {
+        name_ar: e.name_ar, name_en: e.name_en, description_ar: e.description_ar, description_en: e.description_en,
+        price: e.price ?? cur.price, sku: p.code, // the exact telegram code, so it can be searched in telegram
+         barcode: cur.barcode || null, department: e.dept, category_id: cur.category_id || null,
+        audience: cur.audience || null, moda_key: cur.moda_key || null,
+        status: cur.status || 'draft', featured: !!cur.featured, cost: cur.cost ?? null,
+        compare_at_price: cur.compare_at_price || null,
+        material: cur.material_ar || null, care: cur.care_ar || null,
+        seo_title: cur.seo_title || null, seo_description: cur.seo_description || null,
+        colors: e.colors, sizes: e.sizes, variants: e.variants, track_stock: false, stock: 0,
+        media, primary_media_id: (cur.media.find((m) => m.is_primary) || cur.media[0]).id,
+      };
+      const pr = await call(`${base}/api/admin/stores/${store}/as/products/${id}`, { method: 'PUT', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      if (pr.status !== 200) throw new Error(`put ${pr.status} ${(await pr.text()).slice(0, 300)}`);
+      // the store's own section follows the department
+      const dr = await call(`${base}/api/admin/products/${id}`, { method: 'PATCH', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify({ department: e.dept }) });
+      if (dr.status !== 200) console.error(`  (section not moved: ${dr.status})`);
+      const vr = await call(`${base}/api/admin/products/${id}`, { headers });
+      const after = (await vr.json()).product;
+      if ((after.media || []).length !== media.length) console.error(`  !! PHOTOS CHANGED ${media.length} -> ${(after.media || []).length} for ${p.code}`);
+      ok++; if (diffs.length) changed++; await sleep(250);
+    } catch (err) { bad++; console.error(`FAIL sync ${p.code}: ${err.message}`); }
+  }
+  console.log(`\n${go ? 'Synced' : 'Checked'}: ${ok}   with differences: ${go ? changed : '(see "fix:" lines)'}   failed/skipped: ${bad}`);
   process.exit(0);
 }
 

@@ -16,7 +16,7 @@ import { useAuth } from '../../lib/auth.jsx';
 import { useDepartments } from '../../lib/departments.js';
 import { deptHref, deptName } from './CategoryCards.jsx';
 
-export default function MarketHeader() {
+export default function MarketHeader({ bottomNav = true }) {
   const { t, lang, toggle } = useI18n();
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -189,7 +189,7 @@ export default function MarketHeader() {
       </div>}
     </header>
     {!/^\/(track|order|market-checkout)/.test(pathname) && <ActiveOrdersStrip />}
-    <MobileBottomNav />
+    {bottomNav && <MobileBottomNav />}
     </>
   );
 }

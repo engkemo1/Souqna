@@ -101,6 +101,7 @@ db.exec('CREATE TABLE IF NOT EXISTS store_slug_aliases (old_slug TEXT PRIMARY KE
   db.exec('CREATE INDEX IF NOT EXISTS idx_visual_feedback_product ON visual_feedback(product_id)');
   db.exec(`CREATE TABLE IF NOT EXISTS pickup_zones (id INTEGER PRIMARY KEY, key TEXT NOT NULL UNIQUE, name TEXT NOT NULL, fee INTEGER NOT NULL DEFAULT 0 CHECK (fee >= 0 AND fee <= 5000), courier_cost INTEGER NOT NULL DEFAULT 0 CHECK (courier_cost >= 0 AND courier_cost <= 5000), created_at TEXT NOT NULL DEFAULT (datetime('now')))`);
   { const pz = db.prepare('PRAGMA table_info(pickup_zones)').all().map((c) => c.name); if (!pz.includes('extra_fee')) db.exec('ALTER TABLE pickup_zones ADD COLUMN extra_fee INTEGER CHECK (extra_fee IS NULL OR (extra_fee >= 0 AND extra_fee <= 500))'); } // extra delivery fee when this zone joins a basket (NULL = default 5)
+  { const sr = db.prepare('PRAGMA table_info(sourcing_requests)').all().map((c) => c.name); if (sr.length && !sr.includes('asked_json')) db.exec('ALTER TABLE sourcing_requests ADD COLUMN asked_json TEXT'); } // which shops the team already asked (Admin → طلبات من برّه → اسأل المحلات)
   // every store is shown by default, even before it has products (the admin can switch it off per store)
   // the stylist was renamed from «مودة» to «تويلا»: carry over names the admin saved before (only if still the old default)
   db.prepare("UPDATE app_settings SET value='تويلا' WHERE key='stylist_name_ar' AND value='مودة'").run();

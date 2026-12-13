@@ -7,6 +7,8 @@ import { useTheme } from '../../lib/theme.js';
 import { useI18n } from '../../lib/i18n.jsx';
 import { StoreContext, sp } from '../../lib/store.jsx';
 import { StoreHeader, BottomNav, StoreFooter, AnnouncementBar } from '../../components/store/StoreChrome.jsx';
+import MarketHeader from '../../components/market/MarketHeader.jsx';
+import { TwistTopBar, StoreStrip } from '../../components/market/ProductChrome.jsx';
 import CartDrawer from '../../components/store/CartDrawer.jsx';
 import { resolveDesign } from '@souqna/shared/layout';
 import { buildTheme } from '@souqna/shared/theme';
@@ -49,7 +51,9 @@ export default function StoreLayout() {
     if (!preview) return { ...apiData, store: { ...apiData.store, theme } };
     return { ...apiData, store: { ...apiData.store, theme, customization: { ...cz, design: preview.design || cz.design, sectionsOrder: preview.sectionsOrder || cz.sectionsOrder, hiddenSections: preview.hiddenSections || cz.hiddenSections, flash: preview.flash || cz.flash } } };
   }, [apiData, preview]);
-  useTheme(data?.store?.theme?.cssVars);
+  // product pages wear Twist's look (header, sections, colours); the store's own design stays on its home/shop pages
+  const isProduct = /^\/s\/[^/]+\/p\//.test(pathname);
+  useTheme(isProduct ? undefined : data?.store?.theme?.cssVars);
   // the kids template's rounded font is only downloaded by stores that use it
   const typeStyle = data ? resolveDesign(data.store.customization).type : null;
   useEffect(() => {
@@ -119,8 +123,7 @@ export default function StoreLayout() {
     <StoreContext.Provider value={data}>
       <div data-tpl={resolveDesign(data.store.customization).template} data-type={resolveDesign(data.store.customization).type}>
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-elevated focus:px-4 focus:py-2">Skip to content</a>
-      <AnnouncementBar />
-      <StoreHeader />
+      {isProduct ? <><TwistTopBar /><MarketHeader bottomNav={false} /><StoreStrip store={data.store} /></> : <><AnnouncementBar /><StoreHeader /></>}
       <main id="main" className={hideBottomNav ? 'min-h-[60dvh]' : 'min-h-[60dvh] pb-[calc(var(--bottom-nav-h)+var(--safe-b))] lg:pb-0'}>
         <Outlet key={slug} />
       </main>

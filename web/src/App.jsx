@@ -119,6 +119,7 @@ const AdminStaff = lazy(() => import('./pages/admin/Staff.jsx'));
 const AdminSystem = lazy(() => import('./pages/admin/System.jsx'));
 const More = lazy(() => import('./pages/dashboard/More.jsx'));
 
+import BackToTop from './components/ui/BackToTop.jsx';
 import CampaignLayer from './components/campaign/CampaignLayer.jsx';
 
 function Root() {
@@ -135,6 +136,7 @@ function Root() {
     <Suspense fallback={<RouteFallback />}>
       <CampaignLayer pathname={pathname} />
       <Outlet />
+      <BackToTop />
       <ScrollRestoration getKey={(loc) => loc.pathname} />
     </Suspense>
   );

@@ -246,6 +246,7 @@ export default function Product() {
                 {p.category && <Link to={sp(store.slug, `shop?category=${p.category.slug}`)} className="text-xs font-medium text-muted hover:text-fg">{tr(p.category.name)}</Link>}
               </div>
               <h1 className="font-display text-[1.65rem] font-bold leading-tight sm:text-3xl xl:text-[2.1rem]">{tr(p.name)}</h1>
+              <p className="mt-1.5 text-[13px] text-muted">{lang === 'ar' ? 'بيعه' : 'Sold by'} <Link to={sp(store.slug)} className="font-bold text-fg hover:underline">{tr(store.name)}</Link> · {lang === 'ar' ? 'الشحن والتحصيل من تويست' : 'Shipping & payment by Twist'}</p>
               {p.ratingCount > 0 && <div className="mt-2.5 flex items-center gap-1.5 text-sm">
                 <span className="flex">{[1, 2, 3, 4, 5].map((i) => <Star key={i} className={cx('h-4 w-4', i <= Math.round(p.rating) ? 'fill-amber-400 text-amber-400' : 'text-line-strong')} />)}</span>
                 <span className="font-semibold">{p.rating}</span>

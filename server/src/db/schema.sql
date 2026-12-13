@@ -417,6 +417,7 @@ CREATE TABLE IF NOT EXISTS sourcing_requests (
   status TEXT NOT NULL DEFAULT 'new',
   quote_price INTEGER,
   admin_note TEXT,
+  asked_json TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );

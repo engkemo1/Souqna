@@ -1695,13 +1695,14 @@ const daysOf = (store) => Math.max(1, Number(store.delivery_days) || 1);
 function shipmentGroups(entries, governorate, city, mode) {
   const times = [...new Set(entries.map((e) => e.days))].sort((a, b) => a - b);
   const plan = mode === 'split' && times.length > 1 ? times.map((d) => entries.map((e, i) => (e.days === d ? i : -1)).filter((i) => i >= 0)) : [entries.map((_, i) => i)];
+  // Like the big marketplaces: the free-delivery threshold is judged on the WHOLE basket, so splitting into shipments never makes the shopper lose it.
+  const basketNet = entries.reduce((sum, e) => sum + e.qt.subtotal - e.qt.discount, 0);
+  const basketIds = entries.map((e) => e.storeId);
   return plan.map((idxs) => {
     const es = idxs.map((i) => entries[i]);
     const bd = computeBasketDelivery(es.map((e) => e.slug), governorate, city);
-    const net = es.reduce((sum, e) => sum + e.qt.subtotal - e.qt.discount, 0);
-    const ids = es.map((e) => e.storeId);
-    const platformFree = platformFreeApplies(net, ids);
-    const shipCamp = platformFree ? shippingCampaignOnly(net, ids) : null; // delivery made free ONLY by a free-shipping campaign: what the shopper would have paid is Twist's cost
+    const platformFree = platformFreeApplies(basketNet, basketIds);
+    const shipCamp = platformFree ? shippingCampaignOnly(basketNet, basketIds) : null; // delivery made free ONLY by a free-shipping campaign: what the shopper would have paid is Twist's cost
     const needsFee = es.some((e) => e.qt.shipping > 0);
     const pendingFee = needsFee && !platformFree && !bd.matched; // area not on the price list: placed without a fee, customer service calls with the cost
     const split = splitSharedDeliveryFee(bd.fee, es.map((e) => ({ freeShipping: platformFree || e.qt.shipping === 0 })));

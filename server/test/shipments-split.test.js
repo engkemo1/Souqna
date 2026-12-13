@@ -44,6 +44,17 @@ test('stores with different delivery times: the shopper picks one shipment or on
     assert.deepEqual(two.mixed.split.groups.map((g) => g.days), [1, 3]);
     assert.ok(two.fee > one.fee, 'two couriers cost more than one');
 
+    // Twist's free-delivery threshold is judged on the WHOLE basket (like the big marketplaces): 400 + 500 = 900 >= 800, so splitting never loses it
+    q.run("INSERT INTO app_settings(key,value) VALUES('platform_free_shipping_enabled','1') ON CONFLICT(key) DO UPDATE SET value=excluded.value");
+    q.run("INSERT INTO app_settings(key,value) VALUES('platform_free_shipping_over','800') ON CONFLICT(key) DO UPDATE SET value=excluded.value");
+    const freeSplit = await (await post('/marketplace/delivery-fee', { ...where, stores, shipments: 'split' })).json();
+    assert.equal(freeSplit.shipments, 2);
+    assert.equal(freeSplit.fee, 0, 'the basket passes the free-delivery threshold, so no shipment pays');
+    q.run("UPDATE app_settings SET value='1000' WHERE key='platform_free_shipping_over'");
+    const paidSplit = await (await post('/marketplace/delivery-fee', { ...where, stores, shipments: 'split' })).json();
+    assert.ok(paidSplit.fee > 0, 'below the threshold the delivery is paid');
+    q.run("UPDATE app_settings SET value='0' WHERE key='platform_free_shipping_enabled'");
+
     // placing the order follows the pick
     const orderOne = await (await post('/marketplace/orders', { ...customer, stores, expectedShipping: one.fee })).json();
     assert.equal(orderOne.orders.length, 2);
