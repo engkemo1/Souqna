@@ -1,0 +1,151 @@
+[
+ {
+  "code": "B-11",
+  "sku": "B-11",
+  "channelPrice": 700,
+  "name_ar": "ترنج بناتي بجيوب",
+  "name_en": "Women pocket tracksuit",
+  "description_ar": "ترنج بناتي بجيوب عملية وتفاصيل شيك، مريح للخروج والبيت.",
+  "description_en": "Women tracksuit with practical pockets.",
+  "department": "women_sets",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "w_23.jpg",
+   "w_24.jpg",
+   "w_25.jpg"
+  ]
+ },
+ {
+  "code": "B-12",
+  "sku": "B-12",
+  "channelPrice": 570,
+  "name_ar": "دريس كوريشة",
+  "name_en": "Crinkle dress",
+  "description_ar": "دريس كوريشة بتصميم أنيق ومريح، متاح بجميع الألوان.",
+  "description_en": "Elegant, comfortable crinkle dress.",
+  "department": "women_casual_dresses",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "w_26.jpg"
+  ]
+ },
+ {
+  "code": "B-13",
+  "sku": "B-13",
+  "channelPrice": 650,
+  "name_ar": "سوت قطعتين",
+  "name_en": "Two-piece suit",
+  "description_ar": "سوت قطعتين شيك بجميع الألوان.",
+  "description_en": "Stylish two-piece suit.",
+  "department": "c25_mw27bf0x",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "w_27.jpg"
+  ]
+ },
+ {
+  "code": "B-14",
+  "sku": "B-14",
+  "channelPrice": 490,
+  "name_ar": "سوت 3 قطع بناتي",
+  "name_en": "Women three-piece suit",
+  "description_ar": "سوت 3 قطع بناتي بجميع الألوان.",
+  "description_en": "Women three-piece suit.",
+  "department": "c25_mw27bf0x",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "w_28.jpg"
+  ]
+ },
+ {
+  "code": "B-15",
+  "sku": "B-15",
+  "channelPrice": 950,
+  "name_ar": "دريس نص سوستة",
+  "name_en": "Half-zip dress",
+  "description_ar": "دريس حريمي بنص سوستة، متاح بجميع الألوان.",
+  "description_en": "Women half-zip dress.",
+  "department": "women_casual_dresses",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "w_29.jpg"
+  ]
+ },
+ {
+  "code": "B-16",
+  "sku": "B-16",
+  "channelPrice": 760,
+  "name_ar": "دريس الوشاح",
+  "name_en": "Shawl dress",
+  "description_ar": "دريس بوشاح وتفاصيل راقية، متاح بعدة ألوان.",
+  "description_en": "Dress with shawl detail.",
+  "department": "women_casual_dresses",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "w_30.jpg"
+  ]
+ },
+ {
+  "code": "B-17",
+  "sku": "B-17",
+  "channelPrice": 880,
+  "name_ar": "توينز قطعتين",
+  "name_en": "Twinset two-piece",
+  "description_ar": "توينز قطعتين شيك بجميع الألوان.",
+  "description_en": "Two-piece twinset.",
+  "department": "women_sets",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "w_31.jpg"
+  ]
+ },
+ {
+  "code": "B-18",
+  "sku": "B-18",
+  "channelPrice": 920,
+  "name_ar": "سويت بزراير",
+  "name_en": "Buttoned set",
+  "description_ar": "سويت بزراير شيك متاح بعدة ألوان.",
+  "description_en": "Buttoned set in several colours.",
+  "department": "women_sets",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "w_32.jpg"
+  ]
+ },
+ {
+  "code": "B-19",
+  "sku": "B-19",
+  "channelPrice": 650,
+  "name_ar": "تيشرت الوشاح",
+  "name_en": "Lace-hem sweatshirt",
+  "description_ar": "تيشرت بتطريز دانتيل على الطرف، متاح بعدة ألوان.",
+  "description_en": "Sweatshirt with a lace hem.",
+  "department": "women_blouses",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "w_33.jpg",
+   "w_34.jpg",
+   "w_35.jpg",
+   "w_36.jpg"
+  ]
+ }
+]

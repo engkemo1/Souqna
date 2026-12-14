@@ -1,0 +1,209 @@
+[
+ {
+  "code": "B-01",
+  "sku": "B-01",
+  "channelPrice": 320,
+  "name_ar": "بنطلون جينز رجالي",
+  "name_en": "Men jeans",
+  "description_ar": "بنطلون جينز رجالي بقصة عملية ومريحة.",
+  "description_en": "Men jeans, comfortable practical cut.",
+  "department": "men_jeans",
+  "sizes": [
+   "30",
+   "32",
+   "34",
+   "36",
+   "38"
+  ],
+  "photos": [
+   "w_00.jpg",
+   "w_01.jpg",
+   "w_42.jpg",
+   "w_43.jpg"
+  ]
+ },
+ {
+  "code": "B-02",
+  "sku": "B-02",
+  "channelPrice": 550,
+  "name_ar": "ترنج قطن ميلتون رجالي",
+  "name_en": "Men milton cotton tracksuit",
+  "description_ar": "ترنج رجالي بخامة قطن ميلتون مريحة.",
+  "description_en": "Men tracksuit in comfortable milton cotton.",
+  "department": "c31_mvzsvc0s",
+  "sizes": [
+   "M",
+   "L",
+   "XL",
+   "XXL"
+  ],
+  "photos": [
+   "w_02.jpg"
+  ]
+ },
+ {
+  "code": "B-03",
+  "sku": "B-03",
+  "channelPrice": 830,
+  "name_ar": "ترنج بوكس فيت وايد ليج رجالي",
+  "name_en": "Men boxy-fit wide-leg tracksuit",
+  "description_ar": "ترنج رجالي بقصة بوكس فيت وبنطلون وايد ليج.",
+  "description_en": "Men tracksuit with a boxy fit and wide-leg pants.",
+  "department": "c31_mvzsvc0s",
+  "sizes": [
+   "M",
+   "L",
+   "XL",
+   "XXL"
+  ],
+  "photos": [
+   "w_03.jpg",
+   "w_04.jpg"
+  ]
+ },
+ {
+  "code": "B-04",
+  "sku": "B-04",
+  "channelPrice": 820,
+  "name_ar": "جاكت جلد رجالي",
+  "name_en": "Men leather jacket",
+  "description_ar": "جاكت جلد رجالي بتصميم عصري.",
+  "description_en": "Men leather jacket, modern design.",
+  "department": "men_jackets",
+  "sizes": [
+   "M",
+   "L",
+   "XL",
+   "XXL"
+  ],
+  "photos": [
+   "w_05.jpg",
+   "w_06.jpg"
+  ]
+ },
+ {
+  "code": "B-05",
+  "sku": "B-05",
+  "channelPrice": 650,
+  "name_ar": "ترنج شتوي رجالي برقبة سوستة",
+  "name_en": "Men winter zip-neck tracksuit",
+  "description_ar": "ترنج شتوي رجالي برقبة بسوستة، دافي ومريح.",
+  "description_en": "Men winter zip-neck tracksuit, warm and comfortable.",
+  "department": "c31_mvzsvc0s",
+  "sizes": [
+   "M",
+   "L",
+   "XL",
+   "XXL"
+  ],
+  "photos": [
+   "w_07.jpg",
+   "w_08.jpg",
+   "w_09.jpg",
+   "w_10.jpg"
+  ]
+ },
+ {
+  "code": "B-06",
+  "sku": "B-06",
+  "channelPrice": 700,
+  "name_ar": "هودي قصات رجالي لونين",
+  "name_en": "Men two-tone hoodie",
+  "description_ar": "هودي رجالي بقصات ولونين.",
+  "description_en": "Men two-tone hoodie.",
+  "department": "men_jackets",
+  "sizes": [
+   "M",
+   "L",
+   "XL",
+   "XXL"
+  ],
+  "photos": [
+   "w_11.jpg",
+   "w_12.jpg"
+  ]
+ },
+ {
+  "code": "B-07",
+  "sku": "B-07",
+  "channelPrice": 530,
+  "name_ar": "بنطلون جبردين كارجو رجالي",
+  "name_en": "Men gabardine cargo pants",
+  "description_ar": "بنطلون كارجو رجالي بخامة جبردين.",
+  "description_en": "Men gabardine cargo pants.",
+  "department": "men_jeans",
+  "sizes": [
+   "30",
+   "32",
+   "34",
+   "36",
+   "38"
+  ],
+  "photos": [
+   "w_13.jpg",
+   "w_14.jpg"
+  ]
+ },
+ {
+  "code": "B-08",
+  "sku": "B-08",
+  "channelPrice": 460,
+  "name_ar": "سويت شيرت كاردونيه شتوي رجالي",
+  "name_en": "Men winter ribbed sweatshirt",
+  "description_ar": "سويت شيرت شتوي رجالي كاردونيه دافي.",
+  "description_en": "Men winter ribbed sweatshirt, warm.",
+  "department": "men_jackets",
+  "sizes": [
+   "M",
+   "L",
+   "XL",
+   "XXL"
+  ],
+  "photos": [
+   "w_15.jpg",
+   "w_16.jpg",
+   "w_17.jpg",
+   "w_18.jpg"
+  ]
+ },
+ {
+  "code": "B-09",
+  "sku": "B-09",
+  "channelPrice": 880,
+  "name_ar": "ترنج كابتشو رجالي",
+  "name_en": "Men hooded tracksuit",
+  "description_ar": "ترنج رجالي بكابوشون وخطوط جانبية.",
+  "description_en": "Men hooded tracksuit with side piping.",
+  "department": "c31_mvzsvc0s",
+  "sizes": [
+   "M",
+   "L",
+   "XL",
+   "XXL"
+  ],
+  "photos": [
+   "w_19.jpg",
+   "w_20.jpg",
+   "w_21.jpg"
+  ]
+ },
+ {
+  "code": "B-10",
+  "sku": "B-10",
+  "channelPrice": 450,
+  "name_ar": "ترنج Nike رجالي وحريمي",
+  "name_en": "Nike unisex tracksuit",
+  "description_ar": "ترنج Nike للرجالي والحريمي بجميع الألوان.",
+  "description_en": "Nike tracksuit for men and women.",
+  "department": "c31_mvzsvc0s",
+  "sizes": [
+   "M",
+   "L",
+   "XL",
+   "XXL"
+  ],
+  "photos": [
+   "w_22.jpg"
+  ]
+ }
+]

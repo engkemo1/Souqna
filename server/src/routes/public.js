@@ -355,7 +355,7 @@ const DEMOTE_LAST = `(CASE WHEN ${SHABKA_COND} THEN 1 ELSE 0 END) ASC, (CASE WHE
 // search and section listings (حريمي / رجالي / أطفال). Nothing is hidden: dresses, abayas, shoes, bags… follow right after it.
 // A product counts as casual by its explicit type (moda_key) or by words in its Arabic / English name; sleepwear and lingerie never do.
 const CASUAL_KEYS = ['tshirt', 'polo', 'shirt', 'hoodie', 'sweater', 'jeans', 'chinos', 'trousers', 'shorts', 'leggings', 'joggers', 'jacket', 'cardigan', 'tracksuit', 'sport_top', 'sport_bottom', 'top', 'blouse'];
-const CASUAL_AR = ['تيشرت', 'تيشيرت', 'تي شيرت', 'بولو', 'سويت', 'هودي', 'بنطلون', 'بناطيل', 'بنطال', 'جينز', 'جاكيت', 'جاكت', 'شورت', 'بلوفر', 'سويتر', 'كارديجان', 'ترنج', 'ترينج', 'جوجر', 'كارجو', 'قميص', 'تيرتل', 'ستره', 'ليجن', 'شيميز', 'شميز', 'شيمز', 'بلوز', 'تونيك', 'بيزيك', 'كاجوال', 'كاچوال', 'كاجول', 'كاچول']; // + shirts spelled «شيميز», blouses, tunics, basics and anything the shop calls «كاجوال»
+const CASUAL_AR = ['تيشرت', 'تيشيرت', 'تي شيرت', 'بولو', 'سويت', 'هودي', 'بنطلون', 'بناطيل', 'بنطال', 'جينز', 'جاكيت', 'جاكت', 'شورت', 'بلوفر', 'سويتر', 'كارديجان', 'ترنج', 'ترينج', 'جوجر', 'كارجو', 'قميص', 'تيرتل', 'ستره', 'ليجن', 'شيميز', 'شميز', 'شيمز', 'بلوز', 'تونيك', 'بيزيك', 'كاجوال', 'كاچوال', 'كاجول', 'كاچول', 'بالطو', 'بلطو', 'معطف']; // + shirts spelled «شيميز», blouses, tunics, basics and anything the shop calls «كاجوال»
 const CASUAL_AR_WORD = ['كوت', 'كوتات', 'كوتي']; // whole words only: «كوت» (coat) must never match «كوتشي» (sneakers)
 const CASUAL_EN = ['t-shirt', 'tshirt', 't shirt', ' tee ', ' tees ', 'polo', 'hoodie', 'sweatshirt', 'sweater', 'jeans', ' pants', 'sweatpants', 'trouser', 'jacket', 'cargo', 'jogger', 'cardigan', 'shorts', 'shirt', 'denim', 'tracksuit', 'legging', 'turtleneck', 'parka', 'bomber', 'puffer', ' vest'];
 const NOT_CASUAL_EN = ['pajama', 'pyjama', 'nightwear', 'sleepwear', 'nightgown', 'nightshirt', 'night shirt', 'swim', 'lingerie', 'underwear', 'undershirt', 'underpants', 'boxer', 'briefs', 'dress', 'gown', 'skirt']; // a «shirt dress» is a dress, not a shirt
@@ -394,7 +394,7 @@ const CASUAL_FIRST = (() => {
   const ar = NORM("COALESCE(p.name_ar,'')"); const en = "(' ' || LOWER(COALESCE(p.name_ar,'')) || ' ' || LOWER(COALESCE(p.name_en,'')) || ' ')"; // shops often write the English name in either field
   const hit = `(${SUIT_COND} OR p.moda_key IN (${CASUAL_KEYS.map((k) => `'${k}'`).join(',')}) OR ${CASUAL_AR.map((w) => `${ar} LIKE '%${normText(w)}%'`).join(' OR ')} OR ${CASUAL_AR_WORD.map((w) => `(' ' || ${ar} || ' ') LIKE '% ${normText(w)} %'`).join(' OR ')} OR ${CASUAL_EN.map((w) => `${en} LIKE '%${w}%'`).join(' OR ')})`;
   const not = `${ar} NOT LIKE '%نوم%' AND ${ar} NOT LIKE '%بيجام%' AND ${ar} NOT LIKE '%فستان%' AND ${ar} NOT LIKE '%دريس%' AND ${ar} NOT LIKE '%عباي%' AND ${ar} NOT LIKE '%ابايه%' AND ${ar} NOT LIKE '%جيبه%' AND ${CASUAL_EN.length ? NOT_CASUAL_EN.map((w) => `${en} NOT LIKE '%${w}%'`).join(' AND ') : '1'}`;
-  CASUAL_NOT_AND_HIT = `(${not} AND ${hit} AND NOT ${TRACKSUIT_COND})`; // tracksuits are listed after the dresses and abayas
+  CASUAL_NOT_AND_HIT = `(${not} AND (${hit} OR ${TRACKSUIT_COND}))`; // tracksuits are casual wear too (their own type in the rotation) // tracksuits are listed after the dresses and abayas
   return `(CASE WHEN (${CASUAL_NOT_AND_HIT} OR ${EVERYDAY_DRESS_COND}) THEN 0 WHEN ${EVENING_COND} THEN 1 ELSE 2 END) ASC`;
 })();
 
@@ -408,9 +408,9 @@ const TYPE_GROUP = (() => {
   return `(CASE WHEN ${TRACKSUIT_COND} THEN 'trk' WHEN ${EVENING_COND} THEN 'evn' WHEN ${EVERYDAY_DRESS_COND} THEN 'drs' WHEN ${CASUAL_NOT_AND_HIT} THEN (CASE
     WHEN ${SUIT_COND} THEN 'sut'
     WHEN ${byKey(['tracksuit'])} OR ${has(['ترنج', 'ترينج'], ['tracksuit'])} THEN 'trk'
+    WHEN ${byKey(['jacket'])} OR ${has(['جاكيت', 'جاكت'], ['jacket', 'bomber', 'puffer', 'parka', ' vest'])} OR ${has(['بالطو', 'بلطو', 'معطف'], ['coat'])} OR ${CASUAL_AR_WORD.map((w) => `(' ' || ${ar} || ' ') LIKE '% ${normText(w)} %'`).join(' OR ')} THEN 'jkt'
     WHEN ${byKey(['jeans', 'chinos', 'trousers', 'shorts', 'leggings', 'joggers', 'sport_bottom'])} OR ${has(['بنطلون', 'بناطيل', 'بنطال', 'جينز', 'شورت', 'جوجر', 'كارجو', 'ليجن'], [' pants', 'jeans', 'jogger', 'cargo', 'shorts', 'legging', 'denim', 'trouser'])} THEN 'btm'
     WHEN ${byKey(['hoodie', 'sweater', 'cardigan'])} OR ${has(['سويت', 'هودي', 'بلوفر', 'كارديجان', 'تيرتل'], ['hoodie', 'sweatshirt', 'sweater', 'cardigan', 'turtleneck'])} THEN 'swt'
-    WHEN ${byKey(['jacket'])} OR ${has(['جاكيت', 'جاكت'], ['jacket', 'bomber', 'puffer', 'parka', ' vest'])} OR ${CASUAL_AR_WORD.map((w) => `(' ' || ${ar} || ' ') LIKE '% ${normText(w)} %'`).join(' OR ')} THEN 'jkt'
     WHEN ${byKey(['shirt', 'blouse'])} OR ${has(['قميص', 'شيميز', 'شميز', 'شيمز'], ['shirt'])} THEN 'shr'
     ELSE 'top' END)
   ELSE 'c' || COALESCE(p.category_id, 0) END)`;
@@ -419,7 +419,7 @@ const TYPE_GROUP = (() => {
 const AFTER_CASUAL = (() => {
   const ar = NORM("COALESCE(p.name_ar,'')"); const en = "(' ' || LOWER(COALESCE(p.name_ar,'')) || ' ' || LOWER(COALESCE(p.name_en,'')) || ' ')";
   const abaya = `(${['عباي', 'عبايه', 'ابايه', 'ابايا'].map((w) => `${ar} LIKE '%${normText(w)}%'`).join(' OR ')} OR ${en} LIKE '%abaya%' OR ${en} LIKE '%abayah%')`;
-  return `(CASE WHEN ${abaya} THEN 2 WHEN ${TRACKSUIT_COND} THEN 3 ELSE 4 END) ASC`;
+  return `(CASE WHEN ${abaya} THEN 2 ELSE 4 END) ASC`;
 })();
 const DAILY_HASH = () => `((p.id * 7919 + ${Math.floor(Date.now() / 86400000)}) * 2654435761 % 1000003)`;
 const SHUFFLED_FAIRLY = () => `ROW_NUMBER() OVER (PARTITION BY ${TYPE_GROUP} ORDER BY p.featured DESC, ${WEAK_PHOTO} ASC, ${DAILY_HASH()}), ${DAILY_HASH()}`;

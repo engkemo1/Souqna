@@ -1,0 +1,20 @@
+[
+ {
+  "code": "B-24",
+  "sku": "B-24",
+  "channelPrice": 680,
+  "name_ar": "بنطلون كمر عريض حريمي",
+  "name_en": "Women wide-waist pants",
+  "description_ar": "بنطلون كمر عريض بخامة عالية. المقاسات S وM وL.",
+  "description_en": "Wide-waistband pants in a quality fabric. Sizes S, M, L.",
+  "department": "women_trousers",
+  "sizes": [
+   "S",
+   "M",
+   "L"
+  ],
+  "photos": [
+   "n38_0.jpg"
+  ]
+ }
+]

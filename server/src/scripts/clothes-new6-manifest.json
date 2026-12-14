@@ -1,0 +1,354 @@
+[
+ {
+  "code": "T168",
+  "sku": "T168",
+  "channelPrice": 690,
+  "name_ar": "طقم ثلاث قطع شموه اسكوبا ريب",
+  "name_en": "Three-piece suede-scuba rib set",
+  "description_ar": "طقم 3 قطع: جاكيت وبلوزة وجيبة شموه اسكوبا ريب عالي الجودة. وان سايز يلبس حتى 85 كجم.",
+  "description_en": "Three-piece suede-scuba rib set. One size.",
+  "department": "women_sets",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139847.jpg",
+   "m_139848.jpg",
+   "m_139849.jpg",
+   "m_139850.jpg"
+  ]
+ },
+ {
+  "code": "T26",
+  "sku": "T26",
+  "channelPrice": 670,
+  "name_ar": "دريس بروج شانليا قطيفة",
+  "name_en": "Velvet chantilly buttoned dress",
+  "description_ar": "دريس بروج بطانية شانليا قطيفة مستورد. وان سايز من 65 إلى 80 كجم.",
+  "description_en": "Velvet chantilly buttoned dress. One size.",
+  "department": "women_casual_dresses",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139852.jpg",
+   "m_139853.jpg",
+   "m_139854.jpg",
+   "m_139855.jpg",
+   "m_139856.jpg",
+   "m_139857.jpg",
+   "m_139858.jpg",
+   "m_139859.jpg"
+  ]
+ },
+ {
+  "code": "T222",
+  "sku": "T222",
+  "channelPrice": 570,
+  "name_ar": "طقم قطعتين جيبة وبلوزة قطيفة مضلع",
+  "name_en": "Ribbed velvet blouse & skirt set",
+  "description_ar": "طقم جيبة وبلوزة قطيفة مضلع مستورد عالي الجودة. وان سايز حتى 80 كجم.",
+  "description_en": "Ribbed velvet blouse & skirt set. One size.",
+  "department": "women_sets",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139861.jpg",
+   "m_139862.jpg",
+   "m_139863.jpg",
+   "m_139864.jpg",
+   "m_139865.jpg"
+  ]
+ },
+ {
+  "code": "T211",
+  "sku": "T211",
+  "channelPrice": 730,
+  "name_ar": "بالطو جوخ ريب بجيبين",
+  "name_en": "Double-pocket wool-rib coat",
+  "description_ar": "بالطو جوخ في ريب مستورد عالي الجودة بجيبين. وان سايز حتى 85 كجم.",
+  "description_en": "Double-pocket wool-rib coat. One size.",
+  "department": "women_jackets",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139867.jpg",
+   "m_139868.jpg",
+   "m_139869.jpg",
+   "m_139870.jpg",
+   "m_139871.jpg",
+   "m_139872.jpg",
+   "m_139873.jpg",
+   "m_139874.jpg"
+  ]
+ },
+ {
+  "code": "T208",
+  "sku": "T208",
+  "channelPrice": 490,
+  "name_ar": "دريس ريب مضلع طويل بجيوب",
+  "name_en": "Long ribbed dress with pockets",
+  "description_ar": "دريس ريب قطيفة مضلع طويل بجيوب، بيدفي ومش بيشف. وان سايز.",
+  "description_en": "Long ribbed dress with pockets. One size.",
+  "department": "women_casual_dresses",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139876.jpg",
+   "m_139877.jpg",
+   "m_139878.jpg",
+   "m_139879.jpg"
+  ]
+ },
+ {
+  "code": "T1068",
+  "sku": "T1068",
+  "channelPrice": 640,
+  "name_ar": "دريس زرير شموه",
+  "name_en": "Buttoned suede dress",
+  "description_ar": "دريس بزراير شموه عالي الجودة. وان سايز.",
+  "description_en": "Buttoned suede dress. One size.",
+  "department": "women_casual_dresses",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139881.jpg",
+   "m_139882.jpg",
+   "m_139883.jpg"
+  ]
+ },
+ {
+  "code": "T503",
+  "sku": "T503",
+  "channelPrice": 520,
+  "name_ar": "سوت 3 قطع بإسكيرت قطيفة مضلع",
+  "name_en": "Three-piece ribbed velvet skirt suit",
+  "description_ar": "سوت 3 قطع بإسكيرت من القطيفة المضلع. وان سايز.",
+  "description_en": "Three-piece ribbed velvet skirt suit. One size.",
+  "department": "c25_mw27bf0x",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139885.jpg",
+   "m_139886.jpg",
+   "m_139887.jpg"
+  ]
+ },
+ {
+  "code": "T2206",
+  "sku": "T2206",
+  "channelPrice": 540,
+  "name_ar": "دريس أدوار جوبير قطيفة",
+  "name_en": "Tiered guipure velvet dress",
+  "description_ar": "دريس أدوار بتفاصيل جوبير من القطيفة. وان سايز.",
+  "description_en": "Tiered guipure velvet dress. One size.",
+  "department": "women_casual_dresses",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139889.jpg",
+   "m_139890.jpg",
+   "m_139891.jpg",
+   "m_139892.jpg",
+   "m_139893.jpg",
+   "m_139894.jpg",
+   "m_139895.jpg",
+   "m_139896.jpg"
+  ]
+ },
+ {
+  "code": "T206",
+  "sku": "T206",
+  "channelPrice": 560,
+  "name_ar": "سوت قطيفة مضلع",
+  "name_en": "Ribbed velvet suit",
+  "description_ar": "سوت قطيفة مضلع تقيل وناعم. وان سايز.",
+  "description_en": "Ribbed velvet suit. One size.",
+  "department": "c25_mw27bf0x",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139898.jpg",
+   "m_139899.jpg",
+   "m_139900.jpg"
+  ]
+ },
+ {
+  "code": "T1053",
+  "sku": "T1053",
+  "channelPrice": 510,
+  "name_ar": "دريس ريب شريط",
+  "name_en": "Ribbed dress with trim",
+  "description_ar": "دريس ريب مضلع مستورد بيدفي بتفاصيل شريط. وان سايز.",
+  "description_en": "Ribbed dress with trim. One size.",
+  "department": "women_casual_dresses",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139902.jpg",
+   "m_139903.jpg",
+   "m_139904.jpg"
+  ]
+ },
+ {
+  "code": "T202",
+  "sku": "T202",
+  "channelPrice": 510,
+  "name_ar": "دريس زراير طويل قطيفة مضلع",
+  "name_en": "Long buttoned ribbed velvet dress",
+  "description_ar": "دريس طويل بزراير من قطيفة مضلع ناعمة. وان سايز.",
+  "description_en": "Long buttoned ribbed velvet dress. One size.",
+  "department": "women_casual_dresses",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139906.jpg",
+   "m_139907.jpg",
+   "m_139908.jpg",
+   "m_139909.jpg",
+   "m_139910.jpg",
+   "m_139911.jpg"
+  ]
+ },
+ {
+  "code": "T516",
+  "sku": "T516",
+  "channelPrice": 610,
+  "name_ar": "سوت 3 قطع ميلتون مبطن",
+  "name_en": "Three-piece lined melton suit",
+  "description_ar": "سوت 3 قطع ميلتون قطن 100% مبطن وبره من جوه. وان سايز.",
+  "description_en": "Three-piece lined melton suit. One size.",
+  "department": "c25_mw27bf0x",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139913.jpg",
+   "m_139914.jpg",
+   "m_139915.jpg",
+   "m_139916.jpg"
+  ]
+ },
+ {
+  "code": "T301",
+  "sku": "T301",
+  "channelPrice": 580,
+  "name_ar": "دريس زراير شمواه",
+  "name_en": "Buttoned suede dress",
+  "description_ar": "دريس بزراير شمواه ناعم عالي الجودة. وان سايز.",
+  "description_en": "Buttoned suede dress. One size.",
+  "department": "women_casual_dresses",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139918.jpg",
+   "m_139919.jpg",
+   "m_139920.jpg"
+  ]
+ },
+ {
+  "code": "T041",
+  "sku": "T041",
+  "channelPrice": 490,
+  "name_ar": "طقم جيبة وبلوزة قطيفة مضلع",
+  "name_en": "Ribbed velvet blouse & skirt set",
+  "description_ar": "طقم جيبة وبلوزة من القطيفة المضلع المستورد. وان سايز حتى 80 كجم.",
+  "description_en": "Ribbed velvet blouse & skirt set. One size.",
+  "department": "women_sets",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139922.jpg",
+   "m_139924.jpg",
+   "m_139925.jpg",
+   "m_139926.jpg"
+  ]
+ },
+ {
+  "code": "T0756",
+  "sku": "T0756",
+  "channelPrice": 460,
+  "name_ar": "دريس حزام خيش",
+  "name_en": "Dress with burlap belt",
+  "description_ar": "دريس بحزام خيش خامة ريب قطيفة مضلع. وان سايز من 65 إلى 85 كجم.",
+  "description_en": "Dress with burlap belt. One size.",
+  "department": "women_casual_dresses",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139928.jpg",
+   "m_139929.jpg",
+   "m_139930.jpg"
+  ]
+ },
+ {
+  "code": "T528B",
+  "sku": "T528B",
+  "channelPrice": 560,
+  "name_ar": "سوت طويل شريط من الجنب",
+  "name_en": "Long suit with side stripe",
+  "description_ar": "سوت طويل بشريط من الجنب. وان سايز.",
+  "description_en": "Long suit with side stripe. One size.",
+  "department": "c25_mw27bf0x",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139933.jpg",
+   "m_139934.jpg",
+   "m_139935.jpg",
+   "m_139936.jpg"
+  ]
+ },
+ {
+  "code": "T227B",
+  "sku": "T227B",
+  "channelPrice": 430,
+  "name_ar": "دريس قطعتين كارهات",
+  "name_en": "Two-piece checked dress",
+  "description_ar": "دريس قطعتين كارهات بجاكيت قصير. وان سايز.",
+  "description_en": "Two-piece checked dress. One size.",
+  "department": "women_casual_dresses",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139938.jpg",
+   "m_139939.jpg",
+   "m_139940.jpg",
+   "m_139941.jpg",
+   "m_139942.jpg"
+  ]
+ },
+ {
+  "code": "T1040",
+  "sku": "T1040",
+  "channelPrice": 535,
+  "name_ar": "ترنج لونين",
+  "name_en": "Two-tone tracksuit",
+  "description_ar": "ترنج لونين: سويت شيرت بسوستة وبنطلون واسع. وان سايز.",
+  "description_en": "Two-tone tracksuit. One size.",
+  "department": "women_sets",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139944.jpg",
+   "m_139945.jpg",
+   "m_139946.jpg",
+   "m_139947.jpg"
+  ]
+ }
+]

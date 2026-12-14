@@ -282,11 +282,11 @@ if (colorsFile) {
       if (!media.length || media.some((m) => !Number.isInteger(m))) throw new Error('could not read the photo ids - skipped to protect the photos');
       const body = {
         name_ar: ov.name_ar || cur.name_ar, name_en: cur.name_en, description_ar: ov.description_ar || cur.description_ar, description_en: cur.description_en || '',
-        price: cur.price, sku: cur.sku, barcode: cur.barcode || null, department: cur.department, category_id: cur.category_id || null,
+        price: ov.price != null ? ov.price : cur.price, sku: cur.sku, barcode: cur.barcode || null, department: cur.department, category_id: cur.category_id || null,
         audience: cur.audience || null, moda_key: cur.moda_key || null, status: cur.status || 'draft', featured: !!cur.featured, cost: cur.cost ?? null,
         compare_at_price: cur.compare_at_price || null, material: cur.material_ar || null, care: cur.care_ar || null,
         seo_title: cur.seo_title || null, seo_description: cur.seo_description || null,
-        colors, sizes: (cur.sizes && cur.sizes.length) ? cur.sizes : ['One size'], variants: [], track_stock: false, stock: 0,
+        colors, sizes: (ov.sizes && ov.sizes.length) ? ov.sizes : ((cur.sizes && cur.sizes.length) ? cur.sizes : ['One size']), variants: [], track_stock: false, stock: 0,
         media, primary_media_id: (cur.media.find((m) => m.is_primary) || cur.media[0]).id,
       };
       const pr = await call(`${base}/api/admin/stores/${store}/as/products/${id}`, { method: 'PUT', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify(body) });

@@ -27,9 +27,9 @@ test('sections: casual first, every casual type takes turns, then the rest in a 
       mk('ترنج رياضي للجنسين', '', { audience: 'unisex', featured: 1, sold_count: 9999 }); mk('ترنج رياضي حريمي بنات', '', { audience: dept === 'kids' ? 'girls' : dept, featured: 0 });
       const get = async (page) => (await (await fetch(`${base}/search?department=${dept}&page=${page}`)).json()).items.map((x) => x.name?.ar || x.name);
       const names = [...await get(1), ...await get(2)];
-      const casual = (n) => /تيشيرت|بنطلون|هودي|جاكيت|سوت/.test(n);
+      const casual = (n) => /تيشيرت|بنطلون|هودي|جاكيت|سوت|ترنج/.test(n); // tracksuits are casual wear now
       const firstOther = names.findIndex((n) => !casual(n));
-      assert.ok(firstOther >= 15, `${dept}: all 15 casual products come first, got first non-casual at ${firstOther}`);
+      assert.ok(firstOther >= 23, `${dept}: all 15 casual products and the 8 tracksuits come first, got first non-casual at ${firstOther}`);
       assert.ok(names.slice(firstOther).every((n) => !casual(n)), `${dept}: nothing casual after the others start`);
       const top5 = names.slice(0, 5).map((n) => n.split(' ')[0]);
       assert.ok(new Set(top5).size >= 5, `${dept}: the first screen mixes types, got ${top5}`);
@@ -39,8 +39,6 @@ test('sections: casual first, every casual type takes turns, then the rest in a 
       const lastDress = rest.map((n) => /فستان/.test(n)).lastIndexOf(true); const firstAbaya = rest.findIndex((n) => /عباية/.test(n)); const firstOther3 = rest.findIndex((n) => !/فستان|عباية/.test(n));
       assert.ok(rest.slice(0, 5).every((n) => /فستان/.test(n)), `${dept}: evening dresses come right after the casual wear, got ${rest.slice(0, 5)}`);
       assert.ok(lastDress < firstAbaya, `${dept}: abayas come after the dresses`);
-      const lastAbaya = rest.map((n) => /عباية/.test(n)).lastIndexOf(true); const firstTrack = rest.findIndex((n) => /ترنج/.test(n));
-      assert.ok(firstTrack > lastAbaya, `${dept}: tracksuits come after the abayas`);
       assert.ok(firstAbaya < firstOther3, `${dept}: abayas come before the remaining kinds`);
       const trk = names.filter((n) => /ترنج/.test(n)); const u = trk.findIndex((n) => /للجنسين/.test(n));
       if (dept !== 'kids') assert.ok(u === -1 || u > trk.findIndex((n) => /حريمي بنات/.test(n)), `${dept}: a unisex tracksuit comes after the ones made for this audience`);

@@ -1,0 +1,364 @@
+[
+ {
+  "code": "T227",
+  "sku": "T227",
+  "channelPrice": 510,
+  "name_ar": "سلوبت سوستة فرو",
+  "name_en": "Zip-up fur jumpsuit",
+  "description_ar": "سلوبت بسوستة بخامة فرو ناعمة ومدفية، بجيوب ومقاس واسع. وان سايز.",
+  "description_en": "Zip-up fluffy fur jumpsuit, warm and cozy. One size.",
+  "department": "women_sets",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "p_106569.jpg",
+   "p_106570.jpg",
+   "p_106571.jpg",
+   "p_106572.jpg",
+   "p_106573.jpg",
+   "p_106574.jpg",
+   "p_106575.jpg",
+   "p_106576.jpg"
+  ]
+ },
+ {
+  "code": "T1115",
+  "sku": "T1115",
+  "channelPrice": 580,
+  "name_ar": "طقم قطعتين روزالين",
+  "name_en": "Two-piece Rosalin set",
+  "description_ar": "طقم قطعتين: جاكيت قصير ودريس بحمالات بخامة مريحة. وان سايز.",
+  "description_en": "Two-piece set: cropped jacket and strappy dress. One size.",
+  "department": "women_sets",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "p_106577.jpg",
+   "p_106578.jpg",
+   "p_106579.jpg",
+   "p_106580.jpg",
+   "p_106581.jpg",
+   "p_106582.jpg"
+  ]
+ },
+ {
+  "code": "T310",
+  "sku": "T310",
+  "channelPrice": 560,
+  "name_ar": "طقم قطعتين جلد وجيبة جوخ",
+  "name_en": "Two-piece leather jacket & plaid skirt set",
+  "description_ar": "طقم قطعتين: جاكيت جلد وجيبة جوخ كاروهات. وان سايز.",
+  "description_en": "Two-piece set: leather jacket and plaid skirt. One size.",
+  "department": "women_sets",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "p_106587.jpg",
+   "p_106588.jpg",
+   "p_106589.jpg",
+   "p_106590.jpg",
+   "p_106591.jpg",
+   "p_106592.jpg"
+  ]
+ },
+ {
+  "code": "T5034",
+  "sku": "T5034",
+  "channelPrice": 560,
+  "name_ar": "كري مشعر",
+  "name_en": "Fluffy knit cardigan coat",
+  "description_ar": "كري مشعر بخامة مكتكت دافئة وناعمة. المقاس من 65 حتى 85 كجم.",
+  "description_en": "Warm fluffy knit coat. Fits 65-85 kg.",
+  "department": "women_jackets",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "p_106606.jpg",
+   "p_106607.jpg",
+   "p_106608.jpg",
+   "p_106609.jpg",
+   "p_106610.jpg",
+   "p_106611.jpg"
+  ]
+ },
+ {
+  "code": "T8020",
+  "sku": "T8020",
+  "channelPrice": 510,
+  "name_ar": "بلوزة زراير بولو تطريز",
+  "name_en": "Embroidered polo-button blouse",
+  "description_ar": "بلوزة بياقة بولو وزراير وتطريز مخطط شيك.",
+  "description_en": "Polo-collar button blouse with striped embroidery.",
+  "department": "women_blouses",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "p_106629.jpg",
+   "p_106630.jpg",
+   "p_106631.jpg",
+   "p_106632.jpg",
+   "p_106633.jpg",
+   "p_106634.jpg",
+   "p_106635.jpg",
+   "p_106636.jpg",
+   "p_106637.jpg",
+   "p_106638.jpg"
+  ]
+ },
+ {
+  "code": "T651",
+  "sku": "T651",
+  "channelPrice": 590,
+  "name_ar": "سوت 3 قطع بإسكارف",
+  "name_en": "3-piece suit with scarf",
+  "description_ar": "سوت 3 قطع: سويت شيرت وبنطلون وإسكارف بخامة ميلتون قطن مستورد. وان سايز لحد 85 كجم.",
+  "description_en": "3-piece suit: sweatshirt, pants and scarf in imported cotton milton. One size up to 85 kg.",
+  "department": "c25_mw27bf0x",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "p_106639.jpg",
+   "p_106640.jpg",
+   "p_106641.jpg",
+   "p_106642.jpg"
+  ]
+ },
+ {
+  "code": "T0100",
+  "sku": "T0100",
+  "channelPrice": 660,
+  "name_ar": "دريس مموه",
+  "name_en": "Camouflage dress",
+  "description_ar": "دريس مموه بتصميم مريح وشيك.",
+  "description_en": "Camouflage-pattern dress, comfy and chic.",
+  "department": "women_casual_dresses",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "p_106643.jpg",
+   "p_106644.jpg",
+   "p_106645.jpg",
+   "p_106646.jpg",
+   "p_106647.jpg"
+  ]
+ },
+ {
+  "code": "T1708",
+  "sku": "T1708",
+  "channelPrice": 400,
+  "name_ar": "سويت شيرت سوستة أوفرسايز",
+  "name_en": "Oversized zip sweatshirt",
+  "description_ar": "سويت شيرت أوفرسايز بسوستة وقبعة وطباعة مميزة.",
+  "description_en": "Oversized zip hoodie with a bold print.",
+  "department": "women_jackets",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "p_106648.jpg",
+   "p_106649.jpg",
+   "p_106650.jpg",
+   "p_106651.jpg",
+   "p_106652.jpg",
+   "p_106653.jpg",
+   "p_106654.jpg",
+   "p_106655.jpg"
+  ]
+ },
+ {
+  "code": "T0200",
+  "sku": "T0200",
+  "channelPrice": 560,
+  "name_ar": "بلوزة مقلم لونين بإسكارف",
+  "name_en": "Two-tone striped blouse with scarf",
+  "description_ar": "بلوزة مقلمة بلونين مع إسكارف.",
+  "description_en": "Two-tone striped blouse with a scarf.",
+  "department": "women_blouses",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "p_106656.jpg",
+   "p_106657.jpg",
+   "p_106658.jpg",
+   "p_106659.jpg"
+  ]
+ },
+ {
+  "code": "T256",
+  "sku": "T256",
+  "channelPrice": 560,
+  "name_ar": "بلوزة ساده كم جوبير",
+  "name_en": "Plain blouse with lace sleeves",
+  "description_ar": "بلوزة سادة بكم جيبير شيك.",
+  "description_en": "Plain blouse with lace-trim sleeves.",
+  "department": "women_blouses",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "p_106660.jpg",
+   "p_106661.jpg",
+   "p_106662.jpg",
+   "p_106663.jpg"
+  ]
+ },
+ {
+  "code": "T0221",
+  "sku": "T0221",
+  "channelPrice": 860,
+  "name_ar": "دريس شانليا",
+  "name_en": "Chanelia dress",
+  "description_ar": "دريس بخامة شانليا. المقاس من 70 حتى 85 كجم.",
+  "description_en": "Chanelia fabric dress. Fits 70-85 kg.",
+  "department": "women_casual_dresses",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "p_106664.jpg",
+   "p_106665.jpg",
+   "p_106666.jpg",
+   "p_106667.jpg",
+   "p_106668.jpg",
+   "p_106669.jpg",
+   "p_106670.jpg"
+  ]
+ },
+ {
+  "code": "T941",
+  "sku": "T941",
+  "channelPrice": 760,
+  "name_ar": "سوت 2 قطعة طويل",
+  "name_en": "Two-piece long suit",
+  "description_ar": "سوت قطعتين: توب طويل وبنطلون وايد ليج. وان سايز.",
+  "description_en": "Two-piece long top and wide-leg pants. One size.",
+  "department": "c25_mw27bf0x",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "p_106671.jpg",
+   "p_106672.jpg",
+   "p_106673.jpg",
+   "p_106674.jpg",
+   "p_106675.jpg",
+   "p_106676.jpg",
+   "p_106677.jpg"
+  ]
+ },
+ {
+  "code": "T6005",
+  "sku": "T6005",
+  "channelPrice": 760,
+  "name_ar": "سوت ميلتون مستورد",
+  "name_en": "Imported milton suit",
+  "description_ar": "سوت قطعتين: جاكيت بسوستة دهبي وبنطلون وايد ليج بجيوب، ميلتون مستورد تقيل. وان سايز من 65 لحد 85 كجم.",
+  "description_en": "Two-piece: gold-zip jacket and wide-leg pants with pockets in heavy imported milton. One size 65-85 kg.",
+  "department": "c25_mw27bf0x",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "p_106678.jpg",
+   "p_106679.jpg",
+   "p_106680.jpg",
+   "p_106681.jpg",
+   "p_106682.jpg",
+   "p_106683.jpg",
+   "p_106684.jpg"
+  ]
+ },
+ {
+  "code": "T8010",
+  "sku": "T8010",
+  "channelPrice": 620,
+  "name_ar": "سوت 2 قطعة شريط",
+  "name_en": "Two-piece striped-trim suit",
+  "description_ar": "سوت قطعتين بشريط جانبي.",
+  "description_en": "Two-piece suit with side stripe trim.",
+  "department": "c25_mw27bf0x",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "p_106685.jpg",
+   "p_106686.jpg",
+   "p_106687.jpg",
+   "p_106688.jpg"
+  ]
+ },
+ {
+  "code": "T942",
+  "sku": "T942",
+  "channelPrice": 620,
+  "name_ar": "دريس مطبوع سويدي",
+  "name_en": "Printed Swedish dress",
+  "description_ar": "دريس مطبوع سويدي مستورد، دافئ ومريح. فري سايز من 70 حتى 85 كجم.",
+  "description_en": "Imported printed Swedish dress, warm and comfy. Free size 70-85 kg.",
+  "department": "women_casual_dresses",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "p_106593.jpg",
+   "p_106594.jpg",
+   "p_106595.jpg",
+   "p_106596.jpg",
+   "p_106597.jpg"
+  ]
+ },
+ {
+  "code": "T438",
+  "sku": "T438",
+  "channelPrice": 610,
+  "name_ar": "ترنج قطعتين ميلتون ميكي",
+  "name_en": "Milton Mickey two-piece set",
+  "description_ar": "ترنج قطعتين ميلتون قطن 100% مبطن بره من جوه، بتطريز ميكي. من 65 لـ 85 كجم.",
+  "description_en": "Two-piece 100% cotton milton set, fleece-lined, with Mickey design. 65-85 kg.",
+  "department": "women_sets",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "p_106598.jpg",
+   "p_106599.jpg",
+   "p_106600.jpg",
+   "p_106601.jpg",
+   "p_106602.jpg",
+   "p_106603.jpg",
+   "p_106604.jpg",
+   "p_106605.jpg"
+  ]
+ },
+ {
+  "code": "T020",
+  "sku": "T020",
+  "channelPrice": 820,
+  "name_ar": "سوت قطعتين وايد ليج",
+  "name_en": "Two-piece wide-leg suit",
+  "description_ar": "سوت قطعتين: بلوزة وبنطلون وايد ليج بخامة عجينة إيطالي مستورد. وان سايز لحد 85 كجم.",
+  "description_en": "Two-piece top and wide-leg pants in imported Italian fabric. One size up to 85 kg.",
+  "department": "c25_mw27bf0x",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "p_106621.jpg",
+   "p_106622.jpg",
+   "p_106623.jpg",
+   "p_106624.jpg",
+   "p_106625.jpg",
+   "p_106626.jpg",
+   "p_106627.jpg",
+   "p_106628.jpg"
+  ]
+ }
+]

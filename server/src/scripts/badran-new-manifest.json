@@ -1,0 +1,73 @@
+[
+ {
+  "code": "B-20",
+  "sku": "B-20",
+  "channelPrice": 480,
+  "name_ar": "جاكت ووتر بروف حريمي",
+  "name_en": "Women waterproof jacket",
+  "description_ar": "جاكت ووتر بروف حريمي بسوستة وأستك في الأسفل. المقاس وان سايز.",
+  "description_en": "Women waterproof zip jacket with elastic hem. One size.",
+  "department": "women_jackets",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "n34_0.jpg",
+   "n34_1.jpg",
+   "n34_2.jpg"
+  ]
+ },
+ {
+  "code": "B-21",
+  "sku": "B-21",
+  "channelPrice": 520,
+  "name_ar": "بلوفر أوف شولدر",
+  "name_en": "Off-shoulder knit pullover",
+  "description_ar": "بلوفر أوف شولدر تريكو شيك. المقاس وان سايز.",
+  "description_en": "Chic knit off-shoulder pullover. One size.",
+  "department": "women_blouses",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "n35_0.jpg",
+   "n35_1.jpg"
+  ]
+ },
+ {
+  "code": "B-22",
+  "sku": "B-22",
+  "channelPrice": 700,
+  "name_ar": "جاكت شمواه",
+  "name_en": "Suede jacket",
+  "description_ar": "جاكت شمواه بقصة واسعة. المقاس وان سايز.",
+  "description_en": "Relaxed-fit suede jacket. One size.",
+  "department": "women_jackets",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "n36_0.jpg",
+   "n36_1.jpg"
+  ]
+ },
+ {
+  "code": "B-23",
+  "sku": "B-23",
+  "channelPrice": 750,
+  "name_ar": "دريس حريمي بحزام",
+  "name_en": "Belted tiered dress",
+  "description_ar": "دريس حريمي بحزام وطبقات. المقاسات من M لحد 2XL، اللون ده فقط.",
+  "description_en": "Belted tiered dress. Sizes M to 2XL, this colour only.",
+  "department": "women_casual_dresses",
+  "sizes": [
+   "M",
+   "L",
+   "XL",
+   "2XL"
+  ],
+  "photos": [
+   "n37_0.jpg"
+  ]
+ }
+]
