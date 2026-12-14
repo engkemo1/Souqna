@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
+import { storeDeliveryLine } from '../../lib/deliveryDays.js';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Heart, Share2, Check, ShoppingBag, ChevronDown, Star, Truck, RefreshCcw, Banknote, PackageX, Ban, Store as StoreIcon } from 'lucide-react';
@@ -301,7 +302,7 @@ export default function Product() {
           <ProductAlerts product={p} store={store} />
 
           <ul className="mt-7 grid gap-3 rounded-2xl bg-secondary p-4 text-sm text-on-secondary">
-            <li className="flex items-center gap-3"><Truck className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />{(store.deliveryDays || 1) > 1 ? (lang === 'ar' ? `توصيل خلال ${store.deliveryDays} ${store.deliveryDays <= 10 ? 'أيام' : 'يوم'}` : `Delivery within ${store.deliveryDays} days`) : t('store.delivery')}</li>
+            <li className="flex items-center gap-3"><Truck className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />{storeDeliveryLine(store, lang === 'ar', { withOutside: true })}</li>
             <li className="flex items-center gap-3"><Banknote className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />{t('store.cod')}</li>
             <li className="flex items-center gap-3 font-semibold text-emerald-700"><Check className="h-[18px] w-[18px] shrink-0" strokeWidth={2.2} />{lang === 'ar' ? 'قيس وعاين مع المندوب قبل ما تدفع' : 'Try on with courier before paying'}</li>
             {p.noReturn || returnDaysOf(store) <= 0

@@ -69,6 +69,7 @@ import { waAuthReady } from '../lib/wa.js';
 import {
   serializeStore, serializeCards, serializeProductDetail, serializeCategory, serializeBanner, serializeOffer, bi,
 } from '../lib/serialize.js';
+import { deliveryPromise, storeNearBanha } from '../lib/banhaZone.js';
 
 const r = Router();
 
@@ -1704,10 +1705,10 @@ r.post('/marketplace/returning', h((req, res) => {
 
 /** Which stores in a shopper's basket are no longer open (closed, suspended or removed), so the checkout can drop them instead of getting stuck. */
 r.post('/marketplace/cart-check', h((req, res) => {
-  const { slugs } = z.object({ slugs: z.array(z.string().trim().min(1).max(80)).min(1).max(40) }).parse(req.body);
-  const closed = []; const days = {}; // days: each open store's promised delivery time (not set = 1 day / 24 hours)
-  for (const slug of new Set(slugs)) { try { const s = loadStore(slug); days[slug] = Math.max(1, Number(s.delivery_days) || 1); } catch { closed.push(slug); } }
-  res.json({ closed, days });
+  const { slugs, city } = z.object({ slugs: z.array(z.string().trim().min(1).max(80)).min(1).max(40), city: z.string().trim().max(120).optional() }).parse(req.body);
+  const closed = []; const days = {}; const promise = {}; // days: each open store's promised delivery time (not set = 1 day / 24 hours); promise: the same for THIS destination (inside Banha = that time, elsewhere = up to 3 days)
+  for (const slug of new Set(slugs)) { try { const s = loadStore(slug); days[slug] = Math.max(1, Number(s.delivery_days) || 1); promise[slug] = deliveryPromise(days[slug], storeNearBanha(s.lat, s.lng, s.delivery_days), city); } catch { closed.push(slug); } }
+  res.json({ closed, days, promise });
 }));
 
 /**
@@ -2114,9 +2115,14 @@ function etaFields(o) {
   const created = new Date(String(o.created_at || '').includes('T') ? o.created_at : `${String(o.created_at || '').replace(' ', 'T')}Z`);
   const base = Number.isNaN(created.getTime()) ? new Date() : created;
   // the store's promised time (not set = 24 hours); orders that travel in ONE shipment arrive with the slowest store of that shipment
-  const days = Math.max(1, Number(o.delivery_group
+  const baseDays = Math.max(1, Number(o.delivery_group
     ? q.val("SELECT MAX(s.delivery_days) FROM orders x JOIN stores s ON s.id=x.store_id WHERE x.delivery_group=? AND x.status<>'cancelled'", [o.delivery_group])
     : q.val('SELECT delivery_days FROM stores WHERE id=?', [o.store_id])) || 1);
+  // «within a day» is a Banha promise: outside Banha (or from a shop far from it) the date uses the top of the range (3 days)
+  const shops = o.delivery_group
+    ? q.all("SELECT s.lat, s.lng, s.delivery_days FROM orders x JOIN stores s ON s.id=x.store_id WHERE x.delivery_group=? AND x.status<>'cancelled'", [o.delivery_group])
+    : q.all('SELECT lat, lng, delivery_days FROM stores WHERE id=?', [o.store_id]);
+  const days = deliveryPromise(baseDays, shops.every((x) => storeNearBanha(x.lat, x.lng, x.delivery_days)), o.city).max;
   const normal = cairoDate(new Date(base.getTime() + days * 24 * 3600e3));
   const custom = o.expected_delivery || null;
   const eta = custom && custom > normal ? custom : normal;

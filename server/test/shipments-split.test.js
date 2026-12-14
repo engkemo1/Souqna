@@ -18,7 +18,7 @@ test('stores with different delivery times: the shopper picks one shipment or on
   const server = createServer(app);
   try {
     const userId = insert('users', { name: 'Ship Test', email: `${randomUUID()}@example.test`, password_hash: 'test' });
-    const mk = (code, fee) => insert('stores', { owner_id: userId, slug: `ship-${code}-${randomUUID().slice(0, 6)}`, code, name_ar: `محل ${code}`, name_en: `Store ${code}`, shipping_fee: fee, free_shipping_over: 100000 });
+    const mk = (code, fee) => insert('stores', { owner_id: userId, slug: `ship-${code}-${randomUUID().slice(0, 6)}`, code, name_ar: `محل ${code}`, name_en: `Store ${code}`, shipping_fee: fee, free_shipping_over: 100000, lat: 30.4659, lng: 31.1848 });
     const a = mk('SPA', 100); const b = mk('SPB', 100); // A: not set (1 day), B: 3 days
     update('stores', b, { delivery_days: 3 });
     const pa = insert('products', { store_id: a, slug: 'item-a', name_ar: 'منتج أ', name_en: 'Item A', price: 400, stock: 10 });

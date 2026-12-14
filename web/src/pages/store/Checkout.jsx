@@ -25,7 +25,7 @@ import { errorMessage, fieldErrors } from '../../components/ui/States.jsx';
 import PageTransition from '../../components/PageTransition.jsx';
 import { cx } from '../../components/ui/cx.js';
 import { useBuyer } from '../../lib/buyer.jsx';
-import { daysText } from '../../lib/deliveryDays.js';
+import { daysText, storeDeliveryLine, useDeliveryPromise } from '../../lib/deliveryDays.js';
 import { journeyPlace, journeyContact, journeyLog } from '../../lib/journey.js';
 
 const PHONE = /^01[0125][0-9]{8}$/;
@@ -97,6 +97,7 @@ export default function Checkout() {
   const me = useBuyer();
   const [form, setForm] = useState({ ...saved, ...(me?.buyer ? { name: saved.name || me.buyer.name, phone: saved.phone || me.buyer.phone } : {}), notes: '', storeNote: '' });
   const [errors, setErrors] = useState({});
+  const deliveryPromise = useDeliveryPromise([store.slug], form.city);
   const [quote, setQuote] = useState(null);
   const [coupon, setCoupon] = useState(null);
   const [couponError, setCouponError] = useState('');
@@ -249,7 +250,7 @@ export default function Checkout() {
             </label>
           </section>
 
-          <p className="mt-6 flex items-center gap-2 rounded-xl bg-secondary px-3 py-2.5 text-[13px] font-semibold text-on-secondary" role="status"><Truck className="h-4 w-4 shrink-0" />{daysText(store.deliveryDays, lang === 'ar')}</p>
+          <p className="mt-6 flex items-center gap-2 rounded-xl bg-secondary px-3 py-2.5 text-[13px] font-semibold text-on-secondary" role="status"><Truck className="h-4 w-4 shrink-0" />{(() => { const pr = deliveryPromise.promise[store.slug]; return pr ? daysText(pr.min, lang === 'ar', pr.max) : storeDeliveryLine(store, lang === 'ar'); })()}</p>
           <FinalSaleNote items={cart.items.map((l) => ({ ...l, storeSlug: l.storeSlug || store.slug }))} className="mt-6" />
           <div className="mt-8 hidden lg:block">
             <Button type="submit" size="lg" full loading={placing} disabled={blocked || !quote}>{t('checkout.placeOrder', { v: total })}</Button>

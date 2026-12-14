@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Star, Truck, Repeat, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useI18n } from '../../lib/i18n.jsx';
-import { daysText } from '../../lib/deliveryDays.js';
+import { storeDeliveryLine } from '../../lib/deliveryDays.js';
 import { returnDaysOf } from '../../lib/returns.js';
 import { sp } from '../../lib/store.jsx';
 import { StoreLogo } from '../store/StoreChrome.jsx';
@@ -34,7 +34,7 @@ export function StoreStrip({ store }) {
         </Link>
         <div className="hidden min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 text-[12.5px] text-muted sm:flex">
           {store.ratingCount > 0 && <span className="inline-flex items-center gap-1 font-semibold text-fg"><Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />{store.rating}<span className="font-normal text-muted">({store.ratingCount})</span></span>}
-          <span className="inline-flex items-center gap-1"><Truck className="h-3.5 w-3.5" />{daysText(store.deliveryDays, ar)}</span>
+          <span className="inline-flex items-center gap-1"><Truck className="h-3.5 w-3.5" />{storeDeliveryLine(store, ar)}</span>
           {ret > 0 && <span className="inline-flex items-center gap-1"><Repeat className="h-3.5 w-3.5" />{ar ? `استبدال واسترجاع خلال ${ret} ${ret <= 10 ? 'أيام' : 'يوم'}` : `Returns within ${ret} days`}</span>}
         </div>
         <Link to={sp(store.slug)} className="ms-auto inline-flex shrink-0 items-center gap-1 rounded-full border border-line-strong bg-elevated px-3 py-1.5 text-[12.5px] font-bold hover:bg-secondary">
@@ -43,7 +43,7 @@ export function StoreStrip({ store }) {
       </div>
       <div className="container -mt-1 flex items-center gap-3 pb-2 text-[12px] text-muted sm:hidden">
         {store.ratingCount > 0 && <span className="inline-flex items-center gap-1 font-semibold text-fg"><Star className="h-3 w-3 fill-amber-400 text-amber-400" />{store.rating}</span>}
-        <span className="inline-flex items-center gap-1"><Truck className="h-3 w-3" />{daysText(store.deliveryDays, ar)}</span>
+        <span className="inline-flex items-center gap-1"><Truck className="h-3 w-3" />{storeDeliveryLine(store, ar)}</span>
       </div>
     </div>
   );

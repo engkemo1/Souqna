@@ -6,6 +6,7 @@ import { mediaMap, getMedia, serializeMedia } from './media.js';
 import { sameDayActive, cairoNow } from './sameDay.js';
 import { storeHours } from './hours.js';
 import { cardPricing } from './sale-campaigns.js';
+import { storeNearBanha } from './banhaZone.js';
 
 export const bi = (row, field) => ({ ar: row[`${field}_ar`] ?? '', en: row[`${field}_en`] ?? '' });
 
@@ -30,6 +31,7 @@ export function serializeStore(s, { withTheme = true } = {}) {
     returnDays: s.return_days ?? 3,
     reserveHours: s.reserve_hours ?? 24,
     deliveryDays: Math.max(1, Number(s.delivery_days) || 1), // not set = the normal 24 hours
+    nearBanha: storeNearBanha(s.lat, s.lng, s.delivery_days), // the one-day promise holds for Banha deliveries only when the shop is in / near Banha
     deliveryMode: s.delivery_mode === 'platform' ? 'platform' : 'store',
     city: s.city,
     phone: s.phone,

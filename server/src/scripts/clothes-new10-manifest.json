@@ -1,0 +1,232 @@
+[
+ {
+  "code": "T512",
+  "sku": "T512",
+  "channelPrice": 600,
+  "name_ar": "بالطو طويل بحزام",
+  "name_en": "Long belted coat",
+  "description_ar": "بالطو طويل بحزام. مقاس واحد.",
+  "description_en": "Long belted coat. One size.",
+  "department": "women_jackets",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139509.jpg",
+   "m_139510.jpg",
+   "m_139511.jpg"
+  ]
+ },
+ {
+  "code": "T5005",
+  "sku": "T5005",
+  "channelPrice": 790,
+  "name_ar": "دريس جيبين مطعم شموه",
+  "name_en": "Suede dress with denim trim",
+  "description_ar": "دريس جيبين مطعم شموه. مقاس واحد.",
+  "description_en": "Suede dress with denim trim. One size.",
+  "department": "women_casual_dresses",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139513.jpg",
+   "m_139514.jpg"
+  ]
+ },
+ {
+  "code": "T519",
+  "sku": "T519",
+  "channelPrice": 810,
+  "name_ar": "سوت قطعتين ياقة جينز",
+  "name_en": "Two-piece suit with denim collar",
+  "description_ar": "سوت قطعتين ياقة جينز. مقاس واحد.",
+  "description_en": "Two-piece suit with denim collar. One size.",
+  "department": "c25_mw27bf0x",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139516.jpg",
+   "m_139517.jpg",
+   "m_139518.jpg"
+  ]
+ },
+ {
+  "code": "T026",
+  "sku": "T026",
+  "channelPrice": 760,
+  "name_ar": "فستان مطرز",
+  "name_en": "Embroidered dress",
+  "description_ar": "فستان مطرز. مقاس واحد.",
+  "description_en": "Embroidered dress. One size.",
+  "department": "women_casual_dresses",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139520.jpg",
+   "m_139521.jpg",
+   "m_139522.jpg"
+  ]
+ },
+ {
+  "code": "T070",
+  "sku": "T070",
+  "channelPrice": 810,
+  "name_ar": "طقم مقلم قطعتين",
+  "name_en": "Striped two-piece set",
+  "description_ar": "طقم مقلم قطعتين. مقاس واحد.",
+  "description_en": "Striped two-piece set. One size.",
+  "department": "women_sets",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139524.jpg",
+   "m_139525.jpg",
+   "m_139526.jpg"
+  ]
+ },
+ {
+  "code": "T043",
+  "sku": "T043",
+  "channelPrice": 550,
+  "name_ar": "تونيك كات تايجر",
+  "name_en": "Leopard knit vest",
+  "description_ar": "تونيك كات تايجر. مقاس واحد.",
+  "description_en": "Leopard knit vest. One size.",
+  "department": "women_blouses",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139528.jpg",
+   "m_139529.jpg",
+   "m_139530.jpg",
+   "m_139531.jpg"
+  ]
+ },
+ {
+  "code": "T545",
+  "sku": "T545",
+  "channelPrice": 560,
+  "name_ar": "بلوزة ياقة جينز",
+  "name_en": "Denim-collar blouse",
+  "description_ar": "بلوزة ياقة جينز. مقاس واحد.",
+  "description_en": "Denim-collar blouse. One size.",
+  "department": "women_blouses",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139540.jpg",
+   "m_139541.jpg",
+   "m_139542.jpg",
+   "m_139543.jpg",
+   "m_139544.jpg"
+  ]
+ },
+ {
+  "code": "T0058",
+  "sku": "T0058",
+  "channelPrice": 860,
+  "name_ar": "سوت 3 قطع بجاكيت جينز",
+  "name_en": "Three-piece suit with denim vest",
+  "description_ar": "سوت 3 قطع بجاكيت جينز. مقاس واحد.",
+  "description_en": "Three-piece suit with denim vest. One size.",
+  "department": "c25_mw27bf0x",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139546.jpg",
+   "m_139547.jpg",
+   "m_139548.jpg",
+   "m_139549.jpg"
+  ]
+ },
+ {
+  "code": "T556",
+  "sku": "T556",
+  "channelPrice": 670,
+  "name_ar": "دريس بروج",
+  "name_en": "Buttoned dress",
+  "description_ar": "دريس بروج. مقاس واحد.",
+  "description_en": "Buttoned dress. One size.",
+  "department": "women_casual_dresses",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139552.jpg",
+   "m_139553.jpg",
+   "m_139554.jpg",
+   "m_139555.jpg"
+  ]
+ },
+ {
+  "code": "T1413",
+  "sku": "T1413",
+  "channelPrice": 545,
+  "name_ar": "جاكت قصير جلد",
+  "name_en": "Short leather jacket",
+  "description_ar": "جاكت قصير جلد. مقاس واحد.",
+  "description_en": "Short leather jacket. One size.",
+  "department": "women_jackets",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139557.jpg",
+   "m_139558.jpg",
+   "m_139559.jpg",
+   "m_139560.jpg"
+  ]
+ },
+ {
+  "code": "T1355",
+  "sku": "T1355",
+  "channelPrice": 760,
+  "name_ar": "سوت سوستة",
+  "name_en": "Zip suit",
+  "description_ar": "سوت سوستة. مقاس واحد.",
+  "description_en": "Zip suit. One size.",
+  "department": "c25_mw27bf0x",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139562.jpg",
+   "m_139563.jpg",
+   "m_139564.jpg",
+   "m_139565.jpg",
+   "m_139566.jpg",
+   "m_139567.jpg",
+   "m_139568.jpg",
+   "m_139569.jpg"
+  ]
+ },
+ {
+  "code": "T252",
+  "sku": "T252",
+  "channelPrice": 580,
+  "name_ar": "بلوزة زرير كم دنتل",
+  "name_en": "Lace-cuff buttoned blouse",
+  "description_ar": "بلوزة زرير كم دنتل. مقاس واحد.",
+  "description_en": "Lace-cuff buttoned blouse. One size.",
+  "department": "women_blouses",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139571.jpg",
+   "m_139572.jpg",
+   "m_139573.jpg",
+   "m_139574.jpg",
+   "m_139575.jpg",
+   "m_139576.jpg",
+   "m_139577.jpg"
+  ]
+ }
+]

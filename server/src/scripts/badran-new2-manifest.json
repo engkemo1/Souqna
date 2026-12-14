@@ -1,0 +1,57 @@
+[
+ {
+  "code": "B-25",
+  "sku": "B-25",
+  "channelPrice": 560,
+  "name_ar": "ترنج هودي رجالي مطبوع",
+  "name_en": "Men's printed hoodie tracksuit",
+  "description_ar": "ترنج هودي رجالي بطبعة مميزة، خامة قطن ميلتون. المقاسات من L إلى XXL.",
+  "description_en": "Men's printed hoodie tracksuit.",
+  "department": "c31_mvzsvc0s",
+  "sizes": [
+   "L",
+   "XL",
+   "XXL"
+  ],
+  "photos": [
+   "n39_0.jpg"
+  ]
+ },
+ {
+  "code": "B-26",
+  "sku": "B-26",
+  "channelPrice": 600,
+  "name_ar": "ترنج هودي رجالي ساده",
+  "name_en": "Men's plain hoodie tracksuit",
+  "description_ar": "ترنج هودي رجالي بخامة ميلتون. المقاسات من L إلى 3XL.",
+  "description_en": "Men's plain hoodie tracksuit.",
+  "department": "c31_mvzsvc0s",
+  "sizes": [
+   "L",
+   "XL",
+   "XXL",
+   "3XL"
+  ],
+  "photos": [
+   "n40_0.jpg"
+  ]
+ },
+ {
+  "code": "B-27",
+  "sku": "B-27",
+  "channelPrice": 370,
+  "name_ar": "هودي رجالي مطبوع",
+  "name_en": "Men's printed hoodie",
+  "description_ar": "هودي رجالي بطبعة مميزة. المقاسات من L إلى XXL.",
+  "description_en": "Men's printed hoodie.",
+  "department": "men_jackets",
+  "sizes": [
+   "L",
+   "XL",
+   "XXL"
+  ],
+  "photos": [
+   "n41_0.jpg"
+  ]
+ }
+]

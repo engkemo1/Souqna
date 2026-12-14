@@ -10,7 +10,8 @@ import SmartImage from '../../components/ui/SmartImage.jsx';
 import Button from '../../components/ui/Button.jsx';
 import RecentlyViewed from '../../components/market/RecentlyViewed.jsx';
 import { useStoreQuote, quoteLineFor } from '../../lib/promoClient.js';
-import { useDeliveryDays, daysText } from '../../lib/deliveryDays.js';
+import { useLocalState } from '../../lib/hooks.js';
+import { useDeliveryPromise, daysText } from '../../lib/deliveryDays.js';
 import { LinePrice, LineOfferTag, GiftRows, AppliedOffers, OfferHints } from '../../components/promo/CartOffers.jsx';
 import FinalSaleNote from '../../components/market/FinalSaleNote.jsx';
 import CartPushPrompt from '../../components/market/CartPushPrompt.jsx';
@@ -47,7 +48,7 @@ function TwistShipBar({ over, total }) {
 }
 
 /** One store's lines + the server's verdict on its offers (prices, gifts, progress hints). */
-function StoreGroup({ group, cart, lang, ar, freeOver, days, onSaving }) {
+function StoreGroup({ group, cart, lang, ar, freeOver, days, maxDays, onSaving }) {
   const { quote, gifts, setGifts } = useStoreQuote(group.slug, group.items);
   const localList = group.items.reduce((s, l) => s + l.qty * l.price, 0);
   const list = quote ? quote.subtotal : localList; // the server's list-price subtotal (a Twist sale campaign is taken off below)
@@ -57,7 +58,7 @@ function StoreGroup({ group, cart, lang, ar, freeOver, days, onSaving }) {
   useEffect(() => { onSaving(group.slug, delta); }, [delta]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <section className="overflow-hidden rounded-3xl border border-line bg-elevated">
-        <header className="flex items-center justify-between gap-3 border-b border-line bg-canvas px-4 py-3.5 sm:px-5"><Link to={`/s/${group.slug}`} className="inline-flex items-center gap-2 font-semibold hover:text-brand"><Store className="h-4 w-4" />{group.name?.[lang] || group.name?.ar || group.slug}</Link><span className="text-xs text-muted">{days ? `${daysText(days, ar)} · ` : ''}{group.items.length} {ar ? 'منتج' : 'items'}</span></header>
+        <header className="flex items-center justify-between gap-3 border-b border-line bg-canvas px-4 py-3.5 sm:px-5"><Link to={`/s/${group.slug}`} className="inline-flex items-center gap-2 font-semibold hover:text-brand"><Store className="h-4 w-4" />{group.name?.[lang] || group.name?.ar || group.slug}</Link><span className="text-xs text-muted">{days ? `${daysText(days, ar, maxDays)} · ` : ''}{group.items.length} {ar ? 'منتج' : 'items'}</span></header>
         <ul className="divide-y divide-line px-4 sm:px-5">{group.items.map((line) => <li key={line.key} className="flex gap-3 py-4 sm:gap-4">
           {line.slug ? <Link to={`/s/${line.storeSlug}/p/${line.slug}`} className="shrink-0" aria-label={line.name?.[lang] || line.name?.ar || ''}><SmartImage media={line.image} ratio="4 / 5" sizes="72px" className="w-[68px] shrink-0 rounded-xl ring-1 ring-line" /></Link> : <SmartImage media={line.image} ratio="4 / 5" sizes="72px" className="w-[68px] shrink-0 rounded-xl ring-1 ring-line" />}
           <div className="min-w-0 flex-1">{line.slug ? <Link to={`/s/${line.storeSlug}/p/${line.slug}`} className="block truncate font-medium hover:text-brand">{line.name?.[lang] || line.name?.ar || line.name}</Link> : <p className="truncate font-medium">{line.name?.[lang] || line.name?.ar || line.name}</p>}<p className="mt-1 text-xs text-muted">{[line.colorName?.[lang] || line.colorName?.ar, line.size].filter(Boolean).join(' · ')}</p><LineOfferTag quote={quote} ql={quoteLineFor(quote, line)} /><div className="mt-2 text-sm"><LinePrice ql={quoteLineFor(quote, line)} price={line.price} qty={line.qty} className="items-start" /></div></div>
@@ -80,7 +81,9 @@ export default function MarketCart() {
   const { data: market } = useApi('/marketplace?q=&category=all&sort=featured');
   const { data: pfs } = useApi('/marketplace/free-shipping');
   const storeBySlug = new Map((market?.stores || []).map((s) => [s.slug, s]));
-  const deliveryDays = useDeliveryDays(cart.items.map((l) => l.storeSlug));
+  const [savedCustomer] = useLocalState('souqna.customer', { city: 'بنها' });
+  const deliveryInfo = useDeliveryPromise(cart.items.map((l) => l.storeSlug), savedCustomer?.city || 'بنها');
+  const deliveryDays = deliveryInfo.days;
   const groups = Object.values(cart.items.reduce((acc, line) => {
     (acc[line.storeSlug] ||= { slug: line.storeSlug, name: line.storeName, items: [] }).items.push(line);
     return acc;
@@ -111,7 +114,7 @@ export default function MarketCart() {
           </div>
         </div>
       )}
-      <div className="space-y-5">{groups.map((group) => <StoreGroup key={group.slug} group={group} cart={cart} lang={lang} ar={ar} freeOver={storeBySlug.get(group.slug)?.freeShippingOver} days={deliveryDays[group.slug]} onSaving={reportSaving} />)}</div>
+      <div className="space-y-5">{groups.map((group) => <StoreGroup key={group.slug} group={group} cart={cart} lang={lang} ar={ar} freeOver={storeBySlug.get(group.slug)?.freeShippingOver} days={deliveryInfo.promise[group.slug]?.min || deliveryDays[group.slug]} maxDays={deliveryInfo.promise[group.slug]?.max} onSaving={reportSaving} />)}</div>
       <FinalSaleNote items={cart.items} className="mt-5" />
       <div className="mt-5 grid grid-cols-1 gap-3 rounded-2xl border border-line bg-secondary/50 p-4 text-xs sm:grid-cols-3">
         <div className="flex items-center gap-2.5 text-fg">

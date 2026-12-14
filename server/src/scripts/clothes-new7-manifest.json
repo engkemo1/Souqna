@@ -1,0 +1,392 @@
+[
+ {
+  "code": "T1015",
+  "sku": "T1015",
+  "channelPrice": 610,
+  "name_ar": "ترنج ميلتون تايجر",
+  "name_en": "Tiger-print melton tracksuit",
+  "description_ar": "ترنج ميلتون بطبعة تايجر وخطوط حمراء. مقاس واحد يلبس من 65 إلى 85 كجم.",
+  "description_en": "Tiger-print melton tracksuit. One size.",
+  "department": "women_sets",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139582.jpg",
+   "m_139586.jpg",
+   "m_139587.jpg",
+   "m_139595.jpg"
+  ]
+ },
+ {
+  "code": "T590",
+  "sku": "T590",
+  "channelPrice": 610,
+  "name_ar": "إسدال طرحة خارجية",
+  "name_en": "Isdal with outer hijab",
+  "description_ar": "إسدال بطرحة خارجية من القطيفة مع تطريز على الأكمام. مقاس واحد.",
+  "description_en": "Isdal with outer hijab. One size.",
+  "department": "c57_mwjrt03k",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139602.jpg",
+   "m_139603.jpg",
+   "m_139604.jpg",
+   "m_139605.jpg",
+   "m_139606.jpg",
+   "m_139607.jpg",
+   "m_139608.jpg",
+   "m_139609.jpg",
+   "m_139610.jpg"
+  ]
+ },
+ {
+  "code": "T0212",
+  "sku": "T0212",
+  "channelPrice": 725,
+  "name_ar": "فستان شانليا بمعصم",
+  "name_en": "Chantilly dress with cuff detail",
+  "description_ar": "فستان شانليا بمعصم وفيونكة. مقاس واحد من 65 إلى 85 كجم.",
+  "description_en": "Chantilly dress with cuff detail. One size.",
+  "department": "women_casual_dresses",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139612.jpg",
+   "m_139613.jpg",
+   "m_139614.jpg",
+   "m_139615.jpg",
+   "m_139616.jpg",
+   "m_139617.jpg"
+  ]
+ },
+ {
+  "code": "T0770",
+  "sku": "T0770",
+  "channelPrice": 560,
+  "name_ar": "سوت قطعتين استك عريض",
+  "name_en": "Wide-elastic two-piece sweat suit",
+  "description_ar": "سوت قطعتين ميلتون إسفنجي: سويت شيرت وبنطلون واسع بخصر استك. مقاس واحد من 65 إلى 85 كجم.",
+  "description_en": "Wide-elastic two-piece sweat suit. One size.",
+  "department": "women_sets",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139619.jpg",
+   "m_139620.jpg",
+   "m_139621.jpg",
+   "m_139622.jpg",
+   "m_139623.jpg",
+   "m_139624.jpg"
+  ]
+ },
+ {
+  "code": "T0771",
+  "sku": "T0771",
+  "channelPrice": 710,
+  "name_ar": "بالطو وبر مكتكت",
+  "name_en": "Soft brushed coat",
+  "description_ar": "بالطو وبر مكتكت مستورد تقيل، بيدفي جدا وناعم ومش بيوبّر. مقاس واحد يلبس لحد 85-90 كجم.",
+  "description_en": "Soft brushed coat. One size.",
+  "department": "women_jackets",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139626.jpg",
+   "m_139627.jpg",
+   "m_139628.jpg",
+   "m_139629.jpg",
+   "m_139630.jpg",
+   "m_139631.jpg",
+   "m_139632.jpg",
+   "m_139633.jpg",
+   "m_139634.jpg"
+  ]
+ },
+ {
+  "code": "T452",
+  "sku": "T452",
+  "channelPrice": 630,
+  "name_ar": "جاكت جلد هاي وسط",
+  "name_en": "High-waist leather jacket",
+  "description_ar": "جاكت جلد مستورد هاي وسط. مقاس من 55 إلى 90 كجم.",
+  "description_en": "High-waist leather jacket. One size.",
+  "department": "women_jackets",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139636.jpg",
+   "m_139637.jpg",
+   "m_139638.jpg",
+   "m_139641.jpg"
+  ]
+ },
+ {
+  "code": "T450",
+  "sku": "T450",
+  "channelPrice": 760,
+  "name_ar": "جاكت قصير جلد",
+  "name_en": "Short leather jacket",
+  "description_ar": "جاكت قصير جلد بتفاصيل سوست وجيوب. مقاس من 65 إلى 85 كجم.",
+  "description_en": "Short leather jacket. One size.",
+  "department": "women_jackets",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139643.jpg",
+   "m_139644.jpg",
+   "m_139645.jpg",
+   "m_139646.jpg",
+   "m_139647.jpg",
+   "m_139648.jpg",
+   "m_139649.jpg"
+  ]
+ },
+ {
+  "code": "T900",
+  "sku": "T900",
+  "channelPrice": 740,
+  "name_ar": "دريس سوستة بجاكيت قصير",
+  "name_en": "Zip dress with cropped jacket",
+  "description_ar": "دريس سوستة مع جاكيت قصير بكم بالون. مقاس واحد.",
+  "description_en": "Zip dress with cropped jacket. One size.",
+  "department": "women_casual_dresses",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139658.jpg",
+   "m_139659.jpg",
+   "m_139660.jpg",
+   "m_139661.jpg",
+   "m_139662.jpg",
+   "m_139663.jpg",
+   "m_139664.jpg"
+  ]
+ },
+ {
+  "code": "T561",
+  "sku": "T561",
+  "channelPrice": 510,
+  "name_ar": "دريس ريب تايجر بكبوشون",
+  "name_en": "Leopard hooded rib dress",
+  "description_ar": "دريس ريب بكبوشون وصدر تايجر وكم بالون. مقاس واحد.",
+  "description_en": "Leopard hooded rib dress. One size.",
+  "department": "women_casual_dresses",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139666.jpg",
+   "m_139667.jpg",
+   "m_139668.jpg",
+   "m_139669.jpg",
+   "m_139670.jpg",
+   "m_139671.jpg",
+   "m_139672.jpg",
+   "m_139673.jpg"
+  ]
+ },
+ {
+  "code": "T1155",
+  "sku": "T1155",
+  "channelPrice": 510,
+  "name_ar": "طقم جيبة قطعتين",
+  "name_en": "Two-piece blouse & skirt set",
+  "description_ar": "طقم قطعتين جيبة وبلوزة. مقاس واحد.",
+  "description_en": "Two-piece blouse & skirt set. One size.",
+  "department": "women_sets",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139675.jpg",
+   "m_139676.jpg",
+   "m_139677.jpg",
+   "m_139678.jpg",
+   "m_139679.jpg"
+  ]
+ },
+ {
+  "code": "T640",
+  "sku": "T640",
+  "channelPrice": 400,
+  "name_ar": "سويت شيرت هاي وسط مطبوع",
+  "name_en": "Cropped printed sweatshirt",
+  "description_ar": "سويت شيرت هاي وسط بطبعة مميزة. مقاس واحد.",
+  "description_en": "Cropped printed sweatshirt. One size.",
+  "department": "women_jackets",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139681.jpg",
+   "m_139682.jpg",
+   "m_139683.jpg",
+   "m_139684.jpg",
+   "m_139685.jpg"
+  ]
+ },
+ {
+  "code": "T2033",
+  "sku": "T2033",
+  "channelPrice": 530,
+  "name_ar": "دريس ساده واسع",
+  "name_en": "Plain loose dress",
+  "description_ar": "دريس ساده واسع بكم بالون. مقاس واحد.",
+  "description_en": "Plain loose dress. One size.",
+  "department": "women_casual_dresses",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139687.jpg",
+   "m_139688.jpg",
+   "m_139689.jpg",
+   "m_139690.jpg",
+   "m_139691.jpg",
+   "m_139692.jpg"
+  ]
+ },
+ {
+  "code": "T3008",
+  "sku": "T3008",
+  "channelPrice": 485,
+  "name_ar": "طقم جيبة بجاكيت كارو",
+  "name_en": "Plaid jacket & pleated skirt set",
+  "description_ar": "طقم قطعتين: جاكيت كارو وجيبة بليسيه. مقاس واحد.",
+  "description_en": "Plaid jacket & pleated skirt set. One size.",
+  "department": "women_sets",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139694.jpg",
+   "m_139696.jpg"
+  ]
+ },
+ {
+  "code": "T304",
+  "sku": "T304",
+  "channelPrice": 700,
+  "name_ar": "سوت قطعتين بخطوط",
+  "name_en": "Striped two-piece suit",
+  "description_ar": "سوت قطعتين بخطوط جانبية: جاكيت وبنطلون واسع. مقاس واحد.",
+  "description_en": "Striped two-piece suit. One size.",
+  "department": "women_sets",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139698.jpg",
+   "m_139699.jpg",
+   "m_139700.jpg"
+  ]
+ },
+ {
+  "code": "T3010",
+  "sku": "T3010",
+  "channelPrice": 725,
+  "name_ar": "بالطو طويل بحزام",
+  "name_en": "Long belted trench coat",
+  "description_ar": "بالطو طويل بحزام وزراير مزدوجة. مقاس واحد.",
+  "description_en": "Long belted trench coat. One size.",
+  "department": "women_jackets",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139702.jpg",
+   "m_139703.jpg",
+   "m_139704.jpg",
+   "m_139705.jpg",
+   "m_139706.jpg",
+   "m_139707.jpg",
+   "m_139708.jpg"
+  ]
+ },
+ {
+  "code": "T1052",
+  "sku": "T1052",
+  "channelPrice": 430,
+  "name_ar": "بالطو جبردين بياقة تايجر",
+  "name_en": "Gabardine coat with leopard collar",
+  "description_ar": "بالطو جبردين بياقة وتفاصيل تايجر. مقاس واحد.",
+  "description_en": "Gabardine coat with leopard collar. One size.",
+  "department": "women_jackets",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139710.jpg",
+   "m_139711.jpg",
+   "m_139712.jpg",
+   "m_139713.jpg",
+   "m_139714.jpg",
+   "m_139715.jpg"
+  ]
+ },
+ {
+  "code": "T022",
+  "sku": "T022",
+  "channelPrice": 400,
+  "name_ar": "سويت شيرت لونين",
+  "name_en": "Two-tone sweatshirt",
+  "description_ar": "سويت شيرت بياقة وكتابة مطبوعة. مقاس واحد.",
+  "description_en": "Two-tone sweatshirt. One size.",
+  "department": "women_jackets",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139724.jpg",
+   "m_139726.jpg"
+  ]
+ },
+ {
+  "code": "T0400",
+  "sku": "T0400",
+  "channelPrice": 410,
+  "name_ar": "سويت شيرت مطبوع",
+  "name_en": "Printed sweatshirt",
+  "description_ar": "سويت شيرت أوفرسايز مطبوع. مقاس واحد.",
+  "description_en": "Printed sweatshirt. One size.",
+  "department": "women_jackets",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139728.jpg",
+   "m_139737.jpg"
+  ]
+ },
+ {
+  "code": "T3600",
+  "sku": "T3600",
+  "channelPrice": 710,
+  "name_ar": "دريس سوستة سويدي",
+  "name_en": "Suedette zip dress",
+  "description_ar": "دريس سوستة خامة سويدي مستوردة بحزام. مقاس من 55 إلى 85 كجم.",
+  "description_en": "Suedette zip dress. One size.",
+  "department": "women_casual_dresses",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139739.jpg",
+   "m_139740.jpg",
+   "m_139741.jpg",
+   "m_139742.jpg",
+   "m_139743.jpg",
+   "m_139744.jpg",
+   "m_139745.jpg"
+  ]
+ }
+]

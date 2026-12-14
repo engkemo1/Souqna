@@ -17,7 +17,7 @@ import FinalSaleNote from '../../components/market/FinalSaleNote.jsx';
 import TrySizes from '../../components/market/TrySizes.jsx';
 import MarketHeader from '../../components/market/MarketHeader.jsx';
 import ShipmentChoice from '../../components/market/ShipmentChoice.jsx';
-import { useDeliveryDays, daysText } from '../../lib/deliveryDays.js';
+import { useDeliveryPromise, daysText } from '../../lib/deliveryDays.js';
 import DeliveryBreakdown from '../../components/market/DeliveryBreakdown.jsx';
 import { loadGifts } from '../../lib/promoClient.js';
 import { GiftRows, AppliedOffers } from '../../components/promo/CartOffers.jsx';
@@ -88,8 +88,11 @@ export default function MarketCheckout() {
   const groupKey = JSON.stringify(groups.map((g) => [g.slug, g.items.map((i) => [i.productId, i.variantId, i.qty])]));
   // A store that closed while its pieces sat in the basket would block pricing and delivery: drop it and tell the shopper.
   const slugKey = groups.map((g) => g.slug).sort().join(',');
-  const deliveryDays = useDeliveryDays(groups.map((g) => g.slug));
-  const maxDays = Math.max(1, ...groups.map((g) => deliveryDays[g.slug] || 1));
+  const deliveryInfo = useDeliveryPromise(groups.map((g) => g.slug), form.city);
+  const deliveryDays = deliveryInfo.days;
+  const promiseOf = (slug) => { const p = deliveryInfo.promise[slug]; const d = deliveryDays[slug] || 1; return { min: p?.min || d, max: p?.max || d }; };
+  const maxDays = Math.max(1, ...groups.map((g) => promiseOf(g.slug).max));
+  const minDaysAll = Math.max(1, ...groups.map((g) => promiseOf(g.slug).min));
   useEffect(() => {
     if (!slugKey) return undefined;
     let alive = true;
@@ -347,7 +350,7 @@ export default function MarketCheckout() {
         <TrySizes items={cart.items} phone={phoneForQuote} pick={tryPick} onPick={setTryPick} version={tryVersion} />
         <FinalSaleNote items={cart.items} />
         {mixedInfo && <ShipmentChoice mixed={mixedInfo} mode={shipMode} onMode={setShipMode} lang={lang} stores={Object.fromEntries(groups.map((g) => [g.slug, g.name?.[lang] || g.name?.ar || g.slug]))} />}
-        {maxDays > 1 && !mixedInfo && <p className="rounded-xl bg-secondary px-3 py-2.5 text-center text-[13px] font-semibold text-on-secondary" role="status">{groups.length > 1 ? groups.map((g) => `${g.name?.[lang] || g.name?.ar || g.slug}: ${(deliveryDays[g.slug] || 1) === 1 ? (ar ? 'يوم' : '1 day') : (ar ? `${deliveryDays[g.slug]} أيام` : `${deliveryDays[g.slug]} days`)}`).join(' · ') : daysText(maxDays, ar)}</p>}
+        {maxDays > 1 && !mixedInfo && <p className="rounded-xl bg-secondary px-3 py-2.5 text-center text-[13px] font-semibold text-on-secondary" role="status">{groups.length > 1 ? groups.map((g) => { const p = promiseOf(g.slug); return `${g.name?.[lang] || g.name?.ar || g.slug}: ${p.max > p.min ? (ar ? `من ${p.min} لـ ${p.max} أيام` : `${p.min}–${p.max} days`) : p.min === 1 ? (ar ? 'يوم' : '1 day') : (ar ? `${p.min} أيام` : `${p.min} days`)}`; }).join(' · ') : daysText(minDaysAll, ar, maxDays)}</p>}
         {error && <p role="alert" className="rounded-xl bg-sale/10 p-3 text-sm text-sale">{error}</p>}
         <Button type="submit" size="lg" full loading={busy} disabled={!quotes || !deliveryQuote || hasErrors || Boolean(mixedInfo && quotedMode !== shipMode)}>{feePending ? (ar ? `إرسال الطلب · ${formatMoney(subtotal, lang)} منتجات` : `Place order · ${formatMoney(subtotal, lang)} items`) : groups.length > 1 ? (ar ? `تأكيد ${groups.length} طلبات · ${formatMoney(total, lang)}` : `Confirm ${groups.length} orders · ${formatMoney(total, lang)}`) : (ar ? `تأكيد الطلب · ${formatMoney(total, lang)}` : `Place order · ${formatMoney(total, lang)}`)}</Button>
         {!hasErrors && (!quotes || !deliveryQuote) && <p role="status" className="text-center text-xs font-medium text-brand">{ar ? 'بنحسب رسوم التوصيل… كمّل الاسم والموبايل والعنوان وهيتفعّل الزر تلقائيًا.' : 'Calculating delivery… finish name, phone and address and the button will unlock.'}</p>}
