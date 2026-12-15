@@ -2,7 +2,7 @@ import { Fragment, useEffect, useRef, useState } from 'react';
 import { storeDeliveryLine } from '../../lib/deliveryDays.js';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Heart, Share2, Check, ShoppingBag, ChevronDown, Star, Truck, RefreshCcw, Banknote, PackageX, Ban, Store as StoreIcon } from 'lucide-react';
+import { Heart, Share2, Check, ShoppingBag, ChevronDown, Star, Truck, RefreshCcw, Banknote, Ban, Store as StoreIcon } from 'lucide-react';
 import ReserveSheet from '../../components/store/ReserveSheet.jsx';
 import { useStore, sp } from '../../lib/store.jsx';
 import { useApi } from '../../lib/hooks.js';
@@ -29,8 +29,9 @@ import { Price, QtyStepper } from '../../components/ui/Commerce.jsx';
 import SaleCountdown from '../../components/store/SaleCountdown.jsx';
 import DiscountBadge from '../../components/campaign/DiscountBadge.jsx';
 import Skeleton, { SkeletonText } from '../../components/ui/Skeleton.jsx';
-import { ErrorState, EmptyState } from '../../components/ui/States.jsx';
+import { ErrorState } from '../../components/ui/States.jsx';
 import Button, { IconButton } from '../../components/ui/Button.jsx';
+import Unavailable from '../../components/market/Unavailable.jsx';
 import { useToast } from '../../components/ui/Toast.jsx';
 import PageTransition from '../../components/PageTransition.jsx';
 import { cx } from '../../components/ui/cx.js';
@@ -127,6 +128,12 @@ export default function Product() {
   }, [error, pslug, store.slug]); // eslint-disable-line react-hooks/exhaustive-deps
   const favs = useFavorites(store.slug);
   const toast = useToast();
+  // an archived product (old Google / shared link): straight to that shop's products with a short note, not a dead page
+  useEffect(() => {
+    if (error?.status !== 410) return;
+    toast({ title: lang === 'ar' ? 'المنتج ده مش متاح حالياً، دي منتجات المحل' : 'That product is not available, here are the shop\'s products', tone: 'info', duration: 3500 });
+    nav(sp(store.slug, 'shop'), { replace: true });
+  }, [error]); // eslint-disable-line react-hooks/exhaustive-deps
   const add = useAddToCart(store.slug);
   const p = data?.product;
   useEffect(() => { if (!p) return undefined; const f = () => setMine(savedSuggestion(p)); f(); window.addEventListener('moda-body', f); return () => window.removeEventListener('moda-body', f); }, [p?.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -177,7 +184,7 @@ export default function Product() {
 
   if (error) {
     return error.status === 404
-      ? <EmptyState icon={PackageX} title={t('error.notFound')} body={t('error.notFoundBody')} action={<Button to={sp(store.slug, 'shop')}>{t('store.shopAll')}</Button>} />
+      ? <Unavailable kind="product" slug={pslug} />
       : <ErrorState error={error} onRetry={reload} />;
   }
   if (loading && !p) return <ProductSkeleton />;

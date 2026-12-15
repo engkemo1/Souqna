@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { Store } from 'lucide-react';
 import { useApi } from '../../lib/hooks.js';
 import { api } from '../../lib/api.js';
 import { useTheme } from '../../lib/theme.js';
@@ -15,8 +14,8 @@ import { buildTheme } from '@souqna/shared/theme';
 import { HeroSkeleton } from '../../components/store/HeroSlider.jsx';
 import { ProductCardSkeleton, ProductGrid } from '../../components/store/ProductCard.jsx';
 import Skeleton from '../../components/ui/Skeleton.jsx';
-import { ErrorState, EmptyState } from '../../components/ui/States.jsx';
-import Button from '../../components/ui/Button.jsx';
+import { ErrorState } from '../../components/ui/States.jsx';
+import Unavailable from '../../components/market/Unavailable.jsx';
 
 export default function StoreLayout() {
   const { slug } = useParams();
@@ -100,9 +99,9 @@ export default function StoreLayout() {
 
   if (error) {
     return (
-      <div className="grid min-h-dvh place-items-center px-4">
+      <div className="min-h-dvh">
         {error.status === 404
-          ? <EmptyState icon={Store} title={ar ? 'المتجر ده مش متاح دلوقتي' : 'This store is not available right now'} body={ar ? 'ممكن يكون موقوف مؤقتًا أو الرابط اتغير. شوف باقي المتاجر والمنتجات.' : 'It may be paused for now, or the link has changed. Browse the other stores and products.'} action={<div className="flex flex-wrap justify-center gap-2"><Button to="/stores">{ar ? 'تصفح المتاجر' : 'Browse stores'}</Button><Button to="/" variant="secondary">{t('store.backToMarket')}</Button></div>} />
+          ? <Unavailable kind="store" slug={slug} />
           : <ErrorState error={error} onRetry={reload} />}
       </div>
     );
