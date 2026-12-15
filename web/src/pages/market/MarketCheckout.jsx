@@ -186,6 +186,7 @@ export default function MarketCheckout() {
   const sortedAreas = useMemo(() => [...areas].sort((a, b) => String(a.name).localeCompare(String(b.name), 'ar')), [areas]);
   const [pinnedArea, setPinnedArea] = useState('');
   const [pinCoords, setPinCoords] = useState(null); // the exact point the customer dropped on the map; sent with the order as a map link
+  const [areaTouched, setAreaTouched] = useState(false); // true once the shopper picked or typed the area himself
   const [pinChoices, setPinChoices] = useState([]); // up to 3 listed areas around the pin, shown as tap-to-confirm chips (never applied silently)
   const nearbyAreas = (lat, lng, skipName) => areas
     .filter((x) => x.lat != null && x.lng != null && x.name !== skipName)
@@ -203,10 +204,9 @@ export default function MarketCheckout() {
     setPinnedArea('');
     setPinCoords({ lat, lng });
     if (details?.primaryName || details?.name) {
-      const cityName = details.city || (details.shortName || details.name?.split(',')[0]);
       setForm((f) => ({
         ...f,
-        city: cityName || f.city,
+        city: areaTouched ? f.city : '',
         address: f.address.trim() ? f.address : (details.secondaryName || details.primaryName || f.address),
       }));
     } else {
@@ -215,7 +215,7 @@ export default function MarketCheckout() {
         if (place) {
           setForm((f) => ({
             ...f,
-            city: place.city || f.city,
+            city: areaTouched ? f.city : '',
             address: f.address.trim() ? f.address : (place.primaryName || f.address),
           }));
         }
@@ -254,6 +254,7 @@ export default function MarketCheckout() {
 
   const placeOrder = async (event) => {
     event.preventDefault(); setError('');
+    if (!form.city.trim() && pinCoords) { setError(ar ? 'اختار منطقتك من الأزرار تحت خانة المنطقة (القريبة من الدبوس)، أو اكتبها بنفسك.' : 'Pick your area from the buttons under the Area field (near your pin), or type it.'); return; }
     if (form.name.trim().length < 2 || !PHONE.test(form.phone.trim()) || !form.city.trim() || form.address.trim().length < 6) {
       setError(ar ? 'راجع الاسم ورقم الموبايل والمدينة والعنوان، واكتب رقم موبايل مصري صحيح.' : 'Please check your name, Egyptian mobile number, city and address.'); return;
     }
@@ -304,13 +305,13 @@ export default function MarketCheckout() {
           <Field label={ar ? 'رقم الموبايل' : 'Mobile number'}><Input dir="ltr" inputMode="tel" autoComplete="tel" value={form.phone} onChange={set('phone')} required placeholder="01xxxxxxxxx" />{returning && <span role="status" className="mt-1.5 block text-xs font-medium text-success">{returning.verified ? (ar ? `أهلاً بعودتك ${returning.firstName}! رجّعنا بياناتك من آخر طلب، راجعها وعدّلها لو اتغيّرت.` : `Welcome back ${returning.firstName}! We filled your details from your last order; review and edit if changed.`) : (ar ? `أهلاً ${returning.firstName}! كمّل عنوانك وهيوصلك طلبك.` : `Hi ${returning.firstName}! Add your address and your order is on its way.`)}</span>}</Field>
         </div></section>
         <section className="rounded-3xl border border-line bg-elevated p-5 sm:p-6"><h2 className="mb-4 flex items-center gap-2 font-semibold"><span className="grid h-6 w-6 place-items-center rounded-full bg-brand text-xs text-white">2</span>{ar ? 'عنوان التوصيل' : 'Delivery address'}</h2>
-          {myAddrs.length > 0 && <div className="-mt-1 mb-4 flex flex-wrap gap-2" role="group" aria-label={ar ? 'عناويني المحفوظة' : 'My saved addresses'}>{myAddrs.map((a) => <button key={a.id} type="button" onClick={() => { setError(''); setPinnedArea(''); setForm((f) => withSavedAddress(f, a)); }} className={cx('inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[13px] font-semibold transition', form.address.trim() === a.address && form.city === a.city ? 'border-[#F8620A] bg-[#FFF3EB]' : 'border-line bg-surface hover:border-fg/30')}><MapPin className="h-3.5 w-3.5 text-brand" />{a.label || a.city}</button>)}</div>}
+          {myAddrs.length > 0 && <div className="-mt-1 mb-4 flex flex-wrap gap-2" role="group" aria-label={ar ? 'عناويني المحفوظة' : 'My saved addresses'}>{myAddrs.map((a) => <button key={a.id} type="button" onClick={() => { setAreaTouched(true); setError(''); setPinnedArea(''); setForm((f) => withSavedAddress(f, a)); }} className={cx('inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[13px] font-semibold transition', form.address.trim() === a.address && form.city === a.city ? 'border-[#F8620A] bg-[#FFF3EB]' : 'border-line bg-surface hover:border-fg/30')}><MapPin className="h-3.5 w-3.5 text-brand" />{a.label || a.city}</button>)}</div>}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label={ar ? 'المحافظة' : 'Governorate'}><Select value={form.governorate} onChange={set('governorate')}>{GOVERNORATES.map((g) => <option key={g} value={g}>{t(`gov.${g}`)}</option>)}</Select></Field>
           <Field label={ar ? 'المنطقة' : 'Area'} hint={pinnedArea ? (ar ? `حددنا منطقتك من الدبوس: ${pinnedArea}. لو غلط غيّرها.` : `Area set from your pin: ${pinnedArea}. Change it if wrong.`) : undefined}>
             <AreaCombobox areas={sortedAreas} value={form.city} lang={lang}
-              onText={(v) => { setError(''); setAreaDoubt(false); setPinnedArea(''); setPinChoices([]); setForm((f) => ({ ...f, city: v })); }}
-              onPick={(a) => { setError(''); setPinnedArea(''); setForm((f) => ({ ...f, city: a.name })); if (a.lat != null && a.lng != null) setCoords({ lat: a.lat, lng: a.lng }); }} />
+              onText={(v) => { setAreaTouched(true); setError(''); setAreaDoubt(false); setPinnedArea(''); setPinChoices([]); setForm((f) => ({ ...f, city: v })); }}
+              onPick={(a) => { setAreaTouched(true); setError(''); setPinnedArea(''); setForm((f) => ({ ...f, city: a.name })); if (a.lat != null && a.lng != null) setCoords({ lat: a.lat, lng: a.lng }); }} />
             {pinChoices.length > 0 && (
               <div className="mt-2">
                 <p className="mb-1.5 text-xs font-semibold text-muted">{ar ? 'اختار منطقتك من القريب من الدبوس:' : 'Pick your area near the pin:'}</p>
@@ -319,7 +320,7 @@ export default function MarketCheckout() {
                     const on = form.city === a.name;
                     return (
                       <button key={a.id ?? a.name} type="button" aria-pressed={on}
-                        onClick={() => { setError(''); setPinnedArea(a.name); setForm((f) => ({ ...f, city: a.name })); }}
+                        onClick={() => { setAreaTouched(true); setError(''); setPinnedArea(a.name); setForm((f) => ({ ...f, city: a.name })); }}
                         className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${on ? 'border-brand bg-brand text-white' : 'border-line bg-white text-muted'}`}>
                         {a.name}{a.distanceKm == null && a.fee > 0 ? ` · ${formatMoney(a.fee, lang)}` : ''}{i === 0 && !on ? (ar ? ' (الأقرب)' : ' (closest)') : ''}
                       </button>
