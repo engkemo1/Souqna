@@ -6,7 +6,7 @@ import fs from 'node:fs';
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf('--' + n); return i >= 0 ? args[i + 1] : d; };
 const go = args.includes('--go');
-const from = Number(opt('from', 1)), to = Number(opt('to', 2100));
+const from = Number(opt('from', 1)), to = Number(opt('to', 3000));
 const base = opt('base', 'https://twistegy.com');
 const key = process.env.ADMIN_KEY;
 if (!key) { console.error('Set ADMIN_KEY first'); process.exit(1); }
@@ -26,10 +26,12 @@ for (let id = from; id <= to; id++) {
     if (gr.status === 404) continue;
     if (gr.status !== 200) throw new Error('get ' + gr.status);
     const p = (await gr.json()).product;
-    const labels = map[p.sku];
-    if (!labels || seen.has(p.sku)) continue;
-    seen.add(p.sku);
-    if (done[p.sku] === id) { skipped++; continue; }
+    const labels = map[p.sku] || map['T' + p.sku] || map[String(p.sku || '').replace(/^T/, '')]; // some products were stored with/without the T prefix
+    if (!labels) continue;
+    const lk = map[p.sku] ? p.sku : (map['T' + p.sku] ? 'T' + p.sku : String(p.sku || '').replace(/^T/, ''));
+    if (seen.has(lk)) continue;
+    seen.add(lk);
+    if (done[lk] === id) { skipped++; continue; }
     const media = [...(p.media || [])].sort((a, b) => (a.position - b.position) || (a.id - b.id));
     if (media.length !== labels.length) { console.log(`[skip] #${id} ${p.sku}: ${media.length} photos in the shop vs ${labels.length} in the list (photos were added/removed) - tell Claude`); skipped++; continue; }
     const own = new Set((p.colors || []).map((c) => String(c.hex).toUpperCase()));
@@ -44,7 +46,7 @@ for (let id = from; id <= to; id++) {
     if (!go) { console.log(`[dry] #${id} ${p.sku} ${p.name_ar}: ${named} of ${media.length} photos get a colour`); ok++; continue; }
     const r = await call(`${base}/api/admin/products/${id}/media-colors`, { method: 'PUT', headers, body: JSON.stringify({ colors }) });
     if (r.status !== 200) throw new Error('put ' + r.status + ' ' + (await r.text()).slice(0, 120));
-    done[p.sku] = id; fs.writeFileSync(doneFile, JSON.stringify(done)); ok++;
+    done[lk] = id; fs.writeFileSync(doneFile, JSON.stringify(done)); ok++;
     console.log(`ok #${id} ${p.sku} (${named}/${media.length})`);
   } catch (e) { failed++; console.log(`FAIL #${id}: ${e.message}`); }
 }

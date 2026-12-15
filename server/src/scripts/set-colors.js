@@ -6,7 +6,8 @@ const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf('--' + n); return i >= 0 ? args[i + 1] : d; };
 const go = args.includes('--go');
 const sets = {}; args.forEach((a, i) => { if (a === '--set' && args[i + 1]) { const [sku, list] = args[i + 1].split('='); sets[sku.trim()] = (list || '').split(',').map((x) => x.trim()).filter(Boolean); } });
-if (!Object.keys(sets).length) { console.error('Use: --set SKU=colour[,colour]'); process.exit(1); }
+const fileArg = args.indexOf('--file'); if (fileArg >= 0) Object.assign(sets, JSON.parse(fs.readFileSync(new URL(args[fileArg + 1], import.meta.url), 'utf8')));
+if (!Object.keys(sets).length) { console.error('Use: --set SKU=colour[,colour]  or  --file all-colors.json'); process.exit(1); }
 const from = Number(opt('from', 1)), to = Number(opt('to', 2100));
 const base = opt('base', 'https://twistegy.com');
 const key = process.env.ADMIN_KEY;
@@ -25,9 +26,10 @@ for (let id = from; id <= to && left.size; id++) {
     if (gr.status === 404) continue;
     if (gr.status !== 200) throw new Error('get ' + gr.status);
     const cur = (await gr.json()).product;
-    if (!left.has(cur.sku)) continue;
-    left.delete(cur.sku);
-    const colors = sets[cur.sku].map(lookup);
+    const sk = [cur.sku, 'T' + cur.sku, String(cur.sku || '').replace(/^T/, '')].find((x) => left.has(x));
+    if (!sk) continue;
+    left.delete(sk);
+    const colors = sets[sk].map(lookup);
     const sizes = (cur.sizes && cur.sizes.length) ? cur.sizes : ['One size'];
     const variants = []; for (const c of colors) for (const z of sizes) variants.push({ color: c.hex, size: z, stock: 5 });
     console.log(`${go ? 'set' : '[dry]'} #${id} ${cur.sku} ${cur.name_ar}: ${(cur.colors || []).map((c) => c.name_ar).join('، ')}  ->  ${colors.map((c) => c.name_ar).join('، ')}`);

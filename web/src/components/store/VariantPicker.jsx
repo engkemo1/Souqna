@@ -18,6 +18,7 @@ export function resolveVariant(product, color, size) {
 }
 
 export function sizeStock(product, color, size) {
+  if (!product.variants.length) return 99; // products without variants (bags, old imports): every listed size is available
   const v = product.variants.find((x) => (x.color || null) === (color || null) && x.size === size);
   return v ? (product.trackStock === false ? 99 : v.stock) : 0; // stock tracking off = always available
 }
@@ -50,7 +51,7 @@ export default function VariantPicker({ product, color, size, onColor: setColor,
           <div className="flex flex-wrap gap-2.5">
             {colors.map((c) => {
               const active = c.hex === color;
-              const any = product.variants.some((v) => v.color === c.hex && (product.trackStock === false || v.stock > 0));
+              const any = !product.variants.length || product.variants.some((v) => v.color === c.hex && (product.trackStock === false || v.stock > 0)); // no variants at all = nothing to run out of
               const photo = photoMode ? photoOf(c.hex) : null;
               const label = tr({ ar: c.name_ar, en: c.name_en });
               const warm = () => { if (photo) { const im = new Image(); im.src = pickSrc(photo, 900); } };
