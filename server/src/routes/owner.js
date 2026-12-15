@@ -873,6 +873,7 @@ export const productSchema = z.object({
   try_sizes: z.boolean().optional(), // the shop lets shoppers have a second size sent along to try at the door
   media: z.array(z.number().int()).max(30).default([]),
   primary_media_id: z.number().int().nullable().optional(),
+  media_colors: z.record(z.string(), z.string().nullable()).optional(), // photo id -> colour hex (null = general photo); older editors don't send it and keep what is stored
   seo_title: z.string().trim().max(70).optional().nullable(),
   seo_description: z.string().trim().max(170).optional().nullable(),
 }).refine((d) => !d.compare_at_price || d.compare_at_price > d.price, { message: 'compare_gt_price', path: ['compare_at_price'] })
@@ -955,10 +956,17 @@ export function saveProduct(storeId, data, existing) {
       id = insert('products', { ...row, store_id: storeId, slug: uniqueSlug(storeId, data.name_en || data.name_ar) });
     }
     // media: order as sent, primary flagged
+    const oldHex = new Map(q.all('SELECT media_id, color_hex FROM product_media WHERE product_id=?', [id]).map((x) => [x.media_id, x.color_hex]));
+    const okHex = new Set((data.colors || []).map((c) => String(c?.hex || '').toUpperCase()));
+    const hexFor = (mid) => {
+      const raw = data.media_colors && Object.prototype.hasOwnProperty.call(data.media_colors, String(mid)) ? data.media_colors[String(mid)] : (oldHex.get(mid) ?? null);
+      const hx = raw ? String(raw).toUpperCase() : null;
+      return hx && okHex.has(hx) ? hx : null; // only one of the product's own colours
+    };
     q.run('DELETE FROM product_media WHERE product_id=?', [id]);
     const primary = mediaIds.includes(data.primary_media_id) ? data.primary_media_id : mediaIds[0];
     mediaIds.forEach((mid, i) => {
-      insert('product_media', { product_id: id, media_id: mid, position: i, is_primary: mid === primary ? 1 : 0 });
+      insert('product_media', { product_id: id, media_id: mid, position: i, is_primary: mid === primary ? 1 : 0, color_hex: hexFor(mid) });
       q.run('UPDATE media SET attached=1 WHERE id=?', [mid]);
     });
     // variants: upsert & prune

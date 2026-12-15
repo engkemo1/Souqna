@@ -298,7 +298,7 @@ export default function MediaUploader({ value, onChange, kind = 'product', max =
   const restyle = async (item, style) => {
     try {
       const r = await api(`/owner/media/${item.media.id}/restyle`, { method: 'POST', body: { style } });
-      onChange(valueRef.current.map((m) => (m.id === item.media.id ? r.media : m)));
+      onChange(valueRef.current.map((m) => (m.id === item.media.id ? { ...r.media, colorHex: m.colorHex || null } : m)));
     } catch (e) { toast({ tone: 'error', title: errorMessage(t, e) }); }
   };
   const makePrimary = (item) => onChange([item.media, ...value.filter((m) => m.id !== item.media.id)]);

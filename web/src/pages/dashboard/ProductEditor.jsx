@@ -111,10 +111,66 @@ function toPayload(f) {
     price: Number(f.price), compare_at_price: f.compare_at_price ? Number(f.compare_at_price) : null, sale_ends_at: f.compare_at_price && f.sale_ends_at ? Number(f.sale_ends_at) : null, cost: f.cost ? Number(f.cost) : null,
     sku: f.sku || null, barcode: f.barcode || null, category_id: f.category_id ? Number(f.category_id) : null, ...(f.department && f.deptTouched ? { department: f.department } : {}), attrs: Object.fromEntries(Object.entries(f.attrs || {}).filter(([, v]) => v !== '' && v != null)), audience: f.audience || null, moda_key: f.moda_key || null, style_level: f.style_level ? Number(f.style_level) : null, badge_text: f.badge_text.trim() || null, badge_tone: f.badge_text.trim() ? f.badge_tone : null, status: f.status, featured: f.featured, is_new: f.is_new, no_return: f.no_return, try_sizes: f.try_sizes, size_fit: f.size_fit || null, size_fit_ai_on: !!f.size_fit_ai_on && !f.size_fit,
     colors: f.colors, sizes: f.sizes, variants, track_stock: f.track_stock, stock: Number(f.stock || 0), low_stock_at: Number(f.low_stock_at || 0),
-    media: f.media.map((m) => m.id), primary_media_id: f.media[0]?.id ?? null, seo_title: f.seo_title || null, seo_description: f.seo_description || null,
+    media: f.media.map((m) => m.id), media_colors: Object.fromEntries(f.media.map((m) => [String(m.id), m.colorHex || null])), primary_media_id: f.media[0]?.id ?? null, seo_title: f.seo_title || null, seo_description: f.seo_description || null,
   };
 }
 
+
+/* which colour each photo shows: the shopper taps a colour and the gallery jumps to that colour's photos */
+function PhotoColors({ f, set, L }) {
+  const colors = f.colors || [];
+  if (colors.length < 2 || f.media.length < 2) return null;
+  const up = (h) => String(h || '').toUpperCase();
+  const hexes = new Set(colors.map((c) => up(c.hex)));
+  const cur = (m) => (m.colorHex && hexes.has(up(m.colorHex)) ? up(m.colorHex) : null);
+  const pick = (idx, hex) => {
+    const next = f.media.map((m, i) => (i === idx ? { ...m, colorHex: hex } : m));
+    set({ media: next });
+  };
+  const used = new Set(f.media.map(cur).filter(Boolean));
+  const missingCols = colors.filter((c) => !used.has(up(c.hex)));
+  const nextHex = (idx) => { // after tagging a photo, offer the next colour of the list for the next photo
+    const h = cur(f.media[idx]); const at = colors.findIndex((c) => up(c.hex) === h);
+    return at >= 0 ? colors[(at + 1) % colors.length].hex : null;
+  };
+  const firstEmpty = f.media.findIndex((m) => !cur(m));
+  const hint = firstEmpty > 0 ? nextHex(firstEmpty - 1) : null;
+  return (
+    <div className="rounded-2xl border border-line bg-bg p-3.5">
+      <p className="text-sm font-semibold">{L('لون كل صورة', 'Colour of each photo')} <span className="font-normal text-muted">· {L('اختياري. لما العميل يختار لون، الصورة بتتغير لصورة اللون ده.', 'optional. When a shopper picks a colour, the photos switch to it.')}</span></p>
+      <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+        {f.media.map((m, i) => {
+          const c = cur(m);
+          return (
+            <div key={m.id} className="rounded-xl border border-line bg-elevated p-2">
+              <img src={`${m.base}/sm.webp`} alt="" className="aspect-[4/5] w-full rounded-lg object-cover" style={{ backgroundColor: m.color }} />
+              <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                <button type="button" onClick={() => pick(i, null)} className={cx('h-7 rounded-full border px-2.5 text-[11.5px] font-semibold', !c ? 'border-fg bg-fg text-bg' : 'border-line-strong text-muted')}>{L('عامة', 'General')}</button>
+                {colors.map((cl) => {
+                  const on = c === up(cl.hex);
+                  return (
+                    <button key={cl.hex} type="button" title={cl.name_ar} aria-label={cl.name_ar} aria-pressed={on} onClick={() => pick(i, up(cl.hex))}
+                      className={cx('flex h-7 w-7 items-center justify-center rounded-full border-2 transition', on ? 'border-fg ring-2 ring-brand/40' : 'border-line-strong', !on && !c && hint && up(hint) === up(cl.hex) && i === firstEmpty ? 'ring-2 ring-amber-400' : '')}
+                      style={{ backgroundColor: cl.hex }}>
+                      {on && <Check className="h-3.5 w-3.5" style={{ color: onColor(cl.hex) }} />}
+                    </button>
+                  );
+                })}
+              </div>
+              {c && <p className="mt-1 text-[11px] text-muted">{colors.find((x) => up(x.hex) === c)?.name_ar}</p>}
+            </div>
+          );
+        })}
+      </div>
+      {used.size > 0 && missingCols.length > 0 && (
+        <p role="status" className="mt-3 rounded-xl bg-amber-50 p-2.5 text-xs font-medium leading-5 text-amber-900">
+          {L(`ألوان من غير صورة: ${missingCols.map((c) => c.name_ar).join('، ')}. هتظهر للعميل كدايرة لون عادية من غير صورة.`, `Colours without a photo: ${missingCols.map((c) => c.name_en || c.name_ar).join(', ')}. Shoppers will see them as a plain colour dot.`)}
+        </p>
+      )}
+      {hint && <p className="mt-2 text-xs text-muted">{L('الصورة اللي بعد كده غالباً اللون اللي بعده، الدايرة المحاطة بالأصفر.', 'The next photo is usually the next colour: the ringed dot.')}</p>}
+    </div>
+  );
+}
 
 /* optional timed discount: presets + custom date; after it ends the price returns to the old one by itself */
 function SaleEnd({ value, onChange, error, L, lang }) {
@@ -990,6 +1046,7 @@ export default function ProductEditor() {
         <div className="space-y-6">
           {missing.length > 0 && (warned || !isNew) && missingBox}
           <VariantsEditor f={f} set={set} sizeKind={sizeKind} mode={variantMode} hasColors={hasColors} setHasColors={setHasColors} typeChosen={!!type || !!f.department || !!customType} />
+          <PhotoColors f={f} set={set} L={L} />
           <div className="grid gap-4 border-t border-line pt-5 sm:grid-cols-2">
             <Switch label={t('editor.trackStock')} checked={f.track_stock} onChange={(v) => set({ track_stock: v })} />
             {!f.colors.length && !f.sizes.length && f.track_stock && <Field label={t('editor.stock')}><Input inputMode="numeric" value={f.stock} onChange={(e) => set({ stock: e.target.value.replace(/\D/g, '') })} /></Field>}

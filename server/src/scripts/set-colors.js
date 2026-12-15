@@ -6,7 +6,10 @@ const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf('--' + n); return i >= 0 ? args[i + 1] : d; };
 const go = args.includes('--go');
 const sets = {}; args.forEach((a, i) => { if (a === '--set' && args[i + 1]) { const [sku, list] = args[i + 1].split('='); sets[sku.trim()] = (list || '').split(',').map((x) => x.trim()).filter(Boolean); } });
-const fileArg = args.indexOf('--file'); if (fileArg >= 0) Object.assign(sets, JSON.parse(fs.readFileSync(new URL(args[fileArg + 1], import.meta.url), 'utf8')));
+const names = {};
+const fileArg = args.indexOf('--file'); if (fileArg >= 0) { const o = JSON.parse(fs.readFileSync(new URL(args[fileArg + 1], import.meta.url), 'utf8')); for (const [k, v] of Object.entries(o)) { if (Array.isArray(v)) sets[k] = v; else { sets[k] = v.colors; names[k] = v.name; } } }
+const ids = {}; args.forEach((a, i) => { if (a === '--setid' && args[i + 1]) { const [id, list] = args[i + 1].split('='); ids[Number(id)] = list.split(',').map((x) => x.trim()).filter(Boolean); } });
+if (Object.keys(ids).length) for (const [id, l] of Object.entries(ids)) sets['#' + id] = l;
 if (!Object.keys(sets).length) { console.error('Use: --set SKU=colour[,colour]  or  --file all-colors.json'); process.exit(1); }
 const from = Number(opt('from', 1)), to = Number(opt('to', 2100));
 const base = opt('base', 'https://twistegy.com');
@@ -26,7 +29,9 @@ for (let id = from; id <= to && left.size; id++) {
     if (gr.status === 404) continue;
     if (gr.status !== 200) throw new Error('get ' + gr.status);
     const cur = (await gr.json()).product;
-    const sk = [cur.sku, 'T' + cur.sku, String(cur.sku || '').replace(/^T/, '')].find((x) => left.has(x));
+    const nrm = (x) => norm(x).replace(/\s+/g, ' ');
+    let sk = left.has('#' + id) ? '#' + id : null;
+    if (!sk) sk = [cur.sku, 'T' + cur.sku, String(cur.sku || '').replace(/^T/, '')].find((x) => left.has(x) && (!names[x] || nrm(names[x]) === nrm(cur.name_ar)));
     if (!sk) continue;
     left.delete(sk);
     const colors = sets[sk].map(lookup);
