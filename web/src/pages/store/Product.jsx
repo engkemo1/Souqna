@@ -166,7 +166,12 @@ export default function Product() {
 
   useEffect(() => {
     if (!p) return;
-    const first = p.colors.find((c) => p.variants.some((v) => v.color === c.hex && (p.trackStock === false || v.stock > 0))) || p.colors[0];
+    const inStock = (c) => p.variants.some((v) => v.color === c.hex && (p.trackStock === false || v.stock > 0));
+    // ?color=<name or #hex> in the link (ads, WhatsApp shares) opens that colour; otherwise the colour of the first photo; otherwise the first in stock
+    const want = (new URLSearchParams(window.location.search).get('color') || '').trim().toLowerCase().replace(/^%23/, '#');
+    const byLink = want && p.colors.find((c) => [c.hex, c.name_en, c.name_ar].some((x) => x && String(x).toLowerCase() === want));
+    const byPhoto = p.colors.find((c) => String(c.hex).toUpperCase() === String(p.media?.[0]?.colorHex || '').toUpperCase());
+    const first = byLink || (byPhoto && inStock(byPhoto) ? byPhoto : null) || p.colors.find(inStock) || p.colors[0];
     setColor(first?.hex || null);
     setSize(p.sizes.length === 1 ? p.sizes[0] : null);
     setQty(1);
@@ -242,7 +247,7 @@ export default function Product() {
 
       <div className="container pt-0 sm:pt-4 lg:grid lg:grid-cols-12 lg:items-start lg:gap-10 lg:pt-6 xl:gap-16">
         <div className="lg:sticky lg:top-24 lg:col-span-7">
-          <Gallery media={p.media} name={tr(p.name)} galleryRef={galleryRef} color={p.colors.length > 1 ? color : null} />
+          <Gallery media={p.media} name={tr(p.name)} galleryRef={galleryRef} color={p.colors.length > 1 ? color : null} colors={p.colors} onPickColor={(c) => { setColor(c); setSize(p.sizes.length === 1 ? p.sizes[0] : null); }} />
         </div>
 
         <section className="pt-5 sm:pt-8 lg:col-span-5 lg:pt-2">

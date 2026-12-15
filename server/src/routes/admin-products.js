@@ -331,7 +331,7 @@ r.get('/products/:id', h((req, res) => {
   const mod = analyzeProduct(row, ctx);
 
   const mediaRows = q.all(`
-    SELECT m.*, pm.is_primary, pm.position
+    SELECT m.*, pm.is_primary, pm.position, pm.color_hex
     FROM product_media pm
     JOIN media m ON m.id = pm.media_id
     WHERE pm.product_id = ?
@@ -357,12 +357,35 @@ r.get('/products/:id', h((req, res) => {
         quality: m.quality,
         is_primary: Boolean(m.is_primary),
         position: m.position,
+        color_hex: m.color_hex || null,
       })),
       variants,
       store_categories: storeCategories,
       store_departments: decodeDepartments(row.store_departments),
     },
   });
+}));
+
+/**
+ * PUT /api/admin/products/:id/media-colors   { colors: { "<mediaId>": "#RRGGBB" | null, ... } }
+ * Tells the storefront which colour each photo shows (null = a general photo: flat-lay, detail, size chart ...).
+ * The hex must be one of the product's own colours. Photos that are not in the map keep what they had.
+ */
+r.put('/products/:id/media-colors', h(async (req, res) => {
+  const pid = Number(req.params.id);
+  const p = q.get('SELECT id, colors_json FROM products WHERE id = ?', [pid]);
+  if (!p) throw new AppError(404, 'not_found', 'المنتج غير موجود.');
+  const body = z.object({ colors: z.record(z.string().regex(/^\d+$/), z.string().regex(/^#[0-9a-fA-F]{6}$/).nullable()) }).parse(req.body || {});
+  const own = new Set((json(p.colors_json, []) || []).map((c) => String(c.hex).toUpperCase()));
+  const mine = new Set(q.all('SELECT media_id FROM product_media WHERE product_id = ?', [pid]).map((m) => m.media_id));
+  let changed = 0;
+  for (const [mid, hex] of Object.entries(body.colors)) {
+    if (!mine.has(Number(mid))) throw new AppError(422, 'validation_failed', `الصورة ${mid} مش تابعة للمنتج ده.`);
+    if (hex && !own.has(hex.toUpperCase())) throw new AppError(422, 'validation_failed', `اللون ${hex} مش من ألوان المنتج.`);
+    q.run('UPDATE product_media SET color_hex = ? WHERE product_id = ? AND media_id = ?', [hex ? hex.toUpperCase() : null, pid, Number(mid)]);
+    changed++;
+  }
+  res.json({ ok: true, changed });
 }));
 
 const adminPatchSchema = z.object({

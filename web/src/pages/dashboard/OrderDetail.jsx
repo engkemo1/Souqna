@@ -304,7 +304,7 @@ export default function OrderDetail() {
             <Panel title={L('الاستلام', 'Pickup')}><p className="flex gap-2.5 text-base leading-relaxed"><StoreIcon className="mt-1 h-4 w-4 shrink-0 text-muted" />{L('العميل هيستلم ويدفع في المحل. مفيش توصيل.', 'Collected and paid in store. No delivery.')}</p></Panel>
           ) : (
           <Panel title={t('orders.delivery')}>
-            <p className="flex gap-2.5 text-base leading-relaxed"><MapPin className="mt-1 h-4 w-4 shrink-0 text-muted" /><span>{o.customer.address}<br /><span className="text-muted">{o.customer.city} — {t(`gov.${o.customer.governorate}`)}</span></span></p>
+            <p className="flex gap-2.5 text-base leading-relaxed"><MapPin className="mt-1 h-4 w-4 shrink-0 text-muted" /><span>{(() => { const m = /^([\s\S]*?)\n?📍 (https:\/\/maps\.google\.com\/\?q=[\d.,-]+)\s*$/.exec(o.customer.address || ''); return m ? <>{m[1]}<br /><a href={m[2]} target="_blank" rel="noreferrer" className="font-semibold text-brand underline">📍 موقع العميل على الخريطة</a></> : o.customer.address; })()}<br /><span className="text-muted">{o.customer.city} — {t(`gov.${o.customer.governorate}`)}</span></span></p>
             {byUs ? (
               <div className="mt-4 flex items-start gap-3 rounded-xl bg-secondary p-3.5 text-sm"><Truck className="mt-0.5 h-5 w-5 shrink-0 text-brand" /><p><span className="font-semibold">{t('orders.byPlatform')}</span><br /><span className="text-muted">{o.status === 'processing' || o.status === 'shipped' || o.status === 'delivered' ? t('orders.byPlatformReady') : t('orders.byPlatformPrepare')}</span></p></div>
             ) : o.status !== 'cancelled' && o.status !== 'delivered' && o.status !== 'shipped' && (

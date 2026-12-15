@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronLeft, ChevronRight, X, ZoomIn, ZoomOut, Expand } from 'lucide-react';
@@ -40,8 +40,25 @@ function photoForColor(media, hex) {
   return bd <= 70 ? best : null;
 }
 
-export default function Gallery({ media = [], name, galleryRef, color = null }) {
-  const { t, isRtl } = useI18n();
+const same = (a, b) => !!a && !!b && String(a).toUpperCase() === String(b).toUpperCase();
+
+/**
+ * `color` = the swatch the shopper picked, `colors` = the product's swatches ({hex,name_ar,name_en}).
+ * Photos carry `colorHex` (which colour they show; null = general photo). The picked colour's photos come first, then the general
+ * ones (flat-lays, details), then the other colours. Swiping / tapping a photo of another colour selects that colour (`onPickColor`).
+ */
+export default function Gallery({ media: allMedia = [], name, galleryRef, color = null, colors = [], onPickColor = null }) {
+  const { t, tr, isRtl } = useI18n();
+  const hasMap = useMemo(() => allMedia.some((m) => m.colorHex), [allMedia]);
+  const media = useMemo(() => {
+    if (!color || !hasMap) return allMedia;
+    const own = [], gen = [], other = [];
+    allMedia.forEach((m) => (!m.colorHex ? gen : same(m.colorHex, color) ? own : other).push(m));
+    return own.length ? [...own, ...gen, ...other] : allMedia;
+  }, [allMedia, color, hasMap]);
+  const colorOf = (hex) => colors.find((c) => same(c.hex, hex));
+  const anchorId = useRef(null);   // photo to stay on when the colour changes because the shopper moved to that colour's photo
+  const quiet = useRef(false);     // true while WE move the carousel (colour change) so that does not count as the shopper swiping
   const canHover = useCanHover();
   const [active, setActive] = useState(0);
   const [lightbox, setLightbox] = useState(null);
@@ -52,10 +69,30 @@ export default function Gallery({ media = [], name, galleryRef, color = null }) 
   const PrevIcon = isRtl ? ChevronRight : ChevronLeft;
   const NextIcon = isRtl ? ChevronLeft : ChevronRight;
 
-  useEffect(() => { setActive(0); scrollTo(0, false); }, [media, scrollTo]);
+  useEffect(() => {
+    let i = 0;
+    if (anchorId.current != null) { i = Math.max(0, media.findIndex((m) => m.id === anchorId.current)); anchorId.current = null; }
+    quiet.current = true; setActive(i); scrollTo(i, false);
+    const id = setTimeout(() => { quiet.current = false; }, 500);
+    return () => clearTimeout(id);
+  }, [media, scrollTo]);
+  // the shopper moved to a photo of another colour -> select that colour (photos then re-order around it, staying on this one)
+  const follow = useCallback((i) => {
+    const m = media[i];
+    if (!onPickColor || quiet.current || !m?.colorHex || same(m.colorHex, color) || !colorOf(m.colorHex)) return;
+    anchorId.current = m.id; onPickColor(m.colorHex);
+  }, [media, color, onPickColor, colors]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { follow(mIndex); }, [mIndex]); // eslint-disable-line react-hooks/exhaustive-deps
   const prevColor = useRef(null);
-  useEffect(() => { const was = prevColor.current; prevColor.current = color; if (!color || !was || was === color) return; const i = photoForColor(media, color); if (i != null) { setActive(i); scrollTo(i); } }, [color]); // eslint-disable-line react-hooks/exhaustive-deps
-  const go = (d) => setActive((i) => (i + d + media.length) % media.length);
+  useEffect(() => { const was = prevColor.current; prevColor.current = color; if (hasMap || !color || !was || was === color) return; const i = photoForColor(media, color); if (i != null) { setActive(i); scrollTo(i); } }, [color]); // eslint-disable-line react-hooks/exhaustive-deps
+  const go = (d) => { const n = (active + d + media.length) % media.length; setActive(n); follow(n); };
+
+
+  const curPhoto = media[active] || media[0];
+  const Chip = ({ m }) => { const c = colors.length > 1 && m?.colorHex ? colorOf(m.colorHex) : null; return c ? (
+    <span className="pointer-events-none absolute start-3 top-3 z-10 inline-flex items-center gap-2 rounded-full bg-white/85 py-1 ps-1.5 pe-3 text-xs font-bold text-neutral-900 shadow-lg ring-1 ring-black/5 backdrop-blur-md">
+      <span className="h-5 w-5 rounded-full shadow ring-2 ring-white" style={{ backgroundColor: c.hex }} />{tr({ ar: c.name_ar, en: c.name_en })}
+    </span>) : null; };
 
   if (!media.length) return <div className="aspect-[4/5] rounded-3xl bg-surface" />;
 
@@ -63,6 +100,7 @@ export default function Gallery({ media = [], name, galleryRef, color = null }) 
     <div ref={galleryRef}>
       {/* ---------- mobile / tablet: native swipe ---------- */}
       <div className="relative -mx-4 sm:mx-0 lg:hidden">
+        <Chip m={media[mIndex]} />
         <div ref={trackRef} className="scroll-x sm:rounded-3xl" aria-label={name}>
           {media.map((m, i) => (
             <button key={m.id} type="button" onClick={() => setLightbox(i)} className="w-full shrink-0 snap-center snap-always" aria-label={`${t('product.zoom')} — ${t('product.image', { n: i + 1, total: media.length })}`}>
@@ -78,7 +116,8 @@ export default function Gallery({ media = [], name, galleryRef, color = null }) 
             <div className="absolute inset-x-0 bottom-3 flex justify-center gap-1.5">
               {media.map((m, i) => (
                 <button key={m.id} type="button" onClick={() => scrollTo(i)} aria-label={t('product.image', { n: i + 1, total: media.length })}
-                  className={cx('h-1.5 rounded-full transition-all duration-300', i === mIndex ? 'w-6 bg-neutral-900' : 'w-1.5 bg-neutral-900/30')} />
+                  className={cx('h-2 rounded-full transition-all duration-300', i === mIndex ? 'w-7' : 'w-2', !m.colorHex && (i === mIndex ? 'bg-neutral-900' : 'bg-neutral-900/30'))}
+                  style={m.colorHex ? { backgroundColor: m.colorHex, opacity: i === mIndex ? 1 : 0.6, boxShadow: '0 0 0 1.5px rgba(255,255,255,.9)' } : undefined} />
               ))}
             </div>
           </>
@@ -89,9 +128,10 @@ export default function Gallery({ media = [], name, galleryRef, color = null }) 
       <div className="hidden gap-4 lg:grid lg:grid-cols-[76px_1fr] xl:grid-cols-[88px_1fr]">
         <div className="no-scrollbar flex max-h-[calc(100vh-140px)] flex-col gap-3 overflow-y-auto" role="tablist" aria-label={name}>
           {media.map((m, i) => (
-            <button key={m.id} type="button" role="tab" aria-selected={i === active} onClick={() => setActive(i)} onMouseEnter={() => setActive(i)}
-              className={cx('relative overflow-hidden rounded-xl transition duration-200', i === active ? 'ring-2 ring-fg ring-offset-2 ring-offset-canvas' : 'opacity-70 hover:opacity-100')}>
+            <button key={m.id} type="button" role="tab" aria-selected={i === active} onClick={() => { setActive(i); follow(i); }} onMouseEnter={() => setActive(i)}
+              className={cx('relative overflow-hidden rounded-xl transition duration-200', i === active ? 'ring-2 ring-fg ring-offset-2 ring-offset-canvas' : (m.colorHex && color && !same(m.colorHex, color)) ? 'opacity-45 hover:opacity-100' : 'opacity-70 hover:opacity-100')}>
               <SmartImage media={m} ratio={ratio} fit="contain" sizes="96px" className="bg-white" showPlaceholder={false} />
+              {m.colorHex && colors.length > 1 && <span className="absolute bottom-1.5 end-1.5 h-4 w-4 rounded-full shadow ring-2 ring-white" style={{ backgroundColor: m.colorHex }} />}
             </button>
           ))}
         </div>
@@ -112,6 +152,7 @@ export default function Gallery({ media = [], name, galleryRef, color = null }) 
                 <SmartImage media={media[active]} ratio={ratio} fit="contain" sizes="(min-width:1280px) 46vw, 52vw" priority={active === 0} alt={name} className="h-full bg-white" showPlaceholder={false} />
               </motion.div>
             </AnimatePresence>
+            <Chip m={media[active]} />
             {zoom && (
               <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-no-repeat"
                 style={{ backgroundImage: `url(${pickSrc(media[active], 1400)})`, backgroundSize: '220%', backgroundPosition: `${zoom.x}% ${zoom.y}%`, backgroundColor: media[active].color }} />

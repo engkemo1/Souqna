@@ -42,6 +42,8 @@ const areaInText = (areas, gov, text, skip = '') => {
   }
   return best;
 };
+/** The customer's own address text stays as typed; when he dropped a pin, its exact point is added as a map link so the courier opens the same spot (the order has no separate coordinates field). */
+const withPin = (address, pin) => { const a = address.trim(); if (!pin || !Number.isFinite(pin.lat) || !Number.isFinite(pin.lng)) return a; const link = `📍 https://maps.google.com/?q=${pin.lat.toFixed(6)},${pin.lng.toFixed(6)}`; return `${a.slice(0, 240 - link.length - 1)}\n${link}`; };
 const withSavedAddress = (f, a) => ({ ...f, governorate: a.governorate || f.governorate, city: a.city, address: a.address, name: f.name.trim() ? f.name : (a.name || f.name), phone: f.phone.trim() ? f.phone : (a.phone || f.phone) });
 
 export default function MarketCheckout() {
@@ -183,6 +185,7 @@ export default function MarketCheckout() {
   useEffect(() => { let alive = true; api('/marketplace/delivery-areas').then((d) => { if (alive) setAreas((d?.areas || []).map((x) => ({ ...x, name: x?.name || x?.city })).filter((x, i, arr) => x.name && arr.findIndex((y) => y.name === x.name) === i)); }).catch(() => {}); return () => { alive = false; }; }, []);
   const sortedAreas = useMemo(() => [...areas].sort((a, b) => String(a.name).localeCompare(String(b.name), 'ar')), [areas]);
   const [pinnedArea, setPinnedArea] = useState('');
+  const [pinCoords, setPinCoords] = useState(null); // the exact point the customer dropped on the map; sent with the order as a map link
   const [pinChoices, setPinChoices] = useState([]); // up to 3 listed areas around the pin, shown as tap-to-confirm chips (never applied silently)
   const nearbyAreas = (lat, lng, skipName) => areas
     .filter((x) => x.lat != null && x.lng != null && x.name !== skipName)
@@ -198,6 +201,7 @@ export default function MarketCheckout() {
     const near = areaInText(areas, form.governorate, [details?.primaryName, details?.secondaryName, details?.name, details?.city].filter(Boolean).join(' . '));
     setPinChoices([...(near ? [near] : []), ...nearbyAreas(lat, lng, near?.name)].slice(0, 3));
     setPinnedArea('');
+    setPinCoords({ lat, lng });
     if (details?.primaryName || details?.name) {
       const cityName = details.city || (details.shortName || details.name?.split(',')[0]);
       setForm((f) => ({
@@ -263,7 +267,7 @@ export default function MarketCheckout() {
     journeyPlace(`${form.city.trim()}${form.governorate ? `، ${t(`gov.${form.governorate}`)}` : ''}`, showMap && coords ? 'gps' : 'area'); // admin «رحلة الزوار»: confirmed location of this visitor
     try {
       const result = await api('/marketplace/orders', { method: 'POST', body: {
-        name: form.name.trim(), phone: form.phone.trim(), governorate: form.governorate, city: form.city.trim(), address: form.address.trim(), notes: form.notes.trim(), shipments: mixedInfo ? shipMode : 'together',
+        name: form.name.trim(), phone: form.phone.trim(), governorate: form.governorate, city: form.city.trim(), address: withPin(form.address, showMap ? pinCoords : null), notes: form.notes.trim(), shipments: mixedInfo ? shipMode : 'together',
         ...(feePending ? {} : { expectedShipping: shipping }), expectedTotal: total,
         stores: groups.map((g) => ({ slug: g.slug, gifts: loadGifts(g.slug), storeNote: (storeNotes[g.slug] || '').trim(), items: g.items.map((l) => ({ productId: l.productId, variantId: l.variantId, qty: l.qty, ...(tryPick && tryPick.key === `${g.slug}:${l.productId}:${l.variantId || 0}` ? { tryVariantId: tryPick.altVariantId } : {}) })), ...(codes[g.slug] ? { coupon: codes[g.slug] } : {}) })),
       } });

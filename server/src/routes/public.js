@@ -387,7 +387,7 @@ const DRESS_OUT_COND = (() => {
 // Evening / occasion dresses (سهرة، سواريه، زفاف، خطوبة، عروس، كوكتيل) come right AFTER the casual wear and everyday dresses, before abayas and everything else.
 const EVENING_COND = (() => {
   const ar = NORM("COALESCE(p.name_ar,'')"); const en = "(' ' || LOWER(COALESCE(p.name_ar,'')) || ' ' || LOWER(COALESCE(p.name_en,'')) || ' ')";
-  const words = ['سهر', 'سواري', 'زفاف', 'خطوب', 'عروس', 'كوكتيل', 'كتب كتاب', 'حفل'].map((w) => `${ar} LIKE '%${w}%'`).concat(['evening', 'soiree', 'wedding', 'bridal', 'cocktail', 'prom', 'party'].map((w) => `${en} LIKE '%${w}%'`)).join(' OR ');
+  const words = ['سهر', 'سواري', 'زفاف', 'خطوب', 'عروس', 'كوكتيل', 'كتب كتاب', 'حفل'].map((w) => `${ar} LIKE '%${w}%'`).concat(['evening', 'soiree', 'soire ', 'wedding', 'bridal', 'cocktail', 'prom', 'party'].map((w) => `${en} LIKE '%${w}%'`)).join(' OR ');
   return `(${DRESS_OUT_COND} AND (${words}))`;
 })();
 const EVERYDAY_DRESS_COND = `(${DRESS_OUT_COND} AND NOT ${EVENING_COND})`;
@@ -395,7 +395,7 @@ let CASUAL_NOT_AND_HIT = '0';
 const CASUAL_FIRST = (() => {
   const ar = NORM("COALESCE(p.name_ar,'')"); const en = "(' ' || LOWER(COALESCE(p.name_ar,'')) || ' ' || LOWER(COALESCE(p.name_en,'')) || ' ')"; // shops often write the English name in either field
   const hit = `(${SUIT_COND} OR p.moda_key IN (${CASUAL_KEYS.map((k) => `'${k}'`).join(',')}) OR ${CASUAL_AR.map((w) => `${ar} LIKE '%${normText(w)}%'`).join(' OR ')} OR ${CASUAL_AR_WORD.map((w) => `(' ' || ${ar} || ' ') LIKE '% ${normText(w)} %'`).join(' OR ')} OR ${CASUAL_EN.map((w) => `${en} LIKE '%${w}%'`).join(' OR ')})`;
-  const not = `${ar} NOT LIKE '%نوم%' AND ${ar} NOT LIKE '%بيجام%' AND ${ar} NOT LIKE '%فستان%' AND ${ar} NOT LIKE '%دريس%' AND ${ar} NOT LIKE '%عباي%' AND ${ar} NOT LIKE '%ابايه%' AND ${ar} NOT LIKE '%جيبه%' AND ${CASUAL_EN.length ? NOT_CASUAL_EN.map((w) => `${en} NOT LIKE '%${w}%'`).join(' AND ') : '1'}`;
+  const not = `${ar} NOT LIKE '%كوتشي%' AND ${ar} NOT LIKE '%كوتش%' AND ${ar} NOT LIKE '%حذاء%' AND ${ar} NOT LIKE '%احذيه%' AND ${ar} NOT LIKE '%جزمه%' AND ${ar} NOT LIKE '%جزم%' AND ${ar} NOT LIKE '%صندل%' AND ${ar} NOT LIKE '%شبشب%' AND ${ar} NOT LIKE '%سنيكر%' AND ${ar} NOT LIKE '%بوت%' AND ${ar} NOT LIKE '%كروكس%' AND ${ar} NOT LIKE '%شحاطه%' AND ${ar} NOT LIKE '%سليبر%' AND ${en} NOT LIKE '%sneaker%' AND ${en} NOT LIKE '%shoe%' AND ${ar} NOT LIKE '%نوم%' AND ${ar} NOT LIKE '%بيجام%' AND ${ar} NOT LIKE '%فستان%' AND ${ar} NOT LIKE '%دريس%' AND ${ar} NOT LIKE '%عباي%' AND ${ar} NOT LIKE '%ابايه%' AND ${ar} NOT LIKE '%جيبه%' AND ${CASUAL_EN.length ? NOT_CASUAL_EN.map((w) => `${en} NOT LIKE '%${w}%'`).join(' AND ') : '1'}`;
   CASUAL_NOT_AND_HIT = `(${not} AND (${hit} OR ${TRACKSUIT_COND}))`; // tracksuits are casual wear too (their own type in the rotation) // tracksuits are listed after the dresses and abayas
   return `(CASE WHEN (${CASUAL_NOT_AND_HIT} OR ${EVERYDAY_DRESS_COND}) THEN 0 WHEN ${EVENING_COND} THEN 1 ELSE 2 END) ASC`;
 })();

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
 import { formatMoney } from '../../lib/format.js';
+import { EGYPT_AREAS } from '../../lib/egyptAreas.js';
 
 const norm = (s) => String(s || '').toLowerCase().replace(/[ً-ٟ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').trim();
 
@@ -19,6 +20,15 @@ export default function AreaCombobox({ id, areas, value, onText, onPick, lang = 
     const exact = areas.some((a) => norm(a.name) === q);
     const base = !q || exact ? areas : areas.filter((a) => norm(a.name).includes(q));
     return base.slice(0, 40);
+  }, [areas, value]);
+  // Real Egyptian places that are not on the price list (6 أكتوبر, كفر بطا…): offered as plain suggestions so the shopper picks a correctly spelled name instead of typing one by hand.
+  const others = useMemo(() => {
+    const q = norm(value);
+    if (q.length < 2) return [];
+    const have = new Set(areas.map((a) => norm(a.name)));
+    const out = [];
+    for (const [gov, names] of Object.entries(EGYPT_AREAS)) for (const n of names) { const k = norm(n); if (!have.has(k) && k.includes(q) && !out.some((o) => o.k === k)) out.push({ k, name: n, gov: gov.replace(/_/g, ' ') }); }
+    return out.sort((a, b) => (a.k.startsWith(q) ? 0 : 1) - (b.k.startsWith(q) ? 0 : 1)).slice(0, 8);
   }, [areas, value]);
   const listed = areas.some((a) => a.name === value);
   return (
@@ -41,8 +51,16 @@ export default function AreaCombobox({ id, areas, value, onText, onPick, lang = 
               </button>
             </li>
           ))}
+          {others.length > 0 && <li className="border-t border-line bg-sunken/40 px-3.5 py-1.5 text-[11px] font-semibold text-muted">{ar ? 'أماكن تانية (الشحن بتأكيد فريق تويست)' : 'Other places (shipping confirmed by Twist)'}</li>}
+          {others.map((o) => (
+            <li key={o.k} role="option" aria-selected={false}>
+              <button type="button" onClick={() => { onText(o.name); setOpen(false); }} className="flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-start text-sm hover:bg-sunken">
+                <span className="font-medium text-fg">{o.name}</span><span className="shrink-0 text-xs text-muted">{o.gov}</span>
+              </button>
+            </li>
+          ))}
           {!!list.length && <li className="border-t border-line px-3.5 py-2.5 text-xs leading-5 text-muted">{ar ? 'مش لاقي منطقتك؟ اكتبها بنفسك زي ما هي (مثلاً: 6 أكتوبر) وكمّل الطلب، وفريق تويست هيتواصل معاك بسعر الشحن.' : "Can't find your area? Type it yourself (e.g. 6th of October) and continue; the Twist team will contact you about shipping."}</li>}
-          {!list.length && <li className="px-3.5 py-3 text-sm text-muted">{ar ? 'مش في قايمتنا. اكتب منطقتك زي ما هي وكمّل، وفريق تويست هيتواصل معاك بالشحن.' : 'Not on our list. Type your area as is and continue; the Twist team will contact you about shipping.'}</li>}
+          {!list.length && !others.length && <li className="px-3.5 py-3 text-sm text-muted">{ar ? 'مش في قايمتنا. اكتب منطقتك زي ما هي وكمّل، وفريق تويست هيتواصل معاك بالشحن.' : 'Not on our list. Type your area as is and continue; the Twist team will contact you about shipping.'}</li>}
         </ul>
       )}
       {!value.trim() && !open && <p className="mt-1.5 text-xs text-muted">{ar ? 'منطقتك مش في القايمة؟ اكتبها بنفسك وكمّل.' : 'Area not on the list? Just type it.'}</p>}

@@ -77,6 +77,14 @@ export const MIGRATIONS = [
       db.exec('CREATE INDEX IF NOT EXISTS idx_rate_limits_bucket_ts ON rate_limits(bucket, ts)');
     },
   },
+  {
+    version: '0006_product_media_color',
+    name: 'product_media.color_hex: which colour of the product a photo shows (null = general photo)',
+    up(db) {
+      const cols = db.prepare('PRAGMA table_info(product_media)').all().map((c) => c.name);
+      if (!cols.includes('color_hex')) db.exec('ALTER TABLE product_media ADD COLUMN color_hex TEXT');
+    },
+  },
 ];
 
 export function runMigrations(db) {

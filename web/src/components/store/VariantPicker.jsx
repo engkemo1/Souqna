@@ -4,6 +4,9 @@ import { useI18n } from '../../lib/i18n.jsx';
 import { onColor } from '@souqna/shared/theme';
 import { cx } from '../ui/cx.js';
 import { displaySize } from '../../lib/childSize.js';
+import { pickSrc } from '../../lib/image.js';
+
+const sameHex = (a, b) => !!a && !!b && String(a).toUpperCase() === String(b).toUpperCase();
 
 /** Resolve the selected variant & availability for a product detail payload. */
 export function resolveVariant(product, color, size) {
@@ -24,20 +27,51 @@ export default function VariantPicker({ product, color, size, onColor: setColor,
   const colors = product.colors || [];
   const sizes = product.sizes || [];
   const current = colors.find((c) => c.hex === color);
+  // each colour shows the product's own photo in that colour (Temu-style tile) when we know one; plain swatch otherwise
+  const photoOf = (hex) => (product.media || []).find((m) => sameHex(m.colorHex, hex)) || null;
+  // photo tiles only when most colours really have their own photo; a product with one photo and many colours keeps plain round swatches
+  const withPhoto = colors.filter((c) => photoOf(c.hex)).length;
+  const photoMode = colors.length > 1 && withPhoto >= 2 && withPhoto >= colors.length / 2;
+  const nOwn = (product.media || []).filter((m) => sameHex(m.colorHex, color)).length;
   return (
     <div className="space-y-6">
       {colors.length > 0 && (
         <fieldset>
           <legend className="mb-3 text-sm">
-            <span className="font-semibold">{t('product.color')}:</span> <span className="text-muted">{current ? tr({ ar: current.name_ar, en: current.name_en }) : ''}</span>
+            <span className="flex items-center justify-between gap-3">
+              <span className="flex items-center gap-2">
+                <span className="font-semibold">{t('product.color')}:</span>
+                {current && <span className="h-3.5 w-3.5 rounded-full ring-1 ring-black/15" style={{ backgroundColor: current.hex }} />}
+                <span className="font-bold">{current ? tr({ ar: current.name_ar, en: current.name_en }) : ''}</span>
+              </span>
+              {photoMode && current && nOwn > 0 && <span className="text-xs text-muted">{lang === 'ar' ? `${nOwn} ${nOwn === 1 ? 'صورة' : nOwn === 2 ? 'صورتان' : nOwn <= 10 ? 'صور' : 'صورة'} بهذا اللون · ${colors.length} ألوان` : `${nOwn} photo${nOwn === 1 ? '' : 's'} in this colour · ${colors.length} colours`}</span>}
+            </span>
           </legend>
           <div className="flex flex-wrap gap-2.5">
             {colors.map((c) => {
               const active = c.hex === color;
               const any = product.variants.some((v) => v.color === c.hex && (product.trackStock === false || v.stock > 0));
+              const photo = photoMode ? photoOf(c.hex) : null;
+              const label = tr({ ar: c.name_ar, en: c.name_en });
+              const warm = () => { if (photo) { const im = new Image(); im.src = pickSrc(photo, 900); } };
+              if (photoMode) {
+                return (
+                  <button key={c.hex} type="button" onClick={() => setColor(c.hex)} onMouseEnter={warm} onFocus={warm} onTouchStart={warm} aria-pressed={active}
+                    aria-label={label} title={label}
+                    className={cx('group relative h-[78px] w-[62px] shrink-0 overflow-hidden rounded-2xl bg-white transition duration-300 active:scale-95',
+                      active ? '-translate-y-0.5 scale-105 shadow-[0_12px_24px_-8px_rgba(0,0,0,.45)] ring-2 ring-fg ring-offset-2 ring-offset-canvas' : 'ring-1 ring-black/10 hover:-translate-y-0.5 hover:shadow-lg',
+                      !any && 'opacity-40')}>
+                    {photo
+                      ? <img src={pickSrc(photo, 160)} alt="" loading="lazy" draggable={false} className="h-full w-full object-cover transition duration-500 group-hover:scale-110" style={{ objectPosition: '50% 30%' }} />
+                      : <span className="block h-full w-full" style={{ backgroundColor: c.hex }} />}
+                    <span className="absolute inset-x-0 bottom-0 h-1.5" style={{ backgroundColor: c.hex }} />
+                    {active && <span className="absolute start-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-fg text-canvas shadow"><Check className="h-3 w-3" strokeWidth={4} /></span>}
+                  </button>
+                );
+              }
               return (
                 <button key={c.hex} type="button" onClick={() => setColor(c.hex)} aria-pressed={active}
-                  aria-label={tr({ ar: c.name_ar, en: c.name_en })} title={tr({ ar: c.name_ar, en: c.name_en })}
+                  aria-label={label} title={label}
                   className={cx('relative grid h-11 w-11 place-items-center rounded-full transition', !any && 'opacity-40')}>
                   {active && <motion.span layoutId={`color-ring-${product.id}`} className="absolute inset-0 rounded-full ring-2 ring-fg" transition={{ type: 'spring', stiffness: 500, damping: 35 }} />}
                   <span className="grid h-8 w-8 place-items-center rounded-full ring-1 ring-inset ring-black/10" style={{ backgroundColor: c.hex }}>
