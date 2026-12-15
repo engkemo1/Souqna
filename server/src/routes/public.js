@@ -15,6 +15,7 @@ import { h, notFound, badRequest, AppError } from '../lib/errors.js';
 import { adminSetStatus } from './admin-orders.js';
 import { clampInt, nowIso } from '../lib/util.js';
 import { checkRateLimit, recordRateLimitHit } from '../lib/rate-limit.js';
+import { areaIsReal } from '../lib/areaCheck.js';
 import { mediaMap, processImage } from '../lib/media.js';
 import { recordOrderPromotions, promoItemCols, orderPromotions } from '../lib/promotions/orders.js';
 import { storeOffers, productOffers, offerBadges, countView } from '../lib/promotions/public.js';
@@ -1770,6 +1771,13 @@ r.get('/marketplace/free-shipping', h((_req, res) => {
 
 /** Live Twist-wide sale campaigns (discount + free shipping) for the countdown, top bar, falling effect and hero banner. */
 r.get('/campaigns/active', h((_req, res) => { res.set('Cache-Control', 'public, max-age=10'); res.json(publicSaleCampaigns()); }));
+
+/** Does the area the shopper typed look like a real place? Never blocks by itself: {real: null} = could not tell. */
+r.post('/marketplace/check-area', h(async (req, res) => {
+  checkRateLimit(`public:check-area:${req.ip}`, { max: 30, windowMs: 10 * 60e3, code: 'rate_limited', message: 'Too many requests. Please wait a few minutes.' });
+  const { city, governorate } = z.object({ city: z.string().trim().min(2).max(60), governorate: z.string().trim().max(40).optional().default('') }).parse(req.body);
+  res.json({ real: await areaIsReal(city, governorate) });
+}));
 
 r.get('/marketplace/delivery-areas', h((_req, res) => {
   const rows = q.all("SELECT id, governorate, city, fee, distance_km, lat, lng FROM delivery_rates WHERE city <> '*' ORDER BY id");

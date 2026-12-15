@@ -41,10 +41,12 @@ export default function AreaCombobox({ id, areas, value, onText, onPick, lang = 
               </button>
             </li>
           ))}
+          {!!list.length && <li className="border-t border-line px-3.5 py-2.5 text-xs leading-5 text-muted">{ar ? 'مش لاقي منطقتك؟ اكتبها بنفسك زي ما هي (مثلاً: 6 أكتوبر) وكمّل الطلب، وفريق تويست هيتواصل معاك بسعر الشحن.' : "Can't find your area? Type it yourself (e.g. 6th of October) and continue; the Twist team will contact you about shipping."}</li>}
           {!list.length && <li className="px-3.5 py-3 text-sm text-muted">{ar ? 'مش في قايمتنا. اكتب منطقتك زي ما هي وكمّل، وفريق تويست هيتواصل معاك بالشحن.' : 'Not on our list. Type your area as is and continue; the Twist team will contact you about shipping.'}</li>}
         </ul>
       )}
-      {!!value.trim() && !listed && !open && <p className="mt-1.5 text-xs text-muted">{ar ? 'منطقة مكتوبة يدويًا.' : 'Area typed manually.'}</p>}
+      {!value.trim() && !open && <p className="mt-1.5 text-xs text-muted">{ar ? 'منطقتك مش في القايمة؟ اكتبها بنفسك وكمّل.' : 'Area not on the list? Just type it.'}</p>}
+      {!!value.trim() && !listed && !open && <p className="mt-1.5 text-xs text-muted">{ar ? 'منطقة مكتوبة يدويًا، فريق تويست هيتواصل معاك بسعر الشحن.' : 'Area typed manually.'}</p>}
     </div>
   );
 }

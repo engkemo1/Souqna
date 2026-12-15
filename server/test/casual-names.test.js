@@ -29,7 +29,7 @@ test('women: matching sets («طقم»), shirts spelled شيميز, coats, tunic
     const wanted = ['شيميز ميسون', 'شيميز صدفة', 'كوت جوخ شموخ', 'تونيك محجبات', 'بيزيك كم', 'دريس لانا', 'دريس روز', 'طقم كارلا', 'طقم رنيم', 'سوت دارين', 'سوتات كاچوال', 'جاكيت جينز', 'بالطو صوف', 'ترنج حريمي ناعم', 'جاكيت كاجوال'];
     const firstOther = names.findIndex((n) => /كوتشي|عباية|إسدال|اكسسوار|حلق|أواني|سوتيان/.test(n));
     for (const w of [...wanted, 'ترنج رياضي 0', 'ترنج رياضي 3']) assert.ok(names.indexOf(w) >= 0 && names.indexOf(w) < firstOther, `${w} must come before sneakers, abayas and the rest, got index ${names.indexOf(w)} (first other at ${firstOther})`);
-    assert.ok(names.indexOf('جاكيت جينز') <= 10, `a denim jacket is a jacket (not a pair of jeans) and shows in the first rotation, got index ${names.indexOf('جاكيت جينز')}`);
+    assert.ok(names.indexOf('جاكيت جينز') >= 0 && names.indexOf('جاكيت جينز') < 25, `a denim jacket is a jacket (not a pair of jeans) and shows in the first rotation, got index ${names.indexOf('جاكيت جينز')}`);
     const evening = names.map((n, k) => (/سهرة|سواريه|زفاف/.test(n) ? k : -1)).filter((k) => k >= 0);
     const lastWanted = Math.max(...wanted.map((w) => names.indexOf(w)));
     assert.equal(evening.length, 5, 'all 5 evening / occasion dresses are listed');

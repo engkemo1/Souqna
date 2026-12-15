@@ -1,0 +1,207 @@
+[
+ {
+  "code": "T0057",
+  "sku": "T0057",
+  "channelPrice": 860,
+  "name_ar": "سلوبت جينز قطعتين",
+  "name_en": "Denim jumper dress set",
+  "description_ar": "سلوبت جينز قطعتين. مقاس واحد.",
+  "description_en": "Denim jumper dress set. One size.",
+  "department": "women_sets",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139169.jpg",
+   "m_139170.jpg",
+   "m_139171.jpg"
+  ]
+ },
+ {
+  "code": "T918",
+  "sku": "T918",
+  "channelPrice": 490,
+  "name_ar": "طقم كم جوبيره قطيفة",
+  "name_en": "Velvet lace-sleeve set",
+  "description_ar": "طقم كم جوبيره قطيفة. مقاس واحد.",
+  "description_en": "Velvet lace-sleeve set. One size.",
+  "department": "women_sets",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139173.jpg",
+   "m_139174.jpg",
+   "m_139175.jpg",
+   "m_139176.jpg",
+   "m_139177.jpg"
+  ]
+ },
+ {
+  "code": "T511D",
+  "sku": "T511D",
+  "channelPrice": 510,
+  "name_ar": "دريس ساده قطيفة مضلع بحزام",
+  "name_en": "Ribbed velvet belted dress",
+  "description_ar": "دريس ساده قطيفة مضلع بحزام. مقاس واحد.",
+  "description_en": "Ribbed velvet belted dress. One size.",
+  "department": "women_casual_dresses",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139179.jpg",
+   "m_139180.jpg",
+   "m_139181.jpg",
+   "m_139182.jpg"
+  ]
+ },
+ {
+  "code": "T510",
+  "sku": "T510",
+  "channelPrice": 610,
+  "name_ar": "سوت 3 قطع قطيفة",
+  "name_en": "3-piece velvet suit",
+  "description_ar": "سوت 3 قطع قطيفة. مقاس واحد.",
+  "description_en": "3-piece velvet suit. One size.",
+  "department": "c25_mw27bf0x",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139184.jpg",
+   "m_139185.jpg",
+   "m_139186.jpg",
+   "m_139187.jpg",
+   "m_139188.jpg",
+   "m_139189.jpg"
+  ]
+ },
+ {
+  "code": "T462",
+  "sku": "T462",
+  "channelPrice": 380,
+  "name_ar": "شميز بزراير جيب أوفر سايز جوخ",
+  "name_en": "Oversized wool shirt",
+  "description_ar": "شميز بزراير جيب أوفر سايز جوخ. مقاس واحد.",
+  "description_en": "Oversized wool shirt. One size.",
+  "department": "women_shirts",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139191.jpg",
+   "m_139192.jpg",
+   "m_139193.jpg",
+   "m_139194.jpg",
+   "m_139195.jpg",
+   "m_139196.jpg"
+  ]
+ },
+ {
+  "code": "T204",
+  "sku": "T204",
+  "channelPrice": 550,
+  "name_ar": "تونيك نص سوسته قطيفة",
+  "name_en": "Half-zip velvet tunic dress",
+  "description_ar": "تونيك نص سوسته قطيفة. مقاس واحد.",
+  "description_en": "Half-zip velvet tunic dress. One size.",
+  "department": "women_casual_dresses",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139198.jpg",
+   "m_139199.jpg",
+   "m_139200.jpg",
+   "m_139201.jpg"
+  ]
+ },
+ {
+  "code": "T920",
+  "sku": "T920",
+  "channelPrice": 585,
+  "name_ar": "سوت مقلم ميلتون",
+  "name_en": "Striped melton set",
+  "description_ar": "سوت مقلم ميلتون. مقاس واحد.",
+  "description_en": "Striped melton set. One size.",
+  "department": "women_sets",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139203.jpg",
+   "m_139204.jpg",
+   "m_139205.jpg",
+   "m_139206.jpg"
+  ]
+ },
+ {
+  "code": "T139218",
+  "sku": "T139218",
+  "channelPrice": 595,
+  "name_ar": "سوت 3 قطع سويت شيرت وكارديجان",
+  "name_en": "3-piece sweatshirt and cardigan suit",
+  "description_ar": "سوت 3 قطع سويت شيرت وكارديجان. مقاس واحد.",
+  "description_en": "3-piece sweatshirt and cardigan suit. One size.",
+  "department": "c25_mw27bf0x",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139208.jpg",
+   "m_139209.jpg",
+   "m_139210.jpg",
+   "m_139211.jpg",
+   "m_139212.jpg",
+   "m_139213.jpg",
+   "m_139214.jpg",
+   "m_139215.jpg",
+   "m_139216.jpg",
+   "m_139217.jpg"
+  ]
+ },
+ {
+  "code": "T443",
+  "sku": "T443",
+  "channelPrice": 435,
+  "name_ar": "سويت شيرت طباعة ميلتون",
+  "name_en": "Printed melton hoodie",
+  "description_ar": "سويت شيرت طباعة ميلتون. مقاس واحد.",
+  "description_en": "Printed melton hoodie. One size.",
+  "department": "women_jackets",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139219.jpg",
+   "m_139220.jpg",
+   "m_139221.jpg",
+   "m_139222.jpg",
+   "m_139223.jpg",
+   "m_139224.jpg",
+   "m_139225.jpg"
+  ]
+ },
+ {
+  "code": "T0500",
+  "sku": "T0500",
+  "channelPrice": 360,
+  "name_ar": "توب عجينة كم جوبير",
+  "name_en": "Lace-sleeve knit top",
+  "description_ar": "توب عجينة كم جوبير. مقاس واحد.",
+  "description_en": "Lace-sleeve knit top. One size.",
+  "department": "women_blouses",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_139227.jpg",
+   "m_139237.jpg",
+   "m_139238.jpg",
+   "m_139239.jpg",
+   "m_139240.jpg",
+   "m_139241.jpg"
+  ]
+ }
+]

@@ -103,7 +103,7 @@ const COLORS = {
   'بينك': ['Pink', '#F4A6C0'], 'وردي': ['Pink', '#F4A6C0'], 'اخضر': ['Green', '#2E7D32'], 'أخضر': ['Green', '#2E7D32'], 'زيتي': ['Olive', '#556B2F'],
   'اوف وايت': ['Off white', '#F5F5DC'], 'ذهبي': ['Gold', '#D4AF37'], 'فضي': ['Silver', '#C0C0C0'], 'موف': ['Purple', '#8E6BBF'], 'بنفسجي': ['Purple', '#8E6BBF'], 'اصفر': ['Yellow', '#F1C40F'], 'أصفر': ['Yellow', '#F1C40F'],
   'برتقالي': ['Orange', '#E67E22'], 'كافيه': ['Cafe', '#8B6B4A'], 'هافان': ['Havana', '#A0714F'], 'روز': ['Rose', '#E8A0BF'], 'كشمير': ['Cashmere', '#C8B6A6'],
-  'بترولي': ['Petrol', '#1F5F6B'], 'مينت': ['Mint', '#A8D8C0'], 'ليوبارد': ['Leopard', '#B8860B'],
+  'بترولي': ['Petrol', '#1F5F6B'], 'مينت': ['Mint', '#A8D8C0'], 'ليوبارد': ['Leopard', '#B8860B'], 'ليموني': ['Lime', '#BFD630'],
   'جينز': ['Denim', '#4A6FA5'], 'اكسداي': ['Oxide', '#6B6B6B'], 'نبيتي': ['Burgundy', '#6D1A36'], 'عنابي': ['Burgundy', '#6D1A36'], 'ازرق': ['Blue', '#2980B9'], 'أزرق': ['Blue', '#2980B9'],
 };
 const CANON = { 'كحلى': 'كحلي', 'بنى': 'بني', 'سيلفر': 'فضي', 'جولد': 'ذهبي', 'دهبي': 'ذهبي', 'بلو': 'أزرق', 'اكسدى': 'اكسداي', 'اسود': 'أسود', 'ابيض': 'أبيض', 'احمر': 'أحمر', 'اخضر': 'أخضر', 'ازرق': 'أزرق', 'اصفر': 'أصفر', 'بنفسجي': 'بنفسجي', 'موف': 'بنفسجي', 'جراي': 'رمادي', 'وردي': 'بينك', 'عنابي': 'نبيتي', 'لبنى': 'لبني' }; // match the palette names in the product editor
@@ -286,7 +286,7 @@ if (colorsFile) {
         audience: cur.audience || null, moda_key: cur.moda_key || null, status: cur.status || 'draft', featured: !!cur.featured, cost: cur.cost ?? null,
         compare_at_price: cur.compare_at_price || null, material: cur.material_ar || null, care: cur.care_ar || null,
         seo_title: cur.seo_title || null, seo_description: cur.seo_description || null,
-        colors, sizes: (ov.sizes && ov.sizes.length) ? ov.sizes : ((cur.sizes && cur.sizes.length) ? cur.sizes : ['One size']), variants: [], track_stock: false, stock: 0,
+        colors, sizes: (ov.sizes && ov.sizes.length) ? ov.sizes : ((cur.sizes && cur.sizes.length) ? cur.sizes : ['One size']), variants: (() => { const szs = (ov.sizes && ov.sizes.length) ? ov.sizes : ((cur.sizes && cur.sizes.length) ? cur.sizes : ['One size']); const out = []; for (const c of colors) for (const z of szs) out.push({ color: c.hex, size: z, stock: 5 }); return out; })(), track_stock: false, stock: 0,
         media, primary_media_id: (cur.media.find((m) => m.is_primary) || cur.media[0]).id,
       };
       const pr = await call(`${base}/api/admin/stores/${store}/as/products/${id}`, { method: 'PUT', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify(body) });

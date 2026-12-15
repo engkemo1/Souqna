@@ -235,7 +235,7 @@ export default function Product() {
 
       <div className="container pt-0 sm:pt-4 lg:grid lg:grid-cols-12 lg:items-start lg:gap-10 lg:pt-6 xl:gap-16">
         <div className="lg:sticky lg:top-24 lg:col-span-7">
-          <Gallery media={p.media} name={tr(p.name)} galleryRef={galleryRef} />
+          <Gallery media={p.media} name={tr(p.name)} galleryRef={galleryRef} color={p.colors.length > 1 ? color : null} />
         </div>
 
         <section className="pt-5 sm:pt-8 lg:col-span-5 lg:pt-2">

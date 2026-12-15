@@ -31,7 +31,16 @@ function useSnapIndex(ref, count) {
   return [index, scrollTo];
 }
 
-export default function Gallery({ media = [], name, galleryRef }) {
+const rgb = (h) => { const m = /^#?([0-9a-f]{6})$/i.exec(String(h || '')); if (!m) return null; const n = parseInt(m[1], 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+/** index of the photo whose dominant colour is closest to the chosen swatch (null when nothing is reasonably close) */
+function photoForColor(media, hex) {
+  const t = rgb(hex); if (!t) return null;
+  let best = null, bd = 1e9;
+  media.forEach((m, i) => { const c = rgb(m.color); if (!c) return; const d = Math.hypot(c[0] - t[0], c[1] - t[1], c[2] - t[2]); if (d < bd) { bd = d; best = i; } });
+  return bd <= 70 ? best : null;
+}
+
+export default function Gallery({ media = [], name, galleryRef, color = null }) {
   const { t, isRtl } = useI18n();
   const canHover = useCanHover();
   const [active, setActive] = useState(0);
@@ -44,6 +53,8 @@ export default function Gallery({ media = [], name, galleryRef }) {
   const NextIcon = isRtl ? ChevronLeft : ChevronRight;
 
   useEffect(() => { setActive(0); scrollTo(0, false); }, [media, scrollTo]);
+  const prevColor = useRef(null);
+  useEffect(() => { const was = prevColor.current; prevColor.current = color; if (!color || !was || was === color) return; const i = photoForColor(media, color); if (i != null) { setActive(i); scrollTo(i); } }, [color]); // eslint-disable-line react-hooks/exhaustive-deps
   const go = (d) => setActive((i) => (i + d + media.length) % media.length);
 
   if (!media.length) return <div className="aspect-[4/5] rounded-3xl bg-surface" />;

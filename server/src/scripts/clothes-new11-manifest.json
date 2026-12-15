@@ -1,0 +1,218 @@
+[
+ {
+  "code": "T511",
+  "sku": "T511",
+  "channelPrice": 660,
+  "name_ar": "تونك زقزاق عجينة",
+  "name_en": "Zigzag knit tunic",
+  "description_ar": "تونك زقزاق عجينة. مقاس واحد.",
+  "description_en": "Zigzag knit tunic. One size.",
+  "department": "women_blouses",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_138804.jpg"
+  ]
+ },
+ {
+  "code": "T604",
+  "sku": "T604",
+  "channelPrice": 610,
+  "name_ar": "بلوزة قطيفة بياقة جينز",
+  "name_en": "Velvet blouse with denim collar",
+  "description_ar": "بلوزة قطيفة بياقة جينز. مقاس واحد.",
+  "description_en": "Velvet blouse with denim collar. One size.",
+  "department": "women_blouses",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_138806.jpg",
+   "m_138814.jpg"
+  ]
+ },
+ {
+  "code": "T0762",
+  "sku": "T0762",
+  "channelPrice": 510,
+  "name_ar": "دريس قطيفة واسع",
+  "name_en": "Wide velvet dress",
+  "description_ar": "دريس قطيفة واسع. مقاس واحد.",
+  "description_en": "Wide velvet dress. One size.",
+  "department": "women_casual_dresses",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_138817.jpg",
+   "m_138818.jpg",
+   "m_138819.jpg",
+   "m_138820.jpg",
+   "m_138821.jpg",
+   "m_138822.jpg",
+   "m_138823.jpg"
+  ]
+ },
+ {
+  "code": "T641",
+  "sku": "T641",
+  "channelPrice": 560,
+  "name_ar": "سوت 3 قطع ملتون",
+  "name_en": "3-piece melton suit",
+  "description_ar": "سوت 3 قطع ملتون. مقاس واحد.",
+  "description_en": "3-piece melton suit. One size.",
+  "department": "c25_mw27bf0x",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_138825.jpg",
+   "m_138826.jpg",
+   "m_138827.jpg",
+   "m_138828.jpg",
+   "m_138829.jpg",
+   "m_138830.jpg",
+   "m_138831.jpg",
+   "m_138832.jpg",
+   "m_138833.jpg",
+   "m_138834.jpg"
+  ]
+ },
+ {
+  "code": "T412",
+  "sku": "T412",
+  "channelPrice": 510,
+  "name_ar": "تونك مقلم طباعة ميلتون",
+  "name_en": "Striped printed melton tunic",
+  "description_ar": "تونك مقلم طباعة ميلتون. مقاس واحد.",
+  "description_en": "Striped printed melton tunic. One size.",
+  "department": "women_casual_dresses",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_138836.jpg",
+   "m_138837.jpg",
+   "m_138838.jpg",
+   "m_138839.jpg",
+   "m_138840.jpg"
+  ]
+ },
+ {
+  "code": "T138847",
+  "sku": "T138847",
+  "channelPrice": 680,
+  "name_ar": "ترنش كوت طويل جوخ إيطالي بحزام",
+  "name_en": "Long Italian wool trench coat with belt",
+  "description_ar": "ترنش كوت طويل جوخ إيطالي بحزام. مقاس واحد.",
+  "description_en": "Long Italian wool trench coat with belt. One size.",
+  "department": "women_jackets",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_138842.jpg",
+   "m_138843.jpg",
+   "m_138844.jpg",
+   "m_138845.jpg",
+   "m_138846.jpg"
+  ]
+ },
+ {
+  "code": "T0055",
+  "sku": "T0055",
+  "channelPrice": 860,
+  "name_ar": "سوت جينز قطعتين دريس وبنطلون",
+  "name_en": "Denim two-piece suit",
+  "description_ar": "سوت جينز قطعتين دريس وبنطلون. مقاس واحد.",
+  "description_en": "Denim two-piece suit. One size.",
+  "department": "c25_mw27bf0x",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_138869.jpg",
+   "m_138870.jpg",
+   "m_138871.jpg",
+   "m_138872.jpg",
+   "m_138873.jpg"
+  ]
+ },
+ {
+  "code": "T940",
+  "sku": "T940",
+  "channelPrice": 500,
+  "name_ar": "دريس زراير كبس قطيفة",
+  "name_en": "Velvet snap-button dress",
+  "description_ar": "دريس زراير كبس قطيفة. مقاس واحد.",
+  "description_en": "Velvet snap-button dress. One size.",
+  "department": "women_casual_dresses",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_138875.jpg",
+   "m_138876.jpg",
+   "m_138877.jpg",
+   "m_138878.jpg",
+   "m_138879.jpg",
+   "m_138880.jpg"
+  ]
+ },
+ {
+  "code": "T6",
+  "sku": "T6",
+  "channelPrice": 560,
+  "name_ar": "دريس ريب ادناء",
+  "name_en": "Rib dress",
+  "description_ar": "دريس ريب ادناء. مقاس واحد.",
+  "description_en": "Rib dress. One size.",
+  "department": "women_casual_dresses",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_138888.jpg",
+   "m_138891.jpg",
+   "m_138893.jpg"
+  ]
+ },
+ {
+  "code": "T3017",
+  "sku": "T3017",
+  "channelPrice": 660,
+  "name_ar": "سوت قطعتين ميلتون طباعة",
+  "name_en": "2-piece printed melton suit",
+  "description_ar": "سوت قطعتين ميلتون طباعة. مقاس واحد.",
+  "description_en": "2-piece printed melton suit. One size.",
+  "department": "c25_mw27bf0x",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_138895.jpg",
+   "m_138896.jpg",
+   "m_138897.jpg",
+   "m_138898.jpg"
+  ]
+ },
+ {
+  "code": "T138909",
+  "sku": "T138909",
+  "channelPrice": 490,
+  "name_ar": "بلوزة بولو مقلمة أوفر سايز",
+  "name_en": "Striped oversized polo blouse",
+  "description_ar": "بلوزة بولو مقلمة أوفر سايز. مقاس واحد.",
+  "description_en": "Striped oversized polo blouse. One size.",
+  "department": "women_blouses",
+  "sizes": [
+   "One size"
+  ],
+  "photos": [
+   "m_138900.jpg",
+   "m_138907.jpg",
+   "m_138908.jpg"
+  ]
+ }
+]

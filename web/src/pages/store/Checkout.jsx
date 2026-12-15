@@ -25,6 +25,7 @@ import { errorMessage, fieldErrors } from '../../components/ui/States.jsx';
 import PageTransition from '../../components/PageTransition.jsx';
 import { cx } from '../../components/ui/cx.js';
 import { useBuyer } from '../../lib/buyer.jsx';
+import { areaLooksReal } from '../../lib/areaCheck.js';
 import { daysText, storeDeliveryLine, useDeliveryPromise } from '../../lib/deliveryDays.js';
 import { journeyPlace, journeyContact, journeyLog } from '../../lib/journey.js';
 
@@ -159,9 +160,14 @@ export default function Checkout() {
     return !Object.keys(e).length;
   };
 
+  const [areaOk, setAreaOk] = useState(''); // the area text the shopper confirmed although it does not look like a place
   const place = async (e) => {
     e?.preventDefault();
     if (!validate()) return;
+    if (areaOk !== form.city.trim() && !(await areaLooksReal(form.city, form.address, [], t(`gov.${form.governorate}`)))) {
+      setErrors({ city: lang === 'ar' ? `«${form.city.trim()}» مش اسم منطقة معروف. اكتب منطقتك الصح (مثلاً: 6 أكتوبر) أو اضغط «أكّد» لو هي صح.` : `"${form.city.trim()}" does not look like an area name. Type your area or tap Confirm if it is right.` });
+      setAreaOk('?'); return;
+    }
     journeyPlace(`${form.city.trim()}${form.governorate ? `، ${t(`gov.${form.governorate}`)}` : ''}`); // admin «رحلة الزوار»
     setPlacing(true);
     try {
@@ -231,7 +237,7 @@ export default function Checkout() {
                   {GOVERNORATES.map((g) => <option key={g} value={g}>{t(`gov.${g}`)}</option>)}
                 </Select>
               </Field>
-              <Field label={t('checkout.city')} error={errors.city}><Input name="city" autoComplete="address-level2" value={form.city} onChange={set('city')} /></Field>
+              <Field label={t('checkout.city')} error={errors.city}><Input name="city" autoComplete="address-level2" value={form.city} onChange={set('city')} />{areaOk === '?' && errors.city && <button type="button" onClick={() => { setAreaOk(form.city.trim()); setErrors({}); }} className="mt-1.5 block w-full rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-start text-xs font-semibold text-amber-800">{lang === 'ar' ? `أكّد: «${form.city.trim()}» هي منطقتي` : `Confirm: "${form.city.trim()}" is my area`}</button>}</Field>
               <Field label={t('checkout.address')} hint={t('checkout.addressHint')} error={errors.address} className="sm:col-span-2">
                 <Textarea name="address" rows={2} autoComplete="street-address" value={form.address} onChange={set('address')} />
               </Field>

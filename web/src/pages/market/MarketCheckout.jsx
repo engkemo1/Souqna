@@ -22,6 +22,7 @@ import DeliveryBreakdown from '../../components/market/DeliveryBreakdown.jsx';
 import { loadGifts } from '../../lib/promoClient.js';
 import { GiftRows, AppliedOffers } from '../../components/promo/CartOffers.jsx';
 import SmartImage from '../../components/ui/SmartImage.jsx';
+import { areaLooksReal } from '../../lib/areaCheck.js';
 import AreaCombobox from '../../components/market/AreaCombobox.jsx';
 import { CheckoutLocationPicker, reverseGeocode } from '../../components/ui/MapView.jsx';
 import { useToast } from '../../components/ui/Toast.jsx';
@@ -177,6 +178,8 @@ export default function MarketCheckout() {
   }, [groupKey, ar, form.governorate, form.city, quoteVersion, JSON.stringify(codes), phoneForQuote, shipMode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [areas, setAreas] = useState([]);
+  const [areaDoubt, setAreaDoubt] = useState(false); // the typed area does not look like a place: ask once before ordering
+  const [areaOk, setAreaOk] = useState(''); // the area text the shopper confirmed
   useEffect(() => { let alive = true; api('/marketplace/delivery-areas').then((d) => { if (alive) setAreas((d?.areas || []).map((x) => ({ ...x, name: x?.name || x?.city })).filter((x, i, arr) => x.name && arr.findIndex((y) => y.name === x.name) === i)); }).catch(() => {}); return () => { alive = false; }; }, []);
   const sortedAreas = useMemo(() => [...areas].sort((a, b) => String(a.name).localeCompare(String(b.name), 'ar')), [areas]);
   const [pinnedArea, setPinnedArea] = useState('');
@@ -251,6 +254,11 @@ export default function MarketCheckout() {
       setError(ar ? 'راجع الاسم ورقم الموبايل والمدينة والعنوان، واكتب رقم موبايل مصري صحيح.' : 'Please check your name, Egyptian mobile number, city and address.'); return;
     }
     if (!quotes || !deliveryQuote || hasErrors || (mixedInfo && quotedMode !== shipMode)) { setError(ar ? 'راجع توفر المنتجات ورسوم التوصيل للمنطقة، وحاول تاني.' : 'Review item availability and delivery fee for this area, then try again.'); return; }
+    if (areaOk !== form.city.trim() && !(await areaLooksReal(form.city, form.address, areas, t(`gov.${form.governorate}`)))) {
+      setAreaDoubt(true);
+      setError(ar ? `«${form.city.trim()}» مش اسم منطقة معروف. اكتب منطقتك الصح (مثلاً: 6 أكتوبر) أو اضغط «أكّد» لو هي صح.` : `"${form.city.trim()}" does not look like an area name. Type your area (e.g. 6th of October) or tap Confirm if it is right.`);
+      return;
+    }
     setBusy(true);
     journeyPlace(`${form.city.trim()}${form.governorate ? `، ${t(`gov.${form.governorate}`)}` : ''}`, showMap && coords ? 'gps' : 'area'); // admin «رحلة الزوار»: confirmed location of this visitor
     try {
@@ -297,7 +305,7 @@ export default function MarketCheckout() {
           <Field label={ar ? 'المحافظة' : 'Governorate'}><Select value={form.governorate} onChange={set('governorate')}>{GOVERNORATES.map((g) => <option key={g} value={g}>{t(`gov.${g}`)}</option>)}</Select></Field>
           <Field label={ar ? 'المنطقة' : 'Area'} hint={pinnedArea ? (ar ? `حددنا منطقتك من الدبوس: ${pinnedArea}. لو غلط غيّرها.` : `Area set from your pin: ${pinnedArea}. Change it if wrong.`) : undefined}>
             <AreaCombobox areas={sortedAreas} value={form.city} lang={lang}
-              onText={(v) => { setError(''); setPinnedArea(''); setPinChoices([]); setForm((f) => ({ ...f, city: v })); }}
+              onText={(v) => { setError(''); setAreaDoubt(false); setPinnedArea(''); setPinChoices([]); setForm((f) => ({ ...f, city: v })); }}
               onPick={(a) => { setError(''); setPinnedArea(''); setForm((f) => ({ ...f, city: a.name })); if (a.lat != null && a.lng != null) setCoords({ lat: a.lat, lng: a.lng }); }} />
             {pinChoices.length > 0 && (
               <div className="mt-2">
@@ -317,6 +325,7 @@ export default function MarketCheckout() {
               </div>
             )}
             {areaGuess && <button type="button" onClick={() => { setError(''); setPinnedArea(''); setForm((f) => ({ ...f, city: areaGuess.name })); if (areaGuess.lat != null && areaGuess.lng != null) setCoords({ lat: areaGuess.lat, lng: areaGuess.lng }); }} className="mt-1.5 block w-full rounded-lg border border-brand/30 bg-brand/5 px-3 py-2 text-start text-xs font-semibold leading-5 text-brand">{ar ? `شايفين «${areaGuess.name}» في عنوانك. دوس هنا لو دي منطقتك وهنحسب التوصيل ليها.` : `We see “${areaGuess.name}” in your address. Tap here if that is your area and we will price delivery to it.`}</button>}
+            {areaDoubt && areaOk !== form.city.trim() && <button type="button" onClick={() => { setError(''); setAreaOk(form.city.trim()); setAreaDoubt(false); }} className="mt-1.5 block w-full rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-start text-xs font-semibold text-amber-800">{ar ? `أكّد: «${form.city.trim()}» هي منطقتي` : `Confirm: "${form.city.trim()}" is my area`}</button>}
             {deliveryQuote && (feePending
               ? <p role="status" className="mt-1.5 text-xs font-medium leading-5 text-amber-700">{deliveryQuote.reason === 'shop_location' ? (ar ? 'طلبك من أكتر من محل. كمّل الطلب وفريق تويست هيتواصل معاك بمصاريف الشحن.' : 'Your basket spans several shops. Place the order and the Twist team will contact you about shipping.') : (ar ? 'منطقتك مش في جدول التوصيل. كمّل الطلب وفريق تويست هيبلغك بمصاريف الشحن.' : 'Your area is not on our delivery list. Place the order and the Twist team will let you know the shipping cost.')}</p>
               : deliveryQuote.fee > 0 && <p role="status" className="mt-1.5 text-xs font-medium text-brand">{ar ? `التوصيل لمنطقتك: ${formatMoney(deliveryQuote.fee, lang)}` : `Delivery to your area: ${formatMoney(deliveryQuote.fee, lang)}`}</p>)}

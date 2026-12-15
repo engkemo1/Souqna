@@ -3,12 +3,12 @@
  * Anywhere else the honest promise is a range («1 to 3 days»).
  *  - customer inside Banha = the area is one of the city neighbourhoods of the delivery price sheet (shipping up to CITY_MAX_FEE);
  *    a bare «بنها» / «Banha» counts, an empty city is "unknown" and gets the shop's own promise.
- *  - shop near Banha = its map location is within NEAR_KM of the city centre; a shop with no location is assumed to be in Banha.
+ *  - shop near Banha = its map location is within NEAR_KM of the city centre; a shop with no location follows its own delivery days (1 = Banha).
  */
 import { PAPER_RATES } from './banhaRates.js';
 
 export const CITY_MAX_FEE = 35;
-export const NEAR_KM = 10;
+export const NEAR_KM = 20;
 export const OUTSIDE_MAX_DAYS = 3;
 export const BANHA_CENTER = { lat: 30.4659, lng: 31.1848 };
 
