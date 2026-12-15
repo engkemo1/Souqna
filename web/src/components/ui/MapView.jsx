@@ -33,6 +33,9 @@ function useDebounce(value, ms) {
   return deb;
 }
 
+/** A Leaflet map that is still mounted: calling flyTo / setView / invalidateSize on a removed map throws «_leaflet_pos» (seen when the shopper confirms an order while the pin animation runs). */
+const liveMap = (m) => (m && m._loaded && m._mapPane && m.getContainer?.()?.isConnected ? m : null);
+
 function useMap(containerRef, init, deps) {
   const state = useRef({});
   useEffect(() => {
@@ -43,13 +46,13 @@ function useMap(containerRef, init, deps) {
         const map = L.map(containerRef.current, { scrollWheelZoom: false, attributionControl: true }).setView(BANHA, 13);
         L.tileLayer(TILES, { maxZoom: 19, attribution: ATTR, referrerPolicy: 'origin' }).addTo(map);
         state.current = { map, L, layer: L.layerGroup().addTo(map), landmarksLayer: L.layerGroup().addTo(map) };
-        setTimeout(() => map.invalidateSize(), 200);
+        setTimeout(() => liveMap(map)?.invalidateSize(), 200);
       }
       init(state.current);
     });
     return () => { dead = true; };
   }, deps); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => { state.current.map?.remove(); state.current = {}; }, []);
+  useEffect(() => () => { const m = state.current.map; try { m?.stop?.(); } catch { /* already gone */ } m?.remove(); state.current = {}; }, []);
   return state;
 }
 
@@ -118,7 +121,7 @@ export function LocationPicker({ lat, lng, onChange, height = 260, label = 'مو
       QUICK_MAP_LANDMARKS.forEach((lm) => {
         const marker = L.marker([lm.lat, lm.lng], { icon: makeLandmarkDot(L, lm.name) }).addTo(landmarksLayer);
         marker.on('click', () => {
-          map.flyTo([lm.lat, lm.lng], 16, { duration: 0.8 });
+          liveMap(map)?.flyTo([lm.lat, lm.lng], 16, { duration: 0.8 });
           handlePickCoord(lm.lat, lm.lng, lm);
         });
       });
@@ -137,7 +140,7 @@ export function LocationPicker({ lat, lng, onChange, height = 260, label = 'مو
         const p = m.getLatLng();
         handlePickCoord(+p.lat.toFixed(6), +p.lng.toFixed(6));
       });
-      map.setView([Number(lat), Number(lng)], Math.max(map.getZoom(), 16));
+      liveMap(map)?.setView([Number(lat), Number(lng)], Math.max(map.getZoom(), 16));
     }
   }, [lat, lng, has, handlePickCoord]);
 
@@ -150,7 +153,7 @@ export function LocationPicker({ lat, lng, onChange, height = 260, label = 'مو
         const la = +p.coords.latitude.toFixed(6);
         const ln = +p.coords.longitude.toFixed(6);
         handlePickCoord(la, ln);
-        mapInstanceRef.current?.flyTo([la, ln], 16);
+        liveMap(mapInstanceRef.current)?.flyTo([la, ln], 16);
       },
       () => setBusy(false),
       { enableHighAccuracy: true, timeout: 10000 }
@@ -162,7 +165,7 @@ export function LocationPicker({ lat, lng, onChange, height = 260, label = 'مو
     setTerm(r.shortName || r.name.split(',')[0]);
     setResults(null);
     setFocused(false);
-    mapInstanceRef.current?.flyTo([r.lat, r.lng], 16, { duration: 0.8 });
+    liveMap(mapInstanceRef.current)?.flyTo([r.lat, r.lng], 16, { duration: 0.8 });
   }, [handlePickCoord]);
 
   const clear = () => { setTerm(''); setResults(null); setError(null); inputRef.current?.focus(); };
@@ -356,7 +359,7 @@ export function CheckoutLocationPicker({
       QUICK_MAP_LANDMARKS.forEach((lm) => {
         const marker = L.marker([lm.lat, lm.lng], { icon: makeLandmarkDot(L, lm.name) }).addTo(landmarksLayer);
         marker.on('click', () => {
-          map.flyTo([lm.lat, lm.lng], 16, { duration: 0.8 });
+          liveMap(map)?.flyTo([lm.lat, lm.lng], 16, { duration: 0.8 });
           handleSelectCoord(lm.lat, lm.lng, lm);
         });
       });
@@ -383,7 +386,7 @@ export function CheckoutLocationPicker({
     });
 
     if (has) {
-      map.setView(center, Math.max(map.getZoom(), 15), { animate: true });
+      liveMap(map)?.setView(center, Math.max(map.getZoom(), 15), { animate: true });
     }
   }, [lat, lng, has, handleSelectCoord]);
 
@@ -396,7 +399,7 @@ export function CheckoutLocationPicker({
         const la = +p.coords.latitude.toFixed(6);
         const ln = +p.coords.longitude.toFixed(6);
         handleSelectCoord(la, ln);
-        mapInstanceRef.current?.flyTo([la, ln], 16);
+        liveMap(mapInstanceRef.current)?.flyTo([la, ln], 16);
       },
       () => setBusy(false),
       { enableHighAccuracy: true, timeout: 10000 }
@@ -408,7 +411,7 @@ export function CheckoutLocationPicker({
     setSearchTerm(r.shortName || r.name.split(',')[0]);
     setSearchResults(null);
     setFocused(false);
-    mapInstanceRef.current?.flyTo([r.lat, r.lng], 16, { duration: 0.8 });
+    liveMap(mapInstanceRef.current)?.flyTo([r.lat, r.lng], 16, { duration: 0.8 });
   };
 
   const showDropdown = focused && (searchResults !== null || searching);
@@ -568,9 +571,9 @@ export function DeliveryMap({ zones, dest, height = 280, destLabel = 'عنوان
       L.marker([dest.lat, dest.lng], { icon: makePin(L, '#111111', '⌂') }).addTo(layer).bindPopup(esc(destLabel));
       pts.push([dest.lat, dest.lng]);
     }
-    if (pts.length > 1) map.fitBounds(pts, { padding: [40, 40], maxZoom: 16 });
-    else if (pts.length === 1) map.setView(pts[0], 15);
-    setTimeout(() => map.invalidateSize(), 50);
+    if (pts.length > 1) liveMap(map)?.fitBounds(pts, { padding: [40, 40], maxZoom: 16 });
+    else if (pts.length === 1) liveMap(map)?.setView(pts[0], 15);
+    setTimeout(() => liveMap(map)?.invalidateSize(), 50);
   }, [key]);
   return <div className="overflow-hidden rounded-2xl border border-line"><div ref={ref} style={{ height }} className="w-full bg-fg/[0.04]" /></div>;
 }
