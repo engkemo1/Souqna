@@ -49,7 +49,7 @@ export default function VariantPicker({ product, color, size, onColor: setColor,
             </span>
           </legend>
           {colors.length > 1 && <div className="flex flex-wrap gap-2.5">
-            {colors.map((c) => {
+            {(photoMode ? [...colors].sort((a, b) => Number(!!photoOf(b.hex)) - Number(!!photoOf(a.hex))) : colors).map((c) => { // colours that have their own photo come first
               const active = c.hex === color;
               const any = !product.variants.length || product.variants.some((v) => v.color === c.hex && (product.trackStock === false || v.stock > 0)); // no variants at all = nothing to run out of
               const photo = photoMode ? photoOf(c.hex) : null;

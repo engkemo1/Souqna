@@ -40,7 +40,7 @@ export function useAddToCart(slug) {
 
   return useCallback(({ product, variant, color, size, qty = 1, fromEl }) => {
     const c = product.colors?.find((x) => x.hex === color);
-    const image = product.media?.[0] || product.image;
+    const image = (color && product.media?.find((m) => m.colorHex && m.colorHex.toLowerCase() === String(color).toLowerCase())) || product.media?.[0] || product.image; // the photo of the colour the shopper picked
     cart.add({
       productId: product.id,
       variantId: variant?.id ?? null,

@@ -573,7 +573,7 @@ if (fs.existsSync(config.webDist)) {
   // the offline cache would keep the page as if it were the script and the screen would break until a reload.
   app.get(/^\/assets\//, (_req, res) => res.status(404).type('text/plain').send('Not found'));
   // first path segment of every page the web app really has (App.jsx); anything else is a 404
-  const KNOWN_APP_ROUTES = /^\/(stores|search|c|market-cart|market-checkout|market-order-success|favorites|visual|login|register|setup|track|join|account|look|look-of-day|a|legal|request|play|pos|scan|s|dashboard|admin)(\/|$)/;
+  const KNOWN_APP_ROUTES = /^\/(stores|search|c|market-cart|market-checkout|market-order-success|favorites|visual|login|register|setup|track|join|account|look|look-of-day|a|legal|about|categories|compare|custom-design|invite|room|services|request|play|pos|scan|s|dashboard|admin)(\/|$)/;
   app.get('*', (req, res) => {
     const hit = APP_SHELLS.find(([re]) => re.test(req.path));
     if (/\.[a-z0-9]{2,5}$/i.test(req.path) && !/^\/(s|c|a|look|track)\//.test(req.path)) return res.status(404).type('text/plain').send('Not found'); // a missing file (image, script...) is not an HTML page
