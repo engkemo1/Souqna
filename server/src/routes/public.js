@@ -1659,7 +1659,7 @@ r.post('/stores/:slug/page-view', h((req, res) => {
 }));
 
 const giftChoices = z.record(z.string(), z.coerce.number().int()).optional().nullable();
-const cartItems = z.array(z.object({ productId: z.coerce.number().int(), variantId: z.coerce.number().int().nullable().optional(), qty: z.coerce.number().int().min(1).max(20), tryVariantId: z.coerce.number().int().positive().nullable().optional() })).min(1).max(50);
+const cartItems = z.array(z.object({ productId: z.coerce.number().int(), variantId: z.coerce.number().int().nullable().optional(), qty: z.coerce.number().int().min(1).max(20), color: z.string().trim().max(20).nullable().optional(), size: z.string().trim().max(40).nullable().optional(), tryVariantId: z.coerce.number().int().positive().nullable().optional() })).min(1).max(50);
 
 /** "Send me two sizes": which basket lines can have a second size sent along to try, and which sizes. Public product data only. */
 r.post('/marketplace/try-options', h((req, res) => {

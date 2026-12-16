@@ -26,19 +26,21 @@ for (let id = from; id <= to; id++) {
     if (gr.status === 404) continue;
     if (gr.status !== 200) throw new Error('get ' + gr.status);
     const p = (await gr.json()).product;
-    const labels = map[p.sku] || map['T' + p.sku] || map[String(p.sku || '').replace(/^T/, '')]; // some products were stored with/without the T prefix
+    const byId = map['#' + id];
+    const labels = byId || map[p.sku] || map['T' + p.sku] || map[String(p.sku || '').replace(/^T/, '')]; // some products were stored with/without the T prefix
     if (!labels) continue;
-    const lk = map[p.sku] ? p.sku : (map['T' + p.sku] ? 'T' + p.sku : String(p.sku || '').replace(/^T/, ''));
+    const lk = byId ? '#' + id : map[p.sku] ? p.sku : (map['T' + p.sku] ? 'T' + p.sku : String(p.sku || '').replace(/^T/, ''));
     if (seen.has(lk)) continue;
     seen.add(lk);
     if (done[lk] === id) { skipped++; continue; }
-    const media = [...(p.media || [])].sort((a, b) => (a.position - b.position) || (a.id - b.id));
+    const media = [...(p.media || [])].sort(byId ? ((a, b) => (Number(b.is_primary) - Number(a.is_primary)) || (a.position - b.position) || (a.id - b.id)) : ((a, b) => (a.position - b.position) || (a.id - b.id)));
     if (media.length !== labels.length) { console.log(`[skip] #${id} ${p.sku}: ${media.length} photos in the shop vs ${labels.length} in the list (photos were added/removed) - tell Claude`); skipped++; continue; }
     const own = new Set((p.colors || []).map((c) => String(c.hex).toUpperCase()));
     const colors = {}; let named = 0; const bad = [];
     labels.forEach((name, i) => {
       if (!name) { colors[media[i].id] = null; return; }
-      const hex = hexOf(name);
+      const byName = (p.colors || []).find((c) => norm(c.name_ar).replace(/[ڤ]/g, 'ف') === norm(name).replace(/[ڤ]/g, 'ف')); // the product's own swatch with that name (older products use other hex values)
+      const hex = byName ? String(byName.hex).toUpperCase() : hexOf(name);
       if (hex && own.has(hex)) { colors[media[i].id] = hex; named++; } else { colors[media[i].id] = null; bad.push(name); }
     });
     if (bad.length) console.log(`[warn] #${id} ${p.sku}: colour not on the product: ${[...new Set(bad)].join(', ')}`);

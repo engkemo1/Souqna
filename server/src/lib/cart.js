@@ -58,15 +58,24 @@ export function quote(store, items = [], couponCode, { phone, giftChoices } = {}
       if (!variant) { lines.push({ ...it, qty, available: 0, error: 'unavailable' }); continue; }
       available = p.track_stock ? variant.stock : 99;
     }
-    const mediaId = q.val('SELECT media_id FROM product_media WHERE product_id=? ORDER BY is_primary DESC, position LIMIT 1', [p.id]);
+    // colour / size the shopper picked when the product has no variant rows (older imports): keep them on the order line, checked against the product's own lists
+    let pickColor = null; let pickSize = null;
+    if (!variant) {
+      try { const cols = JSON.parse(p.colors_json || '[]'); const c = it.color ? cols.find((x) => String(x.hex).toUpperCase() === String(it.color).toUpperCase()) : null; pickColor = c ? c.hex : null; } catch { /* ignore */ }
+      try { const szs = JSON.parse(p.sizes_json || '[]'); pickSize = it.size && szs.includes(it.size) ? it.size : null; } catch { /* ignore */ }
+    }
+    const lineColor = variant?.color ?? pickColor;
+    // the order line shows the photo of the colour that was bought (falls back to the cover photo)
+    const colorMedia = lineColor ? q.val('SELECT media_id FROM product_media WHERE product_id=? AND UPPER(color_hex)=UPPER(?) ORDER BY position LIMIT 1', [p.id, lineColor]) : null;
+    const mediaId = colorMedia || q.val('SELECT media_id FROM product_media WHERE product_id=? ORDER BY is_primary DESC, position LIMIT 1', [p.id]);
     const cu = campaignUnit(p); // Twist-wide sale campaign: EGP off ONE unit (0 = not in the campaign)
     lines.push({
       productId: p.id,
       variantId: variant?.id ?? null,
       name: bi(p, 'name'),
       price: p.price,
-      color: variant?.color ?? null,
-      size: variant?.size ?? null,
+      color: lineColor ?? null,
+      size: variant?.size ?? pickSize ?? null,
       qty,
       available,
       trackStock: !!p.track_stock,

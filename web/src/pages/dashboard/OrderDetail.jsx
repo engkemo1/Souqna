@@ -1,4 +1,5 @@
 import { ageLabel } from '../../lib/childSize.js';
+import { colorName } from '../../lib/colorName.js';
 import OrderCommentsView from '../../components/OrderCommentsView.jsx';
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
@@ -153,7 +154,7 @@ export default function OrderDetail() {
       store: store ? tr(store.name) : '', number: o.number,
       date: `${formatDate(o.createdAt, lang, { day: 'numeric', month: 'long', year: 'numeric' })} · ${formatTime(o.createdAt, lang)}`,
       customer: { name: o.customer.name, phone: o.customer.phone, address: [o.customer.address, o.customer.city, o.customer.governorate].filter(Boolean).join('، ') },
-      items: o.items.map((i) => ({ name: tr(i.name), variant: i.size ? `${t('product.size')}: ${ageLabel(i.size, lang)}` : '', qty: i.qty, total: fm(i.price * i.qty) })),
+      items: o.items.map((i) => ({ name: tr(i.name), variant: [i.color && colorName(i.color) ? `${lang === 'ar' ? 'اللون' : 'Colour'}: ${colorName(i.color)}` : '', i.size ? `${t('product.size')}: ${ageLabel(i.size, lang)}` : ''].filter(Boolean).join(' · '), qty: i.qty, total: fm(i.price * i.qty) })),
       totals: [[t('cart.subtotal'), fm(o.subtotal)], ...(o.discount ? [[t('cart.discount'), `-${fm(o.discount)}`]] : []), [t('cart.shipping'), o.shippingFree ? t('qr.free') : o.deliveryGroup ? t('cart.sharedDelivery') : o.shipping ? fm(o.shipping) : t('cart.sharedDelivery')], [t('qr.total'), fm(o.total), true]],
       payment: t('checkout.cod'), notes: [o.notes, o.storeNote].filter(Boolean).join(' | '), url: orderUrl(o.id),
       labels: { order: t('qr.order'), items: t('qr.item'), qty: t('qr.qty'), total: t('qr.total'), notes: t('qr.notes'), scan: t('qr.orderScan') },
@@ -237,7 +238,7 @@ export default function OrderDetail() {
                   <div className="min-w-0 flex-1">
                     <p className="font-medium leading-snug">{tr(it.name)}</p>
                     <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted">
-                      {it.color && <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3 rounded-full ring-1 ring-inset ring-black/10" style={{ background: it.color }} /></span>}
+                      {it.color && <span className="inline-flex items-center gap-1.5">{lang === 'ar' ? 'اللون' : 'Colour'}: <span className="h-3.5 w-3.5 rounded-full ring-1 ring-inset ring-black/20" style={{ background: it.color }} />{colorName(it.color) && <b className="font-semibold text-fg">{colorName(it.color)}</b>}</span>}
                       {it.size && <span>{t('product.size')}: <b className="font-semibold text-fg">{ageLabel(it.size, lang)}</b></span>}
                       {it.isGift ? <span className="rounded-full bg-success/10 px-2 py-0.5 text-[11px] font-bold text-success">{lang === 'ar' ? 'هدية مجانية' : 'Free gift'}</span> : <span className="tabular">{formatMoney(it.price, lang)} × {it.qty}</span>}
                       {it.tryRole && <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[11px] font-bold text-sky-800">{it.tryRole === 'alt' ? (lang === 'ar' ? 'مقاس للتجربة' : 'Try size') : (lang === 'ar' ? 'المقاس المطلوب' : 'Ordered size')}{it.tryResult === 'returned' ? (lang === 'ar' ? ' · رجع' : ' · returned') : ''}</span>}

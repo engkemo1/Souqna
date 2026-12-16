@@ -1,4 +1,5 @@
 import { ageLabel } from '../../lib/childSize.js';
+import { colorName } from '../../lib/colorName.js';
 import OrderCommentsView from '../OrderCommentsView.jsx';
 import { Check, X, PhoneCall, MessageCircle, Truck, Package, ClipboardCheck, PartyPopper, Clock, MapPin, Store as StoreIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -61,7 +62,7 @@ function ReservationView({ o }) {
           {o.items.map((it, i) => (
             <li key={i} className="flex flex-wrap items-center gap-3">
               <SmartImage media={it.image} ratio="4 / 5" sizes="56px" className="w-14 shrink-0 rounded-lg" />
-              <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{tr(it.name)}</p><p className="text-xs text-muted">{[ageLabel(it.size, lang), `× ${it.qty}`].filter(Boolean).join(' · ')}</p>
+              <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{tr(it.name)}</p><p className="text-xs text-muted">{[colorName(it.color) && `${lang === 'ar' ? 'اللون' : 'Colour'}: ${colorName(it.color)}`, ageLabel(it.size, lang), `× ${it.qty}`].filter(Boolean).join(' · ')}</p>
                 {o.status === 'delivered' && o.token && it.productId && <div className="mt-1"><ReviewForm token={o.token} item={it} /></div>}</div>
               {it.isGift ? <span className="text-sm font-bold text-success">{lang === 'ar' ? 'هدية مجانًا' : 'Free gift'}</span> : it.promoDiscount > 0 ? <span className="flex flex-col items-end leading-tight"><s className="text-xs text-muted tabular">{formatMoney(it.price * it.qty, lang)}</s><span className="text-sm font-semibold text-success tabular">{formatMoney(it.price * it.qty - it.promoDiscount, lang)}</span></span> : <span className="text-sm font-semibold tabular">{formatMoney(it.price * it.qty, lang)}</span>}
             </li>
@@ -154,7 +155,7 @@ function DeliveryView({ o }) {
           {o.items.map((it, i) => (
             <li key={i} className="flex flex-wrap items-center gap-3">
               <SmartImage media={it.image} ratio="4 / 5" sizes="56px" className="w-14 shrink-0 rounded-lg" />
-              <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{tr(it.name)}</p><p className="text-xs text-muted">{[ageLabel(it.size, lang), `× ${it.qty}`].filter(Boolean).join(' · ')}</p>
+              <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{tr(it.name)}</p><p className="text-xs text-muted">{[colorName(it.color) && `${lang === 'ar' ? 'اللون' : 'Colour'}: ${colorName(it.color)}`, ageLabel(it.size, lang), `× ${it.qty}`].filter(Boolean).join(' · ')}</p>
                 {o.status === 'delivered' && o.token && it.productId && <div className="mt-1"><ReviewForm token={o.token} item={it} /></div>}</div>
               {it.isGift ? <span className="text-sm font-bold text-success">{lang === 'ar' ? 'هدية مجانًا' : 'Free gift'}</span> : it.promoDiscount > 0 ? <span className="flex flex-col items-end leading-tight"><s className="text-xs text-muted tabular">{formatMoney(it.price * it.qty, lang)}</s><span className="text-sm font-semibold text-success tabular">{formatMoney(it.price * it.qty - it.promoDiscount, lang)}</span></span> : <span className="text-sm font-semibold tabular">{formatMoney(it.price * it.qty, lang)}</span>}
             </li>

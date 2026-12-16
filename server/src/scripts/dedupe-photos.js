@@ -18,12 +18,15 @@ async function fingerprint(m) {
   const r = await fetch(`${m.base}/sm.webp`); if (!r.ok) throw new Error('image ' + r.status);
   const buf = Buffer.from(await r.arrayBuffer());
   const md5 = crypto.createHash('md5').update(buf).digest('hex');
-  let bits = null;
-  if (sharp) { // 9x8 grey thumbnail -> 64 "is the next pixel brighter" bits: survives resizing / recompression
+  let bits = null; let avg = null;
+  if (sharp) {
+    // average colour: two colours of the same garment in the same pose must NOT count as the same photo
+    const st = await sharp(buf).removeAlpha().resize(8, 8, { fit: 'fill' }).raw().toBuffer();
+    avg = [0, 0, 0]; for (let i = 0; i < st.length; i += 3) { avg[0] += st[i]; avg[1] += st[i + 1]; avg[2] += st[i + 2]; } avg = avg.map((v) => v / 64); // 9x8 grey thumbnail -> 64 "is the next pixel brighter" bits: survives resizing / recompression
     const { data } = await sharp(buf).greyscale().resize(9, 8, { fit: 'fill' }).raw().toBuffer({ resolveWithObject: true });
     bits = ''; for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) bits += data[y * 9 + x] < data[y * 9 + x + 1] ? '1' : '0';
   }
-  return { md5, bits };
+  return { md5, bits, avg };
 }
 const ham = (a, b) => { let d = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) d++; return d; };
 const seenAcross = new Map(); let removedTotal = 0, productsTouched = 0;
@@ -41,7 +44,8 @@ for (let id = from; id <= to; id++) {
       if (!fps[i] || drop.has(media[i].id)) continue;
       for (let j = i + 1; j < media.length; j++) {
         if (!fps[j] || drop.has(media[j].id)) continue;
-        const same = fps[i].md5 === fps[j].md5 || (fps[i].bits && fps[j].bits && ham(fps[i].bits, fps[j].bits) <= 3);
+        const near = fps[i].bits && fps[j].bits && ham(fps[i].bits, fps[j].bits) <= 2 && Math.hypot(fps[i].avg[0] - fps[j].avg[0], fps[i].avg[1] - fps[j].avg[1], fps[i].avg[2] - fps[j].avg[2]) <= 14;
+        const same = fps[i].md5 === fps[j].md5 || near;
         if (!same) continue;
         // keep the one that already has a colour (else the earlier one)
         const keepJ = !media[i].color_hex && media[j].color_hex;

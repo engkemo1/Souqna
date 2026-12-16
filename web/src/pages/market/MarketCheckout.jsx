@@ -143,7 +143,7 @@ export default function MarketCheckout() {
     let alive = true;
     if (!groups.length) { setQuotes(null); return () => { alive = false; }; }
     setQuotes(null);
-    const ask = (group, code) => api(`/stores/${group.slug}/quote`, { method: 'POST', body: { items: group.items.map((l) => ({ productId: l.productId, variantId: l.variantId, qty: l.qty })), gifts: loadGifts(group.slug), ...(code ? { coupon: code } : {}), ...(phoneForQuote ? { phone: phoneForQuote } : {}) } });
+    const ask = (group, code) => api(`/stores/${group.slug}/quote`, { method: 'POST', body: { items: group.items.map((l) => ({ productId: l.productId, variantId: l.variantId, color: l.color || null, size: l.size || null, qty: l.qty })), gifts: loadGifts(group.slug), ...(code ? { coupon: code } : {}), ...(phoneForQuote ? { phone: phoneForQuote } : {}) } });
     (async () => {
       let rows = await Promise.all(groups.map(async (group) => [group.slug, await ask(group, appliedCode)]));
       let used = Object.fromEntries(groups.map((g) => [g.slug, appliedCode || null]));
@@ -172,7 +172,7 @@ export default function MarketCheckout() {
     if (!groups.length || form.city.trim().length < 2) { setDeliveryQuote(null); setMixedInfo(null); return () => { alive = false; }; }
     setDeliveryQuote(null);
     const timer = setTimeout(() => {
-      api('/marketplace/delivery-fee', { method: 'POST', body: { governorate: form.governorate, city: form.city.trim(), shipments: shipMode, ...(phoneForQuote ? { phone: phoneForQuote } : {}), stores: groups.map((g) => ({ slug: g.slug, gifts: loadGifts(g.slug), items: g.items.map((l) => ({ productId: l.productId, variantId: l.variantId, qty: l.qty })), ...(codes[g.slug] ? { coupon: codes[g.slug] } : {}) })) } })
+      api('/marketplace/delivery-fee', { method: 'POST', body: { governorate: form.governorate, city: form.city.trim(), shipments: shipMode, ...(phoneForQuote ? { phone: phoneForQuote } : {}), stores: groups.map((g) => ({ slug: g.slug, gifts: loadGifts(g.slug), items: g.items.map((l) => ({ productId: l.productId, variantId: l.variantId, color: l.color || null, size: l.size || null, qty: l.qty })), ...(codes[g.slug] ? { coupon: codes[g.slug] } : {}) })) } })
         .then((fee) => { if (alive) { setDeliveryQuote(fee); setQuotedMode(shipMode); setMixedInfo(fee.mixed || null); if (!fee.mixed) setShipMode('together'); } })
         .catch(() => { if (alive) setError(ar ? 'مش قادرين نحدد رسوم التوصيل للمنطقة دي. جرّب تاني.' : 'We could not calculate delivery for this area. Please try again.'); });
     }, 300);
@@ -270,7 +270,7 @@ export default function MarketCheckout() {
       const result = await api('/marketplace/orders', { method: 'POST', body: {
         name: form.name.trim(), phone: form.phone.trim(), governorate: form.governorate, city: form.city.trim(), address: withPin(form.address, showMap ? pinCoords : null), notes: form.notes.trim(), shipments: mixedInfo ? shipMode : 'together',
         ...(feePending ? {} : { expectedShipping: shipping }), expectedTotal: total,
-        stores: groups.map((g) => ({ slug: g.slug, gifts: loadGifts(g.slug), storeNote: (storeNotes[g.slug] || '').trim(), items: g.items.map((l) => ({ productId: l.productId, variantId: l.variantId, qty: l.qty, ...(tryPick && tryPick.key === `${g.slug}:${l.productId}:${l.variantId || 0}` ? { tryVariantId: tryPick.altVariantId } : {}) })), ...(codes[g.slug] ? { coupon: codes[g.slug] } : {}) })),
+        stores: groups.map((g) => ({ slug: g.slug, gifts: loadGifts(g.slug), storeNote: (storeNotes[g.slug] || '').trim(), items: g.items.map((l) => ({ productId: l.productId, variantId: l.variantId, color: l.color || null, size: l.size || null, qty: l.qty, ...(tryPick && tryPick.key === `${g.slug}:${l.productId}:${l.variantId || 0}` ? { tryVariantId: tryPick.altVariantId } : {}) })), ...(codes[g.slug] ? { coupon: codes[g.slug] } : {}) })),
       } });
       if (result.rememberToken) { try { const m = JSON.parse(localStorage.getItem('souqna.rb') || '{}'); m[form.phone.trim()] = result.rememberToken; localStorage.setItem('souqna.rb', JSON.stringify(m)); } catch { /* private mode */ } }
       setSaved({ name: form.name, phone: form.phone, governorate: form.governorate, city: form.city, address: form.address });

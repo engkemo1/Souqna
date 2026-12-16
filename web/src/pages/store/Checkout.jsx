@@ -109,7 +109,7 @@ export default function Checkout() {
   const setGifts = (g) => { saveGifts(store.slug, g); setGiftsState(g); };
   const formRef = useRef(null);
 
-  const payload = useMemo(() => cart.items.map((l) => ({ productId: l.productId, variantId: l.variantId, qty: l.qty })), [cart.items]);
+  const payload = useMemo(() => cart.items.map((l) => ({ productId: l.productId, variantId: l.variantId, color: l.color || null, size: l.size || null, qty: l.qty })), [cart.items]);
 
   const runQuote = async (code) => {
     const q = await api(`/stores/${store.slug}/quote`, { method: 'POST', body: { items: payload, gifts, coupon: code || null, phone: PHONE.test(form.phone.trim()) ? form.phone.trim() : null } });
