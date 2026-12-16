@@ -54,7 +54,8 @@ export default function Gallery({ media: allMedia = [], name, galleryRef, color 
     if (!color || !hasMap) return allMedia;
     const own = [], gen = [], other = [];
     allMedia.forEach((m) => (!m.colorHex ? gen : same(m.colorHex, color) ? own : other).push(m));
-    return own.length ? [...own, ...gen, ...other] : allMedia;
+    // a colour with no photo of its own: show the general photos (flat-lays with every colour) first, never another colour's model
+    return own.length ? [...own, ...gen, ...other] : gen.length ? [...gen, ...other] : allMedia;
   }, [allMedia, color, hasMap]);
   const colorOf = (hex) => colors.find((c) => same(c.hex, hex));
   const anchorId = useRef(null);   // photo to stay on when the colour changes because the shopper moved to that colour's photo
