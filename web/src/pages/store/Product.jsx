@@ -40,6 +40,8 @@ import { rememberViewed } from '../../lib/recentlyViewed.js';
 import SmartLookCard from '../../components/market/SmartLookCard.jsx';
 import { displaySize, ageLabel, ageText } from '../../lib/childSize.js';
 import { pickSrc } from '../../lib/image.js';
+import FreeShipNudge from '../../components/store/FreeShipNudge.jsx';
+import { SALES_WHATSAPP } from '../../config/contact.js';
 
 function Accordion({ title, children, defaultOpen }) {
   const [open, setOpen] = useState(!!defaultOpen);
@@ -235,6 +237,15 @@ export default function Product() {
     setTimeout(() => nav('/market-checkout'), 320);
   };
 
+  // 3 key facts from the product's own data (fabric, fit, season...) right under the title, like «About this item»: nothing for the shop to write twice
+  const highlights = [p.material ? { key: 'material', label: lang === 'ar' ? 'الخامة' : 'Material', value: p.material } : null, ...specRows.filter((r) => r.key !== 'age').map((r) => ({ key: r.key, label: r.label, value: r.value }))]
+    .filter((h) => h && String(h.value).trim() && String(h.value).length <= 28).slice(0, 3);
+  const waNumber = (() => { const d = String(store.whatsapp || '').replace(/\D/g, ''); if (!d) return ''; return d.startsWith('20') ? d : d.startsWith('0') ? `20${d.slice(1)}` : d; })();
+  const waHref = waNumber ? `https://wa.me/${waNumber}?text=${encodeURIComponent(`${lang === 'ar' ? 'السلام عليكم، عندي سؤال عن' : 'Hello, I have a question about'} "${tr(p.name)}"${size && size !== 'One size' ? ` (${displaySize(p, size, lang)})` : ''}\n${window.location.href}`)}` : '';
+
+  const twistDigits = String(SALES_WHATSAPP || '').replace(/\D/g, '');
+  const twistHref = twistDigits ? `https://wa.me/${twistDigits}?text=${encodeURIComponent(`${lang === 'ar' ? 'أهلاً Twist، عندي سؤال عن' : 'Hi Twist, I have a question about'} "${tr(p.name)}" (${tr(store.name)})\n${window.location.href}`)}` : '';
+
   const canReserve = (store.reserveHours ?? 24) > 0 && Boolean(tr(store.address) || store.mapUrl || store.lat != null);
   const onReserve = () => {
     if (needsSize) { askSize(); return; }
@@ -298,6 +309,12 @@ export default function Product() {
             </div>
           </div>
 
+          {highlights.length > 0 && (
+            <ul className="mt-3 flex flex-wrap gap-1.5" aria-label={lang === 'ar' ? 'أهم المواصفات' : 'Key details'}>
+              {highlights.map((h) => <li key={h.key} className="rounded-full bg-secondary px-2.5 py-1 text-[12.5px] leading-5 text-on-secondary"><span className="text-muted">{h.label}: </span><span className="font-semibold">{h.value}</span></li>)}
+            </ul>
+          )}
+
           <Price value={p.price} compareAt={p.compareAt} size="xl" showSave className="mt-5" />
           {p.campaign?.mode === 'stack' && p.campaign.storePrice > p.price && (
             <p className="mt-2 rounded-xl bg-brand/5 px-3 py-2 text-sm leading-6" data-testid="stack-breakdown">
@@ -337,6 +354,8 @@ export default function Product() {
             <li className="flex items-center gap-2.5 rounded-xl bg-emerald-50 px-3 py-2.5 text-[13px] font-semibold leading-5 text-emerald-900"><Check className="h-[18px] w-[18px] shrink-0" strokeWidth={2.2} />{lang === 'ar' ? 'قيس وعاين مع المندوب قبل ما تدفع' : 'Try on with the courier before paying'}</li>
           </ul>
 
+          <FreeShipNudge store={store} product={p} qty={qty} />
+
           <ul className="mt-3 grid gap-3 rounded-2xl bg-secondary p-4 text-[14px] leading-6 text-on-secondary">
             {storeArrivalLines(store, lang === 'ar').map((l) => (
               <li key={l.key} className="flex items-start gap-3"><Truck className="mt-0.5 h-[18px] w-[18px] shrink-0" strokeWidth={1.75} /><span>{l.place && <span className="text-muted">{l.place}: </span>}<span className="font-semibold">{l.text}</span></span></li>
@@ -346,8 +365,24 @@ export default function Product() {
               : exchangeLabel(t, store) && <li className="flex items-center gap-3"><RefreshCcw className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />{exchangeLabel(t, store)}</li>}
           </ul>
 
+          {(waHref || twistHref) && (
+            <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
+              {waHref && (
+                <a href={waHref} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 text-[13px] font-semibold text-emerald-700 underline-offset-4 hover:underline">
+                  <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 fill-current" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.2 13.9c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.2-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.8 0-1.3.7-2 1-2.2.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 1.9c.1.2.1.4 0 .5l-.4.6c-.1.2-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.8-1c.2-.3.4-.2.6-.1l1.8.9c.3.1.5.2.5.3.1.2.1.8-.1 1.4Z" /></svg>
+                  {lang === 'ar' ? `اسأل ${tr(store.name)}` : `Ask ${tr(store.name)}`}
+                </a>
+              )}
+              {twistHref && (
+                <a href={twistHref} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 text-[13px] font-semibold text-emerald-700 underline-offset-4 hover:underline">
+                  <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 fill-current" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.2 13.9c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.2-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.8 0-1.3.7-2 1-2.2.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 1.9c.1.2.1.4 0 .5l-.4.6c-.1.2-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.8-1c.2-.3.4-.2.6-.1l1.8.9c.3.1.5.2.5.3.1.2.1.8-.1 1.4Z" /></svg>
+                  {lang === 'ar' ? 'اسأل Twist' : 'Ask Twist'}
+                </a>
+              )}
+            </div>
+          )}
           {canReserve && !ctaDisabled && (
-            <button type="button" onClick={onReserve} title={lang === 'ar' ? `المحل يأكد ويشيلها لك ${store.reserveHours || 24} ساعة، تقيسها وتدفع هناك` : `The shop confirms and holds it ${store.reserveHours || 24} h — try it on, pay there`} className="mt-3 inline-flex items-center gap-2 text-[13px] font-semibold text-brand underline-offset-4 hover:underline">
+            <button type="button" onClick={onReserve} title={lang === 'ar' ? `المحل يأكد ويشيلها لك ${store.reserveHours || 24} ساعة، تقيسها وتدفع هناك` : `The shop confirms and holds it ${store.reserveHours || 24} h — try it on, pay there`} className="mt-3 flex items-center gap-2 text-[13px] font-semibold text-brand underline-offset-4 hover:underline">
               <StoreIcon className="h-4 w-4 shrink-0" strokeWidth={1.75} />{lang === 'ar' ? 'أو احجزها وجرّبها في المحل' : 'Or reserve & try in store'}<span className="font-normal text-muted">· {lang === 'ar' ? `${store.reserveHours || 24} ساعة` : `${store.reserveHours || 24} h`}</span>
             </button>
           )}

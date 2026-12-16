@@ -959,6 +959,7 @@ export default function ProductEditor() {
     <div className="min-w-0 space-y-4">
       {(!isNew || step === 0) && (<Card id="images" bare={isNew} step={1} title={L('صور المنتج', 'Product photos')} hint={L('أول صورة هي الغلاف. الصور الواضحة بتبيع أكتر.', 'The first photo is the cover.')} done={done.images}>
         <MediaUploader value={f.media} onChange={(media) => { set({ media }); if (media.length) setErrors((x) => ({ ...x, media: undefined })); }} error={errors.media} />
+        {f.media.length === 1 && <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-[13px] leading-5 text-amber-900">{L('المنتج بصورة واحدة. العميل بيشتري أكتر لما يشوف 3 صور على الأقل: من قدّام، ومن ورا، وقريبة من الخامة.', 'Only one photo. Shoppers buy more with at least 3: front, back and a close-up of the fabric.')}</p>}
         {f.media.length > 0 && (
           <button type="button" onClick={() => aiFill()} disabled={aiBusy} className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-brand/40 bg-brand/5 px-4 py-3 text-sm font-semibold text-brand transition hover:bg-brand/10 disabled:opacity-60">
             {aiBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{L('اقتراح اسم ولون من الصورة', 'Suggest name and colour from the photo')}
