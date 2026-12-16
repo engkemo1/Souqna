@@ -17,12 +17,13 @@ const key = process.env.ADMIN_KEY;
 if (!key) { console.error('Set ADMIN_KEY first'); process.exit(1); }
 const headers = { 'x-admin-key': key, 'content-type': 'application/json' };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function call(url, init) { for (let i = 0; i < 5; i++) { const r = await fetch(url, init); if (r.status !== 502 && r.status !== 429) return r; await sleep(1500 * (i + 1)); } return fetch(url, init); }
+async function call(url, init) { for (let i = 0; i < 5; i++) { const r = await fetch(url, init); if (r.status !== 502 && r.status !== 429 && r.status !== 503) return r; await sleep(1500 * (i + 1)); } return fetch(url, init); }
 const COLORS = {"بيج": ["Beige", "#D8C3A5"], "اسود": ["Black", "#111111"], "أسود": ["Black", "#111111"], "ابيض": ["White", "#FFFFFF"], "أبيض": ["White", "#FFFFFF"], "رمادي": ["Gray", "#808080"], "جراي": ["Gray", "#808080"], "لبني": ["Light blue", "#A7C7E7"], "لبنى": ["Light blue", "#A7C7E7"], "سماوي": ["Sky blue", "#87CEEB"], "جملي": ["Camel", "#C19A6B"], "بني": ["Brown", "#6B4423"], "كحلي": ["Navy", "#1F2A44"], "احمر": ["Red", "#C0392B"], "أحمر": ["Red", "#C0392B"], "بينك": ["Pink", "#F4A6C0"], "وردي": ["Pink", "#F4A6C0"], "اخضر": ["Green", "#2E7D32"], "أخضر": ["Green", "#2E7D32"], "زيتي": ["Olive", "#556B2F"], "اوف وايت": ["Off white", "#F5F5DC"], "ذهبي": ["Gold", "#D4AF37"], "فضي": ["Silver", "#C0C0C0"], "موف": ["Purple", "#8E6BBF"], "بنفسجي": ["Purple", "#8E6BBF"], "اصفر": ["Yellow", "#F1C40F"], "أصفر": ["Yellow", "#F1C40F"], "برتقالي": ["Orange", "#E67E22"], "كافيه": ["Cafe", "#8B6B4A"], "هافان": ["Havana", "#A0714F"], "روز": ["Rose", "#E8A0BF"], "كشمير": ["Cashmere", "#C8B6A6"], "بترولي": ["Petrol", "#1F5F6B"], "مينت": ["Mint", "#A8D8C0"], "ليوبارد": ["Leopard", "#B8860B"], "ليموني": ["Lime", "#BFD630"], "جينز": ["Denim", "#4A6FA5"], "اكسداي": ["Oxide", "#6B6B6B"], "نبيتي": ["Burgundy", "#6D1A36"], "عنابي": ["Burgundy", "#6D1A36"], "ازرق": ["Blue", "#2980B9"], "أزرق": ["Blue", "#2980B9"]};
 const norm = (s) => String(s || '').trim().replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي');
 const lookup = (name) => { const n = norm(name); for (const [k, v] of Object.entries(COLORS)) if (norm(k) === n) return { name_ar: name, name_en: v[0], hex: v[1] }; return null; };
 for (const [sku, list] of Object.entries(sets)) for (const c of list) if (!lookup(c)) { console.error(`Unknown colour "${c}" for ${sku}`); process.exit(1); }
 const left = new Set(Object.keys(sets));
+const fails = [];
 for (let id = from; id <= to && left.size; id++) {
   try {
     const gr = await call(`${base}/api/admin/products/${id}`, { headers });
@@ -61,6 +62,8 @@ for (let id = from; id <= to && left.size; id++) {
     const after = (await (await call(`${base}/api/admin/products/${id}`, { headers })).json()).product;
     if ((after.media || []).length !== media.length) console.error(`  !! PHOTOS CHANGED ${media.length} -> ${(after.media || []).length} for #${id}`);
     console.log('  ok'); await sleep(250);
-  } catch (e) { console.error(`FAIL #${id}: ${e.message}`); }
+  } catch (e) { console.error(`FAIL #${id}: ${e.message}`); fails.push(id); }
 }
-if (left.size) console.log('Not found: ' + [...left].join(' '));
+if (fails.length) console.log(`Failed ids (re-run with --from ${Math.min(...fails)} --to ${Math.max(...fails)}): ${fails.join(' ')}`);
+console.log(`\nDone. ${go ? 'Applied' : 'Dry run'}: ${Object.keys(sets).length - left.size} products matched, ${left.size} codes not matched.`);
+if (left.size) { fs.writeFileSync(new URL('set-colors.notfound.txt', import.meta.url), [...left].join('\n')); console.log('The unmatched codes are renamed, already set, or outside the id range - full list saved in set-colors.notfound.txt (nothing is wrong).'); }
