@@ -114,11 +114,12 @@ export default function Gallery({ media: allMedia = [], name, galleryRef, color 
             <div dir="ltr" className="pointer-events-none absolute end-4 top-4 rounded-full bg-black/45 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur tabular" aria-live="polite">
               {mIndex + 1} / {media.length}
             </div>
-            <div className="absolute inset-x-0 bottom-3 flex justify-center gap-1.5">
+            <div className="absolute inset-x-0 bottom-1 flex justify-center">
               {media.map((m, i) => (
-                <button key={m.id} type="button" onClick={() => scrollTo(i)} aria-label={t('product.image', { n: i + 1, total: media.length })}
-                  className={cx('h-2 rounded-full transition-all duration-300', i === mIndex ? 'w-7' : 'w-2', !m.colorHex && (i === mIndex ? 'bg-neutral-900' : 'bg-neutral-900/30'))}
-                  style={m.colorHex ? { backgroundColor: m.colorHex, opacity: i === mIndex ? 1 : 0.6, boxShadow: '0 0 0 1.5px rgba(255,255,255,.9)' } : undefined} />
+                <button key={m.id} type="button" onClick={() => scrollTo(i)} aria-label={t('product.image', { n: i + 1, total: media.length })} className="grid h-8 min-w-[22px] place-items-center px-1"> {/* the dot is small, the tap area is not */}
+                  <span className={cx('block h-2 rounded-full transition-all duration-300', i === mIndex ? 'w-7' : 'w-2', !m.colorHex && (i === mIndex ? 'bg-neutral-900' : 'bg-neutral-900/30'))}
+                    style={m.colorHex ? { backgroundColor: m.colorHex, opacity: i === mIndex ? 1 : 0.6, boxShadow: '0 0 0 1.5px rgba(255,255,255,.9)' } : undefined} />
+                </button>
               ))}
             </div>
           </>

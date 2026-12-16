@@ -77,7 +77,7 @@ export default function ServiceBanners() {
         <button type="button" aria-label={ar ? 'التالي' : 'Previous'} onClick={() => go(ar ? 1 : -1)} className="absolute left-3 top-1/2 z-20 hidden h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-[#03244D] shadow-md transition hover:bg-white sm:grid"><ChevronLeft className="h-5 w-5" /></button>
         <button type="button" aria-label={ar ? 'السابق' : 'Next'} onClick={() => go(ar ? -1 : 1)} className="absolute right-3 top-1/2 z-20 hidden h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-[#03244D] shadow-md transition hover:bg-white sm:grid"><ChevronRight className="h-5 w-5" /></button>
         <div className="absolute inset-x-0 bottom-0 z-20 flex justify-center gap-0.5">
-          {slides.map((s, idx) => <button key={s.k} type="button" aria-label={`${idx + 1} / ${n}`} aria-current={idx === i} onClick={() => setI(idx)} className="grid h-6 place-items-center px-0.5"><span className={`block h-2 rounded-full transition-all ${idx === i ? 'w-6 bg-white' : 'w-2 bg-white/50'}`} /></button>)}
+          {slides.map((s, idx) => <button key={s.k} type="button" aria-label={`${idx + 1} / ${n}`} aria-current={idx === i} onClick={() => setI(idx)} className="grid h-8 min-w-[22px] place-items-center px-1"><span className={`block h-2 rounded-full transition-all ${idx === i ? 'w-6 bg-white' : 'w-2 bg-white/50'}`} /></button>)}
         </div>
       </div>
 
