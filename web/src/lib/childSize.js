@@ -33,6 +33,7 @@ export function ageText(text, lang = 'ar') {
 
 /** The label to show for a size button / message. Generic words are replaced by the explicit age when the product states one, else by a neutral "size not specified". */
 export function displaySize(product, size, lang = 'ar') {
+  if (/^(?:[2-5]?x{0,2}[sl]|m|[2-5]xl|xxs)$/i.test(String(size || '').trim())) size = String(size).trim().toUpperCase(); // Xl / Xxl typed by the shop → XL / XXL
   if (!isGenericSizeLabel(size)) return ageLabel(size, lang);
   const ar = lang === 'ar';
   const desc = [product?.description?.ar, product?.description?.en, typeof product?.description === 'string' ? product.description : ''].filter(Boolean).join(' . ');

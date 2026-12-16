@@ -122,7 +122,7 @@ export default function StoreLayout() {
     <StoreContext.Provider value={data}>
       <div data-tpl={resolveDesign(data.store.customization).template} data-type={resolveDesign(data.store.customization).type}>
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-elevated focus:px-4 focus:py-2">Skip to content</a>
-      {isProduct ? <><TwistTopBar /><MarketHeader bottomNav={false} /><StoreStrip store={data.store} /></> : <><AnnouncementBar /><StoreHeader /></>}
+      {isProduct ? <><TwistTopBar /><MarketHeader bottomNav={false} autoHide /><StoreStrip store={data.store} /></> : <><AnnouncementBar /><StoreHeader /></>}
       <main id="main" className={hideBottomNav ? 'min-h-[60dvh]' : 'min-h-[60dvh] pb-[calc(var(--bottom-nav-h)+var(--safe-b))] lg:pb-0'}>
         <Outlet key={slug} />
       </main>

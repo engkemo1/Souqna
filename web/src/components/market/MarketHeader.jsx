@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Search, Camera, Heart, User, ShoppingBag, Menu, X, Flame, ChevronDown, ArrowLeft } from 'lucide-react';
 import { DEPT_BANNERS } from '../../lib/deptBanners.js';
 import { useBuyer } from '../../lib/buyer.jsx';
-import { useScrolled } from '../../lib/hooks.js';
+import { useScrolled, useScrollingDown } from '../../lib/hooks.js';
 import { useI18n } from '../../lib/i18n.jsx';
 import Brand from './Brand.jsx';
 import MobileBottomNav from './MobileBottomNav.jsx';
@@ -16,7 +16,7 @@ import { useAuth } from '../../lib/auth.jsx';
 import { useDepartments } from '../../lib/departments.js';
 import { deptHref, deptName } from './CategoryCards.jsx';
 
-export default function MarketHeader({ bottomNav = true }) {
+export default function MarketHeader({ bottomNav = true, autoHide = false }) {
   const { t, lang, toggle } = useI18n();
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -25,6 +25,7 @@ export default function MarketHeader({ bottomNav = true }) {
   const [query, setQuery] = useState('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const scrolled = useScrolled(10);
+  const scrollingDown = useScrollingDown(160);
   const me = useBuyer();
   const cart = useMarketCart();
   const { user: owner } = useAuth() || {};
@@ -48,7 +49,7 @@ export default function MarketHeader({ bottomNav = true }) {
 
   return (
     <>
-    <header className={cx('sticky top-0 z-40 bg-white/95 transition-all duration-300 backdrop-blur-md', scrolled ? 'shadow-sm border-b border-line' : 'border-b border-line/60')}>
+    <header className={cx('sticky top-0 z-40 bg-white/95 transition-all duration-300 backdrop-blur-md', autoHide && scrollingDown && !mobileMenuOpen && 'max-md:-translate-y-full', scrolled ? 'shadow-sm border-b border-line' : 'border-b border-line/60')}>
       <div className="container flex h-16 items-center justify-between gap-3 lg:h-[72px]">
         {/* Brand */}
         <Brand />

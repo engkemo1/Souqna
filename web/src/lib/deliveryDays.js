@@ -42,6 +42,30 @@ export function useDeliveryPromise(slugs, city) {
   return state;
 }
 
+/** A delivery day as people say it: «بكرة», «بعد بكرة», else «الخميس ١٨ ديسمبر» (Latin digits, local time). */
+function dayWord(n, ar) {
+  const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + n);
+  if (ar && n === 1) return 'بكرة';
+  if (ar && n === 2) return 'بعد بكرة';
+  return new Intl.DateTimeFormat(ar ? 'ar-EG-u-nu-latn' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).format(d);
+}
+/** «يوصلك بكرة» / «يوصلك من الخميس 18 ديسمبر لـ السبت 20 ديسمبر»: concrete dates instead of «من 1 لـ 3 أيام». */
+export function arrivalText(min, max, ar) {
+  const a = Math.max(1, Number(min) || 1); const b = Math.max(a, Number(max) || a);
+  if (a === b) return ar ? `يوصلك ${dayWord(a, true)}` : `Arrives ${dayWord(a, false)}`;
+  return ar ? `يوصلك من ${dayWord(a, true)} لـ ${dayWord(b, true)}` : `Arrives ${dayWord(a, false)} – ${dayWord(b, false)}`;
+}
+/** Product page (no address yet): Banha first, then the rest of Egypt. A shop far from Banha has one range. */
+export function storeArrivalLines(store, ar) {
+  const d = Math.max(1, Number(store?.deliveryDays) || 1);
+  const out = Math.max(d, 3);
+  if (store?.nearBanha === false) return [{ key: 'all', text: arrivalText(d, out, ar) }];
+  return [
+    { key: 'banha', place: ar ? 'داخل بنها' : 'In Banha', text: arrivalText(d, d, ar) },
+    { key: 'out', place: ar ? 'خارج بنها' : 'Elsewhere', text: arrivalText(d, out, ar) },
+  ];
+}
+
 /** The delivery line where the shopper has not named an area yet (product page): the one-day promise is for Banha, the rest is a range. */
 export function storeDeliveryLine(store, ar, { withOutside = false } = {}) {
   const d = Math.max(1, Number(store?.deliveryDays) || 1);

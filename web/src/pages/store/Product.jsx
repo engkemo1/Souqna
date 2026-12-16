@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { storeDeliveryLine } from '../../lib/deliveryDays.js';
+import { storeArrivalLines } from '../../lib/deliveryDays.js';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Heart, Share2, Check, ShoppingBag, ChevronDown, Star, Truck, RefreshCcw, Banknote, Ban, Store as StoreIcon } from 'lucide-react';
@@ -39,6 +39,7 @@ import { shareLink } from '../../lib/share.js';
 import { rememberViewed } from '../../lib/recentlyViewed.js';
 import SmartLookCard from '../../components/market/SmartLookCard.jsx';
 import { displaySize, ageLabel, ageText } from '../../lib/childSize.js';
+import { pickSrc } from '../../lib/image.js';
 
 function Accordion({ title, children, defaultOpen }) {
   const [open, setOpen] = useState(!!defaultOpen);
@@ -162,6 +163,7 @@ export default function Product() {
   const galleryRef = useRef(null);
   const ctaRef = useRef(null);
   const [ctaVisible, setCtaVisible] = useState(true);
+  const [galleryVisible, setGalleryVisible] = useState(true);
   useEffect(() => { if (p?.id) rememberViewed(p.id); }, [p?.id]);
 
   useEffect(() => {
@@ -183,6 +185,15 @@ export default function Product() {
     const el = ctaRef.current;
     if (!el) return undefined;
     const io = new IntersectionObserver(([e]) => setCtaVisible(e.isIntersecting), { rootMargin: '0px 0px -40px 0px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [p]);
+
+  // phones: once the gallery has scrolled away, a colour tap would change a photo nobody can see: the picker shows a small live preview of the chosen colour instead (tap = back to the photos)
+  useEffect(() => {
+    const el = galleryRef.current;
+    if (!el) return undefined;
+    const io = new IntersectionObserver(([e]) => setGalleryVisible(e.isIntersecting), { threshold: 0.25 });
     io.observe(el);
     return () => io.disconnect();
   }, [p]);
@@ -216,6 +227,14 @@ export default function Product() {
     }, 280);
   };
 
+  // «اطلب الآن»: straight to checkout for a shopper who does not want to browse the basket (same size / stock checks as add-to-cart)
+  const onBuyNow = () => {
+    if (needsSize) { askSize(); return; }
+    if (available <= 0) return;
+    add({ product: p, variant, color, size, qty: Math.min(qty, available), fromEl: null });
+    setTimeout(() => nav('/market-checkout'), 320);
+  };
+
   const canReserve = (store.reserveHours ?? 24) > 0 && Boolean(tr(store.address) || store.mapUrl || store.lat != null);
   const onReserve = () => {
     if (needsSize) { askSize(); return; }
@@ -247,7 +266,13 @@ export default function Product() {
 
       <div className="container pt-0 sm:pt-4 lg:grid lg:grid-cols-12 lg:items-start lg:gap-10 lg:pt-6 xl:gap-16">
         <div className="lg:sticky lg:top-24 lg:col-span-7">
-          <Gallery media={p.media} name={tr(p.name)} galleryRef={galleryRef} color={p.colors.length > 1 ? color : null} colors={p.colors} onPickColor={(c) => { setColor(c); setSize(p.sizes.length === 1 ? p.sizes[0] : null); }} />
+          <div className="relative">
+            <Gallery media={p.media} name={tr(p.name)} galleryRef={galleryRef} color={p.colors.length > 1 ? color : null} colors={p.colors} onPickColor={(c) => { setColor(c); setSize(p.sizes.length === 1 ? p.sizes[0] : null); }} />
+            {/* phones: the price is on the first screen, over the photo, not only below it */}
+            <div className="pointer-events-none absolute bottom-9 start-3 rounded-xl bg-white/95 px-3 py-1.5 shadow-md ring-1 ring-black/5 lg:hidden" aria-hidden="true">
+              <Price value={p.price} compareAt={p.compareAt} size="sm" />
+            </div>
+          </div>
         </div>
 
         <section className="pt-5 sm:pt-8 lg:col-span-5 lg:pt-2">
@@ -302,31 +327,40 @@ export default function Product() {
             <div className="flex-1"><AddButton state={addState} disabled={ctaDisabled} onClick={onAdd} label={ctaLabel} /></div>
           </div>
 
-          {canReserve && !ctaDisabled && (
-            <button type="button" onClick={onReserve} className="mt-3 flex w-full items-center gap-3 rounded-2xl border border-line-strong bg-elevated px-4 py-3 text-start transition hover:border-fg active:scale-[.99]">
-              <StoreIcon className="h-5 w-5 shrink-0 text-brand" strokeWidth={1.75} />
-              <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{lang === 'ar' ? 'احجزها وجرّبها في المحل' : 'Reserve & try in store'}</span>
-                <span className="block text-[12.5px] text-muted">{lang === 'ar' ? `المحل يأكد ويشيلها لك ${store.reserveHours || 24} ساعة، تقيسها وتدفع هناك` : `The shop confirms and holds it ${store.reserveHours || 24} h — try it on, pay there`}</span></span>
-            </button>
+          {!ctaDisabled && (
+            <Button size="lg" variant="outline" full onClick={onBuyNow} className="mt-3">{lang === 'ar' ? 'اطلب الآن' : 'Buy now'}</Button>
           )}
-          <ReserveSheet open={reserving} onClose={() => setReserving(false)} store={store} product={p} variant={variant} color={color} size={size} qty={Math.max(1, Math.min(qty, available || 1, 3))} />
 
-          <ProductAlerts product={p} store={store} />
+          {/* the two reasons a shopper in Egypt trusts a new shop, right under the buttons */}
+          <ul className="mt-4 grid gap-2 sm:grid-cols-2">
+            <li className="flex items-center gap-2.5 rounded-xl bg-emerald-50 px-3 py-2.5 text-[13px] font-semibold leading-5 text-emerald-900"><Banknote className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />{t('store.cod')}</li>
+            <li className="flex items-center gap-2.5 rounded-xl bg-emerald-50 px-3 py-2.5 text-[13px] font-semibold leading-5 text-emerald-900"><Check className="h-[18px] w-[18px] shrink-0" strokeWidth={2.2} />{lang === 'ar' ? 'قيس وعاين مع المندوب قبل ما تدفع' : 'Try on with the courier before paying'}</li>
+          </ul>
 
-          <ul className="mt-7 grid gap-3 rounded-2xl bg-secondary p-4 text-sm text-on-secondary">
-            <li className="flex items-center gap-3"><Truck className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />{storeDeliveryLine(store, lang === 'ar', { withOutside: true })}</li>
-            <li className="flex items-center gap-3"><Banknote className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />{t('store.cod')}</li>
-            <li className="flex items-center gap-3 font-semibold text-emerald-700"><Check className="h-[18px] w-[18px] shrink-0" strokeWidth={2.2} />{lang === 'ar' ? 'قيس وعاين مع المندوب قبل ما تدفع' : 'Try on with courier before paying'}</li>
+          <ul className="mt-3 grid gap-3 rounded-2xl bg-secondary p-4 text-[14px] leading-6 text-on-secondary">
+            {storeArrivalLines(store, lang === 'ar').map((l) => (
+              <li key={l.key} className="flex items-start gap-3"><Truck className="mt-0.5 h-[18px] w-[18px] shrink-0" strokeWidth={1.75} /><span>{l.place && <span className="text-muted">{l.place}: </span>}<span className="font-semibold">{l.text}</span></span></li>
+            ))}
             {p.noReturn || returnDaysOf(store) <= 0
               ? <li className="flex items-center gap-3 font-semibold"><Ban className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />{t('product.noReturn')}</li>
               : exchangeLabel(t, store) && <li className="flex items-center gap-3"><RefreshCcw className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />{exchangeLabel(t, store)}</li>}
           </ul>
 
+          {canReserve && !ctaDisabled && (
+            <button type="button" onClick={onReserve} title={lang === 'ar' ? `المحل يأكد ويشيلها لك ${store.reserveHours || 24} ساعة، تقيسها وتدفع هناك` : `The shop confirms and holds it ${store.reserveHours || 24} h — try it on, pay there`} className="mt-3 inline-flex items-center gap-2 text-[13px] font-semibold text-brand underline-offset-4 hover:underline">
+              <StoreIcon className="h-4 w-4 shrink-0" strokeWidth={1.75} />{lang === 'ar' ? 'أو احجزها وجرّبها في المحل' : 'Or reserve & try in store'}<span className="font-normal text-muted">· {lang === 'ar' ? `${store.reserveHours || 24} ساعة` : `${store.reserveHours || 24} h`}</span>
+            </button>
+          )}
+          <ReserveSheet open={reserving} onClose={() => setReserving(false)} store={store} product={p} variant={variant} color={color} size={size} qty={Math.max(1, Math.min(qty, available || 1, 3))} />
+
+
+          <ProductAlerts product={p} store={store} />
+
           {/* Complete the look: a ready outfit only when the engine finds a complete one; nothing is shown otherwise (no chat on product pages) */}
           <SmartLookCard productId={p.id} />
 
           <div className="mt-6 border-t border-line">
-            <Accordion title={t('product.description')} defaultOpen><p dir="auto" className="whitespace-pre-line text-start">{ageText(tr(p.description), lang)}</p></Accordion>
+            {String(ageText(tr(p.description), lang) || '').trim() && <Accordion title={t('product.description')} defaultOpen><p dir="auto" className="whitespace-pre-line text-start">{ageText(tr(p.description), lang)}</p></Accordion>}
             {p.material && <p className="mt-3 text-sm text-muted" dir="auto"><span className="font-semibold text-fg">{tr({ ar: 'الخامة: ', en: 'Material: ' })}</span>{p.material}</p>}
             {p.care && <Accordion title={tr({ ar: 'طريقة الغسيل والعناية', en: 'Care instructions' })}><p dir="auto" className="whitespace-pre-line text-start">{p.care}</p></Accordion>}
             <Accordion title={t('product.details')}>
@@ -357,17 +391,29 @@ export default function Product() {
         </section>
       )}
 
-      {/* mobile sticky purchase bar */}
+      {/* colour preview (phones, gallery out of view) */}
+      <AnimatePresence>
+        {!galleryVisible && p.colors.length > 1 && (() => { const m = (p.media || []).find((x) => String(x.colorHex || '').toUpperCase() === String(color || '').toUpperCase()); const c = p.colors.find((x) => x.hex === color); return m ? (
+          <motion.button key="cprev" type="button" initial={{ opacity: 0, scale: 0.85 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.85 }}
+            onClick={() => galleryRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+            aria-label={lang === 'ar' ? 'شوف صور اللون ده' : 'See photos in this colour'}
+            className="fixed bottom-[88px] end-3 z-30 w-[72px] overflow-hidden rounded-2xl bg-white shadow-xl ring-2 ring-fg lg:hidden">
+            <img src={pickSrc(m, 160)} alt="" className="aspect-[4/5] w-full object-cover" style={{ objectPosition: '50% 30%' }} />
+            <span className="block truncate bg-fg px-1 py-0.5 text-center text-[10px] font-bold text-canvas">{c ? tr({ ar: c.name_ar, en: c.name_en }) : ''}</span>
+          </motion.button>) : null; })()}
+      </AnimatePresence>
+
+      {/* sticky purchase bar */}
       <AnimatePresence>
         {!ctaVisible && (
           <motion.div initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', stiffness: 400, damping: 40 }}
-            className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-elevated/95 px-4 pt-3 backdrop-blur-md pb-[calc(12px+var(--safe-b))] lg:hidden">
-            <div className="flex items-center gap-3">
+            className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-elevated/95 px-4 pt-3 backdrop-blur-md pb-[calc(12px+var(--safe-b))]">
+            <div className="flex items-center gap-3 lg:mx-auto lg:max-w-[1100px]">
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[13px] text-muted">{tr(p.name)}{size && size !== 'One size' ? ` · ${size}` : ''}</p>
                 <Price value={p.price} compareAt={p.compareAt} size="sm" />
               </div>
-              <div className="w-[52%] max-w-[240px]"><AddButton size="md" state={addState} disabled={ctaDisabled} onClick={onAdd} label={needsSize ? t('product.selectSize') : ctaLabel} /></div>
+              <div className="w-[52%] max-w-[240px]"><AddButton size="md" state={addState} disabled={ctaDisabled} onClick={onAdd} label={ctaLabel} /></div>
             </div>
           </motion.div>
         )}

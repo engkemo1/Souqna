@@ -96,10 +96,10 @@ export default function ReviewsSection({ slug, pslug }) {
   const shown = photosOnly ? items.filter((r) => r.photos.length) : items;
   const hasPhotos = items.some((r) => r.photos.length);
   return (
-    <section className="container mt-14 sm:mt-20" aria-labelledby="reviews-h">
+    <section className={cx('container', summary.count ? 'mt-14 sm:mt-20' : 'mt-8 sm:mt-10')} aria-labelledby="reviews-h">
       <h2 id="reviews-h" className="font-display text-xl font-bold sm:text-2xl">{t('rev.title')}</h2>
       <WriteReview slug={slug} pslug={pslug} productId={data.productId} ar={ar} />
-      {!summary.count ? <p className="mt-3 rounded-2xl bg-secondary p-4 text-sm text-on-secondary">{t('rev.empty')}</p> : (
+      {!summary.count ? <p className="mt-2 text-[13px] text-muted">{t('rev.empty')}</p> : (
         <div className="mt-5 grid gap-8 lg:grid-cols-12">
           <div className="lg:col-span-4">
             <div className="flex items-end gap-3"><span className="font-display text-5xl font-bold leading-none tabular">{summary.avg}</span><div><Stars value={summary.avg} className="h-5 w-5" /><p className="mt-1 text-sm text-muted">{t('rev.count', { n: formatNumber(summary.count, lang) })}</p></div></div>

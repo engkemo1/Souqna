@@ -38,7 +38,7 @@ export default function VariantPicker({ product, color, size, onColor: setColor,
     <div className="space-y-6">
       {colors.length > 0 && (
         <fieldset>
-          <legend className="mb-3 text-sm">
+          <legend className={cx('text-sm', colors.length > 1 ? 'mb-3' : 'mb-0')}>
             <span className="flex items-center justify-between gap-3">
               <span className="flex items-center gap-2">
                 <span className="font-semibold">{t('product.color')}:</span>
@@ -48,7 +48,7 @@ export default function VariantPicker({ product, color, size, onColor: setColor,
               {photoMode && current && nOwn > 0 && <span className="text-xs text-muted">{lang === 'ar' ? `${nOwn} ${nOwn === 1 ? 'صورة' : nOwn === 2 ? 'صورتان' : nOwn <= 10 ? 'صور' : 'صورة'} بهذا اللون · ${colors.length} ألوان` : `${nOwn} photo${nOwn === 1 ? '' : 's'} in this colour · ${colors.length} colours`}</span>}
             </span>
           </legend>
-          <div className="flex flex-wrap gap-2.5">
+          {colors.length > 1 && <div className="flex flex-wrap gap-2.5">
             {colors.map((c) => {
               const active = c.hex === color;
               const any = !product.variants.length || product.variants.some((v) => v.color === c.hex && (product.trackStock === false || v.stock > 0)); // no variants at all = nothing to run out of
@@ -81,7 +81,7 @@ export default function VariantPicker({ product, color, size, onColor: setColor,
                 </button>
               );
             })}
-          </div>
+          </div>}
         </fieldset>
       )}
       {sizes.length > 0 && !(sizes.length === 1 && sizes[0] === 'One size') && (

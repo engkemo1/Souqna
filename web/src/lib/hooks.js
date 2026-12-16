@@ -107,6 +107,25 @@ export function useLocalState(key, initial) {
   return [v, setV];
 }
 
+/** true while the shopper scrolls DOWN past `after` px (so a sticky header can slide away), false as soon as they scroll up or are near the top. */
+export function useScrollingDown(after = 160) {
+  const [down, setDown] = useState(false);
+  useEffect(() => {
+    let last = window.scrollY; let ticking = false;
+    const fn = () => {
+      if (ticking) return; ticking = true;
+      requestAnimationFrame(() => {
+        const y = window.scrollY; const dy = y - last;
+        if (y < after) setDown(false); else if (dy > 6) setDown(true); else if (dy < -6) setDown(false);
+        if (Math.abs(dy) > 6) last = y; ticking = false;
+      });
+    };
+    window.addEventListener('scroll', fn, { passive: true });
+    return () => window.removeEventListener('scroll', fn);
+  }, [after]);
+  return down;
+}
+
 export function useScrolled(offset = 8) {
   const [s, setS] = useState(false);
   useEffect(() => {
