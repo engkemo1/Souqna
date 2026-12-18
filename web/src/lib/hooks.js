@@ -101,7 +101,14 @@ export function useLockBody(locked) {
 
 export function useLocalState(key, initial) {
   const [v, setV] = useState(() => {
-    try { const s = localStorage.getItem(key); return s ? JSON.parse(s) : initial; } catch { return initial; }
+    try {
+      const s = localStorage.getItem(key);
+      if (!s) return initial;
+      const parsed = JSON.parse(s);
+      // A stored object can be older/partial (another page saved fewer fields): keep every default key so readers never meet undefined.
+      const plain = (x) => x && typeof x === 'object' && !Array.isArray(x);
+      return plain(initial) ? (plain(parsed) ? { ...initial, ...parsed } : initial) : parsed;
+    } catch { return initial; }
   });
   useEffect(() => { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* ignore */ } }, [key, v]);
   return [v, setV];

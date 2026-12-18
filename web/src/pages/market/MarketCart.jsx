@@ -10,7 +10,6 @@ import SmartImage from '../../components/ui/SmartImage.jsx';
 import Button from '../../components/ui/Button.jsx';
 import RecentlyViewed from '../../components/market/RecentlyViewed.jsx';
 import { useStoreQuote, quoteLineFor } from '../../lib/promoClient.js';
-import { useLocalState } from '../../lib/hooks.js';
 import { useDeliveryPromise, daysText } from '../../lib/deliveryDays.js';
 import { LinePrice, LineOfferTag, GiftRows, AppliedOffers, OfferHints } from '../../components/promo/CartOffers.jsx';
 import FinalSaleNote from '../../components/market/FinalSaleNote.jsx';
@@ -81,7 +80,8 @@ export default function MarketCart() {
   const { data: market } = useApi('/marketplace?q=&category=all&sort=featured');
   const { data: pfs } = useApi('/marketplace/free-shipping');
   const storeBySlug = new Map((market?.stores || []).map((s) => [s.slug, s]));
-  const [savedCustomer] = useLocalState('souqna.customer', { city: 'بنها' });
+  // Read-only: useLocalState would WRITE the default {city} into «souqna.customer», and checkout then read a customer with no name/phone/address and crashed.
+  const savedCustomer = (() => { try { const v = JSON.parse(localStorage.getItem('souqna.customer') || 'null'); return v && typeof v === 'object' ? v : null; } catch { return null; } })();
   const deliveryInfo = useDeliveryPromise(cart.items.map((l) => l.storeSlug), savedCustomer?.city || 'بنها');
   const deliveryDays = deliveryInfo.days;
   const groups = Object.values(cart.items.reduce((acc, line) => {
