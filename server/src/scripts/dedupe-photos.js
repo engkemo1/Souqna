@@ -2,6 +2,7 @@
 // Dry run unless --go.   node src/scripts/dedupe-photos.js            (look)
 //                        node src/scripts/dedupe-photos.js --go       (remove)
 // Needs ADMIN_KEY in the same CMD window. Photos that repeat in OTHER products are only listed, never removed.
+import fs from 'node:fs';
 import crypto from 'node:crypto';
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf('--' + n); return i >= 0 ? args[i + 1] : d; };
@@ -29,7 +30,9 @@ async function fingerprint(m) {
     const { data } = await sharp(buf).greyscale().resize(9, 8, { fit: 'fill' }).raw().toBuffer({ resolveWithObject: true });
     bits = ''; for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) bits += data[y * 9 + x] < data[y * 9 + x + 1] ? '1' : '0';
   }
-  return { md5, bits };
+  let avg = null;
+  if (sharp) { const st = await sharp(buf).resize(16, 16, { fit: 'fill' }).removeAlpha().raw().toBuffer(); avg = [0, 0, 0]; for (let i = 0; i < st.length; i += 3) { avg[0] += st[i]; avg[1] += st[i + 1]; avg[2] += st[i + 2]; } avg = avg.map((v) => v / (st.length / 3)); }
+  return { md5, bits, avg };
 }
 const ham = (a, b) => { let d = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) d++; return d; };
 const seenAcross = new Map(); let removedTotal = 0, productsTouched = 0;
@@ -47,7 +50,9 @@ for (let id = from; id <= to; id++) {
       if (!fps[i] || drop.has(media[i].id)) continue;
       for (let j = i + 1; j < media.length; j++) {
         if (!fps[j] || drop.has(media[j].id)) continue;
-        const same = fps[i].md5 === fps[j].md5 || (fps[i].bits && fps[j].bits && ham(fps[i].bits, fps[j].bits) <= 3);
+        // same pose in ANOTHER colour looks alike in grey, so a look-alike must also have the same average colour (otherwise it is a colour variant, never removed)
+        const cd = fps[i].avg && fps[j].avg ? Math.hypot(fps[i].avg[0] - fps[j].avg[0], fps[i].avg[1] - fps[j].avg[1], fps[i].avg[2] - fps[j].avg[2]) : 999;
+        const same = fps[i].md5 === fps[j].md5 || (fps[i].bits && fps[j].bits && ham(fps[i].bits, fps[j].bits) <= 2 && cd <= 10);
         if (!same) continue;
         // keep the one that already has a colour (else the earlier one)
         const keepJ = !media[i].color_hex && media[j].color_hex;
@@ -61,6 +66,7 @@ for (let id = from; id <= to; id++) {
     console.log(`${go ? 'remove' : '[dry]'} #${id} ${cur.sku || ''} ${cur.name_ar}: ${media.length} -> ${media.length - drop.size} photos (${media.filter((m) => drop.has(m.id)).map((m) => `#${media.indexOf(m) + 1} ${why[m.id]}`).join(', ')})`);
     removedTotal += drop.size; productsTouched++;
     if (!go) continue;
+    fs.appendFileSync(new URL('dedupe-photos.removed.log', import.meta.url), JSON.stringify({ at: new Date().toISOString(), product: id, removed: media.filter((m) => drop.has(m.id)).map((m) => ({ id: m.id, base: m.base, color_hex: m.color_hex || null })) }) + '\n'); // so a removal can always be undone
     const keep = media.filter((m) => !drop.has(m.id));
     const prim = keep.find((m) => m.is_primary) || keep[0];
     const body = {
