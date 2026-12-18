@@ -12,21 +12,24 @@ const key = process.env.ADMIN_KEY;
 if (!key) { console.error('Set ADMIN_KEY first'); process.exit(1); }
 const headers = { 'x-admin-key': key, 'content-type': 'application/json' };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function call(url, init) { for (let i = 0; i < 5; i++) { const r = await fetch(url, init); if (r.status !== 502 && r.status !== 429) return r; await sleep(1500 * (i + 1)); } return fetch(url, init); }
+let _slugs = null;
+async function storeSlugs(cur) { // the product's own store first, then every public store (jewellery / watches live in other shops)
+  if (!_slugs) { _slugs = ['ana-store', 'nerval']; try { const j = await (await fetch(`${base}/api/stores`)).json(); const arr = Array.isArray(j) ? j : (j.stores || j.items || j.data || []); for (const st of arr) if (st && st.slug && !_slugs.includes(st.slug)) _slugs.push(st.slug); } catch { /* the two known shops still work */ } }
+  const own = [cur.store_slug, cur.store?.slug, cur.storeSlug].filter(Boolean);
+  return [...new Set([...own, ..._slugs])];
+}
+async function call(url, init) { for (let i = 0; i < 5; i++) { const r = await fetch(url, init); if (r.status !== 502 && r.status !== 429 && r.status !== 503) return r; await sleep(1500 * (i + 1)); } return fetch(url, init); }
 let sharp = null; try { sharp = (await import('sharp')).default; } catch { console.error('(sharp not found: only byte-identical photos will be caught)'); }
 async function fingerprint(m) {
   const r = await fetch(`${m.base}/sm.webp`); if (!r.ok) throw new Error('image ' + r.status);
   const buf = Buffer.from(await r.arrayBuffer());
   const md5 = crypto.createHash('md5').update(buf).digest('hex');
-  let bits = null; let avg = null;
-  if (sharp) {
-    // average colour: two colours of the same garment in the same pose must NOT count as the same photo
-    const st = await sharp(buf).removeAlpha().resize(8, 8, { fit: 'fill' }).raw().toBuffer();
-    avg = [0, 0, 0]; for (let i = 0; i < st.length; i += 3) { avg[0] += st[i]; avg[1] += st[i + 1]; avg[2] += st[i + 2]; } avg = avg.map((v) => v / 64); // 9x8 grey thumbnail -> 64 "is the next pixel brighter" bits: survives resizing / recompression
+  let bits = null;
+  if (sharp) { // 9x8 grey thumbnail -> 64 "is the next pixel brighter" bits: survives resizing / recompression
     const { data } = await sharp(buf).greyscale().resize(9, 8, { fit: 'fill' }).raw().toBuffer({ resolveWithObject: true });
     bits = ''; for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) bits += data[y * 9 + x] < data[y * 9 + x + 1] ? '1' : '0';
   }
-  return { md5, bits, avg };
+  return { md5, bits };
 }
 const ham = (a, b) => { let d = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) d++; return d; };
 const seenAcross = new Map(); let removedTotal = 0, productsTouched = 0;
@@ -44,8 +47,7 @@ for (let id = from; id <= to; id++) {
       if (!fps[i] || drop.has(media[i].id)) continue;
       for (let j = i + 1; j < media.length; j++) {
         if (!fps[j] || drop.has(media[j].id)) continue;
-        const near = fps[i].bits && fps[j].bits && ham(fps[i].bits, fps[j].bits) <= 2 && Math.hypot(fps[i].avg[0] - fps[j].avg[0], fps[i].avg[1] - fps[j].avg[1], fps[i].avg[2] - fps[j].avg[2]) <= 14;
-        const same = fps[i].md5 === fps[j].md5 || near;
+        const same = fps[i].md5 === fps[j].md5 || (fps[i].bits && fps[j].bits && ham(fps[i].bits, fps[j].bits) <= 3);
         if (!same) continue;
         // keep the one that already has a colour (else the earlier one)
         const keepJ = !media[i].color_hex && media[j].color_hex;
@@ -72,7 +74,7 @@ for (let id = from; id <= to; id++) {
       media_colors: Object.fromEntries(keep.map((m) => [String(m.id), m.color_hex || null])),
     };
     let ok = false;
-    for (const slug of ['ana-store', 'nerval']) {
+    for (const slug of await storeSlugs(cur)) {
       const pr = await call(`${base}/api/admin/stores/${slug}/as/products/${id}`, { method: 'PUT', headers, body: JSON.stringify(body) });
       if (pr.status === 200) { ok = true; break; }
       if (pr.status !== 404 && pr.status !== 403) throw new Error(`put ${slug} ${pr.status} ${(await pr.text()).slice(0, 200)}`);

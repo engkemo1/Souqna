@@ -96,7 +96,12 @@ export default function Checkout() {
   const navigate = useNavigate();
   const [saved, setSaved] = useLocalState('souqna.customer', { name: '', phone: '', governorate: 'Qalyubia', city: lang === 'ar' ? 'بنها' : 'Banha', address: '' });
   const me = useBuyer();
-  const [form, setForm] = useState({ ...saved, ...(me?.buyer ? { name: saved.name || me.buyer.name, phone: saved.phone || me.buyer.phone } : {}), notes: '', storeNote: '' });
+  // The saved customer can be partial (e.g. only {city}): fill every field so the form never holds undefined (.trim() on it crashed the page).
+  const [form, setForm] = useState(() => {
+    const clean = Object.fromEntries(Object.entries(saved && typeof saved === 'object' ? saved : {}).filter(([, v]) => typeof v === 'string'));
+    const base = { name: '', phone: '', governorate: 'Qalyubia', city: lang === 'ar' ? 'بنها' : 'Banha', address: '', ...clean };
+    return { ...base, ...(me?.buyer ? { name: base.name || me.buyer.name || '', phone: base.phone || me.buyer.phone || '' } : {}), notes: '', storeNote: '' };
+  });
   const [errors, setErrors] = useState({});
   const deliveryPromise = useDeliveryPromise([store.slug], form.city);
   const [quote, setQuote] = useState(null);

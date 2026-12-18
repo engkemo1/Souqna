@@ -53,7 +53,8 @@ export default function MarketCheckout() {
   const navigate = useNavigate();
   const toast = useToast();
   const [saved, setSaved] = useLocalState('souqna.customer', { name: '', phone: '', governorate: 'Qalyubia', city: ar ? 'بنها' : 'Banha', address: '' });
-  const [form, setForm] = useState({ ...saved, notes: '' });
+  // The saved customer can be partial (e.g. only {city}) or hold non-strings from an older build: fill every field so the form never holds undefined (.trim() on it crashed the page).
+  const [form, setForm] = useState(() => ({ name: '', phone: '', governorate: 'Qalyubia', city: ar ? 'بنها' : 'Banha', address: '', ...Object.fromEntries(Object.entries(saved && typeof saved === 'object' ? saved : {}).filter(([, v]) => typeof v === 'string')), notes: '' }));
   const { buyer } = useBuyer() || {};
   const [myAddrs, setMyAddrs] = useState([]);
   useEffect(() => {
