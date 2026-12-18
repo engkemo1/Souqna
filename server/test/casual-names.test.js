@@ -26,7 +26,7 @@ test('women: matching sets («طقم»), shirts spelled شيميز, coats, tunic
     mk('شيميز ميسون'); mk('شيميز صدفة'); mk('كوت جوخ شموخ'); mk('تونيك محجبات'); mk('بيزيك كم'); mk('دريس لانا'); mk('دريس روز'); mk('عباية كاچوال لارا'); mk('طقم كارلا'); for (let i = 0; i < 6; i++) mk(`بنطلون جينز ${i}`, { featured: 1 }); mk('جاكيت جينز'); mk('بالطو صوف'); mk('ترنج حريمي ناعم'); mk('جاكيت كاجوال'); for (let i = 0; i < 3; i++) mk(`فستان سهرة طويل ${i}`, { sold_count: 990 }); mk('دريس سواريه', { sold_count: 990 }); mk('فستان زفاف'); mk('سوت دارين'); mk('سوتات كاچوال'); mk('سوتيان قطن', { sold_count: 950 }); mk('طقم رنيم'); mk('طقم اكسسوار ذهبي', { sold_count: 950 }); mk('طقم حلق وخاتم', { sold_count: 950 }); mk('طقم أواني تقديم', { sold_count: 950 });
     mk('كوتشي حريمي جينز أبيض وأسود'); mk('Soire dress'); // a sneaker named «جينز» is a shoe, not casual clothes; «Soire dress» is an evening dress
     const get = async (page) => (await (await fetch(`${base}/search?department=women&page=${page}`)).json()).items.map((x) => x.name?.ar || x.name);
-    const names = [...await get(1), ...await get(2)];
+    const names = [...await get(1), ...await get(2), ...await get(3)]; // 52 products at 24 per page: the last ones (the sneaker, the evening dress) sit on page 3
     const wanted = ['شيميز ميسون', 'شيميز صدفة', 'كوت جوخ شموخ', 'تونيك محجبات', 'بيزيك كم', 'دريس لانا', 'دريس روز', 'طقم كارلا', 'طقم رنيم', 'سوت دارين', 'سوتات كاچوال', 'جاكيت جينز', 'بالطو صوف', 'ترنج حريمي ناعم', 'جاكيت كاجوال'];
     const lastCasualWanted = () => Math.max(...wanted.map((w) => names.indexOf(w)));
     const firstOther = names.findIndex((n) => /كوتشي|عباية|إسدال|اكسسوار|حلق|أواني|سوتيان/.test(n));
