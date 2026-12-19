@@ -284,7 +284,10 @@ r.get('/search/suggest', h((req, res) => {
     names.push({ name: { ar: p.name_ar, en: p.name_en } });
     if (names.length >= 6) break;
   }
-  const departments = q.all(`SELECT d.slug, d.name_ar, d.name_en FROM departments d WHERE d.active=1 AND (${NORM('d.name_ar')} LIKE ? OR ${NORM('d.name_en')} LIKE ? OR d.slug LIKE ?) LIMIT 3`, [like, like, like])
+  const departments = q.all(`SELECT d.slug, d.name_ar, d.name_en FROM departments d WHERE d.active=1 AND (${NORM('d.name_ar')} LIKE ? OR ${NORM('d.name_en')} LIKE ? OR d.slug LIKE ?) LIMIT 12`, [like, like, like])
+    // a section with no live product is never suggested (it opens an empty page): count its products, including its sub-sections
+    .filter((d) => { const sub = deptSubtree(d.slug); return !!q.get(`SELECT 1 FROM products p JOIN stores s ON s.id=p.store_id WHERE p.status='active' AND s.status='active' AND s.hidden=0 AND p.department IN (${sub.map(() => '?').join(',')}) LIMIT 1`, sub); })
+    .slice(0, 3)
     .map((d) => ({ slug: d.slug, name: { ar: d.name_ar, en: d.name_en } }));
   const stores = q.all(`SELECT s.slug, s.name_ar, s.name_en FROM stores s WHERE s.status='active' AND s.hidden=0 AND (${NORM('s.name_ar')} LIKE ? OR ${NORM('s.name_en')} LIKE ?) LIMIT 3`, [like, like])
     .map((x) => ({ slug: x.slug, name: { ar: x.name_ar, en: x.name_en } }));
@@ -473,7 +476,9 @@ r.get('/search', h((req, res) => {
   }
   // relevance + matching live in lib/search-text.js: words match at the start of a word, spellings / synonyms / typos are understood,
   // and if nothing matches strictly the search widens (descriptions, then "at least one word") instead of showing an empty page.
-  const plan = searchPlan(term);
+  let plan = searchPlan(term);
+  // a half-typed word that matches nothing as written («ترن») is searched as the start of a word instead of showing an empty page
+  if (plan && plan.count === 0 && String(term).trim().length >= 3) { const pp = searchPlan(term, null, { prefix: true }); if (pp && pp.count > 0) plan = pp; }
   const scoreSql = plan ? [plan.score] : []; const scoreParams = plan ? [...plan.scoreParams] : [];
   if (plan) { where.push(plan.where); params.push(...plan.params); }
   if (min) { where.push('p.price >= ?'); params.push(clampInt(min, 0, 1e7, 0)); }
