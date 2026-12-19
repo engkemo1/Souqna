@@ -29,6 +29,40 @@ import QuickAddSheet from '../../components/store/QuickAddSheet.jsx';
 import { journeySearch } from '../../lib/journey.js';
 import { searchBanner } from '../../lib/deptBanners.js';
 
+/** Zero results is never a dead end: offer the real products that START with what was typed («ترن» → ترنج…), matching sections, and what others search for. */
+function EmptySearchHelp({ q, set, ar }) {
+  const term = String(q || '').trim();
+  const { data: sug } = useApi(term.length >= 2 ? `/search/suggest?q=${encodeURIComponent(term)}` : null);
+  const { data: pop } = useApi('/search/popular');
+  const nm = (n) => n?.ar || '';
+  const names = (sug?.products || []).map((p) => nm(p.name)).filter(Boolean);
+  const depts = (sug?.departments || []).map((d) => ({ slug: d.slug, label: nm(d.name) })).filter((d) => d.label);
+  const popular = (pop?.items || []).filter((x) => x && x !== term);
+  const chip = 'inline-flex min-h-10 items-center rounded-full border border-line-strong bg-elevated px-4 text-sm font-semibold transition hover:border-fg active:scale-95';
+  if (!names.length && !depts.length && !popular.length) return null;
+  return (
+    <div className="mt-6 space-y-5 rounded-2xl border border-line bg-elevated p-5">
+      {(names.length > 0 || depts.length > 0) && (
+        <div>
+          <p className="mb-3 text-sm font-bold">{ar ? 'جرّب واحد من دول:' : 'Try one of these:'}</p>
+          <div className="flex flex-wrap gap-2">
+            {names.slice(0, 6).map((n) => <button key={`n-${n}`} type="button" className={chip} onClick={() => set({ q: n, page: '' })}>{n}</button>)}
+            {depts.map((d) => <Link key={`d-${d.slug}`} to={`/search?department=${d.slug}`} className={`${chip} bg-secondary`}>{ar ? 'قسم: ' : 'Section: '}{d.label}</Link>)}
+          </div>
+        </div>
+      )}
+      {popular.length > 0 && (
+        <div>
+          <p className="mb-3 text-sm font-bold">{ar ? 'الأكتر بحثًا دلوقتي:' : 'Trending searches:'}</p>
+          <div className="flex flex-wrap gap-2">
+            {popular.slice(0, 6).map((n) => <button key={`p-${n}`} type="button" className={chip} onClick={() => set({ q: n, page: '' })}>{n}</button>)}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function MarketSearch() {
   const { t, lang } = useI18n();
   const [params, setParams] = useSearchParams();
@@ -44,7 +78,8 @@ export default function MarketSearch() {
   const attrKeys = [...params.keys()].filter((k) => /^a_[a-z0-9_]+$/.test(k)); // department-specific filters (fabric, fit, finish...)
   const FILTER_KEYS = ['min', 'max', 'sale', 'new', 'in_stock', 'rating', 'store', 'sizes', 'colors', 'category', 'audience', 'material', 'discount', ...attrKeys];
   const [open, setOpen] = useState(false);
-  const key = new URLSearchParams({ q: dq, department, sort, ...Object.fromEntries(FILTER_KEYS.map((k) => [k, params.get(k) || '']).filter(([, v]) => v)) }).toString();
+  const [prefixQ, setPrefixQ] = useState(''); // the word for which the strict search found nothing: it is then searched again as the START of a word
+  const key = new URLSearchParams({ q: dq, department, sort, ...(prefixQ && prefixQ === dq ? { prefix: '1' } : {}), ...Object.fromEntries(FILTER_KEYS.map((k) => [k, params.get(k) || '']).filter(([, v]) => v)) }).toString();
   const activeCount = FILTER_KEYS.filter((k) => params.get(k)).length + (department ? 1 : 0);
   // while the shopper is typing, results update live (live=1 keeps half-typed words out of the search statistics); pressing Search sends the real, counted query
   const [isLive, setIsLive] = useState(false);
@@ -66,6 +101,8 @@ export default function MarketSearch() {
     setBusy(false);
   };
   const total = data?.total ?? 0;
+  useEffect(() => { if (data && !loading && (data.total ?? 0) === 0 && dq.trim().length >= 3 && prefixQ !== dq && !department) setPrefixQ(dq); }, [data, loading, dq, prefixQ, department]);
+  const prefixed = !!prefixQ && prefixQ === dq && total > 0;
   useEffect(() => { if (q.trim() && data && !loading) journeySearch(q.trim(), data.total ?? 0); }, [q, data, loading]); // admin «رحلة الزوار»: what was searched and how many results it got
   const csv = (k) => (params.get(k) || '').split(',').filter(Boolean);
   const without = (k, v) => set({ [k]: csv(k).filter((x) => x !== v).join(',') });
@@ -253,6 +290,10 @@ export default function MarketSearch() {
           <p className="-mt-3 mb-5 text-sm text-muted">{lang === 'ar' ? `مفيش حاجة فيها كل كلمات "${q}" بالظبط، دي أقرب النتايج اللي لقيناها.` : `Nothing matches every word of "${q}" exactly - these are the closest results.`}</p>
         )}
 
+        {q && prefixed && (
+          <p className="-mt-3 mb-5 text-sm text-muted">{lang === 'ar' ? `مفيش منتج اسمه "${q}" بالظبط، دي المنتجات اللي بتبدأ بـ "${q}".` : `Nothing is named exactly "${q}", these are the products that start with it.`}</p>
+        )}
+
         {q && data?.didYouMean && (
           <p className="mb-5 text-sm">
             <span className="text-muted">{lang === 'ar' ? 'تقصد: ' : 'Did you mean: '}</span>
@@ -271,6 +312,7 @@ export default function MarketSearch() {
         ) : (
           <>
           <EmptyState icon={SearchX} title={q ? t('search.noResultsFor', { q }) : t('search.noResults')} body={q ? t('search.noResultsForBody') : t('search.noResultsBody')} action={<Button variant="outline" onClick={() => setParams({}, { replace: true })}>{t('common.clearAll')}</Button>} />
+          {q && <EmptySearchHelp q={q} set={set} ar={lang === 'ar'} />}
           {q && (
             <div className="mt-6 rounded-2xl border border-brand/20 bg-gradient-to-r from-brand/5 via-brand/10 to-transparent p-5 text-center sm:text-start">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">

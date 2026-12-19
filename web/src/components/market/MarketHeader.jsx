@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Search, Camera, Heart, User, ShoppingBag, Menu, X, Flame, ChevronDown, ArrowLeft } from 'lucide-react';
 import { DEPT_BANNERS } from '../../lib/deptBanners.js';
 import { useBuyer } from '../../lib/buyer.jsx';
+import NotifBell from './NotifBell.jsx';
 import { useScrolled, useScrollingDown } from '../../lib/hooks.js';
 import { useI18n } from '../../lib/i18n.jsx';
 import Brand from './Brand.jsx';
@@ -84,10 +85,12 @@ export default function MarketHeader({ bottomNav = true, autoHide = false }) {
           {/* My orders — lives next to the account now, not in the department bar */}
           <Link to="/track" className="relative hidden h-9 items-center rounded-full px-3 text-[13px] font-bold text-[#03244D] transition hover:bg-[#03244D]/[0.06] md:inline-flex">{ar ? 'طلباتي' : 'My orders'}{ordersBadge}</Link>
 
+          {/* Notifications */}
+          <NotifBell />
+
           {/* Account */}
           <Link to="/account" aria-label={t('acc.title')} title={me?.buyer ? me.buyer.name : t('acc.title')} className="relative hidden h-10 w-10 place-items-center rounded-full text-fg transition hover:bg-fg/[0.06] sm:grid">
             <User className="h-5 w-5" strokeWidth={1.75} />
-            {me?.unread > 0 && <span className="absolute end-1.5 top-1.5 h-2.5 w-2.5 rounded-full bg-sale ring-2 ring-canvas" />}
           </Link>
 
           {/* Language selector */}

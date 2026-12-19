@@ -1,7 +1,7 @@
 import { ageLabel } from '../../lib/childSize.js';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams, useNavigate } from 'react-router-dom';
-import { User, LogOut, Package, Ticket, Bell, Shirt, ShoppingBag, Sparkles, BellRing, BellOff, ShieldCheck, Heart, MapPin, LifeBuoy, Download, Trash2, Plus, Users } from 'lucide-react';
+import { User, LogOut, Package, Ticket, Bell, Shirt, ShoppingBag, Sparkles, BellRing, BellOff, ShieldCheck, Heart, MapPin, LifeBuoy, Download, Trash2, Plus, Users, Phone } from 'lucide-react';
 import { useReferralOn } from '../../components/market/InviteStrip.jsx';
 import CreditsCard from '../../components/market/CreditsCard.jsx';
 import { api, buyerTokenStore } from '../../lib/api.js';
@@ -27,7 +27,7 @@ import BuyAgain from '../../components/market/BuyAgain.jsx';
 import GoogleSignIn from '../../components/market/GoogleSignIn.jsx';
 
 function Shell({ children }) {
-  return <div className="min-h-dvh bg-canvas"><MarketHeader /><main className="container max-w-2xl pb-20 pt-6 sm:pt-10">{children}</main></div>;
+  return <div className="min-h-dvh bg-canvas"><MarketHeader /><main className="container max-w-2xl pb-24 pt-5 sm:pt-10 lg:max-w-5xl">{children}</main></div>;
 }
 
 function AuthForm() {
@@ -117,7 +117,7 @@ function Orders() {
   if (!data) return <Skeleton className="h-40 w-full rounded-2xl" />;
   return (
     <div className="space-y-3">
-      {!data.items.length && <EmptyState compact icon={ShoppingBag} title={t('acc.orders')} body={t('acc.noOrders')} action={<Button onClick={() => nav('/')}>{ar ? 'تصفّح المحلات' : 'Browse stores'}</Button>} />}
+      {!data.items.length && <EmptyState compact icon={ShoppingBag} title={t('acc.orders')} body={t('acc.noOrders')} action={<div className="flex flex-wrap justify-center gap-2"><Button onClick={() => nav('/')}>{ar ? 'تصفّح المحلات' : 'Browse stores'}</Button><Button variant="outline" onClick={() => setOpen(true)}>{t('acc.claim')}</Button></div>} />}
       {data.items.map((o) => (
         <div key={o.token} className="rounded-2xl border border-line bg-elevated p-4">
           <div className="flex items-start justify-between gap-3">
@@ -142,7 +142,7 @@ function Orders() {
         </div>
       ))}
       {data.items.length > 0 && <BuyAgain />}
-      <button type="button" onClick={() => setOpen((v) => !v)} className="text-sm font-semibold text-brand">{t('acc.claim')}</button>
+      {data.items.length > 0 && <button type="button" onClick={() => setOpen((v) => !v)} className="text-sm font-semibold text-brand">{t('acc.claim')}</button>}
       {open && (
         <form onSubmit={claim} className="grid gap-3 rounded-2xl border border-line bg-surface p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
           <Field label={t('acc.claimNumber')}><Input dir="ltr" value={f.number} onChange={(e) => setF({ ...f, number: e.target.value })} className="text-start" required /></Field>
@@ -367,41 +367,71 @@ export default function Account() {
     let to = null; try { to = sessionStorage.getItem('twist.after.login'); sessionStorage.removeItem('twist.after.login'); } catch { /* ok */ }
     if (to && to.startsWith('/invite')) goBack(to, { replace: true });
   }, [me.buyer]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [phoneOpen, setPhoneOpen] = useState(false); // a hook: must stay above the early returns below
   const tab = ['orders', 'wardrobe', 'alerts', 'security'].includes(sp.get('tab')) ? sp.get('tab') : 'orders';
   if (!me.ready) return <Shell><Skeleton className="h-64 w-full rounded-3xl" /></Shell>;
   if (!me.buyer) return <AuthForm />;
   const go = (k) => setSp({ tab: k }, { replace: true });
   const first = me.buyer.name.split(' ')[0];
   const hasPhone = me.buyer.hasPhone !== false;
+  // alerts live behind the bell in the header: they only show here while you are looking at them
+  const nav = [['orders', ShoppingBag, t('acc.orders')], ['wardrobe', Shirt, t('acc.wardrobe')], ['security', ShieldCheck, L('حسابي', 'Settings')]];
+  if (tab === 'alerts') nav.splice(2, 0, ['alerts', Bell, t('acc.alerts')]);
+  const quick = [
+    ['/favorites', Heart, L('المفضلة', 'Favorites')],
+    ['/track', MapPin, L('تتبّع طلب', 'Track an order')],
+    ...(inviteOn ? [['/invite', Users, L('ادعُ صاحبك', 'Invite a friend')]] : []),
+    [`https://wa.me/${SALES_WHATSAPP}`, LifeBuoy, L('مساعدة', 'Help'), true],
+  ];
   return (
     <Shell>
-      <div className="flex items-center gap-3">
-        <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-secondary font-display text-2xl font-bold text-brand">{first.slice(0, 1).toUpperCase()}</span>
-        <div className="min-w-0 flex-1"><h1 className="truncate font-display text-2xl font-bold">{t('acc.hello', { name: first })}</h1><p className="text-sm text-muted" dir="ltr">{hasPhone ? me.buyer.phone : L('من غير رقم موبايل', 'No mobile number yet')}</p>{me.buyer.email && <p className="truncate text-xs text-muted" dir="ltr">{me.buyer.email}</p>}</div>
-        <Button variant="outline" size="sm" icon={LogOut} onClick={me.logout}>{t('acc.logout')}</Button>
+      <div className="flex items-center gap-3.5 rounded-3xl border border-line bg-elevated p-4 sm:p-5">
+        <span className="grid h-16 w-16 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#FFE6D3] to-[#FFD2B0] font-display text-3xl font-black text-brand">{first.slice(0, 1).toUpperCase()}</span>
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate font-display text-[22px] font-bold leading-tight sm:text-2xl">{t('acc.hello', { name: first })}</h1>
+          {hasPhone && <p className="mt-0.5 text-[14px] text-muted" dir="ltr">{me.buyer.phone}</p>}
+          {me.buyer.email && <p className="truncate text-[13px] text-muted" dir="ltr">{me.buyer.email}</p>}
+        </div>
+        <button type="button" onClick={me.logout} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold text-muted transition hover:bg-secondary hover:text-fg"><LogOut className="h-4 w-4" aria-hidden="true" /><span className="hidden sm:inline">{t('acc.logout')}</span></button>
       </div>
       {!hasPhone && (
-        <WhatsAppSignIn
-          className="mt-5 space-y-4 rounded-3xl border border-brand/40 bg-elevated p-5 sm:p-6"
-          intro={lang === 'en' ? 'Add your mobile number (we confirm it with a WhatsApp code). It lets you reserve in stores, and if you already ordered with this number, your orders and wardrobe join this account.' : 'ضيف رقم موبايلك (هنأكده بكود على واتساب). ده بيخليك تحجز من المحلات، ولو كنت طلبت قبل كده بالرقم ده، طلباتك وخزانتك هتتجمع في الحساب ده.'}
-        />
+        <div className="mt-3 rounded-2xl border border-brand/30 bg-[#FFF8F3] p-3.5">
+          <div className="flex items-center gap-3">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-brand shadow-sm"><Phone className="h-4 w-4" aria-hidden="true" /></span>
+            <p className="min-w-0 flex-1 text-[13.5px] font-semibold leading-snug">{L('ضيف رقم موبايلك عشان تحجز من المحلات وطلباتك تتجمع هنا', 'Add your mobile to reserve in stores and gather your orders here')}</p>
+            <Button size="sm" variant={phoneOpen ? 'outline' : 'primary'} onClick={() => setPhoneOpen((v) => !v)}>{phoneOpen ? L('إغلاق', 'Close') : L('ضيف رقمك', 'Add number')}</Button>
+          </div>
+          {phoneOpen && (
+            <WhatsAppSignIn
+              className="mt-4 space-y-4 border-t border-brand/20 pt-4"
+              intro={lang === 'en' ? 'We confirm your number with a WhatsApp code. If you already ordered with it, your orders and wardrobe join this account.' : 'هنأكد رقمك بكود على واتساب. ولو كنت طلبت قبل كده بالرقم ده، طلباتك وخزانتك هتتجمع في الحساب ده.'}
+            />
+          )}
+        </div>
       )}
       <ActiveOrder />
-      <div role="tablist" className="mt-5 grid grid-cols-4 gap-1 rounded-2xl bg-secondary p-1">
-        {[['orders', ShoppingBag, t('acc.orders')], ['wardrobe', Shirt, t('acc.wardrobe')], ['alerts', Bell, t('acc.alerts')], ['security', ShieldCheck, L('حسابي', 'Settings')]].map(([k, Icon, label]) => (
-          <button key={k} role="tab" aria-selected={tab === k} type="button" onClick={() => go(k)} className={cx('relative flex h-14 flex-col items-center justify-center gap-0.5 rounded-xl text-[12px] font-semibold transition sm:flex-row sm:gap-1.5 sm:text-sm', tab === k ? 'bg-elevated shadow-sm' : 'text-muted')}>
-            <Icon className="h-4 w-4" />{label}{k === 'alerts' && me.unread > 0 && <span className="absolute end-2 top-2 h-2 w-2 rounded-full bg-sale" />}
-          </button>
-        ))}
+      <div className="mt-5 lg:grid lg:grid-cols-[240px_minmax(0,1fr)] lg:items-start lg:gap-8">
+        <aside className="lg:sticky lg:top-24">
+          <div role="tablist" aria-orientation="vertical" className={cx('grid gap-1 rounded-2xl bg-secondary p-1 lg:gap-1 lg:bg-transparent lg:p-0', nav.length === 4 ? 'grid-cols-4' : 'grid-cols-3', 'lg:grid-cols-1')}>
+            {nav.map(([k, Icon, label]) => (
+              <button key={k} role="tab" aria-selected={tab === k} type="button" onClick={() => go(k)} className={cx('relative flex h-14 flex-col items-center justify-center gap-0.5 rounded-xl text-[12px] font-semibold transition lg:h-12 lg:flex-row lg:justify-start lg:gap-3 lg:px-4 lg:text-[15px]', tab === k ? 'bg-elevated text-fg shadow-sm lg:ring-1 lg:ring-brand/40' : 'text-muted lg:hover:bg-secondary')}>
+                <Icon className={cx('h-4 w-4 lg:h-5 lg:w-5', tab === k && 'text-brand')} aria-hidden="true" /><span>{label}</span>
+              </button>
+            ))}
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-2 lg:mt-5 lg:grid-cols-1 lg:gap-1.5 lg:border-t lg:border-line lg:pt-4">
+            {quick.map(([to, Icon, label, ext]) => {
+              const cls = 'group flex h-12 items-center gap-2.5 rounded-xl border border-line bg-elevated px-3 text-[13.5px] font-semibold transition hover:border-brand/40 lg:border-transparent lg:bg-transparent lg:hover:bg-secondary';
+              const inner = <><span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#FFF1E6] text-brand"><Icon className="h-4 w-4" aria-hidden="true" /></span><span className="min-w-0 flex-1 truncate">{label}</span></>;
+              return ext ? <a key={to} href={to} target="_blank" rel="noreferrer" className={cls}>{inner}</a> : <Link key={to} to={to} className={cls}>{inner}</Link>;
+            })}
+          </div>
+        </aside>
+        <section className="mt-5 min-w-0 lg:mt-0">
+          <CreditsCard className="mb-4" />
+          {tab === 'orders' ? <Orders /> : tab === 'wardrobe' ? <Wardrobe /> : tab === 'alerts' ? <Alerts /> : <Security />}
+        </section>
       </div>
-      <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-[13px] font-semibold text-brand">
-        <Link to="/favorites" className="inline-flex items-center gap-1.5"><Heart className="h-3.5 w-3.5" />{L('المفضلة', 'Favorites')}</Link>
-        <Link to="/track" className="inline-flex items-center gap-1.5"><MapPin className="h-3.5 w-3.5" />{L('تتبّع طلب', 'Track an order')}</Link>
-        {inviteOn && <Link to="/invite" className="inline-flex items-center gap-1.5"><Users className="h-3.5 w-3.5" />{L('ادعُ صاحبك', 'Invite a friend')}</Link>}
-        <a href={`https://wa.me/${SALES_WHATSAPP}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5"><LifeBuoy className="h-3.5 w-3.5" />{L('مساعدة', 'Help')}</a>
-      </div>
-      <CreditsCard className="mt-4" />
-      <div className="mt-5">{tab === 'orders' ? <Orders /> : tab === 'wardrobe' ? <Wardrobe /> : tab === 'alerts' ? <Alerts /> : <Security />}</div>
     </Shell>
   );
 }

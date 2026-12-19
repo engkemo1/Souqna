@@ -476,7 +476,8 @@ r.get('/search', h((req, res) => {
   }
   // relevance + matching live in lib/search-text.js: words match at the start of a word, spellings / synonyms / typos are understood,
   // and if nothing matches strictly the search widens (descriptions, then "at least one word") instead of showing an empty page.
-  const plan = searchPlan(term);
+  // ?prefix=1: the page asks for it only after the strict search found nothing, so a half-typed word («ترن») finds the products that start with it
+  const plan = searchPlan(term, null, { prefix: req.query.prefix === '1' });
   const scoreSql = plan ? [plan.score] : []; const scoreParams = plan ? [...plan.scoreParams] : [];
   if (plan) { where.push(plan.where); params.push(...plan.params); }
   if (min) { where.push('p.price >= ?'); params.push(clampInt(min, 0, 1e7, 0)); }
@@ -673,7 +674,7 @@ r.get('/search', h((req, res) => {
       : d.options.map((o) => ({ ...o, n: byV.get(o.v) || 0 })).filter((o) => o.n > 0 || (attrSel.get(d.key) || []).includes(o.v));
     return { key: d.key, name: { ar: d.ar, en: d.en }, type: d.type, options, selected: attrSel.get(d.key) || [] };
   }).filter((f) => f.options.length);
-  if (term && !ids && pg === 1 && !department && !store && !min && !max && !sale && !isNew && !inStock && !rating && !sizes && !colors && req.query.live !== '1') logSearch(term, total > 0 && (!plan || plan.level <= 2)); // plain text searches only; feeds admin → تحليلات السوق
+  if (term && !ids && pg === 1 && !department && !store && !min && !max && !sale && !isNew && !inStock && !rating && !sizes && !colors && req.query.live !== '1' && req.query.prefix !== '1') logSearch(term, total > 0 && (!plan || plan.level <= 2)); // plain text searches only; feeds admin → تحليلات السوق
   // "did you mean": when the words didn't match as typed (nothing, or only a loose match) offer the corrected spelling if it really finds products
   let didYouMean;
   if (term && !ids && plan && (plan.level >= 3 || total === 0)) {
@@ -1188,6 +1189,7 @@ r.get('/marketplace', h((req, res) => {
   // صف الشنط ما يظهرش إلا لو القسم فيه منتجات كفاية (BAG_ROW_MIN): شنط رجالي بمنتجين مثلًا مش بتاخد صف في الرئيسية
   const BAG_ROW_MIN = 6;
   const BAG_RE = /^bags?(\s|$)|شنط|حقائب/i;
+  const abayaRow = departments.some((d) => d.slug === 'women_abaya' && d.products >= BAG_ROW_MIN); // العبايات: صف مستقل تحت صف الحريمي مباشرة لو فيه منتجات كفاية
   const hijabRow = departments.some((d) => d.slug === 'women_hijab' && d.products >= BAG_ROW_MIN); // الطرح والإيشاربات: صف مستقل بعد الشنط لو فيه منتجات كفاية
   const bagRows = ['women_bags', 'men_bags'].filter((sl) => departments.some((d) => d.slug === sl && d.products >= BAG_ROW_MIN));
   const bagsTotal = Math.max(0, ...departments.filter((d) => !d.parent && BAG_RE.test(`${d.slug || ''} ${d.name?.ar || ''} ${d.name?.en || ''}`)).map((d) => d.products || 0));
@@ -1204,6 +1206,7 @@ r.get('/marketplace', h((req, res) => {
   const DEPT_GROUPS = [
     { re: /^men(_|$)|رجالي/i, name: null },
     { re: /^women(_|$)|حريمي/i, name: null },
+    ...(abayaRow ? [{ re: /^women_abaya$/, name: { ar: 'عبايات', en: 'Abayas' }, sub: true, abaya: true }] : []),
     { re: /^kids(_|$)|أطفال|اطفال/i, name: null },
     // الشنط: كل نوع (حريمي/رجالي) ليه صفه لو فيه منتجات كفاية، ولو ولا واحد كفاية بس القسم الكبير كفاية يبقى صف واحد «شنط ومحافظ»
     ...(bagRows.length ? bagRows.map((sl) => BAG_GROUPS[sl]) : bagsTotal >= BAG_ROW_MIN ? [{ re: BAG_RE, name: null, plainTitle: true }] : []),
@@ -1224,6 +1227,7 @@ r.get('/marketplace', h((req, res) => {
   const BEST_MIN = 10;
   // Per shelf: until it has 10 products that actually sold, show its regular products (newest first);
   // once it has 10 sellers, it turns into "الأكثر طلباً في <القسم>" (best sellers of that shelf only).
+  const abayaSet = new Set(abayaRow ? deptSubtree('women_abaya') : []); // العبايات لو ليها صفها الخاص مايتكررش في صف حريمي
   const hijabSet = new Set(hijabRow ? deptSubtree('women_hijab') : []); // الطرح لو ليه صفه الخاص مايتكررش في صف حريمي
   const shoeGroups = DEPT_GROUPS.filter((g) => g.shoes);
   const shoeSet = new Set(departments.filter((d) => shoeGroups.some((g) => g.re.test(deptKey(d)))).flatMap((d) => deptSubtree(d.slug))); // أقسام الأحذية ليها صفها الخاص، فمش بتتكرر في رجالي/حريمي/أطفال
@@ -1231,7 +1235,7 @@ r.get('/marketplace', h((req, res) => {
     const hits = ((g.sub || g.all) ? departments : tops).filter((x) => g.re.test(g.sub ? x.slug : deptKey(x))).sort((a, b) => b.products - a.products);
     if (!hits.length) return null;
     const noLingerie = new Set(deptSubtree('women_lingerie')); // اللانجيري ليه قسمه الخاص — مش بيزحم صف حريمي في الرئيسية
-    const sub = [...new Set(hits.flatMap((d) => deptSubtree(d.slug)))].filter((x) => (g.lingerie || !noLingerie.has(x)) && (g.shoes || !shoeSet.has(x)) && (g.hijab || !hijabSet.has(x))); const ph = sub.map(() => '?').join(',');
+    const sub = [...new Set(hits.flatMap((d) => deptSubtree(d.slug)))].filter((x) => (g.lingerie || !noLingerie.has(x)) && (g.shoes || !shoeSet.has(x)) && (g.hijab || !hijabSet.has(x)) && (g.abaya || !abayaSet.has(x))); const ph = sub.map(() => '?').join(',');
     const name = g.name || hits[0].name; // shelf title (cosmetics is always «مستحضرات تجميل»)
     // الصف بتاع اللانجيري بيشمل كمان بدل/أحزمة الرقص (أي قسم)، وباقي الصفوف مش بتعرضهم
     let scope = g.lingerie ? `AND (p.department IN (${ph}) OR ${LINGERIE_COND})` : `AND p.department IN (${ph}) AND NOT ${LINGERIE_COND}`;
