@@ -1483,9 +1483,11 @@ r.get('/similar', h((req, res) => {
   const ph = ids.map(() => '?').join(',');
   const depts = [...new Set(q.all(`SELECT department FROM products WHERE id IN (${ph}) AND department IS NOT NULL`, ids).map((x) => x.department))];
   if (!depts.length) return res.json({ items: [] });
+  // ?notStore=<slug>: on a product page, "similar" should come from the OTHER shops (the shopper already sees this shop's own products)
+  const notStore = /^[^\s,/%]{1,80}$/.test(String(req.query.notStore || '')) ? String(req.query.notStore) : '';
   const rows = q.all(`SELECT p.*, s.slug AS store_slug, s.name_ar AS store_name_ar, s.name_en AS store_name_en FROM products p JOIN stores s ON s.id=p.store_id
-    WHERE p.status='active' AND s.status='active' AND s.hidden=0 AND (p.track_stock=0 OR p.stock>0) AND p.id NOT IN (${ph}) AND p.department IN (${depts.map(() => '?').join(',')})
-    ORDER BY p.featured DESC, p.sold_count DESC, p.id DESC LIMIT 12`, [...ids, ...depts]);
+    WHERE p.status='active' AND s.status='active' AND s.hidden=0 AND (p.track_stock=0 OR p.stock>0) AND p.id NOT IN (${ph}) AND p.department IN (${depts.map(() => '?').join(',')})${notStore ? ' AND s.slug<>?' : ''}
+    ORDER BY p.featured DESC, p.sold_count DESC, p.id DESC LIMIT 12`, [...ids, ...depts, ...(notStore ? [notStore] : [])]);
   cache(res, 60);
   res.json({ items: serializeCards(rows).map((c, i) => ({ ...c, store: { slug: rows[i].store_slug, name: bi(rows[i], 'store_name') } })) });
 }));

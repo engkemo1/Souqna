@@ -11,7 +11,15 @@ import {
 /** Free OpenStreetMap maps via Leaflet (loaded on demand, so it never weighs down the main bundle). */
 export const BANHA = [30.466, 31.185];
 let leafletPromise;
-const loadLeaflet = () => leafletPromise || (leafletPromise = Promise.all([import('leaflet'), import('leaflet/dist/leaflet.css')]).then(([m]) => m.default || m));
+// Leaflet reads the map pane's position from timers / animation frames that can still fire after the map was removed (shopper confirmed the order or left the page): «Cannot read properties of undefined (reading '_leaflet_pos')». A removed map has no pane, so answer 0,0 instead of throwing.
+const patchLeaflet = (L) => {
+  const proto = L?.Map?.prototype;
+  if (!proto || proto.__safePanePos) return L;
+  proto._getMapPanePos = function safePanePos() { return (this._mapPane && this._mapPane._leaflet_pos) || new L.Point(0, 0); };
+  proto.__safePanePos = true;
+  return L;
+};
+const loadLeaflet = () => leafletPromise || (leafletPromise = Promise.all([import('leaflet'), import('leaflet/dist/leaflet.css')]).then(([m]) => patchLeaflet(m.default || m)));
 const TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>';
 export const ZONE_COLORS = ['#C2410C', '#1864AB', '#237A35', '#862E9C', '#B02A5B', '#0B7285'];

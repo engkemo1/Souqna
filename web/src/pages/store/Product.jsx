@@ -38,6 +38,20 @@ import { cx } from '../../components/ui/cx.js';
 import { shareLink } from '../../lib/share.js';
 import { rememberViewed } from '../../lib/recentlyViewed.js';
 import SmartLookCard from '../../components/market/SmartLookCard.jsx';
+import ProductRail from '../../components/market/ProductRail.jsx';
+
+/** A shopper who lands here from Google and is not sold on this product: similar ones from the other shops, so the visit does not end on this page. Hidden when there are fewer than two. */
+function OtherShops({ productId, storeSlug }) {
+  const { lang } = useI18n();
+  const [items, setItems] = useState([]);
+  useEffect(() => {
+    let alive = true;
+    setItems([]);
+    api(`/similar?ids=${productId}&notStore=${encodeURIComponent(storeSlug)}`).then((r) => { if (alive) setItems(r.items || []); }).catch(() => {});
+    return () => { alive = false; };
+  }, [productId, storeSlug]);
+  return <ProductRail title={lang === 'ar' ? 'منتجات شبهه من محلات تانية' : 'Similar from other shops'} items={items} />;
+}
 import { displaySize, ageLabel, ageText } from '../../lib/childSize.js';
 import { pickSrc } from '../../lib/image.js';
 import FreeShipNudge from '../../components/store/FreeShipNudge.jsx';
@@ -425,6 +439,8 @@ export default function Product() {
           </div>
         </section>
       )}
+
+      <OtherShops productId={p.id} storeSlug={store.slug} />
 
       {/* colour preview (phones, gallery out of view) */}
       <AnimatePresence>
