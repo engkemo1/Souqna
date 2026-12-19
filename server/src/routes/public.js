@@ -476,9 +476,7 @@ r.get('/search', h((req, res) => {
   }
   // relevance + matching live in lib/search-text.js: words match at the start of a word, spellings / synonyms / typos are understood,
   // and if nothing matches strictly the search widens (descriptions, then "at least one word") instead of showing an empty page.
-  let plan = searchPlan(term);
-  // a half-typed word that matches nothing as written («ترن») is searched as the start of a word instead of showing an empty page
-  if (plan && plan.count === 0 && String(term).trim().length >= 3) { const pp = searchPlan(term, null, { prefix: true }); if (pp && pp.count > 0) plan = pp; }
+  const plan = searchPlan(term);
   const scoreSql = plan ? [plan.score] : []; const scoreParams = plan ? [...plan.scoreParams] : [];
   if (plan) { where.push(plan.where); params.push(...plan.params); }
   if (min) { where.push('p.price >= ?'); params.push(clampInt(min, 0, 1e7, 0)); }
