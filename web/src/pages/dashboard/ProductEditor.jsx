@@ -117,47 +117,45 @@ function toPayload(f) {
 
 
 /* which colour each photo shows: the shopper taps a colour and the gallery jumps to that colour's photos */
-function PhotoColors({ f, set, L }) {
+function PhotoColors({ f, set, L, bare }) {
   const colors = f.colors || [];
   if (colors.length < 2 || f.media.length < 2) return null;
   const up = (h) => String(h || '').toUpperCase();
   const hexes = new Set(colors.map((c) => up(c.hex)));
   const cur = (m) => (m.colorHex && hexes.has(up(m.colorHex)) ? up(m.colorHex) : null);
-  const pick = (idx, hex) => {
-    const next = f.media.map((m, i) => (i === idx ? { ...m, colorHex: hex } : m));
-    set({ media: next });
-  };
+  const pick = (idx, hex) => set({ media: f.media.map((m, i) => (i === idx ? { ...m, colorHex: hex } : m)) });
+  const nameOf = (hex) => colors.find((x) => up(x.hex) === hex)?.name_ar || '';
   const used = new Set(f.media.map(cur).filter(Boolean));
   const missingCols = colors.filter((c) => !used.has(up(c.hex)));
-  const nextHex = (idx) => { // after tagging a photo, offer the next colour of the list for the next photo
-    const h = cur(f.media[idx]); const at = colors.findIndex((c) => up(c.hex) === h);
-    return at >= 0 ? colors[(at + 1) % colors.length].hex : null;
-  };
-  const firstEmpty = f.media.findIndex((m) => !cur(m));
-  const hint = firstEmpty > 0 ? nextHex(firstEmpty - 1) : null;
+  const tagged = f.media.filter((m) => cur(m)).length;
   return (
-    <div className="rounded-2xl border border-line bg-bg p-3.5">
-      <p className="text-sm font-semibold">{L('لون كل صورة', 'Colour of each photo')} <span className="font-normal text-muted">· {L('اختياري. لما العميل يختار لون، الصورة بتتغير لصورة اللون ده.', 'optional. When a shopper picks a colour, the photos switch to it.')}</span></p>
-      <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+    <div className="rounded-2xl border border-line bg-bg p-4">
+      <div className={cx('flex items-start gap-3', bare ? 'justify-end' : 'justify-between')}>
+        {!bare && <div className="min-w-0">
+          <h3 className="text-base font-bold">{L('اربط كل صورة بلونها', 'Match each photo to its colour')}</h3>
+          <p className="mt-1 text-[13px] leading-5 text-muted">{L('لما العميل يختار لون، الصورة بتتغير لصورة اللون ده. اختار لون كل صورة من القايمة تحتها. (اختياري)', 'When a shopper picks a colour, the photos switch to it. Choose each photo\'s colour from the list under it. (optional)')}</p>
+        </div>}
+        <span className={cx('shrink-0 rounded-full px-3 py-1 text-xs font-bold', tagged === f.media.length ? 'bg-emerald-50 text-emerald-700' : 'bg-fg/[0.06] text-muted')}>{tagged}/{f.media.length}</span>
+      </div>
+      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
         {f.media.map((m, i) => {
           const c = cur(m);
           return (
-            <div key={m.id} className="rounded-xl border border-line bg-elevated p-2">
-              <img src={`${m.base}/sm.webp`} alt="" className="aspect-[4/5] w-full rounded-lg object-cover" style={{ backgroundColor: m.color }} />
-              <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                <button type="button" onClick={() => pick(i, null)} className={cx('h-7 rounded-full border px-2.5 text-[11.5px] font-semibold', !c ? 'border-fg bg-fg text-bg' : 'border-line-strong text-muted')}>{L('عامة', 'General')}</button>
-                {colors.map((cl) => {
-                  const on = c === up(cl.hex);
-                  return (
-                    <button key={cl.hex} type="button" title={cl.name_ar} aria-label={cl.name_ar} aria-pressed={on} onClick={() => pick(i, up(cl.hex))}
-                      className={cx('flex h-7 w-7 items-center justify-center rounded-full border-2 transition', on ? 'border-fg ring-2 ring-brand/40' : 'border-line-strong', !on && !c && hint && up(hint) === up(cl.hex) && i === firstEmpty ? 'ring-2 ring-amber-400' : '')}
-                      style={{ backgroundColor: cl.hex }}>
-                      {on && <Check className="h-3.5 w-3.5" style={{ color: onColor(cl.hex) }} />}
-                    </button>
-                  );
-                })}
+            <div key={m.id} className={cx('overflow-hidden rounded-xl border bg-elevated', c ? 'border-line' : 'border-amber-300')}>
+              <div className="relative">
+                <img src={`${m.base}/sm.webp`} alt="" className="aspect-[4/5] w-full object-cover" style={{ backgroundColor: m.color }} />
+                <span className={cx('absolute start-2 top-2 inline-flex max-w-[calc(100%-1rem)] items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-bold shadow-sm', c ? 'bg-white/95 text-fg' : 'bg-amber-100 text-amber-900')}>
+                  {c ? <><span className="h-3 w-3 shrink-0 rounded-full border border-black/15" style={{ backgroundColor: c }} /><span className="truncate">{nameOf(c)}</span></> : L('من غير لون', 'No colour')}
+                </span>
               </div>
-              {c && <p className="mt-1 text-[11px] text-muted">{colors.find((x) => up(x.hex) === c)?.name_ar}</p>}
+              <div className="p-2">
+                <label className="sr-only" htmlFor={`pc-${m.id}`}>{L('لون الصورة', 'Photo colour')}</label>
+                <select id={`pc-${m.id}`} value={c || ''} onChange={(e) => pick(i, e.target.value || null)}
+                  className="h-10 w-full rounded-lg border border-line-strong bg-bg px-2 text-sm font-semibold outline-none focus:border-ring">
+                  <option value="">{L('عامة (كل الألوان)', 'General (all colours)')}</option>
+                  {colors.map((cl) => <option key={cl.hex} value={up(cl.hex)}>{cl.name_ar}</option>)}
+                </select>
+              </div>
             </div>
           );
         })}
@@ -167,7 +165,6 @@ function PhotoColors({ f, set, L }) {
           {L(`ألوان من غير صورة: ${missingCols.map((c) => c.name_ar).join('، ')}. هتظهر للعميل كدايرة لون عادية من غير صورة.`, `Colours without a photo: ${missingCols.map((c) => c.name_en || c.name_ar).join(', ')}. Shoppers will see them as a plain colour dot.`)}
         </p>
       )}
-      {hint && <p className="mt-2 text-xs text-muted">{L('الصورة اللي بعد كده غالباً اللون اللي بعده، الدايرة المحاطة بالأصفر.', 'The next photo is usually the next colour: the ringed dot.')}</p>}
     </div>
   );
 }
@@ -793,7 +790,7 @@ export default function ProductEditor() {
   const goTo = (k) => document.getElementById(k)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 
 
-  const WSTEPS = [
+  const WSTEPS_BASE = [
     { k: 'images', short: L('الصور', 'Photos'), title: L('صوّر المنتج', 'Add photos'), lead: L('المطلوب: ارفع صورة واحدة على الأقل من موبايلك. الأفضل 3 صور: من قدّام ومن ورا وتفصيلة. أول صورة هي الغلاف اللي العميل بيشوفه الأول. بعد الرفع تقدر تاخد اقتراح اسم ولون من الصورة (اتأكد منه).', 'What to do: upload at least one photo from your phone, ideally 3 (front, back, a detail). The first photo is the cover shoppers see first. After uploading you can get a name and colour suggestion from the photo (double-check it).') },
     { k: 'name', short: L('الاسم', 'Name'), title: L('اسم المنتج', 'Product name'), lead: L('اكتب اسم المنتج (كلمتين أو أكتر، زي «فستان سواريه أسود»). الوصف اختياري.', 'What to do: write a clear name of two or more words with the type plus colour or fabric, e.g. “short black chiffon lingerie”. The description is optional.') },
     { k: 'type', short: L('القسم', 'Section'), title: L('المنتج في أنهي قسم؟', 'Which section is it in?'), lead: L('اضغط على القسم المناسب من اللي هيظهرلك، أو اكتب اسمه في خانة البحث.', 'Tap the closest section, or type its name in the search box.') },
@@ -801,6 +798,11 @@ export default function ProductEditor() {
     { k: 'variants', short: L('الكمية', 'Stock'), title: L('الألوان والمقاسات والكمية', 'Colours, sizes & stock'), lead: L('اختياري: لو المنتج ليه ألوان (أو درجات في المكياج) أو مقاسات (أو أحجام في العطور) اختارهم وحدد الكمية المتاحة. لو مفيش، قفّل الألوان واكتب الكمية بس واضغط «التالي». لو الكمية بقت صفر المنتج بيظهر للعميل إنه خلص.', 'Optional: if the product comes in colours (or shades for makeup) or sizes (or volumes for perfume), pick them and set the available quantity. If not, switch colours off, enter the quantity and press Next. At zero stock the product shows as sold out.') },
     { k: 'publish', short: L('المراجعة', 'Review'), title: L('راجع وانشر', 'Review & publish'), lead: L('المطلوب: راجع شكل المنتج زي ما العميل هيشوفه. لو تمام اضغط «نشر المنتج» وهيظهر للعملاء. ولو لسه مش جاهز احفظه كمسودة وكمّله بعدين.', 'What to do: check how the product looks to shoppers. If it is right, press “Publish product” and it goes live. If not ready, save it as a draft and finish later.') },
   ];
+  // «ربط الصور بالألوان» is its own step, shown only when it can be used (2+ colours and 2+ photos); otherwise it is skipped
+  const canMatch = (f.colors || []).length >= 2 && f.media.length >= 2;
+  const MATCH_STEP = { k: 'match', short: L('الصور والألوان', 'Photo colours'), title: L('اربط كل صورة بلونها', 'Match each photo to its colour'), lead: L('اختياري: لما العميل يختار لون، الصورة بتتغير لصورة اللون ده. اختار لون كل صورة من القايمة اللي تحتها. لو مش عايز، اضغط «تخطّي».', 'Optional: when a shopper picks a colour, the photos switch to it. Choose each photo\'s colour from the list under it, or press Skip.') };
+  const WSTEPS = canMatch ? [...WSTEPS_BASE.slice(0, 5), MATCH_STEP, WSTEPS_BASE[5]] : WSTEPS_BASE;
+  const stepKey = WSTEPS[Math.min(step, WSTEPS.length - 1)]?.k;
   const stepErr = (i) => {
     const e = {};
     if (i === 0 && !f.media.length) e.media = t('editor.needImage');
@@ -811,19 +813,19 @@ export default function ProductEditor() {
       else if (f.compare_at_price && Number(f.compare_at_price) <= Number(f.price)) e.compare_at_price = t('field.compare_gt_price');
       else if (f.compare_at_price && f.sale_ends_at && Number(f.sale_ends_at) <= Date.now()) e.sale_ends_at = L('وقت انتهاء الخصم لازم يكون في المستقبل', 'The end time must be in the future');
     }
-    if (i === 4 && isNew && f.track_stock && totalStock === 0) e.stock = L('لازم تكتب الكمية المتاحة (المخزون) قبل ما تكمّل. لو المنتج ليه ألوان أو مقاسات اكتب كمية لكل واحد.', 'Enter the quantity in stock before continuing. If it has colours or sizes, set a quantity for each.');
+    if (WSTEPS[i]?.k === 'variants' && isNew && f.track_stock && totalStock === 0) e.stock = L('لازم تكتب الكمية المتاحة (المخزون) قبل ما تكمّل. لو المنتج ليه ألوان أو مقاسات اكتب كمية لكل واحد.', 'Enter the quantity in stock before continuing. If it has colours or sizes, set a quantity for each.');
     return e;
   };
   const gotoStep = (n) => { dirRef.current = n > step ? 1 : -1; setErrors({}); setWarned(false); setStep(n); };
   const nextStep = () => {
     const e = stepErr(step);
     if (Object.keys(e).length) { setErrors(e); toast({ tone: 'error', title: Object.values(e)[0] }); return; }
-    if (step === 4 && missing.length && !warned) { setWarned(true); toast({ tone: 'error', duration: 8000, title: missing[0].text + ' ' + L('ولو عايز تكمّل كده، اضغط «التالي» تاني.', 'To continue anyway, press Next again.') }); return; }
+    if (stepKey === 'variants' && missing.length && !warned) { setWarned(true); toast({ tone: 'error', duration: 8000, title: missing[0].text + ' ' + L('ولو عايز تكمّل كده، اضغط «التالي» تاني.', 'To continue anyway, press Next again.') }); return; }
     const n = Math.min(step + 1, WSTEPS.length - 1);
     setMaxStep((m) => Math.max(m, n));
     gotoStep(n);
   };
-  const W = WSTEPS[step];
+  const W = WSTEPS[Math.min(step, WSTEPS.length - 1)];
   const wizProgress = (
     <div className="mb-5 rounded-2xl border border-line bg-elevated px-4 py-3.5">
       <div className="flex items-center justify-between text-[13px]">
@@ -860,7 +862,7 @@ export default function ProductEditor() {
       {step > 0 && <Button variant="outline" className="shrink-0" onClick={() => gotoStep(step - 1)} disabled={saving}>{L('رجوع', 'Back')}</Button>}
       {step < WSTEPS.length - 1 ? (
         <div className="flex flex-1 items-center gap-3">
-          {step === 4 && <Button variant="outline" onClick={nextStep}>{L('تخطّي', 'Skip')}</Button>}
+          {(stepKey === 'variants' || stepKey === 'match') && <Button variant="outline" onClick={nextStep}>{L('تخطّي', 'Skip')}</Button>}
           <Button full className={desktop ? 'ms-auto min-w-[160px] w-auto' : undefined} onClick={nextStep}>{L('التالي', 'Next')}</Button>
         </div>
       ) : (
@@ -1047,13 +1049,15 @@ export default function ProductEditor() {
         <div className="space-y-6">
           {missing.length > 0 && (warned || !isNew) && missingBox}
           <VariantsEditor f={f} set={set} sizeKind={sizeKind} mode={variantMode} hasColors={hasColors} setHasColors={setHasColors} typeChosen={!!type || !!f.department || !!customType} />
-          <PhotoColors f={f} set={set} L={L} />
+          {!isNew && <PhotoColors f={f} set={set} L={L} />}
           <div className="grid gap-4 border-t border-line pt-5 sm:grid-cols-2">
             <Switch label={t('editor.trackStock')} checked={f.track_stock} onChange={(v) => set({ track_stock: v })} />
             {!f.colors.length && !f.sizes.length && f.track_stock && <Field label={t('editor.stock')}><Input inputMode="numeric" value={f.stock} onChange={(e) => set({ stock: e.target.value.replace(/\D/g, '') })} /></Field>}
           </div>
         </div>
       </Card>)}
+
+      {isNew && stepKey === 'match' && (<Card id="match" bare step={6} title={L('الصور والألوان', 'Photo colours')} done={false}><PhotoColors f={f} set={set} L={L} bare /></Card>)}
 
       {(!isNew) && (<section className="rounded-2xl border border-line bg-elevated">
         <button type="button" onClick={() => setAdv((v) => !v)} aria-expanded={adv} className="flex w-full items-center justify-between gap-3 px-5 py-4 text-start sm:px-6">
@@ -1222,8 +1226,8 @@ export default function ProductEditor() {
           <AnimatePresence mode="wait" initial={false}>
             <motion.div key={step} initial={{ opacity: 0, x: 28 * dirRef.current * (lang === 'ar' ? -1 : 1) }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -28 * dirRef.current * (lang === 'ar' ? -1 : 1) }} transition={{ duration: 0.18 }}>
               {wizHead}
-              {step === 5 && <div className="mb-4 space-y-4">{missing.length > 0 && <div className="space-y-2">{missingBox}<button type="button" onClick={() => gotoStep(4)} className="inline-flex items-center gap-1 text-[13px] font-semibold text-brand hover:underline"><Pencil className="h-3.5 w-3.5" />{L('ارجع كمّلها', 'Go back and fix')}</button></div>}{previewRow}{publishCard}</div>}
-              {step < 5 && main}
+              {stepKey === 'publish' && <div className="mb-4 space-y-4">{missing.length > 0 && <div className="space-y-2">{missingBox}<button type="button" onClick={() => gotoStep(4)} className="inline-flex items-center gap-1 text-[13px] font-semibold text-brand hover:underline"><Pencil className="h-3.5 w-3.5" />{L('ارجع كمّلها', 'Go back and fix')}</button></div>}{previewRow}{publishCard}</div>}
+              {stepKey !== 'publish' && main}
             </motion.div>
           </AnimatePresence>
           {wizBar}
