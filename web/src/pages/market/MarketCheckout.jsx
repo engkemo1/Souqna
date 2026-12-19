@@ -23,6 +23,7 @@ import { loadGifts } from '../../lib/promoClient.js';
 import { GiftRows, AppliedOffers } from '../../components/promo/CartOffers.jsx';
 import SmartImage from '../../components/ui/SmartImage.jsx';
 import { areaLooksReal } from '../../lib/areaCheck.js';
+import { govForArea, govCodesOfArea } from '../../lib/egyptAreas.js';
 import AreaCombobox from '../../components/market/AreaCombobox.jsx';
 import { CheckoutLocationPicker, reverseGeocode } from '../../components/ui/MapView.jsx';
 import { useToast } from '../../components/ui/Toast.jsx';
@@ -184,6 +185,13 @@ export default function MarketCheckout() {
   const [areaDoubt, setAreaDoubt] = useState(false); // the typed area does not look like a place: ask once before ordering
   const [areaOk, setAreaOk] = useState(''); // the area text the shopper confirmed
   useEffect(() => { let alive = true; api('/marketplace/delivery-areas').then((d) => { if (alive) setAreas((d?.areas || []).map((x) => ({ ...x, name: x?.name || x?.city })).filter((x, i, arr) => x.name && arr.findIndex((y) => y.name === x.name) === i)); }).catch(() => {}); return () => { alive = false; }; }, []);
+  // the governorate follows the area the shopper picks or types (when it names a place of one other governorate); changing the governorate by hand afterwards is left alone
+  const zoneNames = useMemo(() => new Set(areas.map((x) => String(x.name || '').trim())), [areas]);
+  useEffect(() => {
+    const c = form.city.trim(); if (!c) return;
+    const next = govForArea(c, form.governorate, zoneNames.has(c));
+    if (next && next !== form.governorate) setForm((f) => (f.city.trim() === c ? { ...f, governorate: next } : f));
+  }, [form.city, zoneNames]); // eslint-disable-line react-hooks/exhaustive-deps
   const sortedAreas = useMemo(() => [...areas].sort((a, b) => String(a.name).localeCompare(String(b.name), 'ar')), [areas]);
   const [pinnedArea, setPinnedArea] = useState('');
   const [pinCoords, setPinCoords] = useState(null); // the exact point the customer dropped on the map; sent with the order as a map link
@@ -259,6 +267,7 @@ export default function MarketCheckout() {
     if (form.name.trim().length < 2 || !PHONE.test(form.phone.trim()) || !form.city.trim() || form.address.trim().length < 6) {
       setError(ar ? 'راجع الاسم ورقم الموبايل والمدينة والعنوان، واكتب رقم موبايل مصري صحيح.' : 'Please check your name, Egyptian mobile number, city and address.'); return;
     }
+    { const fit = govCodesOfArea(form.city); if (fit && fit.length && !fit.includes(form.governorate)) { setError(ar ? `«${form.city.trim()}» تابعة لمحافظة ${fit.map((c) => t(`gov.${c}`)).join(' أو ')}. غيّر المحافظة أو المنطقة عشان الطلب يوصل صح.` : `"${form.city.trim()}" is in ${fit.map((c) => t(`gov.${c}`)).join(' or ')}. Change the governorate or the area so the order reaches the right place.`); return; } }
     if (!quotes || !deliveryQuote || hasErrors || (mixedInfo && quotedMode !== shipMode)) { setError(ar ? 'راجع توفر المنتجات ورسوم التوصيل للمنطقة، وحاول تاني.' : 'Review item availability and delivery fee for this area, then try again.'); return; }
     if (areaOk !== form.city.trim() && !(await areaLooksReal(form.city, form.address, areas, t(`gov.${form.governorate}`)))) {
       setAreaDoubt(true);

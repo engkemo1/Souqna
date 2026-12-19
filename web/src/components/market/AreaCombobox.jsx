@@ -18,7 +18,7 @@ export default function AreaCombobox({ id, areas, value, onText, onPick, lang = 
   const list = useMemo(() => {
     const q = norm(value);
     const exact = areas.some((a) => norm(a.name) === q);
-    const base = !q || exact ? areas : areas.filter((a) => norm(a.name).includes(q));
+    const base = !q ? areas : exact ? [...areas.filter((a) => norm(a.name) === q), ...areas.filter((a) => norm(a.name) !== q)] : areas.filter((a) => norm(a.name).includes(q));
     return base.slice(0, 40);
   }, [areas, value]);
   // Real Egyptian places that are not on the price list (6 أكتوبر, كفر بطا…): offered as plain suggestions so the shopper picks a correctly spelled name instead of typing one by hand.
