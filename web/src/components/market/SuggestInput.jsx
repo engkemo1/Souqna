@@ -63,6 +63,7 @@ export default function SuggestInput({ value, onChange, className, inputProps = 
 
   const pick = (it) => {
     setOpen(false); setActive(-1);
+    try { document.activeElement?.blur?.(); } catch { /* no focused field */ } // phones: the keyboard goes away once a suggestion is chosen
     if (it.to) { nav(it.to); return; }
     onChange(it.q); saveRecent(it.q);
     nav(`/search?${new URLSearchParams({ q: it.q })}`);

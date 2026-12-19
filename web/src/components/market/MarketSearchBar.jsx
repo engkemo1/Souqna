@@ -18,6 +18,7 @@ export default function MarketSearchBar({ initial = '', autoFocus, chips = true,
   useEffect(() => { if (onLive && dq !== sent.current && (dq.length >= 2 || dq === '')) { sent.current = dq; onLive(dq, false); } }, [dq]); // eslint-disable-line react-hooks/exhaustive-deps
   const go = (e) => {
     e.preventDefault(); const q = term.trim(); saveRecent(q);
+    try { document.activeElement?.blur?.(); } catch { /* no focused field */ } // phones: the keyboard goes away once the search is sent
     if (onLive) { sent.current = q; onLive(q, true); return; } // keeps the filters the shopper already chose
     nav(q ? `/search?${new URLSearchParams({ q })}` : '/search');
   };
