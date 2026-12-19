@@ -1450,7 +1450,8 @@ r.get('/product-owner/:pslug', h((req, res) => {
 }));
 r.get('/stores/:slug/products/:pslug', h((req, res) => {
   const s = loadStore(req.params.slug);
-  const p = q.get('SELECT * FROM products WHERE store_id=? AND slug=?', [s.id, req.params.pslug]);
+  let p = q.get('SELECT * FROM products WHERE store_id=? AND slug=?', [s.id, req.params.pslug]);
+  if (!p && /^\d{1,9}$/.test(req.params.pslug)) p = q.get('SELECT * FROM products WHERE store_id=? AND id=?', [s.id, Number(req.params.pslug)]); // links made with the product number
   if (!p) throw notFound('Product');
   if (p.status === 'archived') {
     throw new AppError(410, 'product_archived', 'المنتج ده مش متاح حالياً');

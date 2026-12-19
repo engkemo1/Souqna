@@ -359,6 +359,7 @@ export function prepareRow(r) {
   const words = (t) => ` ${norm(t).split(' ').map(stripAl).join(' ')} `;
   return {
     id: r.id, department: r.department || null, category: r.category_id ?? null, store: r.store_id ?? null,
+    lead1: words(norm(r.name_ar || '').split(' ').slice(0, 1).join(' ')), lead2: words(norm(r.name_ar || '').split(' ').slice(0, 2).join(' ')), // the product's first word(s): «جاكت قطيفه» beats «فستان بناتي مع جاكت»
     name: words(`${r.name_ar || ''} ${r.name_en || ''} ${r.search_alt || ''}`), // search_alt = keywords in the other language (lib/search-alt.js)
     desc: words(`${r.description_ar || ''} ${r.description_en || ''} ${r.badge_text || ''}`),
   };
@@ -389,7 +390,7 @@ export function matchProducts(tokens, rows, lookup) {
   const hit = (row, ti) => { // best score of token ti on this row: [primary score, description score]
     let best = 0; let desc = 0;
     sets[ti].forEach((st, idx) => {
-      if (has(row.name, st.alt)) best = Math.max(best, idx === 0 ? 13 : 10);
+      if (has(row.name, st.alt)) best = Math.max(best, (idx === 0 ? 13 : 10) + (row.lead1 && has(row.lead1, st.alt) ? 2 : row.lead2 && has(row.lead2, st.alt) ? 1 : 0));
       else if (row.department && st.depts.has(row.department)) best = Math.max(best, 7);
       else if (row.category !== null && st.cats.has(row.category)) best = Math.max(best, 6);
       else if (row.store !== null && st.stores.has(row.store)) best = Math.max(best, 3);
