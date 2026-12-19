@@ -803,6 +803,8 @@ export default function ProductEditor() {
   const MATCH_STEP = { k: 'match', short: L('الصور والألوان', 'Photo colours'), title: L('اربط كل صورة بلونها', 'Match each photo to its colour'), lead: L('اختياري: لما العميل يختار لون، الصورة بتتغير لصورة اللون ده. اختار لون كل صورة من القايمة اللي تحتها. لو مش عايز، اضغط «تخطّي».', 'Optional: when a shopper picks a colour, the photos switch to it. Choose each photo\'s colour from the list under it, or press Skip.') };
   const WSTEPS = canMatch ? [...WSTEPS_BASE.slice(0, 5), MATCH_STEP, WSTEPS_BASE[5]] : WSTEPS_BASE;
   const stepKey = WSTEPS[Math.min(step, WSTEPS.length - 1)]?.k;
+  const colorHexes = new Set((f.colors || []).map((c) => String(c.hex || '').toUpperCase()));
+  const untaggedPhotos = f.media.filter((m) => !(m.colorHex && colorHexes.has(String(m.colorHex).toUpperCase()))).length; // photos not matched to any of the product's colours
   const stepErr = (i) => {
     const e = {};
     if (i === 0 && !f.media.length) e.media = t('editor.needImage');
@@ -820,6 +822,7 @@ export default function ProductEditor() {
   const nextStep = () => {
     const e = stepErr(step);
     if (Object.keys(e).length) { setErrors(e); toast({ tone: 'error', title: Object.values(e)[0] }); return; }
+    if (stepKey === 'match' && untaggedPhotos === f.media.length && !warned) { setWarned(true); toast({ tone: 'error', duration: 8000, title: L('لسه ما ربطتش أي صورة بلونها، فالعميل مش هيشوف صورة اللون اللي يختاره. اربط صورة واحدة على الأقل، أو اضغط «التالي» تاني لو عايز تكمّل كده.', 'No photo is matched to a colour yet, so shoppers will not see the photo of the colour they pick. Match at least one, or press Next again to continue.') }); return; }
     if (stepKey === 'variants' && missing.length && !warned) { setWarned(true); toast({ tone: 'error', duration: 8000, title: missing[0].text + ' ' + L('ولو عايز تكمّل كده، اضغط «التالي» تاني.', 'To continue anyway, press Next again.') }); return; }
     const n = Math.min(step + 1, WSTEPS.length - 1);
     setMaxStep((m) => Math.max(m, n));
@@ -1226,7 +1229,7 @@ export default function ProductEditor() {
           <AnimatePresence mode="wait" initial={false}>
             <motion.div key={step} initial={{ opacity: 0, x: 28 * dirRef.current * (lang === 'ar' ? -1 : 1) }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -28 * dirRef.current * (lang === 'ar' ? -1 : 1) }} transition={{ duration: 0.18 }}>
               {wizHead}
-              {stepKey === 'publish' && <div className="mb-4 space-y-4">{missing.length > 0 && <div className="space-y-2">{missingBox}<button type="button" onClick={() => gotoStep(4)} className="inline-flex items-center gap-1 text-[13px] font-semibold text-brand hover:underline"><Pencil className="h-3.5 w-3.5" />{L('ارجع كمّلها', 'Go back and fix')}</button></div>}{previewRow}{publishCard}</div>}
+              {stepKey === 'publish' && <div className="mb-4 space-y-4">{missing.length > 0 && <div className="space-y-2">{missingBox}<button type="button" onClick={() => gotoStep(4)} className="inline-flex items-center gap-1 text-[13px] font-semibold text-brand hover:underline"><Pencil className="h-3.5 w-3.5" />{L('ارجع كمّلها', 'Go back and fix')}</button></div>}{canMatch && untaggedPhotos > 0 && (<div role="status" className="flex items-start gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-3.5 text-[13.5px] leading-6 text-amber-900"><Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /><div className="min-w-0 flex-1"><p className="font-semibold">{L(`${untaggedPhotos} صورة من غير لون`, `${untaggedPhotos} photo(s) without a colour`)}</p><p>{L('لما العميل يختار لون، الصورة مش هتتغير للصور دي. اربطها بألوانها عشان تبيع أكتر.', 'When a shopper picks a colour, the photos will not switch to these. Match them to sell more.')}</p><button type="button" onClick={() => gotoStep(WSTEPS.findIndex((x) => x.k === 'match'))} className="mt-1 inline-flex items-center gap-1 font-semibold text-brand hover:underline"><Pencil className="h-3.5 w-3.5" />{L('اربطها دلوقتي', 'Match them now')}</button></div></div>)}{previewRow}{publishCard}</div>}
               {stepKey !== 'publish' && main}
             </motion.div>
           </AnimatePresence>
