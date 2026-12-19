@@ -54,7 +54,7 @@ export default function AreaCombobox({ id, areas, value, onText, onPick, lang = 
           {others.length > 0 && <li className="border-t border-line bg-sunken/40 px-3.5 py-1.5 text-[11px] font-semibold text-muted">{ar ? 'أماكن تانية (الشحن بتأكيد فريق تويست)' : 'Other places (shipping confirmed by Twist)'}</li>}
           {others.map((o) => (
             <li key={o.k} role="option" aria-selected={false}>
-              <button type="button" onClick={() => { onText(o.name); setOpen(false); }} className="flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-start text-sm hover:bg-sunken">
+              <button type="button" onClick={() => { onText(o.name, o.gov); setOpen(false); }} className="flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-start text-sm hover:bg-sunken">
                 <span className="font-medium text-fg">{o.name}</span><span className="shrink-0 text-xs text-muted">{o.gov}</span>
               </button>
             </li>

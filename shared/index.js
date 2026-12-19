@@ -6,7 +6,8 @@ export const ORDER_STATUSES = ['pending', 'confirmed', 'processing', 'shipped', 
 export const ORDER_FLOW = { pending: ['confirmed', 'cancelled'], confirmed: ['processing', 'cancelled'], processing: ['shipped', 'cancelled'], shipped: ['delivered'], delivered: [], cancelled: [] };
 export const IMAGE_SIZES = { thumb: 160, sm: 400, md: 800, lg: 1400 };
 export const SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
-export const GOVERNORATES = ['Qalyubia', 'Cairo', 'Giza', 'Alexandria', 'Gharbia', 'Monufia', 'Sharqia', 'Dakahlia'];
+export const GOVERNORATES = ['Qalyubia', 'Cairo', 'Giza', 'Alexandria', 'Gharbia', 'Monufia', 'Sharqia', 'Dakahlia',
+  'Beheira', 'KafrElSheikh', 'Damietta', 'PortSaid', 'Ismailia', 'Suez', 'NorthSinai', 'SouthSinai', 'Fayoum', 'BeniSuef', 'Minya', 'Assiut', 'Sohag', 'Qena', 'Luxor', 'Aswan', 'RedSea', 'NewValley', 'Matrouh']; // all 27: delivery is anywhere in Egypt
 
 /** Canonical brand metadata */
 export const BRAND = {

@@ -23,7 +23,7 @@ import { loadGifts } from '../../lib/promoClient.js';
 import { GiftRows, AppliedOffers } from '../../components/promo/CartOffers.jsx';
 import SmartImage from '../../components/ui/SmartImage.jsx';
 import { areaLooksReal } from '../../lib/areaCheck.js';
-import { govForArea, govCodesOfArea } from '../../lib/egyptAreas.js';
+import { govForArea, govCodesOfArea, GOV_CODE_BY_AR } from '../../lib/egyptAreas.js';
 import AreaCombobox from '../../components/market/AreaCombobox.jsx';
 import { CheckoutLocationPicker, reverseGeocode } from '../../components/ui/MapView.jsx';
 import { useToast } from '../../components/ui/Toast.jsx';
@@ -320,7 +320,7 @@ export default function MarketCheckout() {
           <Field label={ar ? 'المحافظة' : 'Governorate'}><Select value={form.governorate} onChange={set('governorate')}>{GOVERNORATES.map((g) => <option key={g} value={g}>{t(`gov.${g}`)}</option>)}</Select></Field>
           <Field label={ar ? 'المنطقة' : 'Area'} hint={pinnedArea ? (ar ? `حددنا منطقتك من الدبوس: ${pinnedArea}. لو غلط غيّرها.` : `Area set from your pin: ${pinnedArea}. Change it if wrong.`) : undefined}>
             <AreaCombobox areas={sortedAreas} value={form.city} lang={lang}
-              onText={(v) => { setAreaTouched(true); setError(''); setAreaDoubt(false); setPinnedArea(''); setPinChoices([]); setForm((f) => ({ ...f, city: v })); }}
+              onText={(v, govName) => { setAreaTouched(true); setError(''); setAreaDoubt(false); setPinnedArea(''); setPinChoices([]); const g = govName ? GOV_CODE_BY_AR[govName] : null; setForm((f) => ({ ...f, city: v, ...(g ? { governorate: g } : {}) })); }}
               onPick={(a) => { setAreaTouched(true); setError(''); setPinnedArea(''); setForm((f) => ({ ...f, city: a.name })); if (a.lat != null && a.lng != null) setCoords({ lat: a.lat, lng: a.lng }); }} />
             {pinChoices.length > 0 && (
               <div className="mt-2">

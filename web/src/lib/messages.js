@@ -109,6 +109,7 @@ export const messages = {
 
     'gov.Qalyubia': 'القليوبية', 'gov.Cairo': 'القاهرة', 'gov.Giza': 'الجيزة', 'gov.Alexandria': 'الإسكندرية',
     'gov.Gharbia': 'الغربية', 'gov.Monufia': 'المنوفية', 'gov.Sharqia': 'الشرقية', 'gov.Dakahlia': 'الدقهلية',
+    'gov.Beheira': 'البحيرة', 'gov.KafrElSheikh': 'كفر الشيخ', 'gov.Damietta': 'دمياط', 'gov.PortSaid': 'بورسعيد', 'gov.Ismailia': 'الإسماعيلية', 'gov.Suez': 'السويس', 'gov.NorthSinai': 'شمال سيناء', 'gov.SouthSinai': 'جنوب سيناء', 'gov.Fayoum': 'الفيوم', 'gov.BeniSuef': 'بني سويف', 'gov.Minya': 'المنيا', 'gov.Assiut': 'أسيوط', 'gov.Sohag': 'سوهاج', 'gov.Qena': 'قنا', 'gov.Luxor': 'الأقصر', 'gov.Aswan': 'أسوان', 'gov.RedSea': 'البحر الأحمر', 'gov.NewValley': 'الوادي الجديد', 'gov.Matrouh': 'مطروح',
 
     'cat.all': 'كل المتاجر', 'cat.women': 'حريمي', 'cat.men': 'رجالي', 'cat.kids': 'أطفال', 'cat.shoes': 'كوتشيات وأحذية', 'cat.bags': 'شنط', 'cat.hijab': 'طرح وحجاب', 'cat.abaya': 'عبايات', 'cat.jalabiya': 'جلاليب', 'cat.underwear': 'ملابس داخلية', 'cat.wedding_dress': 'فساتين أفراح', 'cat.wedding_suit': 'بدل أفراح', 'cat.sports': 'رياضي', 'cat.denim': 'جينز', 'cat.accessories': 'إكسسوارات', 'cat.mixed': 'كل الأقسام',
     'settings.departments': 'أقسام المحل', 'settings.departmentsHint': 'اختار كل الأقسام اللي بتبيعها — ممكن قسم واحد (مثلاً كوتشيات بس) أو أكتر.', 'field.departments_required': 'اختار قسم واحد على الأقل',
@@ -1217,6 +1218,7 @@ export const messages = {
 
     'gov.Qalyubia': 'Qalyubia', 'gov.Cairo': 'Cairo', 'gov.Giza': 'Giza', 'gov.Alexandria': 'Alexandria',
     'gov.Gharbia': 'Gharbia', 'gov.Monufia': 'Monufia', 'gov.Sharqia': 'Sharqia', 'gov.Dakahlia': 'Dakahlia',
+    'gov.Beheira': 'Beheira', 'gov.KafrElSheikh': 'Kafr El Sheikh', 'gov.Damietta': 'Damietta', 'gov.PortSaid': 'Port Said', 'gov.Ismailia': 'Ismailia', 'gov.Suez': 'Suez', 'gov.NorthSinai': 'North Sinai', 'gov.SouthSinai': 'South Sinai', 'gov.Fayoum': 'Fayoum', 'gov.BeniSuef': 'Beni Suef', 'gov.Minya': 'Minya', 'gov.Assiut': 'Assiut', 'gov.Sohag': 'Sohag', 'gov.Qena': 'Qena', 'gov.Luxor': 'Luxor', 'gov.Aswan': 'Aswan', 'gov.RedSea': 'Red Sea', 'gov.NewValley': 'New Valley', 'gov.Matrouh': 'Matrouh',
 
     'cat.all': 'All stores', 'cat.women': 'Women', 'cat.men': 'Men', 'cat.kids': 'Kids', 'cat.shoes': 'Shoes', 'cat.bags': 'Bags', 'cat.hijab': 'Hijab', 'cat.abaya': 'Abayas', 'cat.jalabiya': 'Jalabiyas', 'cat.underwear': 'Underwear', 'cat.wedding_dress': 'Wedding dresses', 'cat.wedding_suit': 'Wedding suits', 'cat.sports': 'Sportswear', 'cat.denim': 'Denim', 'cat.accessories': 'Accessories', 'cat.mixed': 'All departments',
     'settings.departments': 'Store departments', 'settings.departmentsHint': 'Pick everything you sell — one department (e.g. shoes only) or several.', 'field.departments_required': 'Pick at least one department',

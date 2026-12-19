@@ -33,7 +33,8 @@ export const GOVERNORATE_NAMES = Object.keys(EGYPT_AREAS).map((g) => g.replace(/
 export const ALL_AREA_NAMES = [...new Set([...GOVERNORATE_NAMES, ...Object.values(EGYPT_AREAS).flat()])];
 
 // ---- area → governorate (the checkout only offers the 8 governorates below; a place that lives elsewhere never changes the field) ----
-export const GOV_CODE_BY_AR = { القليوبية: 'Qalyubia', القاهرة: 'Cairo', الجيزة: 'Giza', الإسكندرية: 'Alexandria', الغربية: 'Gharbia', المنوفية: 'Monufia', الشرقية: 'Sharqia', الدقهلية: 'Dakahlia' };
+export const GOV_CODE_BY_AR = { القليوبية: 'Qalyubia', القاهرة: 'Cairo', الجيزة: 'Giza', الإسكندرية: 'Alexandria', الغربية: 'Gharbia', المنوفية: 'Monufia', الشرقية: 'Sharqia', الدقهلية: 'Dakahlia',
+  البحيرة: 'Beheira', 'كفر الشيخ': 'KafrElSheikh', دمياط: 'Damietta', بورسعيد: 'PortSaid', الإسماعيلية: 'Ismailia', السويس: 'Suez', 'شمال سيناء': 'NorthSinai', 'جنوب سيناء': 'SouthSinai', الفيوم: 'Fayoum', 'بني سويف': 'BeniSuef', المنيا: 'Minya', أسيوط: 'Assiut', سوهاج: 'Sohag', قنا: 'Qena', الأقصر: 'Luxor', أسوان: 'Aswan', 'البحر الأحمر': 'RedSea', 'الوادي الجديد': 'NewValley', مطروح: 'Matrouh' };
 const keyOf = (s) => String(s || '').toLowerCase().replace(/[\u064B-\u065F\u0670]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim();
 const AREA_INDEX = new Map(); // normalised area name → Set of governorate names (Arabic, underscores as spaces)
 for (const [gov, names] of Object.entries(EGYPT_AREAS)) for (const n of names) { const k = keyOf(n); if (!AREA_INDEX.has(k)) AREA_INDEX.set(k, new Set()); AREA_INDEX.get(k).add(gov.replace(/_/g, ' ')); }
