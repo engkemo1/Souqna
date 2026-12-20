@@ -1205,7 +1205,7 @@ r.get('/marketplace', h((req, res) => {
   // "Cosmetics" is one shelf that gathers every beauty section (makeup, skincare, perfumes…) even if they are separate top-level departments.
   const DEPT_GROUPS = [
     { re: /^men(_|$)|رجالي/i, name: null },
-    { re: /^women(_|$)|حريمي/i, name: null },
+    { re: /^women(_|$)|حريمي/i, name: null, women: true },
     ...(abayaRow ? [{ re: /^women_abaya$/, name: { ar: 'عبايات', en: 'Abayas' }, sub: true, abaya: true }] : []),
     { re: /^kids(_|$)|أطفال|اطفال/i, name: null },
     // الشنط: كل نوع (حريمي/رجالي) ليه صفه لو فيه منتجات كفاية، ولو ولا واحد كفاية بس القسم الكبير كفاية يبقى صف واحد «شنط ومحافظ»
@@ -1227,6 +1227,7 @@ r.get('/marketplace', h((req, res) => {
   const BEST_MIN = 10;
   // Per shelf: until it has 10 products that actually sold, show its regular products (newest first);
   // once it has 10 sellers, it turns into "الأكثر طلباً في <القسم>" (best sellers of that shelf only).
+  const ABAYA_NAME = `(${['عباي', 'ابايه', 'ابايا'].map((w) => `${NORM("COALESCE(p.name_ar,'')")} LIKE '%${normText(w)}%'`).join(' OR ')} OR LOWER(COALESCE(p.name_en,'')) LIKE '%abaya%')`; // an abaya filed in another women's section still belongs on the abayas shelf, not the women's one
   const abayaSet = new Set(abayaRow ? deptSubtree('women_abaya') : []); // العبايات لو ليها صفها الخاص مايتكررش في صف حريمي
   const hijabSet = new Set(hijabRow ? deptSubtree('women_hijab') : []); // الطرح لو ليه صفه الخاص مايتكررش في صف حريمي
   const shoeGroups = DEPT_GROUPS.filter((g) => g.shoes);
@@ -1240,6 +1241,8 @@ r.get('/marketplace', h((req, res) => {
     // الصف بتاع اللانجيري بيشمل كمان بدل/أحزمة الرقص (أي قسم)، وباقي الصفوف مش بتعرضهم
     let scope = g.lingerie ? `AND (p.department IN (${ph}) OR ${LINGERIE_COND})` : `AND p.department IN (${ph}) AND NOT ${LINGERIE_COND}`;
     let scopeParams = sub;
+    if (abayaRow && g.women) scope += ` AND NOT ${ABAYA_NAME}`; // العبايات ليها صفها — مش بتظهر في صف حريمي حتى لو اتحطت في قسم تاني
+    if (g.abaya) { const womenAll = deptSubtree('women'); scope = `AND (p.department IN (${ph}) OR (${ABAYA_NAME} AND p.department IN (${womenAll.map(() => '?').join(',')}))) AND NOT ${LINGERIE_COND}`; scopeParams = [...sub, ...womenAll]; }
     if (g.perfume) { scope = `AND ${PERFUME_SCOPE}`; scopeParams = perfumeDepts; } // العطور: القسم أو الاسم، من أي قسم
     else if (g.cosmetics && perfumeRow) { scope += ` AND NOT ${PERFUME_NAME_COND} AND p.department NOT IN (${perfumePh})`; scopeParams = [...sub, ...perfumeDepts]; } // والتجميل من غير العطور
     const sold = railRows(`AND p.sold_count > 0 ${scope} ORDER BY ${DEMOTE_LAST}, p.sold_count DESC, p.id DESC LIMIT 40`, scopeParams, BEST_MIN);
