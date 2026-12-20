@@ -426,7 +426,7 @@ class _ProductScreenState extends State<ProductScreen> {
               // reviews
               Container(key: _reviewsKey, margin: const EdgeInsets.only(top: 8), color: Colors.white, child: _reviewsSection()),
               if (p.related.isNotEmpty) ...[
-                SectionHeader(title: 'ممكن يعجبك كمان'),
+                const SectionHeader(title: 'ممكن يعجبك كمان'),
                 SizedBox(
                   height: 300,
                   child: ListView.separated(
