@@ -63,6 +63,49 @@ class ApiClient {
         ),
       );
 
+  /// Multipart form without a file (the server expects this for requests that may carry a photo).
+  Future<dynamic> postForm(String path, Map<String, String> fields) async {
+    final request = http.MultipartRequest('POST', _uri(path))
+      ..headers.addAll(_headers())
+      ..fields.addAll(fields);
+    try {
+      final streamed = await _http.send(request).timeout(_timeout);
+      return _decode(await http.Response.fromStream(streamed));
+    } on SocketException {
+      throw ApiException(0, 'network', 'تعذّر الاتصال بالسيرفر. اتأكد من الإنترنت.');
+    } on TimeoutException {
+      throw ApiException(0, 'timeout', 'السيرفر بطيء حالياً. حاول تاني.');
+    } on http.ClientException {
+      throw ApiException(0, 'network', 'تعذّر الاتصال بالسيرفر. اتأكد من الإنترنت.');
+    }
+  }
+
+  /// Sends one file as multipart/form-data (used by search-by-photo).
+  Future<dynamic> postFile(
+    String path, {
+    required String field,
+    required List<int> bytes,
+    required String filename,
+    Map<String, String> fields = const {},
+    Duration timeout = const Duration(seconds: 40),
+  }) async {
+    final request = http.MultipartRequest('POST', _uri(path))
+      ..headers.addAll(_headers())
+      ..fields.addAll(fields)
+      ..files.add(http.MultipartFile.fromBytes(field, bytes, filename: filename));
+    try {
+      final streamed = await _http.send(request).timeout(timeout);
+      final response = await http.Response.fromStream(streamed);
+      return _decode(response);
+    } on SocketException {
+      throw ApiException(0, 'network', 'تعذّر الاتصال بالسيرفر. اتأكد من الإنترنت.');
+    } on TimeoutException {
+      throw ApiException(0, 'timeout', 'البحث بالصورة بطيء حالياً. حاول تاني.');
+    } on http.ClientException {
+      throw ApiException(0, 'network', 'تعذّر الاتصال بالسيرفر. اتأكد من الإنترنت.');
+    }
+  }
+
   Future<dynamic> patch(String path, [Object? body]) => _send(
         () => _http.patch(
           _uri(path),

@@ -1,9 +1,13 @@
 import '../api/api_client.dart';
+import '../models/market.dart';
+import '../models/media.dart';
 import '../models/order.dart';
+import '../models/promo.dart';
 import '../models/owner.dart';
 import '../models/product.dart';
 import '../models/store.dart';
 import '../models/tracking.dart';
+import '../models/visual.dart';
 
 Map<String, dynamic> _map(Object? v) =>
     v is Map<String, dynamic> ? v : <String, dynamic>{};
@@ -32,6 +36,93 @@ class Repository {
   Future<List<Store>> marketplaceStores() async {
     final j = _map(await _api.get('/marketplace'));
     return _list(j['stores']).map(Store.tryFromJson).whereType<Store>().toList();
+  }
+
+  /// Home page: stores, departments and the product shelves in one call.
+  Future<MarketHome> marketHome() async {
+    final j = _map(await _api.get('/marketplace', query: {'q': '', 'category': 'all', 'sort': 'featured'}));
+    return MarketHome.fromJson(j);
+  }
+
+  /// The running «عرض الساعة», or null.
+  Future<HourDeal?> hourDeal() async {
+    final j = _map(await _api.get('/growth/hour-deal'));
+    return HourDeal.tryFromJson(j['deal']);
+  }
+
+  /// Admin-managed banners of the home page: the ads section.
+  Future<List<AdBanner>> homepageAds() async {
+    final j = _map(await _api.get('/homepage-ads'));
+    return _list(j['items']).map(AdBanner.tryFromJson).whereType<AdBanner>().toList();
+  }
+
+  /// Admin-managed featured banners for a placement such as `market_top`.
+  Future<List<AdBanner>> featured(String placement) async {
+    final j = _map(await _api.get('/featured', query: {'placement': placement, 'device': 'mobile'}));
+    return _list(j['items']).map(AdBanner.tryFromJson).whereType<AdBanner>().toList();
+  }
+
+  /// «تصميم خاص»: a custom-made clothing request. Returns the request number.
+  Future<String> sendCustomRequest(Map<String, dynamic> body) async {
+    final j = _map(await _api.post('/custom-requests', body));
+    return (j['number'] ?? '').toString();
+  }
+
+  /// «مش لاقيها؟ نوفرهالك»: ask Twist to source an item. Returns the request number.
+  Future<String> sendSourcing(Map<String, String> fields, {List<int>? photo}) async {
+    final j = _map(photo == null
+        ? await _api.postForm('/sourcing', fields)
+        : await _api.postFile('/sourcing', field: 'photo', bytes: photo, filename: 'item.jpg', fields: fields));
+    return (j['number'] ?? '').toString();
+  }
+
+  /// Find an order by its number and the phone used for it. Returns its private tracking token.
+  Future<String> lookupOrderToken(String number, String phone) async {
+    final j = _map(await _api.post('/track/lookup', {'number': number, 'phone': phone}));
+    return TrackedOrder.fromJson(_map(j['order'])).token;
+  }
+
+  /// A photo for each department (slug -> image URL), used for the round pictures.
+  Future<Map<String, String>> departmentCovers() async {
+    final j = _map(await _api.get('/departments/covers'));
+    final out = <String, String>{};
+    final covers = j['covers'];
+    if (covers is Map) {
+      covers.forEach((key, value) {
+        final url = MediaImage.fromJson(value)?.url(preferred: 'thumb');
+        if (url != null) out[key.toString()] = url;
+      });
+    }
+    return out;
+  }
+
+  /// Search across every shop (or one department / one shop).
+  Future<ProductPage> search({
+    String query = '',
+    String? department,
+    String? store,
+    bool sale = false,
+    String sort = 'relevance',
+    int page = 1,
+  }) async {
+    final q = <String, String>{'page': '$page', 'limit': '24', 'sort': sort};
+    if (query.isNotEmpty) q['q'] = query;
+    if (department != null && department.isNotEmpty) q['department'] = department;
+    if (store != null && store.isNotEmpty) q['store'] = store;
+    if (sale) q['sale'] = '1';
+    final j = _map(await _api.get('/search', query: q));
+    return ProductPage(
+      items: _list(j['items']).map(ProductCard.tryFromJson).whereType<ProductCard>().toList(),
+      total: intOf(j['total']),
+      page: intOf(j['page']),
+      pages: intOf(j['pages']).clamp(1, 1 << 30).toInt(),
+    );
+  }
+
+  /// Finds products that look like a photo. The server already filters out weak matches.
+  Future<VisualResult> visualSearch(List<int> bytes, String filename) async {
+    final j = _map(await _api.postFile('/visual-search', field: 'file', bytes: bytes, filename: filename));
+    return VisualResult.fromJson(j);
   }
 
   Future<StoreHome> storeHome(String slug) async {

@@ -1206,7 +1206,7 @@ r.get('/marketplace', h((req, res) => {
   const DEPT_GROUPS = [
     { re: /^men(_|$)|رجالي/i, name: null },
     { re: /^women(_|$)|حريمي/i, name: null, women: true },
-    ...(abayaRow ? [{ re: /^women_abaya$/, name: { ar: 'عبايات', en: 'Abayas' }, sub: true, abaya: true }] : []),
+    ...(abayaRow ? [{ re: /^women_abaya$/, name: { ar: 'عبايات وإسدالات', en: 'Abayas & prayer dresses' }, sub: true, abaya: true }] : []),
     { re: /^kids(_|$)|أطفال|اطفال/i, name: null },
     // الشنط: كل نوع (حريمي/رجالي) ليه صفه لو فيه منتجات كفاية، ولو ولا واحد كفاية بس القسم الكبير كفاية يبقى صف واحد «شنط ومحافظ»
     ...(bagRows.length ? bagRows.map((sl) => BAG_GROUPS[sl]) : bagsTotal >= BAG_ROW_MIN ? [{ re: BAG_RE, name: null, plainTitle: true }] : []),
@@ -1227,7 +1227,7 @@ r.get('/marketplace', h((req, res) => {
   const BEST_MIN = 10;
   // Per shelf: until it has 10 products that actually sold, show its regular products (newest first);
   // once it has 10 sellers, it turns into "الأكثر طلباً في <القسم>" (best sellers of that shelf only).
-  const ABAYA_NAME = `(${['عباي', 'ابايه', 'ابايا'].map((w) => `${NORM("COALESCE(p.name_ar,'')")} LIKE '%${normText(w)}%'`).join(' OR ')} OR LOWER(COALESCE(p.name_en,'')) LIKE '%abaya%')`; // an abaya filed in another women's section still belongs on the abayas shelf, not the women's one
+  const ABAYA_NAME = `(${['عباي', 'ابايه', 'ابايا', 'اسدال', 'إسدال'].map((w) => `${NORM("COALESCE(p.name_ar,'')")} LIKE '%${normText(w)}%'`).join(' OR ')} OR LOWER(COALESCE(p.name_en,'')) LIKE '%abaya%' OR LOWER(COALESCE(p.name_en,'')) LIKE '%prayer dress%' OR LOWER(COALESCE(p.name_en,'')) LIKE '%isdal%')`; // abayas + prayer dresses (إسدالات) share one shelf; an abaya filed in another women's section still belongs on the abayas shelf, not the women's one
   const abayaSet = new Set(abayaRow ? deptSubtree('women_abaya') : []); // العبايات لو ليها صفها الخاص مايتكررش في صف حريمي
   const hijabSet = new Set(hijabRow ? deptSubtree('women_hijab') : []); // الطرح لو ليه صفه الخاص مايتكررش في صف حريمي
   const shoeGroups = DEPT_GROUPS.filter((g) => g.shoes);
@@ -2180,7 +2180,9 @@ function trackPayload(o) {
 
 r.get('/track/:token', h((req, res) => {
   const recent = trackGuard(req);
-  const o = /^[A-Za-z0-9_-]{10,40}$/.test(req.params.token) ? q.get('SELECT * FROM orders WHERE track_token=?', [req.params.token]) : null;
+  // a link copied from WhatsApp / SMS often carries a trailing «.» «)» «،» or the next word: use the token part only
+  const tok = (/^[A-Za-z0-9_-]+/.exec(String(req.params.token || '')) || [''])[0];
+  const o = /^[A-Za-z0-9_-]{10,40}$/.test(tok) ? q.get('SELECT * FROM orders WHERE track_token=?', [tok]) : null;
   if (!o) trackMiss(req, recent);
   res.json({ order: trackPayload(o) });
 }));

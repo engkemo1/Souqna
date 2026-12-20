@@ -140,7 +140,9 @@ export default function Product() {
   useEffect(() => {
     if (error?.status !== 404) return undefined;
     let live = true;
-    api(`/product-owner/${encodeURIComponent(pslug)}`).then((r) => { if (live && r?.store && r.store !== store.slug) nav(sp(r.store, `p/${encodeURIComponent(pslug)}`), { replace: true }); }).catch(() => {});
+    // لو مفيش محل تاني بيبيعه (محذوف / مش متاح): ما نسيبش الزائر على صفحة فاضية، رسالة قصيرة وتحويل لمنتجات المحل
+    const toShop = () => { if (!live) return; toast({ title: lang === 'ar' ? 'المنتج ده مش متاح حالياً، دي منتجات المحل' : 'That product is not available, here are the shop\'s products', tone: 'info', duration: 3500 }); nav(sp(store.slug, 'shop'), { replace: true }); };
+    api(`/product-owner/${encodeURIComponent(pslug)}`).then((r) => { if (live && r?.store && r.store !== store.slug) nav(sp(r.store, `p/${encodeURIComponent(pslug)}`), { replace: true }); else toShop(); }).catch(toShop);
     return () => { live = false; };
   }, [error, pslug, store.slug]); // eslint-disable-line react-hooks/exhaustive-deps
   const favs = useFavorites(store.slug);

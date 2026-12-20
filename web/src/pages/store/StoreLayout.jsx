@@ -15,7 +15,7 @@ import { HeroSkeleton } from '../../components/store/HeroSlider.jsx';
 import { ProductCardSkeleton, ProductGrid } from '../../components/store/ProductCard.jsx';
 import Skeleton from '../../components/ui/Skeleton.jsx';
 import { ErrorState } from '../../components/ui/States.jsx';
-import Unavailable from '../../components/market/Unavailable.jsx';
+import { useToast } from '../../components/ui/Toast.jsx';
 
 export default function StoreLayout() {
   const { slug } = useParams();
@@ -31,6 +31,27 @@ export default function StoreLayout() {
       navigate(pathname.replace(`/s/${slug}`, `/s/${cur}`) + window.location.search + window.location.hash, { replace: true });
     }
   }, [apiData, slug, pathname, navigate]);
+  // رابط جوجل قديم لمنتج في محل اتقفل/اتغير رابطه (/s/<محل>/p/<منتج>): دوّر مين بيبيع المنتج ده دلوقتي وحوّل له، بدل رسالة «المتجر مش متاح».
+  // ولو مفيش حد بيبيعه (أو المحل نفسه اتقفل) الزائر ما يقعدش على صفحة «مش متاح»: رسالة قصيرة وتحويل فوري لمنتجات بديلة (بحث بكلمات الرابط القديم).
+  const toast = useToast();
+  const productLink = /^\/s\/[^/]+\/p\/([^/?#]+)/.exec(pathname);
+  const lostPslug = error?.status === 404 && productLink ? productLink[1] : null;
+  const storeGone = error?.status === 404;
+  useEffect(() => {
+    if (!storeGone) return undefined;
+    let live = true;
+    const away = () => {
+      if (!live) return;
+      const words = lostPslug ? (() => { try { return decodeURIComponent(lostPslug); } catch { return lostPslug; } })().replace(/[-_]+/g, ' ').replace(/\b(مستورد|استيراد|import|imported)\b/gi, ' ').trim() : '';
+      toast({ title: lostPslug ? (ar ? 'المنتج ده مش متاح، دي منتجات شبهه' : 'That product is not available, here are similar ones') : (ar ? 'المحل ده مش متاح دلوقتي، دي منتجات من محلات تانية' : 'That shop is not available, here are products from other shops'), tone: 'info', duration: 4000 });
+      navigate(words.length > 2 ? `/search?q=${encodeURIComponent(words)}` : '/search', { replace: true });
+    };
+    if (!lostPslug) { away(); return () => { live = false; }; }
+    api(`/product-owner/${lostPslug}`)
+      .then((r) => { if (live && r?.store && r.store !== slug) navigate(`/s/${r.store}/p/${lostPslug}${window.location.search}`, { replace: true }); else away(); })
+      .catch(away);
+    return () => { live = false; };
+  }, [storeGone, lostPslug, slug]); // eslint-disable-line react-hooks/exhaustive-deps
   // وضع المعاينة الحية: لما المتجر يتفتح جوه مصمّم المتجر (?preview=design) بيسمع إعدادات التصميم الغير محفوظة ويرسمها فورًا.
   const isPreview = typeof window !== 'undefined' && window.parent !== window && new URLSearchParams(window.location.search).get('preview') === 'design';
   const [preview, setPreview] = useState(null);
@@ -101,7 +122,7 @@ export default function StoreLayout() {
     return (
       <div className="min-h-dvh">
         {error.status === 404
-          ? <Unavailable kind="store" slug={slug} />
+          ? <div aria-busy="true" className="min-h-[40dvh]" /> // التحويل شغال (المحل الجديد للمنتج، أو صفحة البحث)
           : <ErrorState error={error} onRetry={reload} />}
       </div>
     );

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { PackageSearch, Copy, Share2, Pencil, XCircle, MessageCircle, ChevronLeft } from 'lucide-react';
 import { api } from '../../lib/api.js';
 import { useApi } from '../../lib/hooks.js';
@@ -35,6 +35,13 @@ function ByToken({ token }) {
   const ar = lang === 'ar';
   const toast = useToast();
   const { data, error, reload } = useApi(`/track/${token}`);
+  const nav = useNavigate();
+  // لينك تتبع مش شغال (ناقص/قديم/الطلب اتمسح): ما نسيبش العميل على صفحة ميتة، ياخده لـ «طلباتي» فيها طلباته على الجهاز ودوّر برقم الطلب والتليفون
+  useEffect(() => {
+    if (error?.status !== 404) return;
+    toast({ title: ar ? 'لينك التتبع ده مش شغال. دوّر على طلبك برقم الطلب وتليفونك' : 'This tracking link does not work. Find your order with the order number and phone', tone: 'info', duration: 5000 });
+    nav('/track', { replace: true });
+  }, [error]); // eslint-disable-line react-hooks/exhaustive-deps
   const [feeBusy, setFeeBusy] = useState(false);
   const respondToFee = async (accepted) => {
     setFeeBusy(true);

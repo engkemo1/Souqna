@@ -7,6 +7,8 @@ import '../models/store.dart';
 import '../theme.dart';
 import '../widgets/app_states.dart';
 import '../widgets/cart_button.dart';
+import '../widgets/net_image.dart';
+import '../util/format.dart';
 import '../widgets/product_tile.dart';
 import 'product_screen.dart';
 
@@ -176,6 +178,7 @@ class _StoreScreenState extends State<StoreScreen> {
         controller: _scroll,
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
+          if (_home != null) SliverToBoxAdapter(child: _hero(_home!.store)),
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
@@ -267,6 +270,71 @@ class _StoreScreenState extends State<StoreScreen> {
     );
   }
 
+  Widget _hero(Store store) {
+    final tagline = store.tagline.pick();
+    final facts = <(IconData, String)>[
+      if (store.rating != null && store.ratingCount > 0) (Icons.star_rounded, '${store.rating!.toStringAsFixed(1)} (${store.ratingCount})'),
+      if (store.productCount != null) (Icons.inventory_2_outlined, '${store.productCount} منتج'),
+      if (store.shippingFee != null) (Icons.local_shipping_outlined, store.shippingFee == 0 ? 'توصيل مجاني' : 'توصيل ${formatEgp(store.shippingFee!)}'),
+      if (store.freeShippingOver != null) (Icons.redeem_outlined, 'مجاني فوق ${formatEgp(store.freeShippingOver!)}'),
+    ];
+    return Column(
+      children: [
+        Stack(
+          clipBehavior: Clip.none,
+          children: [
+            SizedBox(
+              height: 150,
+              width: double.infinity,
+              child: NetImage(url: store.cover?.url(preferred: 'md')),
+            ),
+            Positioned(
+              right: 16,
+              bottom: -30,
+              child: Container(
+                padding: const EdgeInsets.all(3),
+                decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                child: ClipOval(
+                  child: SizedBox(width: 64, height: 64, child: NetImage(url: store.logo?.url(preferred: 'thumb'))),
+                ),
+              ),
+            ),
+          ],
+        ),
+        Container(
+          width: double.infinity,
+          color: Colors.white,
+          padding: const EdgeInsets.fromLTRB(16, 38, 16, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(store.name.pick(), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: kNavy)),
+              if (tagline.isNotEmpty) Text(tagline, style: const TextStyle(color: kMuted)),
+              if (facts.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 14,
+                  runSpacing: 6,
+                  children: [
+                    for (final f in facts)
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(f.$1, size: 16, color: kOrange),
+                          const SizedBox(width: 4),
+                          Text(f.$2, style: const TextStyle(fontSize: 12.5, color: kMuted)),
+                        ],
+                      ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _chip(String label, bool selected, VoidCallback onTap) {
     return Padding(
       padding: const EdgeInsets.only(left: 8),
@@ -274,10 +342,11 @@ class _StoreScreenState extends State<StoreScreen> {
         label: Text(label),
         selected: selected,
         onSelected: (_) => onTap(),
-        selectedColor: kInk,
-        labelStyle: TextStyle(color: selected ? Colors.white : kInk),
+        selectedColor: kNavy,
+        labelStyle: TextStyle(color: selected ? Colors.white : kNavy, fontWeight: FontWeight.w600),
         backgroundColor: Colors.white,
-        side: BorderSide.none,
+        side: const BorderSide(color: kLine),
+        showCheckmark: false,
       ),
     );
   }

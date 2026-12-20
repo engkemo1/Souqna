@@ -32,6 +32,9 @@ class ProductCard {
     this.rating,
     this.ratingCount = 0,
     this.colors = const [],
+    this.storeSlug,
+    this.storeName,
+    this.raw,
   });
 
   final int id;
@@ -49,6 +52,13 @@ class ProductCard {
   final num? rating;
   final int ratingCount;
   final List<ProductColor> colors;
+
+  /// The shop that sells it (present in marketplace and search results).
+  final String? storeSlug;
+  final String? storeName;
+
+  /// The server's own JSON, kept so a favourite can be saved and rebuilt later.
+  final Map<String, dynamic>? raw;
 
   bool get isOutOfStock => stock == 'out';
 
@@ -75,6 +85,9 @@ class ProductCard {
             .map(ProductColor.fromJson)
             .where((c) => c.hex.isNotEmpty)
             .toList(),
+        storeSlug: j['store'] is Map && (j['store'] as Map)['slug'] is String ? (j['store'] as Map)['slug'] as String : null,
+        storeName: j['store'] is Map ? Bilingual.fromJson((j['store'] as Map)['name']).pick() : null,
+        raw: j,
       );
 }
 

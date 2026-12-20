@@ -5,8 +5,9 @@ import 'api/api_client.dart';
 import 'app.dart';
 import 'data/repository.dart';
 import 'push/push_service.dart';
-import 'screens/home_screen.dart';
+import 'screens/main_shell.dart';
 import 'state/cart.dart';
+import 'state/favorites.dart';
 import 'state/saved.dart';
 
 /// Shopper app (Twist Store). Package: com.twist.souqna
@@ -15,6 +16,7 @@ void main() {
   final repo = Repository(ApiClient());
   final cart = CartState(storage: SharedPrefsCartStore())..restore();
   final saved = SavedState(storage: PrefsStorage());
+  final favorites = FavoritesState(storage: PrefsStorage())..restore();
   final push = PushService(repo);
 
   // Link this phone to its orders whenever the list of orders changes (also after the first load).
@@ -28,8 +30,9 @@ void main() {
         Provider<Repository>.value(value: repo),
         ChangeNotifierProvider<CartState>.value(value: cart),
         ChangeNotifierProvider<SavedState>.value(value: saved),
+        ChangeNotifierProvider<FavoritesState>.value(value: favorites),
       ],
-      child: const SouqnaApp(title: 'Twist Store', home: HomeScreen()),
+      child: const SouqnaApp(title: 'Twist Store', home: MainShell()),
     ),
   );
 }

@@ -1,20 +1,41 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../models/product.dart';
+import '../screens/product_screen.dart';
+import '../state/favorites.dart';
 import '../theme.dart';
 import '../util/format.dart';
 import 'net_image.dart';
 
-/// A product in a grid: photo, badges, name and price.
+/// Opens a product from a list. Products in marketplace results know their shop; others pass [storeSlug].
+void openProduct(BuildContext context, ProductCard product, {String? storeSlug, String? storeName}) {
+  final slug = storeSlug ?? product.storeSlug;
+  if (slug == null || slug.isEmpty) return;
+  Navigator.of(context).push(
+    MaterialPageRoute(
+      builder: (_) => ProductScreen(
+        storeSlug: slug,
+        storeName: storeName ?? product.storeName ?? '',
+        productSlug: product.slug,
+      ),
+    ),
+  );
+}
+
+/// A product in a grid or shelf: photo, badges, heart, name, shop and price.
 class ProductTile extends StatelessWidget {
-  const ProductTile({super.key, required this.product, required this.onTap});
+  const ProductTile({super.key, required this.product, required this.onTap, this.showStore = true});
 
   final ProductCard product;
   final VoidCallback onTap;
+  final bool showStore;
 
   @override
   Widget build(BuildContext context) {
     final image = product.image?.url(preferred: 'sm');
+    final favorite = context.select<FavoritesState, bool>((f) => f.isFavorite(product.id));
+    final store = product.storeName;
     return InkWell(
       borderRadius: BorderRadius.circular(16),
       onTap: onTap,
@@ -31,9 +52,30 @@ class ProductTile extends StatelessWidget {
                   child: NetImage(url: image),
                 ),
                 if (product.discount > 0)
-                  Positioned(top: 8, right: 8, child: _Badge('-${product.discount}%', kSale)),
-                if (product.isNew && product.discount == 0)
-                  const Positioned(top: 8, right: 8, child: _Badge('جديد', kInk)),
+                  Positioned(top: 8, right: 8, child: _Badge('-${product.discount}%', kSale))
+                else if (product.isNew)
+                  const Positioned(top: 8, right: 8, child: _Badge('جديد', kOrange)),
+                Positioned(
+                  top: 6,
+                  left: 6,
+                  child: Material(
+                    color: Colors.white,
+                    shape: const CircleBorder(),
+                    elevation: 1,
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: () => context.read<FavoritesState>().toggle(product),
+                      child: Padding(
+                        padding: const EdgeInsets.all(6),
+                        child: Icon(
+                          favorite ? Icons.favorite : Icons.favorite_border,
+                          size: 19,
+                          color: favorite ? kSale : kNavy,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
                 if (product.isOutOfStock)
                   Container(
                     alignment: Alignment.center,
@@ -43,25 +85,38 @@ class ProductTile extends StatelessWidget {
                     ),
                     child: const Text(
                       'نفدت الكمية',
-                      style: TextStyle(fontWeight: FontWeight.w700, color: kInk),
+                      style: TextStyle(fontWeight: FontWeight.w700, color: kNavy),
                     ),
                   ),
               ],
             ),
           ),
           const SizedBox(height: 8),
+          if (showStore && store != null && store.isNotEmpty)
+            Text(
+              store,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: kMuted, fontSize: 11.5),
+            ),
           Text(
             product.name.pick(),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontWeight: FontWeight.w600, height: 1.25),
+            style: const TextStyle(fontWeight: FontWeight.w600, height: 1.3, color: kNavy),
           ),
           const SizedBox(height: 4),
           Wrap(
             spacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Text(formatEgp(product.price), style: const TextStyle(fontWeight: FontWeight.w700)),
+              Text(
+                formatEgp(product.price),
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: product.discount > 0 ? kSale : kNavy,
+                ),
+              ),
               if (product.compareAt != null)
                 Text(
                   formatEgp(product.compareAt!),

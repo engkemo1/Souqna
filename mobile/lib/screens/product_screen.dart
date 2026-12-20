@@ -4,11 +4,13 @@ import 'package:provider/provider.dart';
 import '../data/repository.dart';
 import '../models/product.dart';
 import '../state/cart.dart';
+import '../state/favorites.dart';
 import '../theme.dart';
 import '../util/format.dart';
 import '../widgets/app_states.dart';
 import '../widgets/cart_button.dart';
 import '../widgets/net_image.dart';
+import 'store_screen.dart';
 
 /// Product page: photos, colour and size choice, quantity, add to basket.
 class ProductScreen extends StatefulWidget {
@@ -48,7 +50,22 @@ class _ProductScreenState extends State<ProductScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(widget.storeName), actions: const [CartButton()]),
+      appBar: AppBar(title: Text(widget.storeName), actions: [
+        FutureBuilder<ProductDetail>(
+          future: _future,
+          builder: (context, snap) {
+            if (!snap.hasData) return const SizedBox.shrink();
+            final card = snap.data!.card;
+            final fav = context.select<FavoritesState, bool>((f) => f.isFavorite(card.id));
+            return IconButton(
+              tooltip: 'المفضلة',
+              onPressed: () => context.read<FavoritesState>().toggle(card),
+              icon: Icon(fav ? Icons.favorite : Icons.favorite_border, color: fav ? kSale : null),
+            );
+          },
+        ),
+        const CartButton(),
+      ]),
       body: FutureBuilder<ProductDetail>(
         future: _future,
         builder: (context, snapshot) {
@@ -135,7 +152,7 @@ class _ProductScreenState extends State<ProductScreen> {
                                       margin: const EdgeInsets.symmetric(horizontal: 3),
                                       decoration: BoxDecoration(
                                         shape: BoxShape.circle,
-                                        color: i == _photo ? kInk : Colors.white70,
+                                        color: i == _photo ? kOrange : Colors.white70,
                                       ),
                                     ),
                                 ],
@@ -171,10 +188,65 @@ class _ProductScreenState extends State<ProductScreen> {
                             ),
                           ),
                         if (p.card.discount > 0)
-                          Text(
-                            '-${p.card.discount}%',
-                            style: const TextStyle(color: kSale, fontWeight: FontWeight.w700),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(color: kSale, borderRadius: BorderRadius.circular(8)),
+                            child: Text(
+                              '-${p.card.discount}%',
+                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12),
+                            ),
                           ),
+                      ],
+                    ),
+                    if (p.card.rating != null && p.card.ratingCount > 0) ...[
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          const Icon(Icons.star_rounded, color: kOrange, size: 18),
+                          const SizedBox(width: 2),
+                          Text(
+                            '${p.card.rating!.toStringAsFixed(1)} (${p.card.ratingCount})',
+                            style: const TextStyle(color: kMuted, fontSize: 13),
+                          ),
+                        ],
+                      ),
+                    ],
+                    const SizedBox(height: 12),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => StoreScreen(slug: widget.storeSlug, fallbackName: widget.storeName),
+                        ),
+                      ),
+                      child: Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: kLine),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.storefront_outlined, color: kOrange),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                'بيع وتوصيل: ${widget.storeName}',
+                                style: const TextStyle(fontWeight: FontWeight.w600, color: kNavy),
+                              ),
+                            ),
+                            const Icon(Icons.chevron_left, color: kMuted),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: const [
+                        Icon(Icons.payments_outlined, size: 18, color: kMuted),
+                        SizedBox(width: 6),
+                        Text('الدفع عند الاستلام · ادفع بعد ما تجرّب', style: TextStyle(color: kMuted, fontSize: 12.5)),
                       ],
                     ),
                     if (soldOut) ...[
@@ -213,7 +285,7 @@ class _ProductScreenState extends State<ProductScreen> {
                               selectedColor: kInk,
                               labelStyle: TextStyle(color: _size == s ? Colors.white : kInk),
                               backgroundColor: Colors.white,
-                              side: BorderSide.none,
+                              side: const BorderSide(color: kLine),
                               onSelected: (_) => setState(() => _size = s),
                             ),
                         ],
@@ -255,13 +327,35 @@ class _ProductScreenState extends State<ProductScreen> {
             ],
           ),
         ),
-        SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-            child: FilledButton(
-              onPressed: canAdd ? () => _add(p, variant) : null,
-              child: Text(_buttonLabel(soldOut, selectionOk, needsColor, needsSize)),
+        Material(
+          color: Colors.white,
+          elevation: 10,
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+              child: Row(
+                children: [
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('السعر', style: TextStyle(color: kMuted, fontSize: 12)),
+                      Text(
+                        formatEgp(p.card.price * _qty),
+                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: kNavy),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: canAdd ? () => _add(p, variant) : null,
+                      child: Text(_buttonLabel(soldOut, selectionOk, needsColor, needsSize)),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -344,7 +438,7 @@ class _ColorOption extends StatelessWidget {
                 color: swatch,
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: selected ? kGold : Colors.black12,
+                  color: selected ? kOrange : Colors.black12,
                   width: selected ? 3 : 1,
                 ),
               ),

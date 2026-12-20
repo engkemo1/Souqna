@@ -1,0 +1,306 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../config/contact.dart';
+import '../state/cart.dart';
+import '../state/favorites.dart';
+import '../state/saved.dart';
+import '../theme.dart';
+import '../util/app_links.dart';
+import '../widgets/brand.dart';
+import 'edit_details_screen.dart';
+import 'my_orders_screen.dart';
+
+const _site = 'https://twistegy.com';
+
+/// "حسابي": orders, saved details, services, help and about. No login: everything lives on this phone.
+class AccountScreen extends StatelessWidget {
+  const AccountScreen({super.key});
+
+  void _push(BuildContext context, Widget screen) =>
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
+
+  @override
+  Widget build(BuildContext context) {
+    final saved = context.watch<SavedState>();
+    final favorites = context.watch<FavoritesState>().count;
+    final cartCount = context.watch<CartState>().count;
+    final name = saved.customer?.name ?? '';
+    final phone = saved.customer?.phone ?? '';
+    return Scaffold(
+      appBar: AppBar(title: const Text('حسابي')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+        children: [
+          // Who is shopping.
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(color: kNavy, borderRadius: BorderRadius.circular(22)),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 54,
+                      height: 54,
+                      alignment: Alignment.center,
+                      decoration: const BoxDecoration(color: kOrange, shape: BoxShape.circle),
+                      child: name.isEmpty
+                          ? const Icon(Icons.person, color: Colors.white, size: 30)
+                          : Text(
+                              name.characters.first,
+                              style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800),
+                            ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            name.isEmpty ? 'أهلاً بيك في Twist' : 'أهلاً يا ${name.split(' ').first}',
+                            style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            phone.isEmpty ? 'اضف بياناتك علشان طلباتك تبقى أسرع' : phone,
+                            textDirection: phone.isEmpty ? TextDirection.rtl : TextDirection.ltr,
+                            style: const TextStyle(color: Color(0xFFC2CAD6), fontSize: 13),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    _Stat(value: '${saved.orders.length}', label: 'طلباتي'),
+                    _Stat(value: '$favorites', label: 'المفضلة'),
+                    _Stat(value: '$cartCount', label: 'في السلة'),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const _Group('طلباتك'),
+          _Card(children: [
+            _Row(
+              icon: Icons.receipt_long_outlined,
+              title: 'طلباتي',
+              subtitle: saved.orders.isEmpty ? 'تابع حالة طلباتك' : '${saved.orders.length} طلب على الموبايل ده',
+              onTap: () => _push(context, const MyOrdersScreen()),
+            ),
+            _Row(
+              icon: Icons.search,
+              title: 'تتبّع طلب بالرقم',
+              subtitle: 'برقم الطلب ورقم الموبايل',
+              onTap: () => openAppLink(context, '/track'),
+            ),
+            _Row(
+              icon: Icons.person_outline,
+              title: 'بياناتي وعنوان التوصيل',
+              subtitle: name.isEmpty ? 'لسه ما اتحفظتش' : 'تعديل البيانات المحفوظة',
+              onTap: () => _push(context, const EditDetailsScreen()),
+            ),
+          ]),
+          const _Group('خدماتنا'),
+          _Card(children: [
+            _Row(
+              icon: Icons.photo_camera_outlined,
+              title: 'بحث بصورة',
+              subtitle: 'صوّر لبس عجبك ونلاقيلك شبهه',
+              onTap: () => openAppLink(context, '/visual'),
+            ),
+            _Row(
+              icon: Icons.manage_search,
+              title: 'مش لاقيها؟ نوفرهالك',
+              subtitle: 'ابعت اسم المنتج أو صورته',
+              onTap: () => openAppLink(context, '/request'),
+            ),
+            _Row(
+              icon: Icons.design_services_outlined,
+              title: 'تصميم خاص وتصنيع للغير',
+              subtitle: 'يونيفورم، فساتين، بدل، تخرّج',
+              onTap: () => openAppLink(context, '/custom-design'),
+            ),
+          ]),
+          const _Group('مساعدة'),
+          _Card(children: [
+            _Row(
+              icon: Icons.chat_outlined,
+              iconColor: const Color(0xFF1FA855),
+              title: 'كلّمنا على واتساب',
+              subtitle: 'خدمة العملاء بترد عليك',
+              onTap: () => openAppLink(context, Contact.whatsappLink('أهلاً، محتاج مساعدة بخصوص طلبي على Twist'), external: true),
+            ),
+            _Row(
+              icon: Icons.phone_outlined,
+              title: 'اتصل بينا',
+              subtitle: Contact.phone,
+              onTap: () => openAppLink(context, 'tel:${Contact.phone}', external: true),
+            ),
+            _Row(
+              icon: Icons.mail_outline,
+              title: 'ابعتلنا إيميل',
+              subtitle: Contact.email,
+              onTap: () => openAppLink(context, 'mailto:${Contact.email}', external: true),
+            ),
+          ]),
+          const _Group('عن Twist'),
+          _Card(children: [
+            _Row(
+              icon: Icons.storefront_outlined,
+              title: 'عندك محل؟ افتحه على Twist',
+              subtitle: 'ابدأ تبيع أونلاين',
+              onTap: () => openAppLink(context, '$_site/join', external: true),
+            ),
+            _Row(
+              icon: Icons.info_outline,
+              title: 'من نحن',
+              onTap: () => openAppLink(context, '$_site/about', external: true),
+            ),
+            _Row(
+              icon: Icons.privacy_tip_outlined,
+              title: 'سياسة الخصوصية',
+              onTap: () => openAppLink(context, '$_site/legal/privacy', external: true),
+            ),
+            _Row(
+              icon: Icons.description_outlined,
+              title: 'الشروط والأحكام',
+              onTap: () => openAppLink(context, '$_site/legal/terms', external: true),
+            ),
+          ]),
+          const SizedBox(height: 22),
+          const Center(child: BrandLogo(height: 44)),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              _Social(icon: Icons.facebook, onTap: () => openAppLink(context, Contact.facebook, external: true)),
+              _Social(icon: Icons.camera_alt_outlined, onTap: () => openAppLink(context, Contact.instagram, external: true)),
+              _Social(icon: Icons.music_note, onTap: () => openAppLink(context, Contact.tiktok, external: true)),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Center(
+            child: Text('© ${DateTime.now().year} Twist Store · ${Contact.address}', style: const TextStyle(color: kMuted, fontSize: 12)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Stat extends StatelessWidget {
+  const _Stat({required this.value, required this.label});
+
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Column(
+        children: [
+          Text(value, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
+          Text(label, style: const TextStyle(color: Color(0xFFC2CAD6), fontSize: 12)),
+        ],
+      ),
+    );
+  }
+}
+
+class _Group extends StatelessWidget {
+  const _Group(this.title);
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 22, 4, 8),
+      child: Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: kMuted)),
+    );
+  }
+}
+
+class _Card extends StatelessWidget {
+  const _Card({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: kLine),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0) const Divider(height: 1, indent: 62),
+            children[i],
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _Row extends StatelessWidget {
+  const _Row({required this.icon, required this.title, required this.onTap, this.subtitle, this.iconColor});
+
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final Color? iconColor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(color: const Color(0xFFF1F4F9), borderRadius: BorderRadius.circular(12)),
+              child: Icon(icon, color: iconColor ?? kNavy, size: 21),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: const TextStyle(fontWeight: FontWeight.w700, color: kNavy)),
+                  if (subtitle != null)
+                    Text(subtitle!, style: const TextStyle(color: kMuted, fontSize: 12.5)),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_left, color: kMuted),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Social extends StatelessWidget {
+  const _Social({required this.icon, required this.onTap});
+
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(onPressed: onTap, icon: Icon(icon, color: kNavy));
+  }
+}

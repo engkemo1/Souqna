@@ -14,6 +14,8 @@ export default defineConfig({
     cssCodeSplit: true,
     rollupOptions: {
       output: {
+        // merge tiny chunks -> far fewer requests on first load (mobile)
+        experimentalMinChunkSize: 30000,
         manualChunks: {
           react: ['react', 'react-dom', 'react-router-dom'],
           motion: ['framer-motion'],

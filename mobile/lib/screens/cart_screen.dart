@@ -91,9 +91,14 @@ class _CartScreenState extends State<CartScreen> {
   Widget _lineTile(CartState cart, CartLine line) {
     return Material(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(14),
-      child: Padding(
+      borderRadius: BorderRadius.circular(16),
+      clipBehavior: Clip.antiAlias,
+      child: Container(
         padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: kLine),
+        ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -125,7 +130,7 @@ class _CartScreenState extends State<CartScreen> {
                         visualDensity: VisualDensity.compact,
                         tooltip: 'قلل',
                         onPressed: () => cart.setQty(line.key, line.qty - 1),
-                        icon: const Icon(Icons.remove_circle_outline),
+                        icon: const Icon(Icons.remove_circle_outline, color: kNavy),
                       ),
                       Text('${line.qty}', style: const TextStyle(fontWeight: FontWeight.w700)),
                       IconButton(
@@ -134,7 +139,7 @@ class _CartScreenState extends State<CartScreen> {
                         onPressed: line.qty < CartState.maxQty
                             ? () => cart.setQty(line.key, line.qty + 1)
                             : null,
-                        icon: const Icon(Icons.add_circle_outline),
+                        icon: const Icon(Icons.add_circle_outline, color: kNavy),
                       ),
                       const Spacer(),
                       IconButton(
@@ -206,6 +211,16 @@ class _CartScreenState extends State<CartScreen> {
                         _row('المجموع الفرعي', formatEgp(quote.subtotal)),
                         if (quote.discount > 0) _row('الخصم', '- ${formatEgp(quote.discount)}'),
                         _row('التوصيل', quote.shipping == 0 ? 'مجاناً' : formatEgp(quote.shipping)),
+                        const Padding(
+                          padding: EdgeInsets.only(top: 2),
+                          child: Row(
+                            children: [
+                              Icon(Icons.payments_outlined, size: 16, color: kOrange),
+                              SizedBox(width: 6),
+                              Text('الدفع عند الاستلام', style: TextStyle(color: kMuted, fontSize: 12)),
+                            ],
+                          ),
+                        ),
                         const Divider(height: 20),
                         _row('الإجمالي', formatEgp(quote.total), bold: true),
                         if (quote.hasErrors)
