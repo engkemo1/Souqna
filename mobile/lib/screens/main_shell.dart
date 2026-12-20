@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../state/favorites.dart';
@@ -52,11 +53,11 @@ class _Item {
 }
 
 const _items = <_Item>[
-  _Item('الرئيسية', Icons.home_outlined, Icons.home_rounded),
-  _Item('الأقسام', Icons.grid_view_outlined, Icons.grid_view_rounded),
-  _Item('الخدمات', Icons.auto_awesome_outlined, Icons.auto_awesome),
-  _Item('المفضلة', Icons.favorite_border_rounded, Icons.favorite_rounded),
-  _Item('حسابي', Icons.person_outline_rounded, Icons.person_rounded),
+  _Item('الرئيسية', LucideIcons.house, LucideIcons.house),
+  _Item('الأقسام', LucideIcons.layoutGrid, LucideIcons.layoutGrid),
+  _Item('الخدمات', LucideIcons.sparkles, LucideIcons.sparkles),
+  _Item('المفضلة', LucideIcons.heart, LucideIcons.heart),
+  _Item('حسابي', LucideIcons.user, LucideIcons.user),
 ];
 
 class _BottomBar extends StatelessWidget {
@@ -108,7 +109,7 @@ class _Tab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = selected ? kNavy : kMuted;
-    Widget icon = Icon(selected ? item.activeIcon : item.icon, size: 25, color: selected ? kOrange : kMuted);
+    Widget icon = Icon(selected ? item.activeIcon : item.icon, size: 24, color: selected ? kOrange : kMuted);
     if (badge > 0) {
       icon = Badge(label: Text('$badge'), backgroundColor: kSale, child: icon);
     }

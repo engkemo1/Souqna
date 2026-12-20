@@ -104,8 +104,9 @@ class Repository {
     bool sale = false,
     String sort = 'relevance',
     int page = 1,
+    Map<String, String> filters = const {},
   }) async {
-    final q = <String, String>{'page': '$page', 'limit': '24', 'sort': sort};
+    final q = <String, String>{'page': '$page', 'limit': '24', 'sort': sort, ...filters};
     if (query.isNotEmpty) q['q'] = query;
     if (department != null && department.isNotEmpty) q['department'] = department;
     if (store != null && store.isNotEmpty) q['store'] = store;
@@ -154,8 +155,15 @@ class Repository {
 
   Future<ProductDetail> product(String storeSlug, String productSlug) async {
     final j = _map(await _api.get('/stores/$storeSlug/products/$productSlug'));
-    return ProductDetail.fromJson(_map(j['product']));
+    final related = (j['related'] is List ? j['related'] as List : const [])
+        .whereType<Map>()
+        .map((e) => ProductCard.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+    return ProductDetail.fromJson(_map(j['product']), related: related);
   }
+
+  Future<ReviewSummary> reviews(String storeSlug, String productSlug) async =>
+      ReviewSummary.fromJson(_map(await _api.get('/stores/$storeSlug/products/$productSlug/reviews')));
 
   Future<Quote> quote(String slug, List<Map<String, dynamic>> items, {String? coupon}) async {
     final body = <String, dynamic>{'items': items};

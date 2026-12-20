@@ -119,6 +119,9 @@ class ProductDetail {
     required this.trackStock,
     this.material,
     this.care,
+    this.categoryName,
+    this.noReturn = false,
+    this.related = const [],
   });
 
   final ProductCard card;
@@ -129,8 +132,11 @@ class ProductDetail {
   final bool trackStock;
   final String? material;
   final String? care;
+  final String? categoryName;
+  final bool noReturn;
+  final List<ProductCard> related;
 
-  factory ProductDetail.fromJson(Map<String, dynamic> j) => ProductDetail(
+  factory ProductDetail.fromJson(Map<String, dynamic> j, {List<ProductCard> related = const []}) => ProductDetail(
         card: ProductCard.fromJson(j),
         description: Bilingual.fromJson(j['description']),
         sizes: ((j['sizes'] as List?) ?? const []).map((e) => e.toString()).toList(),
@@ -145,5 +151,53 @@ class ProductDetail {
         trackStock: j['trackStock'] == true,
         material: j['material'] as String?,
         care: j['care'] as String?,
+        categoryName: j['category'] is Map ? Bilingual.fromJson((j['category'] as Map)['name']).pick() : null,
+        noReturn: j['noReturn'] == true,
+        related: related,
       );
+}
+
+/// One customer review.
+class Review {
+  const Review({required this.name, required this.rating, required this.comment, this.verified = false, this.reply, this.createdAt});
+
+  final String name;
+  final int rating;
+  final String comment;
+  final bool verified;
+  final String? reply;
+  final String? createdAt;
+
+  factory Review.fromJson(Map<String, dynamic> j) => Review(
+        name: (j['name'] ?? '').toString(),
+        rating: _num(j['rating']).toInt(),
+        comment: (j['comment'] ?? '').toString(),
+        verified: j['verified'] == true,
+        reply: j['reply'] is String && (j['reply'] as String).isNotEmpty ? j['reply'] as String : null,
+        createdAt: j['createdAt']?.toString(),
+      );
+}
+
+/// Average, count, star distribution (index 0 = 1 star) and the first reviews.
+class ReviewSummary {
+  const ReviewSummary({this.avg = 0, this.count = 0, this.dist = const [0, 0, 0, 0, 0], this.items = const []});
+
+  final num avg;
+  final int count;
+  final List<int> dist;
+  final List<Review> items;
+
+  factory ReviewSummary.fromJson(Map<String, dynamic> j) {
+    final s = j['summary'] is Map ? Map<String, dynamic>.from(j['summary'] as Map) : <String, dynamic>{};
+    final d = ((s['dist'] as List?) ?? const []).map((e) => _num(e).toInt()).toList();
+    while (d.length < 5) {
+      d.add(0);
+    }
+    return ReviewSummary(
+      avg: _num(s['avg']),
+      count: _num(s['count']).toInt(),
+      dist: d,
+      items: ((j['items'] as List?) ?? const []).whereType<Map>().map((e) => Review.fromJson(Map<String, dynamic>.from(e))).toList(),
+    );
+  }
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../config/contact.dart';
 import '../theme.dart';
@@ -34,7 +35,7 @@ class ServicesScreen extends StatelessWidget {
         href: '/custom-design',
       ),
       const _Service(
-        icon: Icons.local_shipping_outlined,
+        icon: LucideIcons.truck,
         title: 'تتبّع طلبي',
         body: 'اعرف طلبك وصل فين من رقم الطلب ورقم موبايلك.',
         cta: 'تتبّع الطلب',
@@ -51,7 +52,7 @@ class ServicesScreen extends StatelessWidget {
             decoration: BoxDecoration(color: kNavy, borderRadius: BorderRadius.circular(20)),
             child: const Row(
               children: [
-                Icon(Icons.design_services_outlined, color: kOrange, size: 34),
+                Icon(LucideIcons.scissors, color: kOrange, size: 34),
                 SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -88,7 +89,7 @@ class ServicesScreen extends StatelessWidget {
                 ),
                 child: const Row(
                   children: [
-                    Icon(Icons.chat_outlined, color: Color(0xFF1FA855), size: 30),
+                    Icon(LucideIcons.messageCircle, color: Color(0xFF1FA855), size: 30),
                     SizedBox(width: 12),
                     Expanded(
                       child: Column(
@@ -99,7 +100,7 @@ class ServicesScreen extends StatelessWidget {
                         ],
                       ),
                     ),
-                    Icon(Icons.chevron_left, color: kMuted),
+                    Icon(LucideIcons.chevronLeft, color: kMuted),
                   ],
                 ),
               ),
@@ -120,7 +121,7 @@ class ServicesScreen extends StatelessWidget {
                 ),
                 child: const Row(
                   children: [
-                    Icon(Icons.storefront_outlined, color: kOrange, size: 30),
+                    Icon(LucideIcons.store, color: kOrange, size: 30),
                     SizedBox(width: 12),
                     Expanded(
                       child: Column(
@@ -131,7 +132,7 @@ class ServicesScreen extends StatelessWidget {
                         ],
                       ),
                     ),
-                    Icon(Icons.chevron_left, color: kMuted),
+                    Icon(LucideIcons.chevronLeft, color: kMuted),
                   ],
                 ),
               ),
@@ -203,7 +204,7 @@ class _ServiceCard extends StatelessWidget {
                   children: [
                     Text(service.cta, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
                     const SizedBox(width: 8),
-                    const Icon(Icons.arrow_back, color: Colors.white, size: 18),
+                    const Icon(LucideIcons.arrowLeft, color: Colors.white, size: 18),
                   ],
                 ),
               ),

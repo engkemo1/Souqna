@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../config/contact.dart';
@@ -86,19 +87,19 @@ class AccountScreen extends StatelessWidget {
           const _Group('طلباتك'),
           _Card(children: [
             _Row(
-              icon: Icons.receipt_long_outlined,
+              icon: LucideIcons.receipt,
               title: 'طلباتي',
               subtitle: saved.orders.isEmpty ? 'تابع حالة طلباتك' : '${saved.orders.length} طلب على الموبايل ده',
               onTap: () => _push(context, const MyOrdersScreen()),
             ),
             _Row(
-              icon: Icons.search,
+              icon: LucideIcons.packageSearch,
               title: 'تتبّع طلب بالرقم',
               subtitle: 'برقم الطلب ورقم الموبايل',
               onTap: () => openAppLink(context, '/track'),
             ),
             _Row(
-              icon: Icons.person_outline,
+              icon: LucideIcons.userRound,
               title: 'بياناتي وعنوان التوصيل',
               subtitle: name.isEmpty ? 'لسه ما اتحفظتش' : 'تعديل البيانات المحفوظة',
               onTap: () => _push(context, const EditDetailsScreen()),
@@ -107,19 +108,19 @@ class AccountScreen extends StatelessWidget {
           const _Group('خدماتنا'),
           _Card(children: [
             _Row(
-              icon: Icons.photo_camera_outlined,
+              icon: LucideIcons.camera,
               title: 'بحث بصورة',
               subtitle: 'صوّر لبس عجبك ونلاقيلك شبهه',
               onTap: () => openAppLink(context, '/visual'),
             ),
             _Row(
-              icon: Icons.manage_search,
+              icon: LucideIcons.search,
               title: 'مش لاقيها؟ نوفرهالك',
               subtitle: 'ابعت اسم المنتج أو صورته',
               onTap: () => openAppLink(context, '/request'),
             ),
             _Row(
-              icon: Icons.design_services_outlined,
+              icon: LucideIcons.scissors,
               title: 'تصميم خاص وتصنيع للغير',
               subtitle: 'يونيفورم، فساتين، بدل، تخرّج',
               onTap: () => openAppLink(context, '/custom-design'),
@@ -128,20 +129,20 @@ class AccountScreen extends StatelessWidget {
           const _Group('مساعدة'),
           _Card(children: [
             _Row(
-              icon: Icons.chat_outlined,
+              icon: LucideIcons.messageCircle,
               iconColor: const Color(0xFF1FA855),
               title: 'كلّمنا على واتساب',
               subtitle: 'خدمة العملاء بترد عليك',
               onTap: () => openAppLink(context, Contact.whatsappLink('أهلاً، محتاج مساعدة بخصوص طلبي على Twist'), external: true),
             ),
             _Row(
-              icon: Icons.phone_outlined,
+              icon: LucideIcons.phone,
               title: 'اتصل بينا',
               subtitle: Contact.phone,
               onTap: () => openAppLink(context, 'tel:${Contact.phone}', external: true),
             ),
             _Row(
-              icon: Icons.mail_outline,
+              icon: LucideIcons.mail,
               title: 'ابعتلنا إيميل',
               subtitle: Contact.email,
               onTap: () => openAppLink(context, 'mailto:${Contact.email}', external: true),
@@ -150,23 +151,23 @@ class AccountScreen extends StatelessWidget {
           const _Group('عن Twist'),
           _Card(children: [
             _Row(
-              icon: Icons.storefront_outlined,
+              icon: LucideIcons.store,
               title: 'عندك محل؟ افتحه على Twist',
               subtitle: 'ابدأ تبيع أونلاين',
               onTap: () => openAppLink(context, '$_site/join', external: true),
             ),
             _Row(
-              icon: Icons.info_outline,
+              icon: LucideIcons.info,
               title: 'من نحن',
               onTap: () => openAppLink(context, '$_site/about', external: true),
             ),
             _Row(
-              icon: Icons.privacy_tip_outlined,
+              icon: LucideIcons.shieldCheck,
               title: 'سياسة الخصوصية',
               onTap: () => openAppLink(context, '$_site/legal/privacy', external: true),
             ),
             _Row(
-              icon: Icons.description_outlined,
+              icon: LucideIcons.fileText,
               title: 'الشروط والأحكام',
               onTap: () => openAppLink(context, '$_site/legal/terms', external: true),
             ),
@@ -285,7 +286,7 @@ class _Row extends StatelessWidget {
                 ],
               ),
             ),
-            const Icon(Icons.chevron_left, color: kMuted),
+            const Icon(LucideIcons.chevronLeft, color: kMuted),
           ],
         ),
       ),

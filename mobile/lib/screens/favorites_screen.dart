@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../state/favorites.dart';
-import '../widgets/app_states.dart';
+import '../theme.dart';
 import '../widgets/cart_button.dart';
+import '../widgets/empty_state.dart';
 import '../widgets/product_tile.dart';
 
 /// "المفضلة": the products the shopper hearted.
@@ -16,23 +17,35 @@ class FavoritesScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('المفضلة'), actions: const [CartButton()]),
       body: items.isEmpty
-          ? const EmptyView(
-              message: 'لسه مفيش منتجات في المفضلة.\nاضغط على القلب في أي منتج علشان تحفظه.',
-              icon: Icons.favorite_border,
+          ? const EmptyState(
+              icon: Icons.favorite_border_rounded,
+              title: 'لسه مفيش منتجات في المفضلة',
+              body: 'اضغط على القلب في أي منتج علشان تحفظه وترجعله بعدين.',
             )
-          : GridView.builder(
-              padding: const EdgeInsets.all(12),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                mainAxisSpacing: 14,
-                crossAxisSpacing: 12,
-                childAspectRatio: 0.52,
-              ),
-              itemCount: items.length,
-              itemBuilder: (context, i) => ProductTile(
-                product: items[i],
-                onTap: () => openProduct(context, items[i]),
-              ),
+          : CustomScrollView(
+              slivers: [
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+                    child: Text('${items.length} منتج محفوظ', style: const TextStyle(color: kMuted, fontWeight: FontWeight.w700)),
+                  ),
+                ),
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
+                  sliver: SliverGrid(
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      mainAxisSpacing: 14,
+                      crossAxisSpacing: 12,
+                      childAspectRatio: 0.52,
+                    ),
+                    delegate: SliverChildBuilderDelegate(
+                      (context, i) => ProductTile(product: items[i], onTap: () => openProduct(context, items[i])),
+                      childCount: items.length,
+                    ),
+                  ),
+                ),
+              ],
             ),
     );
   }

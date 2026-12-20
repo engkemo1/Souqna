@@ -11,6 +11,7 @@ import '../state/saved.dart';
 import '../theme.dart';
 import '../util/format.dart';
 import '../widgets/app_states.dart';
+import '../widgets/net_image.dart';
 import 'order_done_screen.dart';
 
 final _egyptPhone = RegExp(r'^01[0125][0-9]{8}$');
@@ -64,10 +65,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   /// Fills the form with the details the shopper used last time on this device.
   void _prefill() {
     final saved = context.read<SavedState>().customer;
+    _governorate.text = 'القليوبية';
     if (saved == null) return;
     _name.text = saved.name;
     _phone.text = saved.phone;
-    _governorate.text = saved.governorate;
+    if (saved.governorate.isNotEmpty) _governorate.text = saved.governorate;
     _city.text = saved.city;
     _address.text = saved.address;
   }
@@ -206,7 +208,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     child: ListView(
                       padding: const EdgeInsets.all(16),
                       children: [
-                        _section('بيانات التوصيل'),
+                        _itemsCard(),
+                        const SizedBox(height: 12),
+                        _card('بيانات التوصيل', Icons.local_shipping_outlined, [
                         _field(_name, 'الاسم', validator: (v) => _required(v, min: 2, message: 'اكتب اسمك')),
                         _field(
                           _phone,
@@ -225,8 +229,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                           validator: (v) => _required(v, min: 6, message: 'اكتب العنوان بالتفصيل'),
                         ),
                         _field(_notes, 'ملاحظات (اختياري)', maxLines: 2),
-                        const SizedBox(height: 16),
-                        _section('كود خصم'),
+                        ]),
+                        const SizedBox(height: 12),
+                        _card('كود خصم', Icons.local_offer_outlined, [
                         Row(
                           children: [
                             Expanded(
@@ -246,14 +251,27 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                             ),
                           ],
                         ),
-                        const SizedBox(height: 16),
-                        _section('الدفع'),
-                        const ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          leading: Icon(Icons.payments_outlined),
-                          title: Text('الدفع عند الاستلام'),
-                        ),
-                        const SizedBox(height: 16),
+                        ]),
+                        const SizedBox(height: 12),
+                        _card('الدفع', Icons.payments_outlined, [
+                          Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(color: const Color(0xFFEAF7EF), borderRadius: BorderRadius.circular(12)),
+                            child: const Row(
+                              children: [
+                                Icon(Icons.check_circle_rounded, color: kOk),
+                                SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    'الدفع عند الاستلام، وتقدر تقيس وتعاين مع المندوب قبل ما تدفع.',
+                                    style: TextStyle(color: kOk, fontWeight: FontWeight.w700, height: 1.5),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ]),
+                        const SizedBox(height: 12),
                         _summary(),
                       ],
                     ),
@@ -282,10 +300,60 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     );
   }
 
-  Widget _section(String title) => Padding(
-        padding: const EdgeInsets.only(bottom: 8, top: 4),
-        child: Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+  Widget _card(String title, IconData icon, List<Widget> children) => Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: kLine),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(icon, color: kOrange, size: 22),
+                const SizedBox(width: 8),
+                Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: kNavy)),
+              ],
+            ),
+            const SizedBox(height: 12),
+            ...children,
+          ],
+        ),
       );
+
+  /// What is being ordered, so the shopper can check it before paying.
+  Widget _itemsCard() {
+    final lines = context.watch<CartState>().lines;
+    return _card('طلبك من ${widget.storeName}', Icons.shopping_bag_outlined, [
+      for (final l in lines)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: SizedBox(width: 52, height: 64, child: NetImage(url: l.image)),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(l.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
+                    Text(
+                      [if (l.size != null) l.size!, 'الكمية ${l.qty}'].join(' · '),
+                      style: const TextStyle(color: kMuted, fontSize: 12.5),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+    ]);
+  }
 
   Widget _field(
     TextEditingController controller,
@@ -314,7 +382,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     if (quote == null) return const SizedBox.shrink();
     return Container(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: kLine),
+      ),
       child: Column(
         children: [
           _row('المجموع الفرعي', formatEgp(quote.subtotal)),

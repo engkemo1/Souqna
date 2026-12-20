@@ -7,6 +7,7 @@ import '../state/saved.dart';
 import '../theme.dart';
 import '../util/format.dart';
 import '../widgets/app_states.dart';
+import '../widgets/empty_state.dart';
 import 'track_screen.dart';
 
 String _two(int n) => n.toString().padLeft(2, '0');
@@ -66,9 +67,12 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
           }
           final orders = snapshot.data ?? const <TrackedOrder>[];
           if (orders.isEmpty) {
-            return const EmptyView(
-              message: 'مفيش طلبات متسجلة على الجهاز ده',
+            return EmptyState(
               icon: Icons.receipt_long_outlined,
+              title: 'مفيش طلبات على الموبايل ده',
+              body: 'أول ما تطلب هتلاقي طلبك هنا وتتابع حالته.',
+              actionLabel: 'ابدأ التسوق',
+              onAction: () => Navigator.of(context).popUntil((r) => r.isFirst),
             );
           }
           return RefreshIndicator(
@@ -87,6 +91,36 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
   }
 }
 
+Color _statusColor(String s) {
+  switch (s) {
+    case 'delivered':
+      return kOk;
+    case 'cancelled':
+    case 'returned':
+      return kSale;
+    case 'shipped':
+    case 'out_for_delivery':
+      return kOrangeInk;
+    default:
+      return kNavy;
+  }
+}
+
+IconData _statusIcon(String s) {
+  switch (s) {
+    case 'delivered':
+      return Icons.check_circle_rounded;
+    case 'cancelled':
+    case 'returned':
+      return Icons.cancel_rounded;
+    case 'shipped':
+    case 'out_for_delivery':
+      return Icons.local_shipping_rounded;
+    default:
+      return Icons.schedule_rounded;
+  }
+}
+
 class _OrderTile extends StatelessWidget {
   const _OrderTile({required this.order});
 
@@ -95,15 +129,19 @@ class _OrderTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final status = trackStatusLabels[order.status] ?? order.status;
+    final color = _statusColor(order.status);
     final meta = [
       if (order.storeName.isNotEmpty) order.storeName,
       if (order.createdAt != null) _dayTime(order.createdAt!),
     ].join(' · ');
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(14),
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: kLine),
+      ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(18),
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute<void>(builder: (_) => TrackScreen(token: order.token)),
         ),
@@ -111,24 +149,36 @@ class _OrderTile extends StatelessWidget {
           padding: const EdgeInsets.all(14),
           child: Row(
             children: [
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(color: color.withValues(alpha: 0.12), shape: BoxShape.circle),
+                child: Icon(_statusIcon(order.status), color: color),
+              ),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(order.number, style: const TextStyle(fontWeight: FontWeight.w800)),
+                    Text('طلب ${order.number}', style: const TextStyle(fontWeight: FontWeight.w800, color: kNavy)),
+                    const SizedBox(height: 3),
+                    Text(status, style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 13)),
                     if (meta.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(top: 2),
                         child: Text(meta, style: const TextStyle(color: kMuted, fontSize: 12)),
                       ),
-                    const SizedBox(height: 4),
-                    Text(status),
                   ],
                 ),
               ),
-              Text(formatEgp(order.total), style: const TextStyle(fontWeight: FontWeight.w700)),
-              const SizedBox(width: 6),
-              const Icon(Icons.chevron_left, color: kMuted),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(formatEgp(order.total), style: const TextStyle(fontWeight: FontWeight.w800, color: kNavy)),
+                  const SizedBox(height: 6),
+                  const Text('تتبّع', style: TextStyle(color: kOrangeInk, fontWeight: FontWeight.w700, fontSize: 12.5)),
+                ],
+              ),
             ],
           ),
         ),
