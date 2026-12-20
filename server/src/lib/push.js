@@ -1,10 +1,12 @@
 /**
- * Web Push for store owners (new-order alerts on their phone/computer) — free, no per-message cost.
- * VAPID keys: set VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY, or leave them empty and a key pair is generated once and
- * kept in the database (so it survives restarts). Never breaks the request that triggered it.
+ * Push for store owners (new-order alerts): Web Push for browsers (free, no per-message cost) and
+ * Firebase Cloud Messaging for the owner's phone app. VAPID keys: set VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY,
+ * or leave them empty and a key pair is generated once and kept in the database (so it survives restarts).
+ * Never breaks the request that triggered it.
  */
 import webpush from 'web-push';
 import { q } from '../db/index.js';
+import { notifyStoreFcm } from './fcm.js';
 
 let ready = null;
 function init() {
@@ -38,13 +40,14 @@ async function sendTo(sub, payload) {
   }
 }
 
-/** Fire-and-forget: notify every device a store owner has enabled. */
+/** Fire-and-forget: notify every device a store owner has enabled (browsers and the owner's phone app). */
 export function notifyStore(storeId, payload) {
   try {
     init();
     const subs = q.all('SELECT * FROM push_subscriptions WHERE store_id=?', [storeId]);
     for (const s of subs) sendTo(s, payload);
   } catch (e) { console.error(`[push] ${e.message}`); }
+  notifyStoreFcm(storeId, payload); // the owner's phone app, if it signed in
 }
 
 export async function sendTest(storeId) {

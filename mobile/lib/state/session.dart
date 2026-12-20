@@ -1,0 +1,91 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+import '../api/api_client.dart';
+import '../data/repository.dart';
+import '../models/owner.dart';
+import '../models/store.dart';
+
+/// Owner session. The token is kept in secure storage, never in plain preferences.
+class SessionState extends ChangeNotifier {
+  SessionState(this._api, this._repo) {
+    // An expired or revoked owner session signs out, so the owner returns to the login screen.
+    _api.onUnauthorized = () {
+      if (user != null) logout();
+    };
+  }
+
+  final ApiClient _api;
+  final Repository _repo;
+  static const _storage = FlutterSecureStorage();
+  static const _tokenKey = 'owner_token';
+
+  /// False until the saved session was checked, so the app does not flash the wrong screen.
+  bool ready = false;
+  OwnerUser? user;
+  Store? store;
+
+  bool get isOwner => user != null && _api.token != null;
+  bool get mustChangePassword => user?.mustChangePassword ?? false;
+
+  Future<void> restore() async {
+    try {
+      final saved = await _storage.read(key: _tokenKey);
+      if (saved != null && saved.isNotEmpty) {
+        _api.token = saved;
+        final session = await _repo.me();
+        await _apply(session);
+      }
+    } catch (_) {
+      // Expired or unreachable: start signed out instead of showing a broken owner area.
+      await _forget();
+    } finally {
+      ready = true;
+      notifyListeners();
+    }
+  }
+
+  Future<void> login(String email, String password) async {
+    final session = await _repo.login(email, password);
+    await _apply(session);
+  }
+
+  Future<void> changePassword(String current, String next) async {
+    final token = await _repo.changePassword(current, next);
+    if (token.isEmpty) throw ApiException(500, 'no_token', 'تعذّر تحديث الجلسة. سجّل دخول تاني.');
+    _api.token = token;
+    await _storage.write(key: _tokenKey, value: token);
+    final u = user;
+    if (u != null) user = u.copyWith(mustChangePassword: false);
+    notifyListeners();
+  }
+
+  Future<void> logout() async {
+    await _forget();
+    notifyListeners();
+  }
+
+  Future<void> _apply(OwnerSession session) async {
+    final token = session.token;
+    final owner = session.user;
+    if (token == null || token.isEmpty || owner == null) {
+      throw ApiException(403, 'not_owner', 'الحساب ده مش لصاحب محل.');
+    }
+    _api.token = token;
+    user = owner;
+    store = session.store;
+    await _storage.write(key: _tokenKey, value: token);
+    notifyListeners();
+  }
+
+  Future<void> _forget() async {
+    _api.token = null;
+    user = null;
+    store = null;
+    try {
+      await _storage.delete(key: _tokenKey);
+    } catch (_) {
+      // Nothing more to do: the in-memory session is already cleared.
+    }
+  }
+}

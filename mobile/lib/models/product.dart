@@ -1,6 +1,22 @@
 import 'bilingual.dart';
+import 'media.dart';
 
-/// One product card, as returned by `serializeCards()` on the server.
+num _num(Object? v) => v is num ? v : (num.tryParse('${v ?? ''}') ?? 0);
+
+/// Colour option. `hex` is the value the server matches against (e.g. `#1B1B1B`).
+class ProductColor {
+  const ProductColor({required this.hex, this.name});
+
+  final String hex;
+  final String? name;
+
+  factory ProductColor.fromJson(Map<String, dynamic> j) => ProductColor(
+        hex: (j['hex'] ?? '').toString(),
+        name: j['name'] is String ? j['name'] as String : null,
+      );
+}
+
+/// One product in a grid, from `serializeCards()`.
 class ProductCard {
   const ProductCard({
     required this.id,
@@ -15,6 +31,7 @@ class ProductCard {
     this.stock = 'in',
     this.rating,
     this.ratingCount = 0,
+    this.colors = const [],
   });
 
   final int id;
@@ -26,48 +43,59 @@ class ProductCard {
   final MediaImage? image;
   final MediaImage? hoverImage;
   final bool isNew;
+
   /// 'in' | 'low' | 'out' (see stockStatus() on the server).
   final String stock;
   final num? rating;
   final int ratingCount;
+  final List<ProductColor> colors;
 
   bool get isOutOfStock => stock == 'out';
 
+  static ProductCard? tryFromJson(Map<String, dynamic> j) {
+    if (j['id'] == null) return null;
+    return ProductCard.fromJson(j);
+  }
+
   factory ProductCard.fromJson(Map<String, dynamic> j) => ProductCard(
-        id: (j['id'] as num).toInt(),
+        id: _num(j['id']).toInt(),
         slug: (j['slug'] ?? '').toString(),
         name: Bilingual.fromJson(j['name']),
-        price: (j['price'] as num?) ?? 0,
-        compareAt: j['compareAt'] as num?,
-        discount: (j['discount'] as num?)?.toInt() ?? 0,
-        image: MediaImage.fromJsonOrNull(j['image']),
-        hoverImage: MediaImage.fromJsonOrNull(j['hoverImage']),
+        price: _num(j['price']),
+        compareAt: j['compareAt'] is num ? j['compareAt'] as num : null,
+        discount: _num(j['discount']).toInt(),
+        image: MediaImage.fromJson(j['image']),
+        hoverImage: MediaImage.fromJson(j['hoverImage']),
         isNew: j['isNew'] == true,
         stock: (j['stock'] ?? 'in').toString(),
-        rating: j['rating'] as num?,
-        ratingCount: (j['ratingCount'] as num?)?.toInt() ?? 0,
+        rating: j['rating'] is num ? j['rating'] as num : null,
+        ratingCount: _num(j['ratingCount']).toInt(),
+        colors: ((j['colors'] as List?) ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(ProductColor.fromJson)
+            .where((c) => c.hex.isNotEmpty)
+            .toList(),
       );
 }
 
-/// A media rendition. The server returns a map of renditions; we keep the
-/// raw map so the UI can pick a size (`thumb`, `sm`, `md`, `lg`...).
-class MediaImage {
-  const MediaImage(this.raw);
+/// A size/colour combination with its own stock (from `variants`).
+class ProductVariant {
+  const ProductVariant({required this.id, this.color, this.size, this.stock = 0});
 
-  final Map<String, dynamic> raw;
+  final int id;
+  final String? color;
+  final String? size;
+  final int stock;
 
-  static MediaImage? fromJsonOrNull(Object? json) =>
-      json is Map<String, dynamic> ? MediaImage(json) : null;
-
-  /// Best-effort URL: prefer a mid-size rendition for product grids.
-  /// TODO(verify): confirm the exact key names in serializeMedia() (media.js).
-  String? urlFor({String preferred = 'sm'}) {
-    final v = raw[preferred] ?? raw['url'] ?? raw['src'];
-    return v is String ? v : null;
-  }
+  factory ProductVariant.fromJson(Map<String, dynamic> j) => ProductVariant(
+        id: _num(j['id']).toInt(),
+        color: j['color']?.toString(),
+        size: j['size']?.toString(),
+        stock: _num(j['stock']).toInt(),
+      );
 }
 
-/// Full product (detail page) — `serializeProductDetail()`.
+/// Full product page, from `serializeProductDetail()`.
 class ProductDetail {
   const ProductDetail({
     required this.card,
@@ -75,6 +103,9 @@ class ProductDetail {
     required this.sizes,
     required this.variants,
     required this.media,
+    required this.trackStock,
+    this.material,
+    this.care,
   });
 
   final ProductCard card;
@@ -82,6 +113,9 @@ class ProductDetail {
   final List<String> sizes;
   final List<ProductVariant> variants;
   final List<MediaImage> media;
+  final bool trackStock;
+  final String? material;
+  final String? care;
 
   factory ProductDetail.fromJson(Map<String, dynamic> j) => ProductDetail(
         card: ProductCard.fromJson(j),
@@ -92,32 +126,11 @@ class ProductDetail {
             .map(ProductVariant.fromJson)
             .toList(),
         media: ((j['media'] as List?) ?? const [])
-            .map(MediaImage.fromJsonOrNull)
+            .map(MediaImage.fromJson)
             .whereType<MediaImage>()
             .toList(),
-      );
-}
-
-class ProductVariant {
-  const ProductVariant({
-    required this.id,
-    this.color,
-    this.size,
-    this.sku,
-    this.stock = 0,
-  });
-
-  final int id;
-  final String? color;
-  final String? size;
-  final String? sku;
-  final int stock;
-
-  factory ProductVariant.fromJson(Map<String, dynamic> j) => ProductVariant(
-        id: (j['id'] as num).toInt(),
-        color: j['color'] as String?,
-        size: j['size']?.toString(),
-        sku: j['sku'] as String?,
-        stock: (j['stock'] as num?)?.toInt() ?? 0,
+        trackStock: j['trackStock'] == true,
+        material: j['material'] as String?,
+        care: j['care'] as String?,
       );
 }

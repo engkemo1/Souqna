@@ -2,54 +2,34 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'api/api_client.dart';
+import 'app.dart';
+import 'data/repository.dart';
+import 'push/push_service.dart';
+import 'screens/home_screen.dart';
 import 'state/cart.dart';
+import 'state/saved.dart';
 
+/// Shopper app (Twist Store). Package: com.twist.souqna
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  final repo = Repository(ApiClient());
+  final cart = CartState(storage: SharedPrefsCartStore())..restore();
+  final saved = SavedState(storage: PrefsStorage());
+  final push = PushService(repo);
+
+  // Link this phone to its orders whenever the list of orders changes (also after the first load).
+  saved.addListener(() => push.registerShopper(saved.tokens));
+  saved.restore();
+  push.init();
+
   runApp(
     MultiProvider(
       providers: [
-        Provider<ApiClient>(create: (_) => ApiClient()),
-        ChangeNotifierProvider<CartState>(create: (_) => CartState()),
+        Provider<Repository>.value(value: repo),
+        ChangeNotifierProvider<CartState>.value(value: cart),
+        ChangeNotifierProvider<SavedState>.value(value: saved),
       ],
-      child: const SouqnaApp(),
+      child: const SouqnaApp(title: 'Twist Store', home: HomeScreen()),
     ),
   );
-}
-
-class SouqnaApp extends StatelessWidget {
-  const SouqnaApp({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Twist Store',
-      debugShowCheckedModeBanner: false,
-      locale: const Locale('ar'),
-      supportedLocales: const [Locale('ar'), Locale('en')],
-      builder: (context, child) =>
-          Directionality(textDirection: TextDirection.rtl, child: child!),
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1B1B1B)),
-        useMaterial3: true,
-      ),
-      // TODO(phase 1): replace with the marketplace screen once
-      // GET /api/marketplace shape is verified.
-      home: const _Placeholder(),
-    );
-  }
-}
-
-class _Placeholder extends StatelessWidget {
-  const _Placeholder();
-
-  @override
-  Widget build(BuildContext context) {
-    final cart = context.watch<CartState>();
-    return Scaffold(
-      appBar: AppBar(title: const Text('Twist Store')),
-      body: Center(
-        child: Text('السلة: ${cart.count} قطعة'),
-      ),
-    );
-  }
 }

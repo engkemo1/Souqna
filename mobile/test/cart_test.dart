@@ -1,0 +1,55 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:souqna_mobile/state/cart.dart';
+
+class _MemoryStorage implements CartStorage {
+  _MemoryStorage([this.value]);
+
+  String? value;
+
+  @override
+  Future<String?> read() async => value;
+
+  @override
+  Future<void> write(String json) async => value = json;
+}
+
+void main() {
+  test('restores a saved basket for its store', () async {
+    final saved = jsonEncode({
+      'storeSlug': 'twist',
+      'storeName': 'Twist',
+      'lines': [
+        {'productId': 7, 'name': 'تيشيرت', 'variantId': 3, 'color': 'أسود', 'size': 'M', 'qty': 2},
+        {'productId': 9, 'name': 'جاكيت', 'qty': 1},
+      ],
+    });
+    final cart = CartState(storage: _MemoryStorage(saved));
+    await cart.restore();
+    expect(cart.storeSlug, 'twist');
+    expect(cart.storeName, 'Twist');
+    expect(cart.count, 3);
+    expect(cart.lines.first.key, '7:3:أسود:M');
+    expect(cart.toQuoteItems().first['qty'], 2);
+  });
+
+  test('a broken saved basket is dropped, not a crash', () async {
+    final cart = CartState(storage: _MemoryStorage('{not json'));
+    await cart.restore();
+    expect(cart.isEmpty, true);
+    expect(cart.storeSlug, isNull);
+  });
+
+  test('a saved basket with no valid lines stays empty', () async {
+    final cart = CartState(storage: _MemoryStorage(jsonEncode({'storeSlug': 'twist', 'lines': [{'bad': true}]})));
+    await cart.restore();
+    expect(cart.isEmpty, true);
+    expect(cart.storeSlug, isNull);
+  });
+
+  test('saved quantities are clamped to the cart limit', () {
+    final line = CartLine.fromJson({'productId': 1, 'name': 'x', 'qty': 999});
+    expect(line!.qty, CartState.maxQty);
+  });
+}

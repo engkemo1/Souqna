@@ -2,6 +2,7 @@ node_modules
 */node_modules
 web/dist
 server/data
+server/secrets
 .git
 .env
 .env.*

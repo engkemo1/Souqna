@@ -6,7 +6,7 @@ class Bilingual {
   final String en;
 
   factory Bilingual.fromJson(Object? json) {
-    if (json is Map<String, dynamic>) {
+    if (json is Map) {
       return Bilingual(
         ar: (json['ar'] ?? '').toString(),
         en: (json['en'] ?? '').toString(),
@@ -15,7 +15,7 @@ class Bilingual {
     return const Bilingual();
   }
 
-  /// Arabic first (the app is Arabic-first), English as fallback.
+  /// Arabic first (the app is Arabic-first), English as the fallback.
   String pick({bool arabic = true}) {
     if (arabic) return ar.isNotEmpty ? ar : en;
     return en.isNotEmpty ? en : ar;

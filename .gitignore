@@ -28,4 +28,7 @@ docs/video-review/
 *.db
 *.db-*
 backups/
+server/secrets/
+firebase-adminsdk*.json
+*-firebase-adminsdk-*.json
 rollback-*.json

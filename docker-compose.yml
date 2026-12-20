@@ -31,6 +31,9 @@ services:
       # ONE volume for the whole data dir (database, media, backups, litestream). Do not split it:
       # the live production database sits at /app/server/data/souqna.db inside this volume.
       - app_data:/app/server/data
+      # Firebase service account key for app notifications. Upload it to the server next to this file:
+      #   server/secrets/firebase-service-account.json   (never baked into the image, never in git)
+      - ./server/secrets/firebase-service-account.json:/app/server/secrets/firebase-service-account.json:ro
     networks:
       - internal
     # Only expose internally to Caddy — do NOT bind a host port.

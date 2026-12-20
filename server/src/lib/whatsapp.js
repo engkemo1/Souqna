@@ -9,6 +9,7 @@
 import { config } from '../config.js';
 import { q } from '../db/index.js';
 import { fetchWithRetry } from './http-client.js';
+import { notifyAdminFcm } from './fcm.js';
 
 /** 01012345678 -> 201012345678 */
 export function toWaNumber(raw) {
@@ -216,6 +217,9 @@ export async function sendSourcingAsk({ phone, storeName, title, details, imageU
   return { sent: true };
 }
 export function notifyPlatformAlert(text) {
+  // The admin phone app gets every team alert too (first line = title, the rest = body)
+  const [first, ...rest] = String(text || '').split('\n');
+  notifyAdminFcm({ title: first.slice(0, 80) || 'تنبيه Twist', body: (rest.join(' ') || first).slice(0, 300), url: '/admin', tag: 'admin-alert' });
   sendPlatformAlert(text).catch((e) => console.error(`[whatsapp] team alert failed: ${e.message}`));
 }
 

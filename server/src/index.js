@@ -25,6 +25,7 @@ import buyerRoutes from './routes/buyer.js';
 import growthRoutes from './routes/growth.js';
 import { startGrowthJobs, getConfig as getGrowthConfig, roomView } from './lib/growth.js';
 import waRoutes from './routes/wa.js';
+import fcmRoutes from './routes/fcm.js';
 import { prefetchCutoutModel } from './lib/cutout.js';
 import { startReservationSweeper } from './lib/reserve.js';
 import './lib/wa-products.js'; // registers the WhatsApp → product handler (dormant unless WA_ENABLED=1)
@@ -330,6 +331,7 @@ app.use('/api/wa', waRoutes);
 app.use('/api/buyer', buyerRoutes);
 app.use('/api/growth', growthRoutes); // referral, cashback, hour deal, win-back (all off until admin turns them on)
 app.use('/api/owner', ownerRoutes);
+app.use('/api/push', fcmRoutes); // mobile apps: FCM device registration
 app.use('/api', publicRoutes);
 app.use('/api', (_req, res) => res.status(404).json({ error: { code: 'not_found', message: 'Not found' } }));
 

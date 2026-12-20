@@ -1,0 +1,306 @@
+import 'bilingual.dart';
+import 'order.dart';
+import 'store.dart';
+
+/// Signed-in owner account.
+class OwnerUser {
+  const OwnerUser({
+    required this.id,
+    required this.name,
+    required this.email,
+    required this.role,
+    this.mustChangePassword = false,
+  });
+
+  final int id;
+  final String name;
+  final String email;
+  final String role;
+  final bool mustChangePassword;
+
+  OwnerUser copyWith({bool? mustChangePassword}) => OwnerUser(
+        id: id,
+        name: name,
+        email: email,
+        role: role,
+        mustChangePassword: mustChangePassword ?? this.mustChangePassword,
+      );
+
+  static OwnerUser? tryFromJson(Map<String, dynamic> j) {
+    if (j['id'] == null) return null;
+    return OwnerUser(
+      id: intOf(j['id']),
+      name: (j['name'] ?? '').toString(),
+      email: (j['email'] ?? '').toString(),
+      role: (j['role'] ?? '').toString(),
+      mustChangePassword: j['mustChangePassword'] == true,
+    );
+  }
+}
+
+/// Response of login, /auth/me and the token refresh.
+class OwnerSession {
+  const OwnerSession({this.token, this.user, this.store});
+
+  final String? token;
+  final OwnerUser? user;
+  final Store? store;
+
+  factory OwnerSession.fromJson(Map<String, dynamic> j) {
+    final userMap = j['user'];
+    final storeMap = j['store'];
+    return OwnerSession(
+      token: strOf(j['token']),
+      user: userMap is Map<String, dynamic> ? OwnerUser.tryFromJson(userMap) : null,
+      store: storeMap is Map<String, dynamic> ? Store.tryFromJson(storeMap) : null,
+    );
+  }
+}
+
+/// A row in the owner's order list (`orderCards()` on the server).
+class OwnerOrderCard {
+  const OwnerOrderCard({
+    required this.id,
+    required this.number,
+    required this.status,
+    required this.customer,
+    required this.total,
+    required this.createdAt,
+    required this.itemsCount,
+    this.phone,
+    this.city,
+  });
+
+  final int id;
+  final String number;
+  final String status;
+  final String customer;
+  final num total;
+  final String? createdAt;
+  final int itemsCount;
+  final String? phone;
+  final String? city;
+
+  factory OwnerOrderCard.fromJson(Map<String, dynamic> j) => OwnerOrderCard(
+        id: intOf(j['id']),
+        number: (j['number'] ?? '').toString(),
+        status: (j['status'] ?? '').toString(),
+        customer: (j['customer'] ?? '').toString(),
+        total: numOf(j['total']),
+        createdAt: strOf(j['createdAt']),
+        itemsCount: intOf(j['itemsCount']),
+        phone: strOf(j['phone']),
+        city: strOf(j['city']),
+      );
+}
+
+class OwnerOrdersPage {
+  const OwnerOrdersPage({
+    required this.items,
+    required this.total,
+    required this.page,
+    required this.pages,
+    required this.counts,
+  });
+
+  final List<OwnerOrderCard> items;
+  final int total;
+  final int page;
+  final int pages;
+  final Map<String, int> counts;
+
+  factory OwnerOrdersPage.fromJson(Map<String, dynamic> j) {
+    final rawCounts = j['counts'];
+    return OwnerOrdersPage(
+      items: ((j['items'] as List?) ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map(OwnerOrderCard.fromJson)
+          .toList(),
+      total: intOf(j['total']),
+      page: intOf(j['page']),
+      pages: intOf(j['pages']).clamp(1, 1 << 30).toInt(),
+      counts: rawCounts is Map
+          ? rawCounts.map((k, v) => MapEntry(k.toString(), intOf(v)))
+          : <String, int>{},
+    );
+  }
+}
+
+class OrderItemLine {
+  const OrderItemLine({required this.name, required this.qty, required this.price, this.color, this.size});
+
+  final Bilingual name;
+  final int qty;
+  final num price;
+  final String? color;
+  final String? size;
+
+  factory OrderItemLine.fromJson(Map<String, dynamic> j) => OrderItemLine(
+        name: Bilingual.fromJson(j['name']),
+        qty: intOf(j['qty']),
+        price: numOf(j['price']),
+        color: strOf(j['color']),
+        size: strOf(j['size']),
+      );
+}
+
+class OrderEvent {
+  const OrderEvent({required this.status, required this.createdAt, this.note});
+
+  final String status;
+  final String? createdAt;
+  final String? note;
+
+  factory OrderEvent.fromJson(Map<String, dynamic> j) => OrderEvent(
+        status: (j['status'] ?? '').toString(),
+        // The server sends the raw column here (created_at), elsewhere camelCase.
+        createdAt: strOf(j['created_at'] ?? j['createdAt']),
+        note: strOf(j['note']),
+      );
+}
+
+/// Full order for the owner's detail page.
+class OwnerOrderDetail {
+  const OwnerOrderDetail({
+    required this.id,
+    required this.number,
+    required this.status,
+    required this.next,
+    required this.customerName,
+    required this.total,
+    required this.items,
+    required this.events,
+    this.phone,
+    this.governorate,
+    this.city,
+    this.address,
+    this.notes,
+    this.subtotal,
+    this.discount,
+    this.shipping,
+    this.createdAt,
+    this.deliveryBy,
+  });
+
+  final int id;
+  final String number;
+  final String status;
+
+  /// Statuses the owner may move this order to next.
+  final List<String> next;
+  final String customerName;
+  final String? phone;
+  final String? governorate;
+  final String? city;
+  final String? address;
+  final String? notes;
+  final num total;
+  final num? subtotal;
+  final num? discount;
+  final num? shipping;
+  final List<OrderItemLine> items;
+  final List<OrderEvent> events;
+  final String? createdAt;
+  final String? deliveryBy;
+
+  factory OwnerOrderDetail.fromJson(Map<String, dynamic> j) {
+    final customer = j['customer'] is Map<String, dynamic>
+        ? j['customer'] as Map<String, dynamic>
+        : <String, dynamic>{};
+    return OwnerOrderDetail(
+      id: intOf(j['id']),
+      number: (j['number'] ?? '').toString(),
+      status: (j['status'] ?? '').toString(),
+      next: ((j['next'] as List?) ?? const []).map((e) => e.toString()).toList(),
+      customerName: (customer['name'] ?? '').toString(),
+      phone: strOf(customer['phone'] ?? j['phone']),
+      governorate: strOf(customer['governorate']),
+      city: strOf(customer['city']),
+      address: strOf(customer['address']),
+      notes: strOf(j['notes']),
+      total: numOf(j['total']),
+      subtotal: j['subtotal'] == null ? null : numOf(j['subtotal']),
+      discount: j['discount'] == null ? null : numOf(j['discount']),
+      shipping: j['shipping'] == null ? null : numOf(j['shipping']),
+      items: ((j['items'] as List?) ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map(OrderItemLine.fromJson)
+          .toList(),
+      events: ((j['events'] as List?) ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map(OrderEvent.fromJson)
+          .toList(),
+      createdAt: strOf(j['createdAt']),
+      deliveryBy: strOf(j['deliveryBy']),
+    );
+  }
+}
+
+/// GET /owner/overview.
+class OwnerOverview {
+  const OwnerOverview({
+    required this.todayOrders,
+    required this.todaySales,
+    required this.pending,
+    required this.salesValue,
+    required this.salesDelta,
+    required this.ordersValue,
+    required this.ordersDelta,
+    required this.statusCounts,
+    required this.recent,
+    required this.lowStock,
+  });
+
+  final int todayOrders;
+  final num todaySales;
+  final int pending;
+  final num salesValue;
+  final num salesDelta;
+  final int ordersValue;
+  final num ordersDelta;
+  final Map<String, int> statusCounts;
+  final List<OwnerOrderCard> recent;
+  final List<LowStockItem> lowStock;
+
+  factory OwnerOverview.fromJson(Map<String, dynamic> j) {
+    final today = j['today'] is Map<String, dynamic> ? j['today'] as Map<String, dynamic> : <String, dynamic>{};
+    final kpis = j['kpis'] is Map<String, dynamic> ? j['kpis'] as Map<String, dynamic> : <String, dynamic>{};
+    final sales = kpis['sales'] is Map<String, dynamic> ? kpis['sales'] as Map<String, dynamic> : <String, dynamic>{};
+    final orders = kpis['orders'] is Map<String, dynamic> ? kpis['orders'] as Map<String, dynamic> : <String, dynamic>{};
+    final rawCounts = j['statusCounts'];
+    return OwnerOverview(
+      todayOrders: intOf(today['orders']),
+      todaySales: numOf(today['sales']),
+      pending: intOf(today['pending']),
+      salesValue: numOf(sales['value']),
+      salesDelta: numOf(sales['delta']),
+      ordersValue: intOf(orders['value']),
+      ordersDelta: numOf(orders['delta']),
+      statusCounts: rawCounts is Map
+          ? rawCounts.map((k, v) => MapEntry(k.toString(), intOf(v)))
+          : <String, int>{},
+      recent: ((j['recentOrders'] as List?) ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map(OwnerOrderCard.fromJson)
+          .toList(),
+      lowStock: ((j['lowStock'] as List?) ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map(LowStockItem.fromJson)
+          .toList(),
+    );
+  }
+}
+
+class LowStockItem {
+  const LowStockItem({required this.id, required this.name, required this.stock});
+
+  final int id;
+  final Bilingual name;
+  final int stock;
+
+  factory LowStockItem.fromJson(Map<String, dynamic> j) => LowStockItem(
+        id: intOf(j['id']),
+        name: Bilingual.fromJson(j['name']),
+        stock: intOf(j['stock']),
+      );
+}

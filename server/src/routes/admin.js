@@ -43,6 +43,7 @@ import featuredRoutes from './admin-featured.js';
 import adminProductsRoutes, { countProductsWithIssues } from './admin-products.js';
 import lookReviewRoutes from './admin-looks.js';
 import adminOrdersRoutes from './admin-orders.js';
+import adminPushRoutes from './admin-push.js';
 import adminWheelRoutes from './admin-wheel.js';
 import adminGrowthRoutes from './admin-growth.js';
 import { verifyTotp } from '../lib/totp.js';
@@ -152,6 +153,7 @@ r.use(featuredRoutes);
 r.use(adminProductsRoutes);
 r.use(lookReviewRoutes);
 r.use(adminOrdersRoutes);
+r.use(adminPushRoutes); // admin phone app: FCM device registration
 r.use(adminWheelRoutes);
 r.use(adminGrowthRoutes);
 

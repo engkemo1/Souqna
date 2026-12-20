@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "342728257203",
+    "project_id": "twiststore-8c06a",
+    "storage_bucket": "twiststore-8c06a.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:342728257203:android:148a327b8044cc82b90ac6",
+        "android_client_info": {
+          "package_name": "com.twist.souqna"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAtCEMeuyR-WY1ddhARQcdPOFZt6vl5HLk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
