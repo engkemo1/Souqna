@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../data/repository.dart';
 import '../models/tracking.dart';
@@ -138,7 +140,7 @@ class _TrackScreenState extends State<TrackScreen> {
   Widget _card(Widget child) => Container(
         width: double.infinity,
         padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: kLine)),
         child: child,
       );
 
@@ -156,7 +158,17 @@ class _TrackScreenState extends State<TrackScreen> {
                   style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: 1),
                 ),
               ),
-              Chip(label: Text(label)),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                decoration: BoxDecoration(
+                  color: (o.isCancelled ? kSale : o.status == 'delivered' ? kOk : kOrange).withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  label,
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5, color: o.isCancelled ? kSale : o.status == 'delivered' ? kOk : const Color(0xFFB03A00)),
+                ),
+              ),
             ],
           ),
           if (o.firstName.isNotEmpty || o.city.isNotEmpty)
@@ -190,31 +202,63 @@ class _TrackScreenState extends State<TrackScreen> {
 
   Widget _timeline(TrackedOrder o) {
     if (o.isCancelled) {
-      return const Text(
-        'الطلب اتلغى',
-        style: TextStyle(color: kSale, fontWeight: FontWeight.w800, fontSize: 16),
+      return Column(
+        children: [
+          Image.asset('assets/brand/st-cancelled.webp', width: 170, fit: BoxFit.contain),
+          const Text(
+            'الطلب اتلغى',
+            style: TextStyle(color: kSale, fontWeight: FontWeight.w800, fontSize: 16),
+          ),
+        ],
       );
     }
     final current = o.stepIndex;
+    const stepArt = <String, String>{
+      'pending': 'step-received',
+      'confirmed': 'step-received',
+      'processing': 'step-packing',
+      'shipped': 'step-ontheway',
+      'delivered': 'step-delivered',
+    };
+    final art = stepArt[o.status];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (art != null)
+          Center(child: Image.asset('assets/brand/$art.webp', height: 130, fit: BoxFit.contain)),
+        const Text('حالة الطلب', style: TextStyle(fontWeight: FontWeight.w800, color: kNavy)),
+        const SizedBox(height: 12),
         for (var i = 0; i < o.steps.length; i++)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 5),
+          IntrinsicHeight(
             child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Icon(
-                  i <= current ? Icons.check_circle : Icons.radio_button_unchecked,
-                  color: i <= current ? kOk : kMuted,
-                  size: 20,
+                SizedBox(
+                  width: 26,
+                  child: Column(
+                    children: [
+                      Container(
+                        width: 24,
+                        height: 24,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: i < current ? kOk : (i == current ? kOrange : kSurface),
+                          border: Border.all(color: i <= current ? Colors.transparent : kLine),
+                        ),
+                        child: Icon(i < current ? LucideIcons.check : (i == current ? LucideIcons.circleDot : LucideIcons.circle), size: 14, color: i <= current ? Colors.white : kMuted),
+                      ),
+                      if (i < o.steps.length - 1) Expanded(child: Container(width: 2, color: i < current ? kOk : kLine)),
+                    ],
+                  ),
                 ),
                 const SizedBox(width: 10),
-                Text(
-                  trackStatusLabels[o.steps[i]] ?? o.steps[i],
-                  style: TextStyle(
-                    fontWeight: i == current ? FontWeight.w800 : FontWeight.w500,
-                    color: i <= current ? kInk : kMuted,
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: Text(
+                      trackStatusLabels[o.steps[i]] ?? o.steps[i],
+                      style: TextStyle(fontWeight: i == current ? FontWeight.w800 : FontWeight.w500, color: i <= current ? kNavy : kMuted),
+                    ),
                   ),
                 ),
               ],
@@ -325,6 +369,29 @@ class _TrackScreenState extends State<TrackScreen> {
         if (o.storePhone != null) ...[
           const SizedBox(height: 4),
           SelectableText(o.storePhone!),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => launchUrl(Uri.parse('tel:${o.storePhone}'), mode: LaunchMode.externalApplication),
+                  icon: const Icon(LucideIcons.phone, size: 17),
+                  label: const Text('اتصل بالمحل'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    final d = o.storePhone!.replaceAll(RegExp(r'[^0-9]'), '');
+                    launchUrl(Uri.parse('https://wa.me/${d.startsWith('0') ? '2$d' : d}'), mode: LaunchMode.externalApplication);
+                  },
+                  icon: const Icon(LucideIcons.messageCircle, size: 17, color: Color(0xFF1FA855)),
+                  label: const Text('واتساب', style: TextStyle(color: Color(0xFF1FA855))),
+                ),
+              ),
+            ],
+          ),
         ],
       ],
     );

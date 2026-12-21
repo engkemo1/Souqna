@@ -34,6 +34,7 @@ class _MainShellState extends State<MainShell> {
   Widget build(BuildContext context) {
     final favorites = context.watch<FavoritesState>().count;
     return Scaffold(
+      extendBody: true,
       body: IndexedStack(index: _index, children: _pages),
       bottomNavigationBar: _BottomBar(
         index: _index,
@@ -60,6 +61,7 @@ const _items = <_Item>[
   _Item('حسابي', LucideIcons.user, LucideIcons.user),
 ];
 
+/// A floating navy pill: icons rest quietly, the open tab grows into an orange capsule with its name.
 class _BottomBar extends StatelessWidget {
   const _BottomBar({required this.index, required this.onTap, required this.favorites});
 
@@ -69,26 +71,24 @@ class _BottomBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: kLine)),
-        boxShadow: [BoxShadow(color: Color(0x14031E3F), blurRadius: 16, offset: Offset(0, -4))],
-      ),
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+        child: Container(
           height: 64,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          decoration: BoxDecoration(
+            color: kNavy,
+            borderRadius: BorderRadius.circular(32),
+            boxShadow: const [BoxShadow(color: Color(0x5503244D), blurRadius: 26, offset: Offset(0, 12))],
+          ),
           child: Row(
             children: [
               for (var i = 0; i < _items.length; i++)
                 Expanded(
-                  child: _Tab(
-                    item: _items[i],
-                    selected: i == index,
-                    badge: i == 3 ? favorites : 0,
-                    onTap: () => onTap(i),
-                  ),
+                  flex: i == index ? 4 : 2,
+                  child: _Tab(item: _items[i], selected: i == index, badge: i == 3 ? favorites : 0, onTap: () => onTap(i)),
                 ),
             ],
           ),
@@ -108,43 +108,43 @@ class _Tab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? kNavy : kMuted;
-    Widget icon = Icon(selected ? item.activeIcon : item.icon, size: 24, color: selected ? kOrange : kMuted);
+    Widget icon = Icon(item.icon, size: 22, color: selected ? Colors.white : const Color(0xFF9FB0C8));
     if (badge > 0) {
-      icon = Badge(label: Text('$badge'), backgroundColor: kSale, child: icon);
+      icon = Badge(label: Text('$badge'), backgroundColor: kOrange, textColor: Colors.white, child: icon);
     }
-    return InkWell(
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      child: Stack(
-        alignment: Alignment.topCenter,
-        children: [
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            width: selected ? 34 : 0,
-            height: 3,
-            decoration: const BoxDecoration(
-              color: kOrange,
-              borderRadius: BorderRadius.vertical(bottom: Radius.circular(4)),
-            ),
+      child: Center(
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 260),
+          curve: Curves.easeOutCubic,
+          height: 46,
+          padding: EdgeInsets.symmetric(horizontal: selected ? 14 : 0),
+          decoration: BoxDecoration(
+            color: selected ? kOrange : Colors.transparent,
+            borderRadius: BorderRadius.circular(23),
+            boxShadow: selected ? const [BoxShadow(color: Color(0x66F8620A), blurRadius: 14, offset: Offset(0, 5))] : null,
           ),
-          Padding(
-            padding: const EdgeInsets.only(top: 9),
-            child: Column(
-              children: [
-                icon,
-                const SizedBox(height: 3),
-                Text(
-                  item.label,
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                    color: color,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              icon,
+              if (selected) ...[
+                const SizedBox(width: 7),
+                Flexible(
+                  child: Text(
+                    item.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Colors.white),
                   ),
                 ),
               ],
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

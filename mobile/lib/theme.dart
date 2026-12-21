@@ -36,6 +36,7 @@ ThemeData buildTheme() {
       foregroundColor: kNavy,
       elevation: 0,
       scrolledUnderElevation: 0.5,
+      shape: Border(bottom: BorderSide(color: kLine)),
       centerTitle: true,
       surfaceTintColor: Colors.transparent,
       titleTextStyle: TextStyle(fontFamily: kFont, fontSize: 18, fontWeight: FontWeight.w700, color: kNavy),
@@ -69,7 +70,10 @@ ThemeData buildTheme() {
       filled: true,
       fillColor: Colors.white,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      hintStyle: const TextStyle(color: kMuted),
+      hintStyle: const TextStyle(fontFamily: kFont, fontSize: 14.5, fontWeight: FontWeight.w500, color: kMuted),
+      labelStyle: const TextStyle(fontFamily: kFont, fontSize: 14, color: kMuted),
+      floatingLabelStyle: const TextStyle(fontFamily: kFont, color: kNavy, fontWeight: FontWeight.w600),
+      errorStyle: const TextStyle(fontFamily: kFont, fontSize: 12, color: kSale),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
         borderSide: const BorderSide(color: kLine),
@@ -116,6 +120,46 @@ ThemeData buildTheme() {
       behavior: SnackBarBehavior.floating,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     ),
+    textSelectionTheme: const TextSelectionThemeData(cursorColor: kOrange, selectionHandleColor: kOrange),
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? Colors.white : const Color(0xFF8A94A6)),
+      trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? kOrange : kSurface),
+      trackOutlineColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? Colors.transparent : kLine),
+    ),
+    bottomSheetTheme: const BottomSheetThemeData(
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      titleTextStyle: const TextStyle(fontFamily: kFont, fontSize: 18, fontWeight: FontWeight.w800, color: kNavy),
+    ),
     progressIndicatorTheme: const ProgressIndicatorThemeData(color: kOrange),
+    checkboxTheme: CheckboxThemeData(
+      fillColor: WidgetStateProperty.resolveWith((st) => st.contains(WidgetState.selected) ? kOrange : Colors.transparent),
+      side: const BorderSide(color: kMuted, width: 1.5),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+    ),
+    radioTheme: RadioThemeData(fillColor: WidgetStateProperty.resolveWith((st) => st.contains(WidgetState.selected) ? kOrange : kMuted)),
+    floatingActionButtonTheme: FloatingActionButtonThemeData(
+      backgroundColor: kOrange,
+      foregroundColor: Colors.white,
+      elevation: 3,
+      extendedTextStyle: const TextStyle(fontFamily: kFont, fontWeight: FontWeight.w800, fontSize: 15),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+    ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: ButtonStyle(
+        textStyle: WidgetStateProperty.all(const TextStyle(fontFamily: kFont, fontWeight: FontWeight.w700, fontSize: 13)),
+        backgroundColor: WidgetStateProperty.resolveWith((st) => st.contains(WidgetState.selected) ? kNavy : Colors.white),
+        foregroundColor: WidgetStateProperty.resolveWith((st) => st.contains(WidgetState.selected) ? Colors.white : kNavy),
+        side: WidgetStateProperty.all(const BorderSide(color: kLine)),
+      ),
+    ),
+    listTileTheme: const ListTileThemeData(iconColor: kNavy, textColor: kNavy),
+    dividerTheme: const DividerThemeData(color: kLine, thickness: 1),
   );
 }

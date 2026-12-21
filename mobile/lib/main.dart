@@ -6,6 +6,8 @@ import 'app.dart';
 import 'data/repository.dart';
 import 'push/push_service.dart';
 import 'screens/main_shell.dart';
+import 'screens/onboarding_screen.dart';
+import 'state/buyer.dart';
 import 'state/cart.dart';
 import 'state/favorites.dart';
 import 'state/saved.dart';
@@ -13,11 +15,13 @@ import 'state/saved.dart';
 /// Shopper app (Twist Store). Package: com.twist.souqna
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  final repo = Repository(ApiClient());
+  final api = ApiClient();
+  final repo = Repository(api);
   final cart = CartState(storage: SharedPrefsCartStore())..restore();
   final saved = SavedState(storage: PrefsStorage());
   final favorites = FavoritesState(storage: PrefsStorage())..restore();
   final push = PushService(repo);
+  final buyer = BuyerState(api, repo)..restore();
 
   // Link this phone to its orders whenever the list of orders changes (also after the first load).
   saved.addListener(() => push.registerShopper(saved.tokens));
@@ -30,9 +34,10 @@ void main() {
         Provider<Repository>.value(value: repo),
         ChangeNotifierProvider<CartState>.value(value: cart),
         ChangeNotifierProvider<SavedState>.value(value: saved),
+        ChangeNotifierProvider<BuyerState>.value(value: buyer),
         ChangeNotifierProvider<FavoritesState>.value(value: favorites),
       ],
-      child: const SouqnaApp(title: 'Twist Store', home: MainShell()),
+      child: const SouqnaApp(title: 'Twist Store', home: OnboardingGate(child: MainShell())),
     ),
   );
 }

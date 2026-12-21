@@ -3,12 +3,14 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../config/contact.dart';
+import '../state/buyer.dart';
 import '../state/cart.dart';
 import '../state/favorites.dart';
 import '../state/saved.dart';
 import '../theme.dart';
 import '../util/app_links.dart';
 import '../widgets/brand.dart';
+import 'buyer_auth_screen.dart';
 import 'edit_details_screen.dart';
 import 'my_orders_screen.dart';
 
@@ -26,12 +28,13 @@ class AccountScreen extends StatelessWidget {
     final saved = context.watch<SavedState>();
     final favorites = context.watch<FavoritesState>().count;
     final cartCount = context.watch<CartState>().count;
-    final name = saved.customer?.name ?? '';
-    final phone = saved.customer?.phone ?? '';
+    final buyer = context.watch<BuyerState>();
+    final name = buyer.signedIn ? buyer.name : (saved.customer?.name ?? '');
+    final phone = buyer.signedIn && buyer.phone.isNotEmpty ? buyer.phone : (saved.customer?.phone ?? '');
     return Scaffold(
       appBar: AppBar(title: const Text('حسابي')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
         children: [
           // Who is shopping.
           Container(
@@ -73,6 +76,28 @@ class AccountScreen extends StatelessWidget {
                     ),
                   ],
                 ),
+                if (!buyer.signedIn) ...[
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: FilledButton(
+                          style: FilledButton.styleFrom(backgroundColor: kOrange, minimumSize: const Size.fromHeight(44)),
+                          onPressed: () => _push(context, const BuyerAuthScreen()),
+                          child: const Text('تسجيل دخول'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Color(0x66FFFFFF)), minimumSize: const Size.fromHeight(44)),
+                          onPressed: () => _push(context, const BuyerAuthScreen(startOnRegister: true)),
+                          child: const Text('حساب جديد'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: 14),
                 Row(
                   children: [
@@ -172,6 +197,28 @@ class AccountScreen extends StatelessWidget {
               onTap: () => openAppLink(context, '$_site/legal/terms', external: true),
             ),
           ]),
+          if (buyer.signedIn) ...[
+            const SizedBox(height: 14),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(foregroundColor: kSale, side: const BorderSide(color: kLine)),
+              onPressed: () async {
+                final ok = await showDialog<bool>(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    title: const Text('تسجيل الخروج'),
+                    content: const Text('هتخرج من حسابك على الموبايل ده.'),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('لا')),
+                      FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('خروج')),
+                    ],
+                  ),
+                );
+                if (ok == true && context.mounted) await context.read<BuyerState>().logout();
+              },
+              icon: const Icon(Icons.logout_rounded, size: 19),
+              label: const Text('تسجيل الخروج'),
+            ),
+          ],
           const SizedBox(height: 22),
           const Center(child: BrandLogo(height: 44)),
           const SizedBox(height: 10),

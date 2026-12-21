@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:provider/provider.dart';
 
 import '../data/repository.dart';
@@ -186,9 +189,13 @@ class _StoreScreenState extends State<StoreScreen> {
                 controller: _search,
                 textInputAction: TextInputAction.search,
                 onSubmitted: _submitSearch,
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: kNavy),
                 decoration: const InputDecoration(
                   hintText: 'ابحث في المحل',
-                  prefixIcon: Icon(Icons.search),
+                  hintStyle: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500, color: kMuted),
+                  filled: true,
+                  fillColor: kSurface,
+                  prefixIcon: Icon(LucideIcons.search, size: 20, color: kMuted),
                 ),
               ),
             ),
@@ -247,7 +254,7 @@ class _StoreScreenState extends State<StoreScreen> {
                   crossAxisCount: 2,
                   mainAxisSpacing: 14,
                   crossAxisSpacing: 12,
-                  childAspectRatio: 0.54,
+                  childAspectRatio: 0.58,
                 ),
                 delegate: SliverChildBuilderDelegate(
                   (context, i) => ProductTile(
@@ -274,9 +281,9 @@ class _StoreScreenState extends State<StoreScreen> {
     final tagline = store.tagline.pick();
     final facts = <(IconData, String)>[
       if (store.rating != null && store.ratingCount > 0) (Icons.star_rounded, '${store.rating!.toStringAsFixed(1)} (${store.ratingCount})'),
-      if (store.productCount != null) (Icons.inventory_2_outlined, '${store.productCount} منتج'),
-      if (store.shippingFee != null) (Icons.local_shipping_outlined, store.shippingFee == 0 ? 'توصيل مجاني' : 'توصيل ${formatEgp(store.shippingFee!)}'),
-      if (store.freeShippingOver != null) (Icons.redeem_outlined, 'مجاني فوق ${formatEgp(store.freeShippingOver!)}'),
+      if (store.productCount != null) (LucideIcons.packageCheck, '${store.productCount} منتج'),
+      if (store.shippingFee != null) (LucideIcons.truck, store.shippingFee == 0 ? 'توصيل مجاني' : 'توصيل ${formatEgp(store.shippingFee!)}'),
+      if (store.freeShippingOver != null) (LucideIcons.gift, 'مجاني فوق ${formatEgp(store.freeShippingOver!)}'),
     ];
     return Column(
       children: [
@@ -328,10 +335,50 @@ class _StoreScreenState extends State<StoreScreen> {
                   ],
                 ),
               ],
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  if ((store.phone ?? '').isNotEmpty) ...[
+                    Expanded(child: _action(LucideIcons.phone, 'اتصل', () => _launch('tel:${store.phone}'))),
+                    const SizedBox(width: 8),
+                  ],
+                  if (_wa(store) != null) ...[
+                    Expanded(child: _action(LucideIcons.messageCircle, 'واتساب', () => _launch('https://wa.me/${_wa(store)}'), color: const Color(0xFF1FA855))),
+                    const SizedBox(width: 8),
+                  ],
+                  Expanded(
+                    child: _action(LucideIcons.share2, 'شارك', () {
+                      Clipboard.setData(ClipboardData(text: 'https://twistegy.com/s/${store.slug}'));
+                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اتنسخ رابط المحل')));
+                    }),
+                  ),
+                ],
+              ),
             ],
           ),
         ),
       ],
+    );
+  }
+
+  /// WhatsApp wants the number in international form without a plus sign.
+  String? _wa(Store store) {
+    final digits = (store.whatsapp ?? store.phone ?? '').replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.length < 8) return null;
+    return digits.startsWith('0') ? '2$digits' : digits;
+  }
+
+  Future<void> _launch(String url) async {
+    final ok = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+    if (!ok && mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('مش قادر أفتح الرابط')));
+  }
+
+  Widget _action(IconData icon, String label, VoidCallback onTap, {Color color = kNavy}) {
+    return OutlinedButton.icon(
+      onPressed: onTap,
+      icon: Icon(icon, size: 17, color: color),
+      label: Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w700)),
+      style: OutlinedButton.styleFrom(side: const BorderSide(color: kLine), padding: const EdgeInsets.symmetric(vertical: 10), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
     );
   }
 

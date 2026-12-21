@@ -136,7 +136,7 @@ class _AdminOrdersTabState extends State<AdminOrdersTab> {
           ErrorView(message: errorText(_error), onRetry: () => _load(reset: true)),
         );
       }
-      return scrollableState(context, const EmptyView(message: 'مفيش طلبات بالفلتر ده.'));
+      return scrollableState(context, const EmptyView(message: 'مفيش طلبات بالفلتر ده.', icon: Icons.receipt_long_outlined));
     }
     final more = _page < _pages;
     return ListView.builder(

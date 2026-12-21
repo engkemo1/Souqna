@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../data/repository.dart';
@@ -6,11 +7,9 @@ import '../models/market.dart';
 import '../models/product.dart';
 import '../theme.dart';
 import '../widgets/app_states.dart';
-import '../widgets/brand.dart';
 import '../widgets/cart_button.dart';
 import '../widgets/dept_face.dart';
 import '../widgets/product_tile.dart';
-import '../widgets/section_header.dart';
 import 'search_screen.dart';
 
 class _Data {
@@ -68,10 +67,20 @@ class _DepartmentsScreenState extends State<DepartmentsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: kBg,
       appBar: AppBar(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
         title: const Text('الأقسام'),
-        leading: const Padding(padding: EdgeInsets.all(10), child: BrandMark()),
-        actions: const [CartButton()],
+        actions: [
+          IconButton(
+            tooltip: 'بحث',
+            icon: const Icon(LucideIcons.search, color: kNavy),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SearchScreen(autofocus: true))),
+          ),
+          const CartButton(),
+          const SizedBox(width: 6),
+        ],
       ),
       body: FutureBuilder<_Data>(
         future: _future,
@@ -86,134 +95,145 @@ class _DepartmentsScreenState extends State<DepartmentsScreen> {
           final active = mains.firstWhere((d) => d.slug == _active, orElse: () => mains.first);
           _products ??= context.read<Repository>().search(department: active.slug);
           final subs = data.home.departments.where((d) => d.parent == active.slug && d.products > 0).toList();
-          return RefreshIndicator(
-            onRefresh: _reload,
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              children: [
-                Container(
-                  color: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: SizedBox(
-                    height: 96,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      itemCount: mains.length,
-                      separatorBuilder: (_, __) => const SizedBox(width: 12),
-                      itemBuilder: (context, i) {
-                        final d = mains[i];
-                        final on = d.slug == active.slug;
-                        return InkWell(
-                          borderRadius: BorderRadius.circular(16),
-                          onTap: () => _select(d),
-                          child: SizedBox(
-                            width: 74,
-                            child: Column(
-                              children: [
-                                DeptFace(department: d, cover: data.covers[d.slug], size: 66, selected: on),
-                                const SizedBox(height: 4),
-                                Text(
-                                  d.name.pick(),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: on ? FontWeight.w800 : FontWeight.w600,
-                                    color: on ? kOrangeInk : kNavy,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                ),
-                Container(
-                  margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(22),
-                    border: Border.all(color: kLine),
-                  ),
-                  child: Column(
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              'أقسام ${active.name.pick()}',
-                              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: kNavy),
-                            ),
-                          ),
-                          TextButton(onPressed: () => _openDept(active), child: const Text('شوف الكل')),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      GridView.count(
-                        crossAxisCount: 4,
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        mainAxisSpacing: 14,
-                        crossAxisSpacing: 6,
-                        childAspectRatio: 0.78,
-                        children: [
-                          _AllTile(onTap: () => _openDept(active)),
-                          for (final c in subs)
-                            InkWell(
-                              borderRadius: BorderRadius.circular(14),
-                              onTap: () => _openDept(c),
-                              child: Column(
-                                children: [
-                                  DeptFace(department: c, cover: data.covers[c.slug], size: 62),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    c.name.pick(),
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, height: 1.25, color: kNavy),
-                                  ),
-                                ],
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // the department rail
+              Container(
+                width: 88,
+                decoration: const BoxDecoration(color: Colors.white, border: Border(left: BorderSide(color: kLine))),
+                child: ListView.builder(
+                  padding: const EdgeInsets.only(top: 8, bottom: 120),
+                  itemCount: mains.length,
+                  itemBuilder: (context, i) {
+                    final d = mains[i];
+                    final on = d.slug == active.slug;
+                    return InkWell(
+                      onTap: () => _select(d),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        decoration: BoxDecoration(
+                          color: on ? const Color(0xFFFFF4EC) : Colors.transparent,
+                          border: Border(right: BorderSide(color: on ? kOrange : Colors.transparent, width: 4)),
+                        ),
+                        child: Column(
+                          children: [
+                            DeptFace(department: d, cover: data.covers[d.slug], size: 52, selected: on),
+                            const SizedBox(height: 5),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 4),
+                              child: Text(
+                                d.name.pick(),
+                                maxLines: 2,
+                                textAlign: TextAlign.center,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 11.5, height: 1.25, fontWeight: on ? FontWeight.w800 : FontWeight.w600, color: on ? const Color(0xFFB03A00) : kNavy),
                               ),
                             ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                SectionHeader(title: 'من ${active.name.pick()}', onSeeAll: () => _openDept(active)),
-                FutureBuilder<ProductPage>(
-                  future: _products,
-                  builder: (context, ps) {
-                    if (ps.connectionState != ConnectionState.done) {
-                      return const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()));
-                    }
-                    final items = (ps.data?.items ?? const <ProductCard>[]).take(8).toList();
-                    if (items.isEmpty) return const SizedBox.shrink();
-                    return GridView.builder(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
-                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 2,
-                        mainAxisSpacing: 14,
-                        crossAxisSpacing: 12,
-                        childAspectRatio: 0.52,
-                      ),
-                      itemCount: items.length,
-                      itemBuilder: (context, i) => ProductTile(
-                        product: items[i],
-                        onTap: () => openProduct(context, items[i]),
+                          ],
+                        ),
                       ),
                     );
                   },
                 ),
-              ],
-            ),
+              ),
+              // the chosen department
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: _reload,
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 120),
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(child: Text(active.name.pick(), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: kNavy))),
+                          InkWell(
+                            onTap: () => _openDept(active),
+                            borderRadius: BorderRadius.circular(20),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                              decoration: BoxDecoration(color: kNavy, borderRadius: BorderRadius.circular(20)),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text('شوف الكل', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12)),
+                                  SizedBox(width: 4),
+                                  Icon(LucideIcons.chevronLeft, size: 14, color: Colors.white),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (subs.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: kLine)),
+                          child: GridView.count(
+                            crossAxisCount: 3,
+                            shrinkWrap: true,
+                            physics: const NeverScrollableScrollPhysics(),
+                            mainAxisSpacing: 10,
+                            crossAxisSpacing: 4,
+                            childAspectRatio: 0.82,
+                            children: [
+                              for (final c in subs)
+                                InkWell(
+                                  borderRadius: BorderRadius.circular(14),
+                                  onTap: () => _openDept(c),
+                                  child: Column(
+                                    children: [
+                                      DeptFace(department: c, cover: data.covers[c.slug], size: 56),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        c.name.pick(),
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        textAlign: TextAlign.center,
+                                        style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, height: 1.25, color: kNavy),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 16),
+                      Text('الأكثر طلباً في ${active.name.pick()}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: kNavy)),
+                      const SizedBox(height: 10),
+                      FutureBuilder<ProductPage>(
+                        future: _products,
+                        builder: (context, ps) {
+                          if (ps.connectionState != ConnectionState.done) {
+                            return const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()));
+                          }
+                          final items = (ps.data?.items ?? const <ProductCard>[]).take(8).toList();
+                          if (items.isEmpty) return const SizedBox.shrink();
+                          return GridView.builder(
+                            shrinkWrap: true,
+                            physics: const NeverScrollableScrollPhysics(),
+                            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: 2,
+                              mainAxisSpacing: 12,
+                              crossAxisSpacing: 10,
+                              childAspectRatio: 0.54,
+                            ),
+                            itemCount: items.length,
+                            itemBuilder: (context, i) => ProductTile(
+                              product: items[i],
+                              onTap: () => openProduct(context, items[i]),
+                            ),
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           );
         },
       ),
@@ -221,30 +241,3 @@ class _DepartmentsScreenState extends State<DepartmentsScreen> {
   }
 }
 
-class _AllTile extends StatelessWidget {
-  const _AllTile({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(14),
-      onTap: onTap,
-      child: const Column(
-        children: [
-          SizedBox(
-            width: 62,
-            height: 62,
-            child: DecoratedBox(
-              decoration: BoxDecoration(color: kNavy, shape: BoxShape.circle),
-              child: Icon(Icons.grid_view_rounded, color: Colors.white, size: 26),
-            ),
-          ),
-          SizedBox(height: 4),
-          Text('الكل', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: kNavy)),
-        ],
-      ),
-    );
-  }
-}

@@ -49,9 +49,17 @@ class ErrorView extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.cloud_off_outlined, size: 48, color: kMuted),
-            const SizedBox(height: 12),
-            Text(message, textAlign: TextAlign.center),
+            Image.asset(
+              message.contains('صيانة')
+                  ? 'assets/brand/st-maintenance.webp'
+                  : message.contains('الإنترنت') || message.contains('الاتصال')
+                      ? 'assets/brand/st-offline.webp'
+                      : 'assets/brand/st-error.webp',
+              width: 190,
+              fit: BoxFit.contain,
+            ),
+            const SizedBox(height: 8),
+            Text(message, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700, color: kNavy)),
             if (onRetry != null) ...[
               const SizedBox(height: 16),
               OutlinedButton(onPressed: onRetry, child: const Text('إعادة المحاولة')),
@@ -61,6 +69,14 @@ class ErrorView extends StatelessWidget {
       ),
     );
   }
+}
+
+String? _pic(IconData i) {
+  if (i == Icons.receipt_long_outlined) return 'st-owner-orders';
+  if (i == Icons.inventory_2_outlined) return 'st-addfirst';
+  if (i == Icons.notifications_none_rounded) return 'st-notifications';
+  if (i == Icons.search_off_rounded) return 'st-search';
+  return null;
 }
 
 class EmptyView extends StatelessWidget {
@@ -77,7 +93,10 @@ class EmptyView extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 56, color: kMuted),
+            if (_pic(icon) != null)
+              Image.asset('assets/brand/${_pic(icon)}.webp', width: 190, fit: BoxFit.contain)
+            else
+              Icon(icon, size: 56, color: kMuted),
             const SizedBox(height: 12),
             Text(message, textAlign: TextAlign.center, style: const TextStyle(color: kMuted)),
           ],

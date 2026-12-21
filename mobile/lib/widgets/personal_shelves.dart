@@ -1,0 +1,140 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../data/repository.dart';
+import '../models/product.dart';
+import '../state/buyer.dart';
+import '../theme.dart';
+import 'product_tile.dart';
+import 'section_header.dart';
+
+const _recentKey = 'recent_products';
+
+/// Remembers a product the shopper just looked at (newest first, 12 at most).
+Future<void> rememberViewed(ProductCard c) async {
+  final raw = c.raw;
+  if (raw == null) return;
+  final p = await SharedPreferences.getInstance();
+  final list = p.getStringList(_recentKey) ?? <String>[];
+  list.removeWhere((e) {
+    try {
+      return (jsonDecode(e) as Map)['id'] == raw['id'];
+    } catch (_) {
+      return true;
+    }
+  });
+  list.insert(0, jsonEncode(raw));
+  await p.setStringList(_recentKey, list.take(12).toList());
+}
+
+Widget _shelf(BuildContext context, List<ProductCard> items) => SizedBox(
+      height: 282,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        itemCount: items.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 12),
+        itemBuilder: (context, i) => SizedBox(width: 150, child: ProductTile(product: items[i], onTap: () => openProduct(context, items[i]))),
+      ),
+    );
+
+/// «شوفتها قبل كده» + «اشتري تاني» (signed-in only) + the invite-a-friend card.
+class PersonalShelves extends StatefulWidget {
+  const PersonalShelves({super.key});
+
+  @override
+  State<PersonalShelves> createState() => _PersonalShelvesState();
+}
+
+class _PersonalShelvesState extends State<PersonalShelves> {
+  List<ProductCard> _recent = const [];
+  List<ProductCard> _again = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final p = await SharedPreferences.getInstance();
+    final recent = <ProductCard>[];
+    for (final e in p.getStringList(_recentKey) ?? const <String>[]) {
+      try {
+        final c = ProductCard.tryFromJson(Map<String, dynamic>.from(jsonDecode(e) as Map));
+        if (c != null) recent.add(c);
+      } catch (_) {}
+    }
+    if (mounted) setState(() => _recent = recent);
+    if (!mounted || !context.read<BuyerState>().signedIn) return;
+    try {
+      final again = await context.read<Repository>().buyAgain();
+      if (mounted) setState(() => _again = again);
+    } catch (_) {}
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final signed = context.watch<BuyerState>().signedIn;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (signed && _again.isNotEmpty) ...[const SectionHeader(title: 'اشتري تاني'), _shelf(context, _again)],
+        if (_recent.isNotEmpty) ...[const SectionHeader(title: 'شوفتها قبل كده'), _shelf(context, _recent)],
+        const _InviteCard(),
+      ],
+    );
+  }
+}
+
+class _InviteCard extends StatelessWidget {
+  const _InviteCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 22, 16, 0),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(22),
+        onTap: () => launchUrl(
+          Uri.parse('https://wa.me/?text=${Uri.encodeComponent('تعالى شوف تويست، سوق الموضة المصري: https://twistegy.com')}'),
+          mode: LaunchMode.externalApplication,
+        ),
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(22),
+            gradient: const LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [kNavy, Color(0xFF0B3C7A)]),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 50,
+                height: 50,
+                decoration: BoxDecoration(color: kOrange, borderRadius: BorderRadius.circular(16)),
+                child: const Icon(LucideIcons.users, color: Colors.white),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('اعزم صاحبك على تويست', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900)),
+                    SizedBox(height: 2),
+                    Text('ابعتله الرابط على واتساب', style: TextStyle(color: Color(0xFFC2CAD6), fontSize: 12.5)),
+                  ],
+                ),
+              ),
+              const Icon(LucideIcons.chevronLeft, color: Colors.white, size: 20),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

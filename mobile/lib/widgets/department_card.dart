@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../models/market.dart';
 import '../theme.dart';
@@ -77,7 +78,7 @@ class DepartmentCard extends StatelessWidget {
                           width: 26,
                           height: 26,
                           decoration: const BoxDecoration(color: kOrange, shape: BoxShape.circle),
-                          child: const Icon(Icons.arrow_back, color: Colors.white, size: 16),
+                          child: const Icon(LucideIcons.arrowLeft, color: Colors.white, size: 16),
                         ),
                       ],
                     ),

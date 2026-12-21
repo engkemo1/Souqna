@@ -29,6 +29,9 @@ class ServiceBanners extends StatefulWidget {
 
 class _ServiceBannersState extends State<ServiceBanners> {
   static final _all = <_Slide>[
+    const _Slide('assets/brand/bn-new.webp', '/search'),
+    _Slide('assets/brand/bn-winter.webp', '/search?sale=1', until: DateTime(2027, 2, 28)),
+    const _Slide('assets/brand/bn-delivery.webp', '/track'),
     const _Slide('assets/brand/banner-shop.webp', '/search'),
     _Slide('assets/brand/seasonal-winter.webp', '/search?sale=1', until: DateTime(2027, 2, 28)),
     _Slide('assets/brand/seasonal-ramadan.webp', '/search', from: DateTime(2027, 1, 25), until: DateTime(2027, 3, 9)),

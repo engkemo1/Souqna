@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../data/admin_repository.dart';
 import '../../theme.dart';
 import '../../util/format.dart';
+import '../../widgets/app_chrome.dart';
 import '../../widgets/app_states.dart';
 import 'admin_order_sheet.dart';
 
@@ -56,60 +57,78 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
   }
 
   Widget _content(AdminOverview o) {
-    final cards = <(String, String)>[
-      ('طلبات النهارده', '${o.total('ordersToday').toInt()}'),
-      ('مبيعات النهارده', formatEgp(o.total('revenueToday'))),
-      ('مستنية رد', '${o.total('pending').toInt()}'),
-      ('توصيل Twist مفتوح', '${o.total('deliveriesOpen').toInt()}'),
-      ('كاش للتحصيل', formatEgp(o.total('cashToCollect'))),
-      ('طلبات خدمات جديدة', '${o.total('servicesNew').toInt()}'),
-      ('محلات نشطة', '${o.total('stores').toInt()}'),
-      ('منتجات نشطة', '${o.total('products').toInt()}'),
+    final cards = <(String, String, IconData, Color, Color)>[
+      ('طلبات النهارده', '${o.total('ordersToday').toInt()}', Icons.shopping_bag_outlined, const Color(0xFFE8F0FE), const Color(0xFF1A56C4)),
+      ('مستنية رد', '${o.total('pending').toInt()}', Icons.hourglass_top_rounded, const Color(0xFFFFF0E4), const Color(0xFFB03A00)),
+      ('توصيل Twist مفتوح', '${o.total('deliveriesOpen').toInt()}', Icons.local_shipping_outlined, const Color(0xFFF3E8FF), const Color(0xFF7B3FC4)),
+      ('كاش للتحصيل', formatEgp(o.total('cashToCollect')), Icons.account_balance_wallet_outlined, const Color(0xFFE6F6EC), kOk),
+      ('طلبات خدمات جديدة', '${o.total('servicesNew').toInt()}', Icons.design_services_outlined, const Color(0xFFFDEBEB), kSale),
+      ('محلات نشطة', '${o.total('stores').toInt()}', Icons.storefront_outlined, const Color(0xFFE8F0FE), const Color(0xFF1A56C4)),
+      ('منتجات نشطة', '${o.total('products').toInt()}', Icons.inventory_2_outlined, const Color(0xFFE6F6EC), kOk),
     ];
+    final tile = (MediaQuery.sizeOf(context).width - 42) / 2;
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.symmetric(vertical: 12),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
       children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 8,
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(24),
+            gradient: const LinearGradient(colors: [Color(0xFF03244D), Color(0xFF0A3A75)], begin: Alignment.topRight, end: Alignment.bottomLeft),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (final c in cards)
-                SizedBox(
-                  width: (MediaQuery.sizeOf(context).width - 32) / 2,
-                  child: Card(
-                    margin: EdgeInsets.zero,
-                    elevation: 0,
-                    color: Colors.white,
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(c.$1, style: const TextStyle(color: kMuted, fontSize: 12)),
-                          const SizedBox(height: 6),
-                          Text(c.$2, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
+              const Text('مبيعات النهارده على المنصة', style: TextStyle(color: Color(0xFFC2CAD6), fontSize: 13)),
+              const SizedBox(height: 4),
+              Text(formatEgp(o.total('revenueToday')), style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w800)),
             ],
           ),
         ),
+        const SizedBox(height: 14),
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            for (final c in cards)
+              SizedBox(width: tile, child: KpiCard(label: c.$1, value: c.$2, icon: c.$3, tint: c.$4, ink: c.$5)),
+          ],
+        ),
         if (o.topStores.isNotEmpty) ...[
-          const _Heading('أعلى المحلات (آخر 14 يوم)'),
-          for (final s in o.topStores)
-            ListTile(
-              dense: true,
-              title: Text(s.name),
-              subtitle: Text('${s.orders} طلب'),
-              trailing: Text(formatEgp(s.revenue), style: const TextStyle(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 14),
+          const DashHeading('أعلى المحلات (آخر 14 يوم)'),
+          for (var i = 0; i < o.topStores.length; i++)
+            Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: kLine)),
+              child: Row(
+                children: [
+                  Container(
+                    width: 30,
+                    height: 30,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: i == 0 ? kOrange : kSurface, shape: BoxShape.circle),
+                    child: Text('${i + 1}', style: TextStyle(fontWeight: FontWeight.w800, color: i == 0 ? Colors.white : kNavy)),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(o.topStores[i].name, style: const TextStyle(fontWeight: FontWeight.w700, color: kNavy)),
+                        Text('${o.topStores[i].orders} طلب', style: const TextStyle(color: kMuted, fontSize: 12)),
+                      ],
+                    ),
+                  ),
+                  Text(formatEgp(o.topStores[i].revenue), style: const TextStyle(fontWeight: FontWeight.w800, color: kNavy)),
+                ],
+              ),
             ),
         ],
-        const _Heading('آخر الطلبات'),
+        const SizedBox(height: 8),
+        const DashHeading('آخر الطلبات'),
         if (o.recent.isEmpty)
           const Padding(padding: EdgeInsets.all(24), child: EmptyView(message: 'مفيش طلبات لسه.'))
         else
@@ -117,16 +136,4 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
       ],
     );
   }
-}
-
-class _Heading extends StatelessWidget {
-  const _Heading(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
-        child: Text(text, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-      );
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../data/repository.dart';
@@ -7,6 +8,7 @@ import '../state/cart.dart';
 import '../theme.dart';
 import '../util/format.dart';
 import '../widgets/app_states.dart';
+import '../widgets/empty_state.dart';
 import '../widgets/net_image.dart';
 import 'checkout_screen.dart';
 
@@ -71,7 +73,13 @@ class _CartScreenState extends State<CartScreen> {
         title: Text(cart.storeName == null ? 'السلة' : 'السلة · ${cart.storeName}'),
       ),
       body: cart.isEmpty
-          ? const EmptyView(message: 'السلة فاضية', icon: Icons.shopping_bag_outlined)
+          ? EmptyState(
+              icon: Icons.shopping_bag_outlined,
+              title: 'السلة فاضية',
+              body: 'ضيف منتجات من المحلات وهتلاقيها هنا.',
+              actionLabel: 'ابدأ التسوق',
+              onAction: () => Navigator.of(context).popUntil((r) => r.isFirst),
+            )
           : Column(
               children: [
                 Expanded(
@@ -123,29 +131,35 @@ class _CartScreenState extends State<CartScreen> {
                           .join(' · '),
                       style: const TextStyle(color: kMuted, fontSize: 12),
                     ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 8),
                   Row(
                     children: [
-                      IconButton(
-                        visualDensity: VisualDensity.compact,
-                        tooltip: 'قلل',
-                        onPressed: () => cart.setQty(line.key, line.qty - 1),
-                        icon: const Icon(Icons.remove_circle_outline, color: kNavy),
-                      ),
-                      Text('${line.qty}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                      IconButton(
-                        visualDensity: VisualDensity.compact,
-                        tooltip: 'زوّد',
-                        onPressed: line.qty < CartState.maxQty
-                            ? () => cart.setQty(line.key, line.qty + 1)
-                            : null,
-                        icon: const Icon(Icons.add_circle_outline, color: kNavy),
+                      Container(
+                        decoration: BoxDecoration(color: kSurface, borderRadius: BorderRadius.circular(20)),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              visualDensity: VisualDensity.compact,
+                              tooltip: 'قلل',
+                              onPressed: () => cart.setQty(line.key, line.qty - 1),
+                              icon: const Icon(LucideIcons.minus, size: 16, color: kNavy),
+                            ),
+                            Text('${line.qty}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                            IconButton(
+                              visualDensity: VisualDensity.compact,
+                              tooltip: 'زوّد',
+                              onPressed: line.qty < CartState.maxQty ? () => cart.setQty(line.key, line.qty + 1) : null,
+                              icon: const Icon(LucideIcons.plus, size: 16, color: kNavy),
+                            ),
+                          ],
+                        ),
                       ),
                       const Spacer(),
                       IconButton(
                         tooltip: 'احذف',
                         onPressed: () => cart.remove(line.key),
-                        icon: const Icon(Icons.delete_outline, color: kSale),
+                        icon: const Icon(LucideIcons.trash2, size: 19, color: kSale),
                       ),
                     ],
                   ),
@@ -184,7 +198,9 @@ class _CartScreenState extends State<CartScreen> {
     final future = _quote;
     return Material(
       color: Colors.white,
-      elevation: 8,
+      elevation: 12,
+      shadowColor: const Color(0x33000000),
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
       child: SafeArea(
         top: false,
         child: Padding(
@@ -215,7 +231,7 @@ class _CartScreenState extends State<CartScreen> {
                           padding: EdgeInsets.only(top: 2),
                           child: Row(
                             children: [
-                              Icon(Icons.payments_outlined, size: 16, color: kOrange),
+                              Icon(LucideIcons.banknote, size: 16, color: kOrange),
                               SizedBox(width: 6),
                               Text('الدفع عند الاستلام', style: TextStyle(color: kMuted, fontSize: 12)),
                             ],
@@ -243,7 +259,7 @@ class _CartScreenState extends State<CartScreen> {
                                       ),
                                     ),
                                   ),
-                          child: const Text('إتمام الطلب'),
+                          child: Text('إتمام الطلب · ${formatEgp(quote.total)}'),
                         ),
                       ],
                     );

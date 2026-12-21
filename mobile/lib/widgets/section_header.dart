@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../theme.dart';
 
@@ -30,7 +31,7 @@ class SectionHeader extends StatelessWidget {
             ),
           ),
           if (onSeeAll != null)
-            TextButton(onPressed: onSeeAll, child: const Text('عرض الكل')),
+            TextButton.icon(onPressed: onSeeAll, iconAlignment: IconAlignment.end, icon: const Icon(LucideIcons.chevronLeft, size: 18), label: const Text('الكل')),
         ],
       ),
     );

@@ -1,0 +1,181 @@
+import 'bilingual.dart';
+import 'media.dart';
+
+num _n(Object? v) => v is num ? v : (num.tryParse('${v ?? ''}') ?? 0);
+
+/// One product in the shop's own list (`GET /owner/products`).
+class OwnerProduct {
+  const OwnerProduct({
+    required this.id,
+    required this.name,
+    required this.price,
+    this.compareAt,
+    this.status = 'active',
+    this.stock = 0,
+    this.stockStatus = 'in',
+    this.trackStock = false,
+    this.sold = 0,
+    this.variantCount = 0,
+    this.image,
+  });
+
+  final int id;
+  final Bilingual name;
+  final num price;
+  final num? compareAt;
+  final String status;
+  final int stock;
+  final String stockStatus;
+  final bool trackStock;
+  final int sold;
+  final int variantCount;
+  final MediaImage? image;
+
+  bool get active => status == 'active';
+
+  factory OwnerProduct.fromJson(Map<String, dynamic> j) => OwnerProduct(
+        id: _n(j['id']).toInt(),
+        name: Bilingual.fromJson(j['name']),
+        price: _n(j['price']),
+        compareAt: j['compareAt'] is num ? j['compareAt'] as num : null,
+        status: (j['status'] ?? 'active').toString(),
+        stock: _n(j['stock']).toInt(),
+        stockStatus: (j['stockStatus'] ?? 'in').toString(),
+        trackStock: j['trackStock'] == true,
+        sold: _n(j['sold']).toInt(),
+        variantCount: _n(j['variantCount']).toInt(),
+        image: MediaImage.fromJson(j['image']),
+      );
+}
+
+class OwnerProductsPage {
+  const OwnerProductsPage({required this.items, required this.page, required this.pages, required this.total, required this.counts});
+
+  final List<OwnerProduct> items;
+  final int page;
+  final int pages;
+  final int total;
+  final Map<String, int> counts;
+
+  factory OwnerProductsPage.fromJson(Map<String, dynamic> j) {
+    final c = j['counts'] is Map ? Map<String, dynamic>.from(j['counts'] as Map) : <String, dynamic>{};
+    return OwnerProductsPage(
+      items: ((j['items'] as List?) ?? const []).whereType<Map>().map((e) => OwnerProduct.fromJson(Map<String, dynamic>.from(e))).toList(),
+      page: _n(j['page']).toInt(),
+      pages: _n(j['pages']).toInt().clamp(1, 100000),
+      total: _n(j['total']).toInt(),
+      counts: {for (final e in c.entries) e.key: _n(e.value).toInt()},
+    );
+  }
+}
+
+/// A customer review as the shop sees it (can be answered or hidden).
+class OwnerReview {
+  const OwnerReview({
+    required this.id,
+    required this.name,
+    required this.rating,
+    required this.comment,
+    required this.status,
+    required this.productName,
+    this.reply,
+    this.createdAt,
+  });
+
+  final int id;
+  final String name;
+  final int rating;
+  final String comment;
+  final String status;
+  final String productName;
+  final String? reply;
+  final String? createdAt;
+
+  bool get hidden => status == 'hidden';
+
+  factory OwnerReview.fromJson(Map<String, dynamic> j) => OwnerReview(
+        id: _n(j['id']).toInt(),
+        name: (j['name'] ?? '').toString(),
+        rating: _n(j['rating']).toInt(),
+        comment: (j['comment'] ?? '').toString(),
+        status: (j['status'] ?? 'published').toString(),
+        productName: j['product'] is Map ? Bilingual.fromJson((j['product'] as Map)['name']).pick() : '',
+        reply: j['reply'] is String && (j['reply'] as String).isNotEmpty ? j['reply'] as String : null,
+        createdAt: j['createdAt']?.toString(),
+      );
+}
+
+class OwnerCustomer {
+  const OwnerCustomer({required this.id, required this.name, required this.phone, this.city, this.orders = 0, this.spent = 0, this.lastOrderAt});
+
+  final int id;
+  final String name;
+  final String phone;
+  final String? city;
+  final int orders;
+  final num spent;
+  final String? lastOrderAt;
+
+  factory OwnerCustomer.fromJson(Map<String, dynamic> j) => OwnerCustomer(
+        id: _n(j['id']).toInt(),
+        name: (j['name'] ?? '').toString(),
+        phone: (j['phone'] ?? '').toString(),
+        city: j['city']?.toString(),
+        orders: _n(j['orders']).toInt(),
+        spent: _n(j['spent']),
+        lastOrderAt: j['lastOrderAt']?.toString(),
+      );
+}
+
+class OwnerCustomersPage {
+  const OwnerCustomersPage({required this.items, required this.total, required this.repeat});
+
+  final List<OwnerCustomer> items;
+  final int total;
+  final int repeat;
+
+  factory OwnerCustomersPage.fromJson(Map<String, dynamic> j) {
+    final s = j['summary'] is Map ? Map<String, dynamic>.from(j['summary'] as Map) : <String, dynamic>{};
+    return OwnerCustomersPage(
+      items: ((j['items'] as List?) ?? const []).whereType<Map>().map((e) => OwnerCustomer.fromJson(Map<String, dynamic>.from(e))).toList(),
+      total: _n(s['total'] ?? j['total']).toInt(),
+      repeat: _n(s['repeat']).toInt(),
+    );
+  }
+}
+
+/// One past order of a customer (from `GET /owner/customers/:id`).
+class OwnerCustomerOrder {
+  const OwnerCustomerOrder({required this.number, required this.status, required this.total, required this.items, this.createdAt});
+
+  final String number;
+  final String status;
+  final num total;
+  final int items;
+  final String? createdAt;
+
+  factory OwnerCustomerOrder.fromJson(Map<String, dynamic> j) => OwnerCustomerOrder(
+        number: (j['number'] ?? '').toString(),
+        status: (j['status'] ?? '').toString(),
+        total: _n(j['total']),
+        items: _n(j['itemsCount']).toInt(),
+        createdAt: j['createdAt']?.toString(),
+      );
+}
+
+class OwnerCustomerDetail {
+  const OwnerCustomerDetail({required this.customer, required this.address, required this.orders});
+
+  final OwnerCustomer customer;
+  final String address;
+  final List<OwnerCustomerOrder> orders;
+
+  factory OwnerCustomerDetail.fromJson(Map<String, dynamic> j) {
+    final c = j['customer'] is Map ? Map<String, dynamic>.from(j['customer'] as Map) : <String, dynamic>{};
+    return OwnerCustomerDetail(
+      customer: OwnerCustomer.fromJson(c),
+      address: [c['address'], c['city'], c['governorate']].where((e) => e != null && e.toString().isNotEmpty).join('، '),
+      orders: ((j['orders'] as List?) ?? const []).whereType<Map>().map((e) => OwnerCustomerOrder.fromJson(Map<String, dynamic>.from(e))).toList(),
+    );
+  }
+}

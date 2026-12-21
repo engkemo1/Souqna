@@ -14,7 +14,7 @@ class NetImage extends StatelessWidget {
   Widget build(BuildContext context) {
     final source = url;
     if (source == null || source.isEmpty) {
-      return const _Placeholder(icon: Icons.image_outlined);
+      return Image.asset('assets/brand/ph-product.webp', fit: BoxFit.cover);
     }
     return CachedNetworkImage(
       imageUrl: source,

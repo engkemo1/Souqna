@@ -126,6 +126,8 @@ function DeliveryView({ o }) {
             : <p className="mt-5 rounded-2xl bg-secondary p-4 text-sm font-medium">{L(`التوصيل المتوقع: ${word}`, `Expected delivery: ${word}`)}</p>;
         })()}
 
+        <img src={cancelled ? '/brand/st-cancelled.webp' : `/brand/${({ pending: 'step-received', confirmed: 'step-received', processing: 'step-packing', shipped: 'step-ontheway', delivered: 'step-delivered' })[o.status] || 'step-received'}.webp`} alt="" width="512" height="512" loading="lazy" className="mx-auto mt-5 h-32 w-auto sm:h-40" />
+
         {cancelled ? (
           <p className="mt-5 rounded-2xl bg-red-50 p-4 text-sm text-red-800">{t('track.cancelledBody')}</p>
         ) : (

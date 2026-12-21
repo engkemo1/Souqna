@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../state/session.dart';
 import '../../theme.dart';
+import '../../widgets/app_chrome.dart';
 import '../../widgets/app_states.dart';
 
 /// Changes the owner password. When [forced] (first sign-in with a temporary password),
@@ -60,17 +61,16 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     return PopScope(
       canPop: !widget.forced,
       child: Scaffold(
-        appBar: AppBar(
-          automaticallyImplyLeading: !widget.forced,
-          title: const Text('تغيير الباسورد'),
+        appBar: navyAppBar(
+          title: 'تغيير الباسورد',
           actions: widget.forced
               ? [
                   TextButton(
                     onPressed: () => context.read<SessionState>().logout(),
-                    child: const Text('خروج'),
+                    child: const Text('خروج', style: TextStyle(color: Colors.white)),
                   ),
                 ]
-              : null,
+              : const [],
         ),
         body: SingleChildScrollView(
           padding: const EdgeInsets.all(24),

@@ -12,6 +12,9 @@ export default function ServiceBanners() {
   const ar = lang === 'ar';
 
   const ALL = [
+    { k: 'new', full: true, noBtn: true, noTile: true, to: '/search', title: ar ? 'وصل جديد' : 'New arrivals', img: '/brand/bn-new.webp', tone: '#0b1f42' },
+    { k: 'winter-art', full: true, noTile: true, until: '2027-02-28', to: '/search?sale=1', title: ar ? 'عروض الشتا' : 'Winter deals', cta: ar ? 'تسوق العروض' : 'Shop deals', img: '/brand/bn-winter.webp', tone: '#0b1f42' },
+    { k: 'delivery', full: true, noTile: true, to: '/track', title: ar ? 'توصيل لحد باب بيتك' : 'Delivery to your door', cta: ar ? 'تتبّع طلبك' : 'Track your order', img: '/brand/bn-delivery.webp', tone: '#0b1f42' },
     { k: 'shop', to: '/#products', anchor: 'products', Icon: ShoppingBag, tone: 'linear-gradient(110deg,#03244D 35%,#1d4482)', kicker: ar ? 'تسوق الآن' : 'Shop now', title: ar ? 'كل محلات الملابس في مكان واحد' : 'All your fashion stores in one place', body: ar ? 'آلاف المنتجات من محلات حقيقية. ادفع عند الاستلام وجرّب قبل ما تدفع.' : 'Thousands of products from real stores. Pay on delivery.', cta: ar ? 'تسوق الآن' : 'Shop now', tile: ar ? 'تسوق الآن' : 'Shop now',
       img: '/brand/banner-shop.webp', bx: 50, bm: 12, bd: 8 },
     { k: 'winter', noTile: true, until: '2027-02-28', to: '/search?sale=1', Icon: Flame, tone: 'linear-gradient(110deg,#03244D 35%,#1d4482)', title: ar ? 'عروض الشتاء' : 'Winter deals', cta: ar ? 'تسوق العروض' : 'Shop deals', img: '/brand/seasonal/banner-winter.webp', bx: 48.7, bm: 13, bd: 8 },
@@ -65,7 +68,14 @@ export default function ServiceBanners() {
           {slides.map((s, idx) => (
             <div key={s.k} aria-hidden={idx !== i} style={{ background: s.tone }}
               className={`absolute inset-0 text-white transition-all duration-700 ease-out ${idx === i ? 'z-10 translate-x-0 opacity-100' : 'pointer-events-none z-0 opacity-0 ' + (idx < i ? '-translate-x-6' : 'translate-x-6')}`}>
-              {s.img ? (
+              {s.img && s.full ? (
+                <>
+                  <img src={s.img} alt={s.title} width="1200" height="600" decoding="async" fetchpriority={idx === 0 ? 'high' : undefined} className="absolute inset-0 h-full w-full object-cover" />
+                  <Link to={s.to} tabIndex={idx === i ? 0 : -1} aria-label={s.title} className="absolute inset-0 z-10">
+                    {!s.noBtn && <span className="absolute bottom-[9%] end-[5%] inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-[#F8620A] px-5 py-2 text-[13px] font-bold text-white shadow-[0_10px_22px_-10px_rgba(248,98,10,.95)] sm:px-9 sm:py-3.5 sm:text-lg">{s.cta}<ArrowLeft className="h-4 w-4 sm:h-5 sm:w-5 ltr:rotate-180" /></span>}
+                  </Link>
+                </>
+              ) : s.img ? (
                 <>
                   <img src={s.img} alt={s.title} width="1376" height="768" decoding="async" fetchpriority={idx === 0 ? 'high' : undefined} className="absolute inset-0 h-full w-full object-cover" style={{ objectPosition: '50% 35%' }} />
                   <Link to={s.to} onClick={(e) => toAnchor(e, s)} tabIndex={idx === i ? 0 : -1} aria-label={s.cta} style={{ left: `${s.bx}%`, transform: 'translateX(-100%)', '--bm': `${s.bm}%`, '--bd': `${s.bd}%` }} className="group absolute bottom-[var(--bm)] z-10 inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-[#F8620A] px-5 py-2 text-[13px] font-bold text-white shadow-[0_10px_22px_-10px_rgba(248,98,10,.95)] transition hover:brightness-110 sm:px-9 sm:py-3.5 sm:text-lg md:bottom-[var(--bd)]">{s.cta}<ArrowLeft className="h-4 w-4 transition group-hover:-translate-x-1 sm:h-5 sm:w-5 ltr:rotate-180" /></Link>

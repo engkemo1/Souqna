@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../data/repository.dart';
 import '../../models/order.dart';
 import '../../models/owner.dart';
+import '../../widgets/app_chrome.dart';
 import '../../theme.dart';
 import '../../util/format.dart';
 import '../../widgets/app_states.dart';
@@ -96,7 +97,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
         if (!didPop) Navigator.of(context).pop(_changed);
       },
       child: Scaffold(
-        appBar: AppBar(title: const Text('تفاصيل الطلب')),
+        appBar: navyAppBar(title: 'تفاصيل الطلب'),
         body: FutureBuilder<OwnerOrderDetail>(
           future: _future,
           builder: (context, snapshot) {

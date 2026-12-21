@@ -1,11 +1,13 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../api/api_client.dart';
 import '../data/repository.dart';
 import '../models/order.dart';
+import '../state/buyer.dart';
 import '../state/cart.dart';
 import '../state/saved.dart';
 import '../theme.dart';
@@ -66,7 +68,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   void _prefill() {
     final saved = context.read<SavedState>().customer;
     _governorate.text = 'القليوبية';
-    if (saved == null) return;
+    final buyer = context.read<BuyerState>();
+    if (saved == null) {
+      if (buyer.signedIn) {
+        _name.text = buyer.name;
+        _phone.text = buyer.phone;
+      }
+      return;
+    }
     _name.text = saved.name;
     _phone.text = saved.phone;
     if (saved.governorate.isNotEmpty) _governorate.text = saved.governorate;
@@ -197,7 +206,25 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text('إتمام الطلب · ${widget.storeName}')),
+      backgroundColor: kBg,
+      appBar: AppBar(
+        title: const Text('إتمام الطلب'),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(34),
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(LucideIcons.store, size: 14, color: kMuted),
+                const SizedBox(width: 6),
+                Flexible(child: Text(widget.storeName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kMuted, fontSize: 12.5, fontWeight: FontWeight.w600))),
+                const Text('  ·  دفع عند الاستلام', style: TextStyle(color: kOk, fontSize: 12.5, fontWeight: FontWeight.w700)),
+              ],
+            ),
+          ),
+        ),
+      ),
       body: _quoteError != null && _quote == null
           ? ErrorView(message: _quoteError!, onRetry: () => _requote(coupon: _appliedCoupon))
           : Column(
@@ -210,28 +237,30 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       children: [
                         _itemsCard(),
                         const SizedBox(height: 12),
-                        _card('بيانات التوصيل', Icons.local_shipping_outlined, [
-                        _field(_name, 'الاسم', validator: (v) => _required(v, min: 2, message: 'اكتب اسمك')),
+                        _card('بيانات التوصيل', LucideIcons.truck, [
+                        _field(_name, 'الاسم', icon: LucideIcons.user, validator: (v) => _required(v, min: 2, message: 'اكتب اسمك')),
                         _field(
                           _phone,
                           'رقم الموبايل',
+                          icon: LucideIcons.phone,
                           keyboardType: TextInputType.phone,
                           validator: (v) => _egyptPhone.hasMatch(v?.trim() ?? '')
                               ? null
                               : 'رقم موبايل مصري صحيح (01xxxxxxxxx)',
                         ),
-                        _field(_governorate, 'المحافظة', validator: (v) => _required(v, message: 'اكتب المحافظة')),
-                        _field(_city, 'المدينة / المنطقة', validator: (v) => _required(v, message: 'اكتب المدينة')),
+                        _field(_governorate, 'المحافظة', icon: LucideIcons.map, validator: (v) => _required(v, message: 'اكتب المحافظة')),
+                        _field(_city, 'المدينة / المنطقة', icon: LucideIcons.mapPin, validator: (v) => _required(v, message: 'اكتب المدينة')),
                         _field(
                           _address,
                           'العنوان بالتفصيل',
+                          icon: LucideIcons.house,
                           maxLines: 2,
                           validator: (v) => _required(v, min: 6, message: 'اكتب العنوان بالتفصيل'),
                         ),
                         _field(_notes, 'ملاحظات (اختياري)', maxLines: 2),
                         ]),
                         const SizedBox(height: 12),
-                        _card('كود خصم', Icons.local_offer_outlined, [
+                        _card('كود خصم', LucideIcons.ticketPercent, [
                         Row(
                           children: [
                             Expanded(
@@ -253,13 +282,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                         ),
                         ]),
                         const SizedBox(height: 12),
-                        _card('الدفع', Icons.payments_outlined, [
+                        _card('الدفع', LucideIcons.banknote, [
                           Container(
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(color: const Color(0xFFEAF7EF), borderRadius: BorderRadius.circular(12)),
                             child: const Row(
                               children: [
-                                Icon(Icons.check_circle_rounded, color: kOk),
+                                Image(image: AssetImage('assets/brand/ic-cod.webp'), width: 44, height: 44),
                                 SizedBox(width: 10),
                                 Expanded(
                                   child: Text(
@@ -277,21 +306,38 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     ),
                   ),
                 ),
-                SafeArea(
-                  top: false,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                    child: FilledButton(
-                      onPressed: (_placing || _loadingQuote || _quote == null || _quote!.hasErrors)
-                          ? null
-                          : _placeOrder,
-                      child: _placing
-                          ? const SizedBox(
-                              width: 22,
-                              height: 22,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                            )
-                          : Text('اطلب دلوقتي · ${formatEgp(_quote?.total ?? 0)}'),
+                Container(
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+                    boxShadow: [BoxShadow(color: Color(0x1A03244D), blurRadius: 20, offset: Offset(0, -6))],
+                  ),
+                  child: SafeArea(
+                    top: false,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                      child: Row(
+                        children: [
+                          Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text('الإجمالي', style: TextStyle(color: kMuted, fontSize: 12)),
+                              Text(formatEgp(_quote?.total ?? 0), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: kNavy)),
+                            ],
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: FilledButton(
+                              style: FilledButton.styleFrom(minimumSize: const Size(0, 52), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
+                              onPressed: (_placing || _loadingQuote || _quote == null || _quote!.hasErrors) ? null : _placeOrder,
+                              child: _placing
+                                  ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                                  : const FittedBox(fit: BoxFit.scaleDown, child: Text('اطلب دلوقتي', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800))),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -312,8 +358,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           children: [
             Row(
               children: [
-                Icon(icon, color: kOrange, size: 22),
-                const SizedBox(width: 8),
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(color: const Color(0xFFFFF0E4), borderRadius: BorderRadius.circular(11)),
+                  child: Icon(icon, color: kOrange, size: 18),
+                ),
+                const SizedBox(width: 10),
                 Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: kNavy)),
               ],
             ),
@@ -326,7 +377,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   /// What is being ordered, so the shopper can check it before paying.
   Widget _itemsCard() {
     final lines = context.watch<CartState>().lines;
-    return _card('طلبك من ${widget.storeName}', Icons.shopping_bag_outlined, [
+    return _card('طلبك (${lines.length})', LucideIcons.shoppingBag, [
       for (final l in lines)
         Padding(
           padding: const EdgeInsets.only(bottom: 10),
@@ -360,6 +411,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     String label, {
     int maxLines = 1,
     TextInputType? keyboardType,
+    IconData? icon,
     FormFieldValidator<String>? validator,
   }) {
     return Padding(
@@ -369,7 +421,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         maxLines: maxLines,
         keyboardType: keyboardType,
         validator: validator,
-        decoration: InputDecoration(labelText: label),
+        decoration: InputDecoration(labelText: label, prefixIcon: icon == null ? null : Icon(icon, size: 19)),
       ),
     );
   }

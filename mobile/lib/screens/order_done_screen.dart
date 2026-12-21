@@ -30,12 +30,7 @@ class OrderDoneScreen extends StatelessWidget {
         children: [
           const SizedBox(height: 6),
           Center(
-            child: Container(
-              width: 96,
-              height: 96,
-              decoration: const BoxDecoration(color: Color(0xFFEAF7EF), shape: BoxShape.circle),
-              child: const Icon(Icons.check_rounded, size: 58, color: kOk),
-            ),
+            child: Image.asset('assets/brand/st-confirmed.webp', width: 220, fit: BoxFit.contain),
           ),
           const SizedBox(height: 16),
           const Center(

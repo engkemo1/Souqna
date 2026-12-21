@@ -34,6 +34,9 @@ class ApiClient {
   /// Owner JWT. Set after login/restore; shoppers never need it.
   String? token;
 
+  /// Shopper account token (the website's `x-buyer-token`). Optional: guests never set it.
+  String? buyerToken;
+
   /// Extra headers on every request (the admin app sends x-admin-key and x-admin-session here).
   final Map<String, String> extraHeaders = {};
 
@@ -44,6 +47,7 @@ class ApiClient {
         'Accept': 'application/json',
         if (withBody) 'Content-Type': 'application/json; charset=utf-8',
         if (token != null) 'Authorization': 'Bearer $token',
+        if (buyerToken != null) 'x-buyer-token': buyerToken!,
         ...extraHeaders,
       };
 
@@ -106,6 +110,32 @@ class ApiClient {
     }
   }
 
+  /// Sends several files in one multipart request (product photos).
+  Future<dynamic> postFiles(
+    String path, {
+    required String field,
+    required List<MapEntry<String, List<int>>> files,
+    Map<String, String> fields = const {},
+    Duration timeout = const Duration(seconds: 120),
+  }) async {
+    final request = http.MultipartRequest('POST', _uri(path))..headers.addAll(_headers())
+      ..fields.addAll(fields);
+    for (final f in files) {
+      request.files.add(http.MultipartFile.fromBytes(field, f.value, filename: f.key));
+    }
+    try {
+      final streamed = await _http.send(request).timeout(timeout);
+      final response = await http.Response.fromStream(streamed);
+      return _decode(response);
+    } on SocketException {
+      throw ApiException(0, 'network', 'تعذّر الاتصال بالسيرفر. اتأكد من الإنترنت.');
+    } on TimeoutException {
+      throw ApiException(0, 'timeout', 'رفع الصور أخد وقت طويل. حاول تاني بصور أقل.');
+    } on http.ClientException {
+      throw ApiException(0, 'network', 'تعذّر الاتصال بالسيرفر. اتأكد من الإنترنت.');
+    }
+  }
+
   Future<dynamic> patch(String path, [Object? body]) => _send(
         () => _http.patch(
           _uri(path),
@@ -113,6 +143,16 @@ class ApiClient {
           body: jsonEncode(body ?? <String, dynamic>{}),
         ),
       );
+
+  Future<dynamic> put(String path, [Object? body]) => _send(
+        () => _http.put(
+          _uri(path),
+          headers: _headers(withBody: true),
+          body: jsonEncode(body ?? <String, dynamic>{}),
+        ),
+      );
+
+  Future<dynamic> delete(String path) => _send(() => _http.delete(_uri(path), headers: _headers()));
 
   Future<dynamic> _send(Future<http.Response> Function() call) async {
     http.Response response;

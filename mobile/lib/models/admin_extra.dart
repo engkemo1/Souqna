@@ -1,0 +1,248 @@
+num _n(Object? v) => v is num ? v : (num.tryParse('${v ?? ''}') ?? 0);
+String _s(Object? v) => v == null ? '' : v.toString();
+
+/// One shop in the platform report (`GET /admin/reports/stores`).
+class AdminStoreRow {
+  const AdminStoreRow({
+    required this.slug,
+    required this.name,
+    required this.owner,
+    required this.phone,
+    required this.orders,
+    required this.revenue,
+    required this.cancelRate,
+    required this.overdue,
+    required this.owed,
+    required this.flags,
+    this.confirmMinutes,
+  });
+
+  final String slug;
+  final String name;
+  final String owner;
+  final String phone;
+  final int orders;
+  final num revenue;
+  final int cancelRate;
+  final int overdue;
+  final num owed;
+  final int? confirmMinutes;
+  final List<String> flags;
+
+  factory AdminStoreRow.fromJson(Map<String, dynamic> j) => AdminStoreRow(
+        slug: _s(j['slug']),
+        name: _s(j['name']),
+        owner: _s(j['owner']),
+        phone: _s(j['phone']),
+        orders: _n(j['orders']).toInt(),
+        revenue: _n(j['revenue']),
+        cancelRate: _n(j['cancelRate']).toInt(),
+        overdue: _n(j['overdue']).toInt(),
+        owed: _n(j['owed']),
+        confirmMinutes: j['confirmMinutes'] is num ? (j['confirmMinutes'] as num).toInt() : null,
+        flags: ((j['flags'] as List?) ?? const []).map((e) => e.toString()).toList(),
+      );
+}
+
+class AdminStoresReport {
+  const AdminStoresReport({required this.days, required this.orders, required this.revenue, required this.cancelRate, required this.needAttention, required this.items});
+
+  final int days;
+  final int orders;
+  final num revenue;
+  final int cancelRate;
+  final int needAttention;
+  final List<AdminStoreRow> items;
+
+  factory AdminStoresReport.fromJson(Map<String, dynamic> j) {
+    final t = j['totals'] is Map ? Map<String, dynamic>.from(j['totals'] as Map) : <String, dynamic>{};
+    return AdminStoresReport(
+      days: _n(j['days']).toInt(),
+      orders: _n(t['orders']).toInt(),
+      revenue: _n(t['revenue']),
+      cancelRate: _n(t['cancelRate']).toInt(),
+      needAttention: _n(t['needAttention']).toInt(),
+      items: ((j['items'] as List?) ?? const []).whereType<Map>().map((e) => AdminStoreRow.fromJson(Map<String, dynamic>.from(e))).toList(),
+    );
+  }
+}
+
+/// A review from any shop, for moderation.
+class AdminReview {
+  const AdminReview({required this.id, required this.name, required this.rating, required this.comment, required this.status, required this.store, required this.product, this.reply, this.createdAt});
+
+  final int id;
+  final String name;
+  final int rating;
+  final String comment;
+  final String status;
+  final String store;
+  final String product;
+  final String? reply;
+  final String? createdAt;
+
+  bool get hidden => status == 'hidden';
+
+  factory AdminReview.fromJson(Map<String, dynamic> j) => AdminReview(
+        id: _n(j['id']).toInt(),
+        name: _s(j['name']),
+        rating: _n(j['rating']).toInt(),
+        comment: _s(j['comment']),
+        status: _s(j['status']),
+        store: j['store'] is Map ? _s((j['store'] as Map)['name']) : '',
+        product: j['product'] is Map ? _s((j['product'] as Map)['name']) : '',
+        reply: j['reply'] is String && (j['reply'] as String).isNotEmpty ? j['reply'] as String : null,
+        createdAt: j['createdAt']?.toString(),
+      );
+}
+
+class AdminReviewsPage {
+  const AdminReviewsPage({required this.items, required this.page, required this.pages, required this.counts});
+
+  final List<AdminReview> items;
+  final int page;
+  final int pages;
+  final Map<String, int> counts;
+
+  factory AdminReviewsPage.fromJson(Map<String, dynamic> j) {
+    final c = j['counts'] is Map ? Map<String, dynamic>.from(j['counts'] as Map) : <String, dynamic>{};
+    return AdminReviewsPage(
+      items: ((j['items'] as List?) ?? const []).whereType<Map>().map((e) => AdminReview.fromJson(Map<String, dynamic>.from(e))).toList(),
+      page: _n(j['page']).toInt(),
+      pages: _n(j['pages']).toInt().clamp(1, 100000),
+      counts: {for (final e in c.entries) e.key: _n(e.value).toInt()},
+    );
+  }
+}
+
+/// A platform coupon funded by Twist. [raw] is kept so a toggle can send the full record back.
+class AdminCoupon {
+  const AdminCoupon({required this.raw});
+
+  final Map<String, dynamic> raw;
+
+  int get id => _n(raw['id']).toInt();
+  String get code => _s(raw['code']);
+  String get title => _s(raw['title_ar']);
+  String get type => _s(raw['type']);
+  num get value => _n(raw['value']);
+  bool get active => raw['active'] == true;
+  int get uses => _n(raw['orders_count']).toInt();
+  num get discountTotal => _n(raw['discount_total']);
+
+  String get label {
+    switch (type) {
+      case 'percentage':
+        return 'خصم ${value.round()}%';
+      case 'fixed':
+        return 'خصم ${value.round()} ج.م';
+      default:
+        return 'شحن مجاني';
+    }
+  }
+}
+
+/// A request from a shopper: custom design / manufacturing, or "can't find it, source it for me".
+class AdminRequest {
+  const AdminRequest({required this.raw, required this.sourcing});
+
+  final Map<String, dynamic> raw;
+  final bool sourcing;
+
+  int get id => _n(raw['id']).toInt();
+  String get status => _s(raw['status']);
+  String get name => _s(raw['name']);
+  String get phone => _s(raw['phone']);
+  String get note => _s(raw['admin_note']);
+  String get createdAt => _s(raw['created_at']);
+  String get title => sourcing ? _s(raw['title']) : [_s(raw['kind']), _s(raw['item'])].where((e) => e.isNotEmpty).join(' · ');
+  String get details => _s(raw['details']);
+  String get budget => _s(raw['budget']);
+  String get link => _s(raw['link']);
+  String get place => [raw['governorate'], raw['city']].map(_s).where((e) => e.isNotEmpty).join('، ');
+  String get extra => sourcing
+      ? [if (_s(raw['size']).isNotEmpty) 'مقاس ${_s(raw['size'])}', if (_s(raw['color']).isNotEmpty) 'لون ${_s(raw['color'])}'].join(' · ')
+      : [if (_s(raw['qty']).isNotEmpty) 'كمية ${_s(raw['qty'])}', if (_s(raw['needed_by']).isNotEmpty) 'مطلوب ${_s(raw['needed_by'])}'].join(' · ');
+  num? get price => sourcing ? (raw['quote_price'] is num ? raw['quote_price'] as num : null) : (raw['agreed_price'] is num ? raw['agreed_price'] as num : null);
+}
+
+const customStatusLabels = <String, String>{
+  'new': 'جديد',
+  'contacted': 'اتكلمنا',
+  'quoted': 'اتسعّر',
+  'agreed': 'اتفقنا',
+  'in_progress': 'بيتنفذ',
+  'done': 'خلص',
+  'cancelled': 'ملغي',
+};
+
+const sourcingStatusLabels = <String, String>{
+  'new': 'جديد',
+  'quoted': 'اتسعّر',
+  'approved': 'العميل وافق',
+  'ordered': 'اتطلب',
+  'arrived': 'وصل',
+  'delivered': 'اتسلّم',
+  'cancelled': 'ملغي',
+};
+
+/// A shop's subscription to the platform.
+class AdminSubscription {
+  const AdminSubscription({required this.name, required this.status, required this.fee, this.dueDate, this.coveredThrough, this.phone});
+
+  final String name;
+  final String status; // paid | free | due | overdue | unregistered
+  final num fee;
+  final String? dueDate;
+  final String? coveredThrough;
+  final String? phone;
+
+  String get label {
+    switch (status) {
+      case 'paid':
+        return 'مدفوع';
+      case 'free':
+        return 'مجاني';
+      case 'due':
+        return 'مستحق النهاردة';
+      case 'overdue':
+        return 'متأخر';
+      default:
+        return 'مش مسجّل';
+    }
+  }
+
+  factory AdminSubscription.fromJson(Map<String, dynamic> j) => AdminSubscription(
+        name: _s(j['name_ar']),
+        status: _s(j['status']),
+        fee: _n(j['monthlyFee']),
+        dueDate: j['dueDate']?.toString(),
+        coveredThrough: j['coveredThrough']?.toString(),
+        phone: j['reminderPhone']?.toString(),
+      );
+}
+
+class AdminSubscriptions {
+  const AdminSubscriptions({required this.items, required this.template});
+
+  final List<AdminSubscription> items;
+  final String template;
+
+  factory AdminSubscriptions.fromJson(Map<String, dynamic> j) {
+    final st = j['settings'] is Map ? Map<String, dynamic>.from(j['settings'] as Map) : <String, dynamic>{};
+    return AdminSubscriptions(
+      items: ((j['items'] as List?) ?? const []).whereType<Map>().map((e) => AdminSubscription.fromJson(Map<String, dynamic>.from(e))).toList(),
+      template: _s(st['reminderTemplate']),
+    );
+  }
+}
+
+class AdminCourier {
+  const AdminCourier({required this.name, required this.phone, required this.active});
+
+  final String name;
+  final String phone;
+  final bool active;
+
+  factory AdminCourier.fromJson(Map<String, dynamic> j) => AdminCourier(name: _s(j['name']), phone: _s(j['phone']), active: j['active'] == 1 || j['active'] == true);
+}

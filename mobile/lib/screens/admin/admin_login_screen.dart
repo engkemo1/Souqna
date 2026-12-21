@@ -3,8 +3,9 @@ import 'package:provider/provider.dart';
 
 import '../../api/api_client.dart';
 import '../../state/admin_session.dart';
-import '../../theme.dart';
 import '../../widgets/app_states.dart';
+import '../../widgets/auth_shell.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// Admin sign-in: the admin key, then the 6-digit code from the authenticator app.
 class AdminLoginScreen extends StatefulWidget {
@@ -76,62 +77,45 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Icon(Icons.admin_panel_settings_outlined, size: 56, color: kInk),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'Twist Admin',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
-                  ),
-                  const SizedBox(height: 28),
-                  TextField(
-                    controller: _key,
-                    obscureText: true,
-                    enableSuggestions: false,
-                    autocorrect: false,
-                    decoration: const InputDecoration(labelText: 'مفتاح الأدمن'),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _code,
-                    keyboardType: TextInputType.number,
-                    maxLength: 6,
-                    onSubmitted: (_) => _busy ? null : _submit(),
-                    decoration: const InputDecoration(
-                      labelText: 'كود التأكيد (6 أرقام)',
-                      counterText: '',
-                    ),
-                  ),
-                  if (_error != null) ...[
-                    const SizedBox(height: 12),
-                    Text(_error!, style: const TextStyle(color: kSale)),
-                  ],
-                  const SizedBox(height: 20),
-                  FilledButton(
-                    onPressed: _busy ? null : _submit,
-                    child: _busy
-                        ? const SizedBox(
-                            width: 22,
-                            height: 22,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                          )
-                        : const Text('دخول'),
-                  ),
-                ],
-              ),
+    return AuthShell(
+      title: 'Twist Admin',
+      subtitle: 'لوحة تحكم تويست: المحلات والطلبات والاشتراكات',
+      icon: LucideIcons.shieldCheck,
+      footer: 'للإدارة فقط. متشاركش المفتاح مع حد',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            controller: _key,
+            obscureText: true,
+            enableSuggestions: false,
+            autocorrect: false,
+            decoration: const InputDecoration(labelText: 'مفتاح الأدمن', prefixIcon: Icon(LucideIcons.keyRound, size: 19)),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _code,
+            keyboardType: TextInputType.number,
+            maxLength: 6,
+            onSubmitted: (_) => _busy ? null : _submit(),
+            decoration: const InputDecoration(
+              labelText: 'كود التأكيد (لو متفعّل)',
+              prefixIcon: Icon(LucideIcons.smartphone, size: 19),
+              counterText: '',
             ),
           ),
-        ),
+          if (_error != null) AuthError(_error!),
+          const SizedBox(height: 20),
+          SizedBox(
+            height: 52,
+            child: FilledButton(
+              onPressed: _busy ? null : _submit,
+              child: _busy
+                  ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                  : const Text('دخول', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -67,9 +67,7 @@ export default function MarketFavorites() {
         {/* Content */}
         {!ids.length ? (
           <div className="rounded-3xl border border-line bg-elevated px-5 py-16 text-center shadow-sm">
-            <span className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-[#EAF0F8] text-brand">
-              <Heart className="h-8 w-8" />
-            </span>
+            <img src="/brand/st-favorites.webp" alt="" width="800" height="640" loading="lazy" className="mx-auto h-44 w-auto sm:h-52" />
             <h2 className="mt-5 font-display text-xl font-bold text-[#03244D] sm:text-2xl">
               {ar ? 'مفيش منتجات في المفضلة لسه' : 'No favorites yet'}
             </h2>

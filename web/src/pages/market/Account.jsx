@@ -394,7 +394,7 @@ export default function Account() {
         </div>
         <button type="button" onClick={me.logout} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold text-muted transition hover:bg-secondary hover:text-fg"><LogOut className="h-4 w-4" aria-hidden="true" /><span className="hidden sm:inline">{t('acc.logout')}</span></button>
       </div>
-      {!hasPhone && (
+      {!hasPhone && tab === 'security' && ( // asked only in the settings tab (like Amazon / Jumia): the number is requested at checkout anyway, so a Google sign-in is never nagged
         <div className="mt-3 rounded-2xl border border-brand/30 bg-[#FFF8F3] p-3.5">
           <div className="flex items-center gap-3">
             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-brand shadow-sm"><Phone className="h-4 w-4" aria-hidden="true" /></span>

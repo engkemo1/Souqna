@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/repository.dart';
 import '../models/product.dart';
@@ -55,12 +57,49 @@ class _SearchScreenState extends State<SearchScreen> {
   late String _sort = _sortLabels.containsKey(widget.sort) ? widget.sort : 'relevance';
   late String _query = widget.query;
   _Filters _filters = const _Filters();
+  List<String> _recent = const [];
+
+  static const _recentKey = 'recent_searches';
+  static const _popular = ['فستان', 'تيشيرت', 'جينز', 'حذاء رياضي', 'شنطة', 'عباية', 'جاكيت', 'طقم'];
+
+  /// A plain search with nothing typed yet shows ideas (recent and popular) instead of every product.
+  bool get _ideasMode => widget.autofocus && widget.department == null && !widget.sale && _query.isEmpty;
+
+  Future<void> _loadRecent() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (mounted) setState(() => _recent = prefs.getStringList(_recentKey) ?? const []);
+  }
+
+  Future<void> _remember(String term) async {
+    if (term.isEmpty) return;
+    final list = [term, ..._recent.where((e) => e != term)].take(8).toList();
+    setState(() => _recent = list);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_recentKey, list);
+  }
+
+  Future<void> _clearRecent() async {
+    setState(() => _recent = const []);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_recentKey);
+  }
+
+  void _pick(String term) {
+    _search.text = term;
+    _submit(term);
+    setState(() {});
+  }
 
   @override
   void initState() {
     super.initState();
     _scroll.addListener(_onScroll);
-    _fetch(reset: true);
+    _loadRecent();
+    if (_ideasMode) {
+      _loading = false;
+    } else {
+      _fetch(reset: true);
+    }
   }
 
   @override
@@ -134,6 +173,11 @@ class _SearchScreenState extends State<SearchScreen> {
     final term = value.trim();
     if (term == _query && _items.isNotEmpty) return;
     _query = term;
+    if (_ideasMode) {
+      setState(() => _items.clear());
+      return;
+    }
+    _remember(term);
     _fetch(reset: true);
   }
 
@@ -152,13 +196,21 @@ class _SearchScreenState extends State<SearchScreen> {
               autofocus: widget.autofocus,
               textInputAction: TextInputAction.search,
               onSubmitted: _submit,
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: kNavy, height: 1.3),
+              cursorColor: kOrange,
+              textAlignVertical: TextAlignVertical.center,
               decoration: InputDecoration(
                 hintText: 'ابحث عن منتج أو محل',
-                prefixIcon: const Icon(Icons.search, color: kMuted),
+                hintStyle: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500, color: kMuted),
+                filled: true,
+                fillColor: kSurface,
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                prefixIcon: const Icon(LucideIcons.search, color: kMuted, size: 20),
                 suffixIcon: _search.text.isEmpty
                     ? null
                     : IconButton(
-                        icon: const Icon(Icons.close, size: 20),
+                        icon: const Icon(LucideIcons.x, size: 18, color: kMuted),
                         onPressed: () {
                           _search.clear();
                           _submit('');
@@ -174,7 +226,7 @@ class _SearchScreenState extends State<SearchScreen> {
             child: Row(
               children: [
                 Text(
-                  _loading ? '' : '$_total منتج',
+                  _loading || _ideasMode ? '' : '$_total منتج',
                   style: const TextStyle(color: kMuted, fontSize: 13),
                 ),
                 const Spacer(),
@@ -212,7 +264,34 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 
+  Widget _ideas() {
+    Widget chip(String t, {IconData? icon}) => ActionChip(
+          avatar: icon == null ? null : Icon(icon, size: 15, color: kMuted),
+          label: Text(t),
+          onPressed: () => _pick(t),
+        );
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        if (_recent.isNotEmpty) ...[
+          Row(
+            children: [
+              const Expanded(child: Text('عمليات بحث سابقة', style: TextStyle(fontWeight: FontWeight.w800, color: kNavy))),
+              TextButton(onPressed: _clearRecent, child: const Text('مسح')),
+            ],
+          ),
+          Wrap(spacing: 8, runSpacing: 8, children: [for (final t in _recent) chip(t, icon: LucideIcons.history)]),
+          const SizedBox(height: 22),
+        ],
+        const Text('الأكثر بحثاً', style: TextStyle(fontWeight: FontWeight.w800, color: kNavy)),
+        const SizedBox(height: 10),
+        Wrap(spacing: 8, runSpacing: 8, children: [for (final t in _popular) chip(t, icon: LucideIcons.trendingUp)]),
+      ],
+    );
+  }
+
   Widget _body() {
+    if (_ideasMode) return _ideas();
     if (_loading && _items.isEmpty) return const LoadingView();
     if (_error != null && _items.isEmpty) {
       return ErrorView(message: _error!, onRetry: () => _fetch(reset: true));
@@ -244,7 +323,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 crossAxisCount: 2,
                 mainAxisSpacing: 14,
                 crossAxisSpacing: 12,
-                childAspectRatio: 0.52,
+                childAspectRatio: 0.58,
               ),
               delegate: SliverChildBuilderDelegate(
                 (context, i) => ProductTile(

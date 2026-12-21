@@ -20,7 +20,9 @@ class StoreCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        child: Column(
+        child: Ink(
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), border: Border.all(color: kLine)),
+          child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SizedBox(
@@ -58,12 +60,19 @@ class StoreCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                  if (store.rating != null)
-                    Text('★ ${store.rating}', style: const TextStyle(fontWeight: FontWeight.w600)),
+                  if (store.rating != null && store.ratingCount > 0)
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.star_rounded, size: 16, color: Color(0xFFF5A623)),
+                        Text(store.rating!.toStringAsFixed(1), style: const TextStyle(fontWeight: FontWeight.w700)),
+                      ],
+                    ),
                 ],
               ),
             ),
           ],
+        ),
         ),
       ),
     );

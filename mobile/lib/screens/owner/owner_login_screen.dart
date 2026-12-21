@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../state/session.dart';
-import '../../theme.dart';
 import '../../widgets/app_states.dart';
+import '../../widgets/auth_shell.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// Store-owner sign in. On success the root screen switches to the owner area.
 class OwnerLoginScreen extends StatefulWidget {
@@ -36,7 +38,8 @@ class _OwnerLoginScreenState extends State<OwnerLoginScreen> {
     });
     try {
       // On success the owner app's root switches screens by itself; nothing to pop here.
-      await context.read<SessionState>().login(_email.text.trim(), _password.text);
+      final typed = _email.text.trim();
+      await context.read<SessionState>().login(typed.contains('@') ? typed : '$typed@twist.com', _password.text);
     } catch (e) {
       if (!mounted) return;
       setState(() => _error = errorText(e));
@@ -47,60 +50,63 @@ class _OwnerLoginScreenState extends State<OwnerLoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('دخول صاحب المحل')),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Form(
-            key: _form,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Icon(Icons.storefront, size: 64, color: kInk),
-                const SizedBox(height: 24),
-                TextFormField(
-                  controller: _email,
-                  keyboardType: TextInputType.emailAddress,
-                  autofillHints: const [AutofillHints.email],
-                  decoration: const InputDecoration(labelText: 'الإيميل'),
-                  validator: (v) =>
-                      (v == null || !v.contains('@')) ? 'اكتب إيميل صحيح' : null,
-                ),
-                const SizedBox(height: 14),
-                TextFormField(
-                  controller: _password,
-                  obscureText: _hidePassword,
-                  autofillHints: const [AutofillHints.password],
-                  decoration: InputDecoration(
-                    labelText: 'الباسورد',
-                    suffixIcon: IconButton(
-                      tooltip: _hidePassword ? 'اظهر' : 'اخفي',
-                      icon: Icon(_hidePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined),
-                      onPressed: () => setState(() => _hidePassword = !_hidePassword),
-                    ),
-                  ),
-                  validator: (v) => (v == null || v.isEmpty) ? 'اكتب الباسورد' : null,
-                  onFieldSubmitted: (_) => _submit(),
-                ),
-                if (_error != null) ...[
-                  const SizedBox(height: 14),
-                  Text(_error!, style: const TextStyle(color: kSale), textAlign: TextAlign.center),
-                ],
-                const SizedBox(height: 24),
-                FilledButton(
-                  onPressed: _busy ? null : _submit,
-                  child: _busy
-                      ? const SizedBox(
-                          width: 22,
-                          height: 22,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                        )
-                      : const Text('دخول'),
-                ),
-              ],
+    return AuthShell(
+      title: 'أهلاً يا صاحب المحل',
+      subtitle: 'سجّل دخولك عشان تتابع طلباتك ومنتجاتك ومبيعاتك',
+      icon: LucideIcons.store,
+      footer: 'الدخول للمحلات المسجّلة في تويست بس',
+      child: Form(
+        key: _form,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextFormField(
+              controller: _email,
+              keyboardType: TextInputType.emailAddress,
+              autofillHints: const [AutofillHints.email],
+              decoration: const InputDecoration(labelText: 'الإيميل', prefixIcon: Icon(LucideIcons.mail, size: 19)),
+              validator: (v) => (v == null || v.trim().isEmpty) ? 'اكتب الإيميل' : null,
             ),
-          ),
+            const SizedBox(height: 14),
+            TextFormField(
+              controller: _password,
+              obscureText: _hidePassword,
+              autofillHints: const [AutofillHints.password],
+              decoration: InputDecoration(
+                labelText: 'الباسورد',
+                prefixIcon: const Icon(LucideIcons.lock, size: 19),
+                suffixIcon: IconButton(
+                  tooltip: _hidePassword ? 'اظهر' : 'اخفي',
+                  icon: Icon(_hidePassword ? LucideIcons.eye : LucideIcons.eyeOff, size: 19),
+                  onPressed: () => setState(() => _hidePassword = !_hidePassword),
+                ),
+              ),
+              validator: (v) => (v == null || v.isEmpty) ? 'اكتب الباسورد' : null,
+              onFieldSubmitted: (_) => _submit(),
+            ),
+            if (_error != null) AuthError(_error!),
+            const SizedBox(height: 6),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton(
+                onPressed: () => launchUrl(
+                  Uri.parse('https://wa.me/201206928670?text=${Uri.encodeComponent('أهلاً Twist، نسيت باسورد لوحة المحل. محتاج لينك باسورد جديد.')}'),
+                  mode: LaunchMode.externalApplication,
+                ),
+                child: const Text('نسيت الباسورد؟ كلّم تويست على واتساب'),
+              ),
+            ),
+            const SizedBox(height: 22),
+            SizedBox(
+              height: 52,
+              child: FilledButton(
+                onPressed: _busy ? null : _submit,
+                child: _busy
+                    ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    : const Text('دخول', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+              ),
+            ),
+          ],
         ),
       ),
     );

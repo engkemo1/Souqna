@@ -66,87 +66,164 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('بحث بصورة'), actions: const [CartButton()]),
-      body: ListView(
-        padding: const EdgeInsets.only(bottom: 24),
+  late final Future<List<ProductCard>> _ideas = _loadIdeas();
+
+  /// Products to browse while nothing was searched yet, so the page is never empty.
+  Future<List<ProductCard>> _loadIdeas() async {
+    try {
+      final home = await context.read<Repository>().marketHome();
+      final shelves = home.shelves.where((s) => s.items.isNotEmpty).toList();
+      return shelves.isEmpty ? const <ProductCard>[] : shelves.first.items.take(8).toList();
+    } catch (_) {
+      return const <ProductCard>[];
+    }
+  }
+
+  Widget _bigButton(IconData icon, String label, VoidCallback? onTap, {required bool primary}) {
+    return Expanded(
+      child: FilledButton.icon(
+        style: FilledButton.styleFrom(
+          backgroundColor: primary ? kOrange : Colors.white,
+          foregroundColor: primary ? Colors.white : kNavy,
+          minimumSize: const Size.fromHeight(52),
+        ),
+        onPressed: onTap,
+        icon: Icon(icon, size: 20),
+        label: Text(label),
+      ),
+    );
+  }
+
+  Widget _hero() {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(26),
+        gradient: const LinearGradient(colors: [Color(0xFF03244D), Color(0xFF0A3A75)], begin: Alignment.topRight, end: Alignment.bottomLeft),
+      ),
+      child: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: kNavy,
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: Column(
+          if (_photo != null)
+            Stack(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(18),
+                  child: Image.memory(_photo!, height: 230, width: double.infinity, fit: BoxFit.cover),
+                ),
+                if (_busy)
+                  Positioned.fill(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(18),
+                      child: Container(
+                        color: const Color(0x99031E3F),
+                        alignment: Alignment.center,
+                        child: const Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            CircularProgressIndicator(color: kOrange),
+                            SizedBox(height: 12),
+                            Text('بنحلّل الصورة وبندوّر...', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            )
+          else ...[
+            Image.asset('assets/brand/i3d-camera.png', width: 84, height: 84),
+            const SizedBox(height: 8),
+            const Text('شفت حاجة عجبتك؟', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 4),
+            const Text('صوّرها ونلاقيلك أقرب منتجات من محلات بنها', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFFC2CAD6), height: 1.5)),
+          ],
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              _bigButton(Icons.photo_camera_rounded, 'صوّر دلوقتي', _busy ? null : () => _pick(ImageSource.camera), primary: true),
+              const SizedBox(width: 10),
+              _bigButton(Icons.photo_library_rounded, 'من المعرض', _busy ? null : () => _pick(ImageSource.gallery), primary: false),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _steps() {
+    const steps = <(String, String, String)>[
+      ('1', 'صوّر أو اختار صورة', 'لبس شفته في الشارع أو على النت'),
+      ('2', 'بنحلّلها', 'بنعرف النوع واللون والستايل'),
+      ('3', 'بنعرضلك الأقرب', 'منتجات متاحة من محلات حقيقية'),
+    ];
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: kLine)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('إزاي بيشتغل؟', style: TextStyle(fontWeight: FontWeight.w800, color: kNavy, fontSize: 16)),
+          const SizedBox(height: 10),
+          for (final st in steps)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(
                 children: [
-                  if (_photo != null)
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(14),
-                      child: Image.memory(_photo!, height: 200, width: double.infinity, fit: BoxFit.cover),
-                    )
-                  else ...[
-                    const Icon(Icons.image_search, color: kOrange, size: 54),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'صوّر أو اختار صورة لبس عجباك',
-                      style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700),
+                  Container(
+                    width: 30,
+                    height: 30,
+                    alignment: Alignment.center,
+                    decoration: const BoxDecoration(color: Color(0xFFFFF0E4), shape: BoxShape.circle),
+                    child: Text(st.$1, style: const TextStyle(color: Color(0xFFB03A00), fontWeight: FontWeight.w800)),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(st.$2, style: const TextStyle(fontWeight: FontWeight.w700, color: kNavy)),
+                        Text(st.$3, style: const TextStyle(color: kMuted, fontSize: 12.5)),
+                      ],
                     ),
-                    const SizedBox(height: 4),
-                    const Text(
-                      'هنلاقيلك أقرب منتجات من محلات بنها',
-                      style: TextStyle(color: Color(0xFFC2CAD6), fontSize: 13),
-                    ),
-                  ],
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: FilledButton.icon(
-                          style: FilledButton.styleFrom(backgroundColor: kOrange, minimumSize: const Size.fromHeight(46)),
-                          onPressed: _busy ? null : () => _pick(ImageSource.camera),
-                          icon: const Icon(Icons.photo_camera_outlined),
-                          label: const Text('كاميرا'),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: FilledButton.icon(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: Colors.white,
-                            foregroundColor: kNavy,
-                            minimumSize: const Size.fromHeight(46),
-                          ),
-                          onPressed: _busy ? null : () => _pick(ImageSource.gallery),
-                          icon: const Icon(Icons.photo_library_outlined),
-                          label: const Text('المعرض'),
-                        ),
-                      ),
-                    ],
                   ),
                 ],
               ),
             ),
+          const Divider(height: 24),
+          const Text('نصايح لنتيجة أدق', style: TextStyle(fontWeight: FontWeight.w800, color: kNavy)),
+          const SizedBox(height: 8),
+          const Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _Tip('قطعة واحدة في الصورة'),
+              _Tip('إضاءة كويسة'),
+              _Tip('خلفية بسيطة'),
+              _Tip('الصورة قريبة وواضحة'),
+            ],
           ),
-          if (_busy)
-            const Padding(
-              padding: EdgeInsets.all(32),
-              child: Column(
-                children: [
-                  CircularProgressIndicator(),
-                  SizedBox(height: 12),
-                  Text('بندوّر على منتجات شبه الصورة...', style: TextStyle(color: kMuted)),
-                ],
-              ),
-            ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final idle = _photo == null && !_busy;
+    return Scaffold(
+      appBar: AppBar(title: const Text('بحث بصورة'), actions: const [CartButton()]),
+      body: ListView(
+        padding: const EdgeInsets.only(bottom: 28),
+        children: [
+          _hero(),
           if (_error != null)
             Padding(
               padding: const EdgeInsets.all(16),
-              child: Text(_error!, textAlign: TextAlign.center, style: const TextStyle(color: kSale)),
+              child: Text(_error!, textAlign: TextAlign.center, style: const TextStyle(color: kSale, fontWeight: FontWeight.w600)),
             ),
+          if (idle) _steps(),
           if (_result != null && _result!.noMatch)
             const Padding(
               padding: EdgeInsets.all(24),
@@ -164,6 +241,31 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
                 _grid(g.similar),
               ],
             ],
+          if (idle || (_result != null && _result!.noMatch))
+            FutureBuilder<List<ProductCard>>(
+              future: _ideas,
+              builder: (context, snap) {
+                final items = snap.data ?? const <ProductCard>[];
+                if (items.isEmpty) return const SizedBox.shrink();
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SizedBox(height: 8),
+                    const SectionHeader(title: 'أو تصفّح الأكثر طلباً'),
+                    SizedBox(
+                      height: 322,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        itemCount: items.length,
+                        separatorBuilder: (_, __) => const SizedBox(width: 12),
+                        itemBuilder: (context, i) => SizedBox(width: 156, child: ProductTile(product: items[i], onTap: () => openProduct(context, items[i]))),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
         ],
       ),
     );
@@ -178,12 +280,34 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
         crossAxisCount: 2,
         mainAxisSpacing: 14,
         crossAxisSpacing: 12,
-        childAspectRatio: 0.52,
+        childAspectRatio: 0.58,
       ),
       itemCount: items.length,
       itemBuilder: (context, i) => ProductTile(
         product: items[i],
         onTap: () => openProduct(context, items[i]),
+      ),
+    );
+  }
+}
+
+class _Tip extends StatelessWidget {
+  const _Tip(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(color: kSurface, borderRadius: BorderRadius.circular(20)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.check_circle_rounded, size: 15, color: kOk),
+          const SizedBox(width: 5),
+          Text(text, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: kNavy)),
+        ],
       ),
     );
   }
