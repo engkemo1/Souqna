@@ -249,7 +249,7 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Widget> _shelf(Shelf shelf) {
     final deals = shelf.href.contains('sale=1');
     final list = SizedBox(
-      height: 282,
+      height: 345,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -578,10 +578,11 @@ class _TwilaBanner extends StatelessWidget {
           child: Row(
             children: [
               Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(color: kOrange, borderRadius: BorderRadius.circular(17)),
-                child: const Icon(LucideIcons.sparkles, color: Colors.white, size: 26),
+                width: 62,
+                height: 62,
+                padding: const EdgeInsets.all(2),
+                decoration: const BoxDecoration(color: kOrange, shape: BoxShape.circle),
+                child: ClipOval(child: Image.asset('assets/brand/twila.webp', fit: BoxFit.cover, alignment: Alignment.topCenter)),
               ),
               const SizedBox(width: 12),
               const Expanded(

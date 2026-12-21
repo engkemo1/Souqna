@@ -323,7 +323,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 crossAxisCount: 2,
                 mainAxisSpacing: 14,
                 crossAxisSpacing: 12,
-                childAspectRatio: 0.58,
+                childAspectRatio: 0.46,
               ),
               delegate: SliverChildBuilderDelegate(
                 (context, i) => ProductTile(

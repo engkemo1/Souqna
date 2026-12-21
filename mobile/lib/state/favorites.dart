@@ -43,11 +43,22 @@ class FavoritesState extends ChangeNotifier {
   }
 
   /// Adds the product at the top, or removes it if it is already there.
-  Future<void> toggle(ProductCard product) async {
+  Future<void> toggle(ProductCard product, {String? storeSlug, String? storeName}) async {
     if (isFavorite(product.id)) {
       _items = _items.where((p) => p.id != product.id).toList();
     } else {
-      _items = [product, ..._items].take(maxItems).toList();
+      var card = product;
+      final raw = product.raw;
+      // Cards from a shop page do not say which shop they belong to; remember it so the product can be opened later.
+      if (raw != null && (product.storeSlug == null || product.storeSlug!.isEmpty) && storeSlug != null && storeSlug.isNotEmpty) {
+        final withStore = Map<String, dynamic>.from(raw)
+          ..['store'] = {
+            'slug': storeSlug,
+            'name': {'ar': storeName ?? '', 'en': storeName ?? ''},
+          };
+        card = ProductCard.tryFromJson(withStore) ?? product;
+      }
+      _items = [card, ..._items].take(maxItems).toList();
     }
     notifyListeners();
     final storage = _storage;

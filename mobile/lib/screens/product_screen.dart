@@ -492,7 +492,7 @@ class _ProductScreenState extends State<ProductScreen> {
               if (p.related.isNotEmpty) ...[
                 const SectionHeader(title: 'ممكن يعجبك كمان'),
                 SizedBox(
-                  height: 282,
+                  height: 345,
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
                     padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -502,6 +502,8 @@ class _ProductScreenState extends State<ProductScreen> {
                       width: 150,
                       child: ProductTile(
                         product: p.related[i],
+                        storeSlug: widget.storeSlug,
+                        storeName: widget.storeName,
                         onTap: () => openProduct(
                           context,
                           p.related[i],
@@ -548,7 +550,7 @@ class _ProductScreenState extends State<ProductScreen> {
                     _RoundBtn(
                       icon: LucideIcons.heart,
                       color: fav ? kSale : kNavy,
-                      onTap: () => context.read<FavoritesState>().toggle(p.card),
+                      onTap: () => context.read<FavoritesState>().toggle(p.card, storeSlug: widget.storeSlug, storeName: widget.storeName),
                     ),
                     const SizedBox(width: 8),
                     _RoundBtn(

@@ -24,7 +24,7 @@ class CartButton extends StatelessWidget {
       icon: Badge(
         isLabelVisible: count > 0,
         label: Text('$count'),
-        child: Icon(LucideIcons.shoppingBag, color: light ? Colors.white : kNavy, size: 22),
+        child: Icon(LucideIcons.shoppingBag, color: Colors.white, size: 22),
       ),
     );
   }

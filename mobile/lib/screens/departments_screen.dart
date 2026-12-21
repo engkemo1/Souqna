@@ -69,13 +69,11 @@ class _DepartmentsScreenState extends State<DepartmentsScreen> {
     return Scaffold(
       backgroundColor: kBg,
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.transparent,
         title: const Text('الأقسام'),
         actions: [
           IconButton(
             tooltip: 'بحث',
-            icon: const Icon(LucideIcons.search, color: kNavy),
+            icon: const Icon(LucideIcons.search, color: Colors.white),
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SearchScreen(autofocus: true))),
           ),
           const CartButton(),
@@ -219,7 +217,7 @@ class _DepartmentsScreenState extends State<DepartmentsScreen> {
                               crossAxisCount: 2,
                               mainAxisSpacing: 12,
                               crossAxisSpacing: 10,
-                              childAspectRatio: 0.54,
+                              childAspectRatio: 0.44,
                             ),
                             itemCount: items.length,
                             itemBuilder: (context, i) => ProductTile(

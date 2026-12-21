@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 /// Twist brand tokens, copied from the website (styles/index.css): navy, orange and white.
 const kNavy = Color(0xFF03244D);
@@ -32,14 +33,19 @@ ThemeData buildTheme() {
     scaffoldBackgroundColor: kBg,
     dividerColor: kLine,
     appBarTheme: const AppBarTheme(
-      backgroundColor: Colors.white,
-      foregroundColor: kNavy,
+      backgroundColor: kNavy,
+      foregroundColor: Colors.white,
       elevation: 0,
-      scrolledUnderElevation: 0.5,
-      shape: Border(bottom: BorderSide(color: kLine)),
-      centerTitle: true,
+      scrolledUnderElevation: 0,
+      toolbarHeight: 64,
+      centerTitle: false,
+      titleSpacing: 16,
       surfaceTintColor: Colors.transparent,
-      titleTextStyle: TextStyle(fontFamily: kFont, fontSize: 18, fontWeight: FontWeight.w700, color: kNavy),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(bottom: Radius.circular(24))),
+      iconTheme: IconThemeData(color: Colors.white),
+      actionsIconTheme: IconThemeData(color: Colors.white),
+      systemOverlayStyle: SystemUiOverlayStyle.light,
+      titleTextStyle: TextStyle(fontFamily: kFont, fontSize: 19, fontWeight: FontWeight.w800, color: Colors.white),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(

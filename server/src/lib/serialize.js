@@ -118,6 +118,7 @@ export function serializeCards(rows) {
       image: images[0] || null,
       hoverImage: images[1] || null,
       colors: json(p.colors_json, []),
+      sizes: json(p.sizes_json, []), // shown on the product card so shoppers see the sizes before opening it
       isNew: isNew(p),
       noReturn: !!p.no_return,
       stock: stockStatus(p),

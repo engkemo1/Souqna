@@ -5,10 +5,14 @@ import 'package:flutter/material.dart';
 import '../theme.dart';
 
 class _Slide {
-  const _Slide(this.asset, this.href, {this.from, this.until});
+  const _Slide(this.asset, this.href, {this.from, this.until, this.title, this.sub, this.cta, this.color});
 
   final String asset;
   final String href;
+  final String? title;
+  final String? sub;
+  final String? cta;
+  final Color? color;
   final DateTime? from;
   final DateTime? until;
 
@@ -32,12 +36,12 @@ class _ServiceBannersState extends State<ServiceBanners> {
     const _Slide('assets/brand/bn-new.webp', '/search'),
     _Slide('assets/brand/bn-winter.webp', '/search?sale=1', until: DateTime(2027, 2, 28)),
     const _Slide('assets/brand/bn-delivery.webp', '/track'),
-    const _Slide('assets/brand/banner-shop.webp', '/search'),
+    const _Slide('assets/brand/banner-shop.webp', '/search', title: 'كل محلات الملابس في مكان واحد', sub: 'ادفع عند الاستلام وجرّب قبل ما تدفع', cta: 'تسوّق الآن', color: Color(0xFF04254A)),
     _Slide('assets/brand/seasonal-winter.webp', '/search?sale=1', until: DateTime(2027, 2, 28)),
     _Slide('assets/brand/seasonal-ramadan.webp', '/search', from: DateTime(2027, 1, 25), until: DateTime(2027, 3, 9)),
     _Slide('assets/brand/seasonal-eid.webp', '/search', from: DateTime(2027, 3, 5), until: DateTime(2027, 3, 20)),
-    const _Slide('assets/brand/banner-request.webp', '/request'),
-    const _Slide('assets/brand/banner-design.webp', '/custom-design'),
+    const _Slide('assets/brand/banner-request.webp', '/request', title: 'مش لاقيها؟ نوفرهالك', sub: 'ابعت صورة أو وصف ونوفرهالك', cta: 'ابعت طلبك', color: Color(0xFF8E3406)),
+    const _Slide('assets/brand/banner-design.webp', '/custom-design', title: 'صمّم لبسك بنفسك', sub: 'فساتين، بدل، تيشيرتات، يونيفورم', cta: 'ابعت تصميمك', color: Color(0xFF022240)),
     const _Slide('assets/brand/banner-store.webp', '/join'),
   ];
 
@@ -90,7 +94,7 @@ class _ServiceBannersState extends State<ServiceBanners> {
                 },
                 itemBuilder: (context, i) => GestureDetector(
                   onTap: () => widget.onOpen(_slides[i].href),
-                  child: Image.asset(_slides[i].asset, fit: BoxFit.cover),
+                  child: _SlideView(slide: _slides[i]),
                 ),
               ),
             ),
@@ -114,6 +118,61 @@ class _ServiceBannersState extends State<ServiceBanners> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// A photo slide. When it has its own title, the old small baked-in text is hidden under a colour
+/// fade and the text is drawn here, big and crisp.
+class _SlideView extends StatelessWidget {
+  const _SlideView({required this.slide});
+
+  final _Slide slide;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = slide.color;
+    if (slide.title == null || color == null) {
+      return Image.asset(slide.asset, fit: BoxFit.cover);
+    }
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Image.asset(slide.asset, fit: BoxFit.cover),
+        Positioned.fill(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                colors: [color, color, color.withValues(alpha: 0)],
+                stops: const [0, 0.56, 0.68],
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          left: 14,
+          top: 0,
+          bottom: 0,
+          width: MediaQuery.of(context).size.width * 0.5,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(slide.title!, maxLines: 2, style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w900, height: 1.25)),
+              const SizedBox(height: 5),
+              Text(slide.sub ?? '', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFE8EDF5), fontSize: 12.5, height: 1.4)),
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                decoration: BoxDecoration(color: const Color(0xFFFF8A3D), borderRadius: BorderRadius.circular(12)),
+                child: Text(slide.cta ?? '', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13)),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

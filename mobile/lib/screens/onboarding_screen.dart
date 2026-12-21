@@ -5,14 +5,22 @@ import '../theme.dart';
 
 const _kSeenKey = 'onboarding_done_v1';
 
-const _slides = <String>[
-  'onb-1-shops',
-  'onb-2-photo',
-  'onb-3-request',
-  'onb-4-design',
-  'onb-5-twila',
-  'onb-6-coupons',
-  'onb-7-track',
+class _Slide {
+  const _Slide(this.art, this.title, this.sub);
+
+  final String art;
+  final String title;
+  final String sub;
+}
+
+const _slides = <_Slide>[
+  _Slide('onb-art-1', 'اشتري من محلات حواليك', 'آلاف المنتجات من محلات قريبة منك'),
+  _Slide('onb-art-2', 'ابحث بصورة', 'شفت لبس عجبك؟ ارفع صورته ونلاقيلك أقرب قطع'),
+  _Slide('onb-art-3', 'مش لاقيها؟ نوفرهالك', 'ابعت الاسم أو الصورة ونأكد لك السعر'),
+  _Slide('onb-art-4', 'بنصمم لك أي لبس', 'يونيفورم، بدل تخرج، أو لبس لبراند معين'),
+  _Slide('onb-art-5', 'قابل تويلا، مساعدة الستايل', 'قوّلي المناسبة والميزانية وترشحلك إطلالة كاملة'),
+  _Slide('onb-art-6', 'وفّر بالكوبونات', 'لفّ عجلة الحظ واكسب خصم'),
+  _Slide('onb-art-7', 'تتبّع طلبك لحد باب بيتك', 'اعرف طلبك وصل فين في أي وقت'),
 ];
 
 /// Shows the welcome slides once, on the very first launch, then the app.
@@ -96,7 +104,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     return Scaffold(
       body: DecoratedBox(
         decoration: const BoxDecoration(
-          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF274A85), Color(0xFF0B1F42)]),
+          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF264881), Color(0xFF0D2043)]),
         ),
         child: SafeArea(
           child: Column(
@@ -119,9 +127,41 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   controller: _controller,
                   itemCount: _slides.length,
                   onPageChanged: (i) => setState(() => _index = i),
-                  itemBuilder: (_, i) => Center(
-                    child: Image.asset('assets/brand/${_slides[i]}.webp', fit: BoxFit.fitWidth, width: double.infinity),
-                  ),
+                  itemBuilder: (_, i) {
+                    final sl = _slides[i];
+                    return Column(
+                      children: [
+                        Expanded(
+                          flex: 6,
+                          child: ShaderMask(
+                            blendMode: BlendMode.dstIn,
+                            shaderCallback: (r) => const LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [Colors.transparent, Colors.black, Colors.black, Colors.transparent],
+                              stops: [0, 0.12, 0.85, 1],
+                            ).createShader(r),
+                            child: Image.asset('assets/brand/${sl.art}.webp', fit: BoxFit.cover, width: double.infinity, height: double.infinity, alignment: Alignment.center),
+                          ),
+                        ),
+                        Expanded(
+                          flex: 3,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 28),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.start,
+                              children: [
+                                const SizedBox(height: 6),
+                                Text(sl.title, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 27, fontWeight: FontWeight.w900, height: 1.3)),
+                                const SizedBox(height: 10),
+                                Text(sl.sub, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFC9D3E6), fontSize: 16, height: 1.6)),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
                 ),
               ),
               Padding(

@@ -7,6 +7,7 @@ import '../state/buyer.dart';
 import '../state/cart.dart';
 import '../state/favorites.dart';
 import '../state/saved.dart';
+import '../widgets/app_chrome.dart';
 import '../theme.dart';
 import '../util/app_links.dart';
 import '../widgets/brand.dart';
@@ -32,7 +33,7 @@ class AccountScreen extends StatelessWidget {
     final name = buyer.signedIn ? buyer.name : (saved.customer?.name ?? '');
     final phone = buyer.signedIn && buyer.phone.isNotEmpty ? buyer.phone : (saved.customer?.phone ?? '');
     return Scaffold(
-      appBar: AppBar(title: const Text('حسابي')),
+      appBar: navyAppBar(title: 'حسابي'),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
         children: [

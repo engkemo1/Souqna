@@ -32,6 +32,8 @@ class ProductCard {
     this.rating,
     this.ratingCount = 0,
     this.colors = const [],
+    this.sizes = const [],
+    this.sameDay = false,
     this.storeSlug,
     this.storeName,
     this.raw,
@@ -52,6 +54,8 @@ class ProductCard {
   final num? rating;
   final int ratingCount;
   final List<ProductColor> colors;
+  final List<String> sizes;
+  final bool sameDay;
 
   /// The shop that sells it (present in marketplace and search results).
   final String? storeSlug;
@@ -85,6 +89,8 @@ class ProductCard {
             .map(ProductColor.fromJson)
             .where((c) => c.hex.isNotEmpty)
             .toList(),
+        sizes: ((j['sizes'] as List?) ?? const []).map((e) => e.toString()).where((e) => e.isNotEmpty).toList(),
+        sameDay: j['sameDay'] == true,
         storeSlug: j['store'] is Map && (j['store'] as Map)['slug'] is String ? (j['store'] as Map)['slug'] as String : null,
         storeName: j['store'] is Map ? Bilingual.fromJson((j['store'] as Map)['name']).pick() : null,
         raw: j,

@@ -8,6 +8,7 @@ import '../state/favorites.dart';
 import '../theme.dart';
 import '../util/format.dart';
 import 'net_image.dart';
+import 'quick_add_sheet.dart';
 
 /// Opens a product from a list. Products in marketplace results know their shop; others pass [storeSlug].
 void openProduct(BuildContext context, ProductCard product, {String? storeSlug, String? storeName}) {
@@ -27,11 +28,13 @@ void openProduct(BuildContext context, ProductCard product, {String? storeSlug, 
 /// A product card: soft shadow, big rounded photo with sale / new pill and a heart, then name, shop, price and rating.
 /// It dips slightly while pressed and the heart pops when it is tapped.
 class ProductTile extends StatefulWidget {
-  const ProductTile({super.key, required this.product, required this.onTap, this.showStore = true});
+  const ProductTile({super.key, required this.product, required this.onTap, this.showStore = true, this.storeSlug, this.storeName});
 
   final ProductCard product;
   final VoidCallback onTap;
   final bool showStore;
+  final String? storeSlug;
+  final String? storeName;
 
   @override
   State<ProductTile> createState() => _ProductTileState();
@@ -82,7 +85,7 @@ class _ProductTileState extends State<ProductTile> {
                       left: 6,
                       child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
-                        onTap: () => context.read<FavoritesState>().toggle(product),
+                        onTap: () => context.read<FavoritesState>().toggle(product, storeSlug: widget.storeSlug, storeName: widget.storeName),
                         child: Padding(
                           padding: const EdgeInsets.all(2),
                           child: AnimatedContainer(
@@ -112,6 +115,25 @@ class _ProductTileState extends State<ProductTile> {
                               const SizedBox(width: 2),
                               Text(product.rating!.toStringAsFixed(1), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: kNavy)),
                             ]),
+                          ),
+                        ),
+                      ),
+                    if (!product.isOutOfStock && (widget.storeSlug ?? product.storeSlug ?? '').isNotEmpty)
+                      Positioned(
+                        bottom: 8,
+                        left: 8,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => showQuickAdd(context, product, storeSlug: widget.storeSlug, storeName: widget.storeName),
+                          child: Container(
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(
+                              color: kOrange,
+                              shape: BoxShape.circle,
+                              boxShadow: const [BoxShadow(color: Color(0x66F8620A), blurRadius: 10, offset: Offset(0, 4))],
+                            ),
+                            child: const Icon(LucideIcons.shoppingBag, size: 18, color: Colors.white),
                           ),
                         ),
                       ),
@@ -146,6 +168,45 @@ class _ProductTileState extends State<ProductTile> {
                         ],
                       ],
                     ),
+                    if (product.colors.isNotEmpty || product.stock == 'low' || product.sameDay) ...[
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          for (final c in product.colors.take(4))
+                            Container(
+                              width: 13,
+                              height: 13,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: _parseHex(c.hex) ?? kLine,
+                                border: Border.all(color: const Color(0x22000000)),
+                              ),
+                            ),
+                          if (product.colors.length > 4) Text('+${product.colors.length - 4}', style: const TextStyle(fontSize: 10.5, color: kMuted, fontWeight: FontWeight.w700)),
+                          if (product.stock == 'low') const _Tag('آخر القطع', kSale),
+                          if (product.sameDay) const _Tag('توصيل النهارده', kOk),
+                        ],
+                      ),
+                    ],
+                    if (product.sizes.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 4,
+                        runSpacing: 4,
+                        children: [
+                          for (final z in product.sizes.take(5))
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(borderRadius: BorderRadius.circular(6), border: Border.all(color: kLine)),
+                              child: Text(z, style: const TextStyle(fontSize: 10.5, color: kNavy, fontWeight: FontWeight.w700)),
+                            ),
+                          if (product.sizes.length > 5) Text('+${product.sizes.length - 5}', style: const TextStyle(fontSize: 10.5, color: kMuted, fontWeight: FontWeight.w700)),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -153,6 +214,29 @@ class _ProductTileState extends State<ProductTile> {
           ),
         ),
       ),
+    );
+  }
+}
+
+Color? _parseHex(String value) {
+  final h = value.replaceAll('#', '').trim();
+  if (h.length != 6) return null;
+  final v = int.tryParse('FF$h', radix: 16);
+  return v == null ? null : Color(v);
+}
+
+class _Tag extends StatelessWidget {
+  const _Tag(this.text, this.color);
+
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(6)),
+      child: Text(text, style: TextStyle(fontSize: 10.5, color: color, fontWeight: FontWeight.w800)),
     );
   }
 }

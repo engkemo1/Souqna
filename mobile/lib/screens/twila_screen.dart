@@ -164,10 +164,11 @@ class _TwilaScreenState extends State<TwilaScreen> {
         title: Row(
           children: [
             Container(
-              width: 38,
-              height: 38,
+              width: 42,
+              height: 42,
+              padding: const EdgeInsets.all(1.5),
               decoration: const BoxDecoration(color: kOrange, shape: BoxShape.circle),
-              child: const Icon(LucideIcons.sparkles, color: Colors.white, size: 19),
+              child: ClipOval(child: Image.asset('assets/brand/twila.webp', fit: BoxFit.cover, alignment: Alignment.topCenter)),
             ),
             const SizedBox(width: 10),
             const Column(
@@ -203,41 +204,70 @@ class _TwilaScreenState extends State<TwilaScreen> {
   }
 
   Widget _welcome() => ListView(
-        padding: const EdgeInsets.all(20),
+        padding: EdgeInsets.zero,
         children: [
-          const SizedBox(height: 20),
-          Center(
-            child: Container(
-              width: 88,
-              height: 88,
-              decoration: const BoxDecoration(color: Color(0xFFFFF0E4), shape: BoxShape.circle),
-              child: const Icon(LucideIcons.sparkles, color: kOrange, size: 40),
+          Container(
+            padding: const EdgeInsets.fromLTRB(24, 8, 24, 26),
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [kNavy, Color(0xFF123B72)]),
+              borderRadius: BorderRadius.vertical(bottom: Radius.circular(34)),
+            ),
+            child: Column(
+              children: [
+                Container(
+                  width: 168,
+                  height: 168,
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(colors: [Color(0x66FF8A3D), Color(0x00FF8A3D)]),
+                  ),
+                  child: Image.asset('assets/brand/twila.webp', fit: BoxFit.contain),
+                ),
+                const SizedBox(height: 6),
+                const Text('أهلاً، أنا تويلا', textAlign: TextAlign.center, style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900, color: Colors.white)),
+                const SizedBox(height: 8),
+                const Text(
+                  'قولّي محتاجة لبس لإيه وميزانيتك، وأرشحلك إطلالة كاملة من المحلات اللي حواليك.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Color(0xFFC9D3E6), height: 1.6, fontSize: 14.5),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 16),
-          const Text('أهلاً، أنا تويلا', textAlign: TextAlign.center, style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: kNavy)),
-          const SizedBox(height: 8),
-          const Text(
-            'قولّي محتاجة لبس لإيه وميزانيتك، وأرشحلك إطلالة كاملة من محلات بنها.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: kMuted, height: 1.6),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(20, 22, 20, 10),
+            child: Text('جرّب تسألني:', style: TextStyle(fontWeight: FontWeight.w900, color: kNavy, fontSize: 16)),
           ),
-          const SizedBox(height: 22),
-          Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final c in _chips)
-                ActionChip(
-                  label: Text(c, style: const TextStyle(fontWeight: FontWeight.w700, color: kNavy)),
-                  backgroundColor: Colors.white,
-                  side: const BorderSide(color: kLine),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                  onPressed: () => _send(c),
+          for (final c in _chips)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+              child: Material(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: () => _send(c),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: kLine)),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(color: const Color(0xFFFFF0E4), borderRadius: BorderRadius.circular(11)),
+                          child: const Icon(LucideIcons.sparkles, color: kOrange, size: 17),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(child: Text(c, style: const TextStyle(fontWeight: FontWeight.w700, color: kNavy))),
+                        const Icon(LucideIcons.chevronLeft, color: kMuted, size: 18),
+                      ],
+                    ),
+                  ),
                 ),
-            ],
-          ),
+              ),
+            ),
+          const SizedBox(height: 16),
         ],
       );
 
@@ -275,6 +305,16 @@ class _TwilaScreenState extends State<TwilaScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Row(
+                children: [
+                  ClipOval(child: Image.asset('assets/brand/twila.webp', width: 28, height: 28, fit: BoxFit.cover, alignment: Alignment.topCenter)),
+                  const SizedBox(width: 8),
+                  const Text('تويلا', style: TextStyle(fontWeight: FontWeight.w800, color: kNavy, fontSize: 13)),
+                ],
+              ),
+            ),
             Container(
               margin: const EdgeInsets.only(right: 24),
               padding: const EdgeInsets.all(14),
@@ -321,7 +361,7 @@ class _TwilaScreenState extends State<TwilaScreen> {
                   ),
                 ),
               SizedBox(
-                height: 282,
+                height: 345,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   itemCount: g.cards.length,

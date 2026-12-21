@@ -254,11 +254,13 @@ class _StoreScreenState extends State<StoreScreen> {
                   crossAxisCount: 2,
                   mainAxisSpacing: 14,
                   crossAxisSpacing: 12,
-                  childAspectRatio: 0.58,
+                  childAspectRatio: 0.46,
                 ),
                 delegate: SliverChildBuilderDelegate(
                   (context, i) => ProductTile(
                     product: _items[i],
+                    storeSlug: widget.slug,
+                    storeName: _home?.store.name.pick() ?? widget.fallbackName,
                     onTap: () => _openProduct(_items[i]),
                   ),
                   childCount: _items.length,

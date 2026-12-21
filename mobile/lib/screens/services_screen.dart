@@ -4,6 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../config/contact.dart';
 import '../theme.dart';
 import '../util/app_links.dart';
+import '../widgets/app_chrome.dart';
 import '../widgets/cart_button.dart';
 import 'twila_screen.dart';
 
@@ -18,31 +19,35 @@ class ServicesScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const items = <_Service>[
-      _Service(image: 'svc-twila', cta: 'ابدأ المحادثة', href: '/twila'),
-      _Service(image: 'svc-visual', cta: 'ارفع صورة', href: '/visual'),
-      _Service(image: 'svc-request', cta: 'ابعت طلبك', href: '/request'),
-      _Service(image: 'svc-design', cta: 'ابعت تصميمك', href: '/custom-design'),
-      _Service(image: 'svc-track', cta: 'تتبّع الطلب', href: '/track'),
+      _Service(image: 'svc-art-twila', title: 'تويلا', sub: 'مساعدة الستايل بتاعتك', cta: 'ابدأ المحادثة', href: '/twila'),
+      _Service(image: 'svc-art-visual', title: 'بحث بصورة', sub: 'ارفع صورة لبس عجبك', cta: 'ارفع صورة', href: '/visual'),
+      _Service(image: 'svc-art-request', title: 'مش لاقيها؟', sub: 'نوفرهالك ونأكد السعر', cta: 'ابعت طلبك', href: '/request'),
+      _Service(image: 'svc-art-design', title: 'تصميم خاص', sub: 'بنصمم لك أي لبس', cta: 'ابعت تصميمك', href: '/custom-design'),
     ];
+    final w = MediaQuery.of(context).size.width;
+    final cardW = (w - 16 * 2 - 12) / 2;
     return Scaffold(
       backgroundColor: kBg,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.transparent,
-        title: const Text('الخدمات'),
-        actions: const [CartButton(), SizedBox(width: 6)],
+      appBar: navyAppBar(
+        title: 'خدمات تويست',
+        subtitle: 'كل اللي نقدر نعمله لك',
+        actions: const [CartButton(light: true)],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
+        padding: const EdgeInsets.fromLTRB(16, 18, 16, 120),
         children: [
-          const Text('كل اللي نقدر نعمله لك', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: kNavy)),
-          const SizedBox(height: 4),
-          const Text('غير التسوّق العادي: اختار الخدمة اللي محتاجها.', style: TextStyle(color: kMuted, height: 1.5)),
-          const SizedBox(height: 16),
-          for (final s in items) ...[
-            _ServiceCard(service: s, onTap: () => _go(context, s.href)),
-            const SizedBox(height: 14),
-          ],
+          const Text('اختار الخدمة اللي محتاجها', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: kNavy)),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: [
+              for (final s in items) SizedBox(width: cardW, child: _GridCard(service: s, onTap: () => _go(context, s.href))),
+            ],
+          ),
+          const SizedBox(height: 12),
+          _ServiceCard(service: const _Service(image: 'svc-track', title: 'تتبّع طلبي', sub: '', cta: 'تتبّع الطلب', href: '/track'), onTap: () => _go(context, '/track')),
+          const SizedBox(height: 14),
           Row(
             children: [
               Expanded(
@@ -73,9 +78,11 @@ class ServicesScreen extends StatelessWidget {
 }
 
 class _Service {
-  const _Service({required this.image, required this.cta, required this.href});
+  const _Service({required this.image, required this.title, required this.sub, required this.cta, required this.href});
 
   final String image;
+  final String title;
+  final String sub;
   final String cta;
   final String href;
 }
@@ -135,6 +142,59 @@ class _ServiceCardState extends State<_ServiceCard> {
                         const Icon(LucideIcons.arrowLeft, color: Colors.white, size: 17),
                       ],
                     ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Two of these sit side by side: art on top, a real title, a one-line hint and the button.
+class _GridCard extends StatelessWidget {
+  const _GridCard({required this.service, required this.onTap});
+
+  final _Service service;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(24),
+        onTap: onTap,
+        child: Ink(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(24),
+            gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF264881), Color(0xFF0D2043)]),
+            boxShadow: const [BoxShadow(color: Color(0x330B1F42), blurRadius: 16, offset: Offset(0, 8))],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AspectRatio(aspectRatio: 1.05, child: Image.asset('assets/brand/${service.image}.webp', fit: BoxFit.cover)),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(service.title, style: const TextStyle(color: Colors.white, fontSize: 16.5, fontWeight: FontWeight.w900)),
+                      const SizedBox(height: 3),
+                      Text(service.sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFC9D3E6), fontSize: 12.5, height: 1.4)),
+                      const SizedBox(height: 10),
+                      Container(
+                        height: 38,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(color: const Color(0xFFFF8A3D), borderRadius: BorderRadius.circular(12)),
+                        child: Text(service.cta, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13.5)),
+                      ),
+                    ],
                   ),
                 ),
               ],
