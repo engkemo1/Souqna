@@ -217,7 +217,7 @@ class _DepartmentsScreenState extends State<DepartmentsScreen> {
                               crossAxisCount: 2,
                               mainAxisSpacing: 12,
                               crossAxisSpacing: 10,
-                              childAspectRatio: 0.44,
+                              childAspectRatio: 0.56,
                             ),
                             itemCount: items.length,
                             itemBuilder: (context, i) => ProductTile(

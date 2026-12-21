@@ -172,6 +172,12 @@ function ProductCard({ product: p, slug, onQuickAdd, priority, index = 0, showSt
         <Price value={p.price} compareAt={p.compareAt} size="sm" className={cx('mt-1.5 sm:[&>span:first-child]:text-base', bubble && '[&>span:first-child]:font-extrabold')} />
         <SaleCountdown ms={p.saleEndsAt} campaign={p.campaign} variant="chip" className="mt-1.5" />
         <ColorDots colors={p.colors} className="mt-2" />
+        {Array.isArray(p.sizes) && p.sizes.length > 0 && (
+          <div className="mt-2 flex flex-wrap items-center gap-1">
+            {p.sizes.slice(0, 5).map((z) => <span key={z} className="rounded-md border border-line px-1.5 py-0.5 text-[11px] font-semibold leading-none text-fg/80">{z}</span>)}
+            {p.sizes.length > 5 && <span className="text-[11px] font-semibold text-muted">+{p.sizes.length - 5}</span>}
+          </div>
+        )}
       </div>
     </article>
   );

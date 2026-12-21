@@ -71,7 +71,7 @@ class _ProductTileState extends State<ProductTile> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               AspectRatio(
-                aspectRatio: 5 / 6,
+                aspectRatio: 1 / 1.1,
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
@@ -151,8 +151,13 @@ class _ProductTileState extends State<ProductTile> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (store.isNotEmpty)
-                      Text(store, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: kMuted, fontWeight: FontWeight.w600)),
+                    if (store.isNotEmpty || product.stock == 'low')
+                      Row(
+                        children: [
+                          Expanded(child: Text(store, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: kMuted, fontWeight: FontWeight.w600))),
+                          if (product.stock == 'low') const Text('آخر القطع', style: TextStyle(fontSize: 10.5, color: kSale, fontWeight: FontWeight.w800)),
+                        ],
+                      ),
                     Text(product.name.pick(), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, height: 1.25, fontSize: 13, color: kNavy)),
                     const SizedBox(height: 5),
                     Row(
@@ -168,42 +173,33 @@ class _ProductTileState extends State<ProductTile> {
                         ],
                       ],
                     ),
-                    if (product.colors.isNotEmpty || product.stock == 'low' || product.sameDay) ...[
+                    if (product.colors.isNotEmpty || product.sizes.isNotEmpty) ...[
                       const SizedBox(height: 6),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 4,
-                        crossAxisAlignment: WrapCrossAlignment.center,
+                      Row(
                         children: [
                           for (final c in product.colors.take(4))
                             Container(
-                              width: 13,
-                              height: 13,
+                              width: 12,
+                              height: 12,
+                              margin: const EdgeInsetsDirectional.only(end: 4),
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
                                 color: _parseHex(c.hex) ?? kLine,
                                 border: Border.all(color: const Color(0x22000000)),
                               ),
                             ),
-                          if (product.colors.length > 4) Text('+${product.colors.length - 4}', style: const TextStyle(fontSize: 10.5, color: kMuted, fontWeight: FontWeight.w700)),
-                          if (product.stock == 'low') const _Tag('آخر القطع', kSale),
-                          if (product.sameDay) const _Tag('توصيل النهارده', kOk),
-                        ],
-                      ),
-                    ],
-                    if (product.sizes.isNotEmpty) ...[
-                      const SizedBox(height: 6),
-                      Wrap(
-                        spacing: 4,
-                        runSpacing: 4,
-                        children: [
-                          for (final z in product.sizes.take(5))
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(borderRadius: BorderRadius.circular(6), border: Border.all(color: kLine)),
-                              child: Text(z, style: const TextStyle(fontSize: 10.5, color: kNavy, fontWeight: FontWeight.w700)),
-                            ),
-                          if (product.sizes.length > 5) Text('+${product.sizes.length - 5}', style: const TextStyle(fontSize: 10.5, color: kMuted, fontWeight: FontWeight.w700)),
+                          if (product.sizes.isNotEmpty)
+                            Expanded(
+                              child: Text(
+                                product.sizes.take(6).join(' · '),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.end,
+                                style: const TextStyle(fontSize: 10.5, color: kMuted, fontWeight: FontWeight.w700),
+                              ),
+                            )
+                          else
+                            const Spacer(),
                         ],
                       ),
                     ],
@@ -223,22 +219,6 @@ Color? _parseHex(String value) {
   if (h.length != 6) return null;
   final v = int.tryParse('FF$h', radix: 16);
   return v == null ? null : Color(v);
-}
-
-class _Tag extends StatelessWidget {
-  const _Tag(this.text, this.color);
-
-  final String text;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(6)),
-      child: Text(text, style: TextStyle(fontSize: 10.5, color: color, fontWeight: FontWeight.w800)),
-    );
-  }
 }
 
 class _Badge extends StatelessWidget {

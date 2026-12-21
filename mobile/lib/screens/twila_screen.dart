@@ -361,7 +361,7 @@ class _TwilaScreenState extends State<TwilaScreen> {
                   ),
                 ),
               SizedBox(
-                height: 345,
+                height: 300,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   itemCount: g.cards.length,

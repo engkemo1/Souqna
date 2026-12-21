@@ -48,7 +48,7 @@ export default function MarketFavorites() {
                 )}
               </div>
               <p className="mt-1 text-sm text-muted">
-                {ar ? 'كل القطع والملابس اللي حفظتيها من محلات بنها في مكان واحد' : 'All your saved items from Banha stores, together'}
+                {ar ? 'كل القطع اللي حفظتها من المحلات في مكان واحد، واطلبها بضغطة' : 'All the pieces you saved from the stores, ready to order'}
               </p>
             </div>
           </div>

@@ -492,7 +492,7 @@ class _ProductScreenState extends State<ProductScreen> {
               if (p.related.isNotEmpty) ...[
                 const SectionHeader(title: 'ممكن يعجبك كمان'),
                 SizedBox(
-                  height: 345,
+                  height: 300,
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
                     padding: const EdgeInsets.symmetric(horizontal: 16),

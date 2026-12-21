@@ -249,7 +249,7 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Widget> _shelf(Shelf shelf) {
     final deals = shelf.href.contains('sale=1');
     final list = SizedBox(
-      height: 345,
+      height: 300,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 16),

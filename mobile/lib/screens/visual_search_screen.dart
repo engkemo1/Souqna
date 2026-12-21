@@ -280,7 +280,7 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
         crossAxisCount: 2,
         mainAxisSpacing: 14,
         crossAxisSpacing: 12,
-        childAspectRatio: 0.46,
+        childAspectRatio: 0.58,
       ),
       itemCount: items.length,
       itemBuilder: (context, i) => ProductTile(
