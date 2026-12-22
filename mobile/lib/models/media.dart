@@ -7,9 +7,12 @@ const _fallbackOrder = ['md', 'lg', 'sm', 'thumb', 'original'];
 /// and each rendition lives at `<base>/<name>.webp` (original is `<base>/original.jpg`).
 /// A `urls` map is also accepted for forward compatibility.
 class MediaImage {
-  const MediaImage(this.urls);
+  const MediaImage(this.urls, {this.colorHex});
 
   final Map<String, String> urls;
+
+  /// Colour this photo shows (`#RRGGBB`), when the shop tagged it.
+  final String? colorHex;
 
   static MediaImage? fromJson(Object? json) {
     if (json is! Map) return null;
@@ -36,7 +39,8 @@ class MediaImage {
       urls.putIfAbsent('original', () => '$base/original.jpg');
     }
 
-    return urls.isEmpty ? null : MediaImage(urls);
+    final hex = json['colorHex'];
+    return urls.isEmpty ? null : MediaImage(urls, colorHex: hex is String && hex.isNotEmpty ? hex : null);
   }
 
   /// The best rendition for [preferred], falling back through the others.

@@ -7,9 +7,11 @@ import '../../models/order.dart';
 import '../../models/owner.dart';
 import '../../widgets/app_chrome.dart';
 import '../../theme.dart';
+import '../../util/app_links.dart';
 import '../../util/format.dart';
 import '../../widgets/app_states.dart';
 import '../../widgets/order_tile.dart';
+import '../../widgets/order_item_photo.dart';
 
 const _actionLabels = <String, String>{
   'confirmed': 'تأكيد الطلب',
@@ -151,6 +153,24 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                         ),
                       ],
                     ),
+                  if (o.phone != null && o.phone!.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Row(
+                        children: [
+                          Expanded(child: OutlinedButton.icon(onPressed: () => openAppLink(context, 'tel:${o.phone}', external: true), icon: const Icon(Icons.phone_outlined, size: 18), label: const Text('اتصل'))),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF1FA855)),
+                              onPressed: () => openAppLink(context, whatsappLink(o.phone!), external: true),
+                              icon: const Icon(Icons.chat_outlined, size: 18),
+                              label: const Text('واتساب'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   Text(
                     [o.governorate, o.city].where((s) => s != null && s.isNotEmpty).join(' · '),
                     style: const TextStyle(color: kMuted),
@@ -174,13 +194,15 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          OrderItemPhoto(image: item.image, size: 52),
+                          const SizedBox(width: 10),
                           Expanded(
-                            child: Text(
-                              [
-                                '${item.qty} × ${item.name.pick()}',
-                                if (item.size != null) 'مقاس ${item.size}',
-                                if (item.color != null) item.color!,
-                              ].join(' · '),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('${item.qty} × ${item.name.pick()}'),
+                                OrderVariantLine(color: item.color, size: item.size),
+                              ],
                             ),
                           ),
                           Text(formatEgp(item.price * item.qty)),

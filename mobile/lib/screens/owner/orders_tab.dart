@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -24,6 +26,8 @@ class _OrdersTabState extends State<OrdersTab> {
   final List<OwnerOrderCard> _items = [];
   Map<String, int> _counts = {};
   String _status = 'all';
+  String _term = '';
+  Timer? _debounce;
   int _page = 0;
   int _pages = 1;
   bool _loading = true;
@@ -39,6 +43,7 @@ class _OrdersTabState extends State<OrdersTab> {
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _scroll.dispose();
     super.dispose();
   }
@@ -64,7 +69,7 @@ class _OrdersTabState extends State<OrdersTab> {
     try {
       final OwnerOrdersPage result = await context
           .read<Repository>()
-          .ownerOrders(status: _status, page: nextPage);
+          .ownerOrders(status: _status, term: _term, page: nextPage);
       if (!mounted) return;
       setState(() {
         if (reset) _items.clear();
@@ -91,6 +96,14 @@ class _OrdersTabState extends State<OrdersTab> {
     _fetch(reset: true);
   }
 
+  void _onSearch(String v) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 450), () {
+      _term = v.trim();
+      _fetch(reset: true);
+    });
+  }
+
   String _filterLabel(String key) {
     if (key == 'all') return 'الكل';
     return statusLabel(key);
@@ -100,6 +113,13 @@ class _OrdersTabState extends State<OrdersTab> {
   Widget build(BuildContext context) {
     return Column(
       children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+          child: TextField(
+            onChanged: _onSearch,
+            decoration: const InputDecoration(hintText: 'رقم الطلب أو اسم العميل أو الموبايل', prefixIcon: Icon(Icons.search)),
+          ),
+        ),
         SizedBox(
           height: 52,
           child: ListView(
@@ -133,7 +153,7 @@ class _OrdersTabState extends State<OrdersTab> {
       return ErrorView(message: _error!, onRetry: () => _fetch(reset: true));
     }
     if (_items.isEmpty) {
-      return const EmptyView(message: 'مفيش طلبات في الحالة دي', icon: Icons.receipt_long_outlined);
+      return EmptyView(message: _term.isEmpty ? 'مفيش طلبات في الحالة دي' : 'مفيش طلبات بالبحث ده', icon: Icons.receipt_long_outlined);
     }
     return RefreshIndicator(
       onRefresh: () => _fetch(reset: true),

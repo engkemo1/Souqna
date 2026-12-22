@@ -44,11 +44,12 @@ String? phoneError(String? v) {
 
 /// Shown after a request is sent.
 class RequestSent extends StatelessWidget {
-  const RequestSent({super.key, required this.number, required this.message, required this.onDone});
+  const RequestSent({super.key, required this.number, required this.message, required this.onDone, this.extra});
 
   final String number;
   final String message;
   final VoidCallback onDone;
+  final Widget? extra; // optional extra action shown above the button
 
   @override
   Widget build(BuildContext context) {
@@ -79,6 +80,7 @@ class RequestSent extends StatelessWidget {
               const SizedBox(height: 6),
               Text(message, textAlign: TextAlign.center, style: const TextStyle(color: kMuted, height: 1.6)),
               const SizedBox(height: 18),
+              if (extra != null) ...[extra!, const SizedBox(height: 10)],
               FilledButton(onPressed: onDone, child: const Text('تمام')),
             ],
           ),

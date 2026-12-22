@@ -106,15 +106,76 @@ class Quote {
 
 /// Result of POST /stores/:slug/orders.
 class PlacedOrder {
-  const PlacedOrder({required this.number, required this.total, required this.trackToken});
+  const PlacedOrder({required this.number, required this.total, required this.trackToken, this.storeName = ''});
 
   final String number;
   final num total;
   final String trackToken;
+  final String storeName;
 
   factory PlacedOrder.fromJson(Map<String, dynamic> order) => PlacedOrder(
         number: (order['number'] ?? '').toString(),
         total: numOf(order['total']),
         trackToken: (order['trackToken'] ?? '').toString(),
+        storeName: order['store'] is Map ? Bilingual.fromJson(order['store']).pick() : '',
+      );
+}
+
+/// Result of POST /marketplace/delivery-fee: the one courier fee for the whole basket.
+/// One way to ship a mixed basket: the fee, whether it is still to be agreed by phone, the days it takes, and (split only) the shipments.
+class ShipmentOption {
+  const ShipmentOption({required this.fee, required this.pending, required this.days, this.groups = const []});
+
+  final num fee;
+  final bool pending;
+  final int days;
+  final List<({List<String> slugs, int days})> groups;
+
+  factory ShipmentOption.fromJson(Object? raw) {
+    final j = raw is Map<String, dynamic> ? raw : <String, dynamic>{};
+    final groups = <({List<String> slugs, int days})>[];
+    final list = j['groups'];
+    if (list is List) {
+      for (final g in list) {
+        if (g is Map) {
+          final slugs = g['slugs'] is List ? (g['slugs'] as List).map((e) => '$e').toList() : <String>[];
+          groups.add((slugs: slugs, days: numOf(g['days']).toInt()));
+        }
+      }
+    }
+    return ShipmentOption(fee: numOf(j['fee']), pending: j['pending'] == true, days: numOf(j['days']).toInt(), groups: groups);
+  }
+}
+
+/// The server sends this when the stores in the basket deliver in different times: the shopper picks one shipment or one per delivery time.
+class MixedShipments {
+  const MixedShipments({required this.together, required this.split});
+
+  final ShipmentOption together;
+  final ShipmentOption split;
+
+  static MixedShipments? tryFromJson(Object? raw) {
+    if (raw is! Map<String, dynamic>) return null;
+    return MixedShipments(together: ShipmentOption.fromJson(raw['together']), split: ShipmentOption.fromJson(raw['split']));
+  }
+}
+
+class DeliveryFee {
+  const DeliveryFee({required this.fee, required this.pending, required this.platformFree, this.mixed});
+
+  final num fee;
+
+  /// The area is not on the price list: the fee is agreed by phone after the order.
+  final bool pending;
+  final bool platformFree;
+
+  /// Not null when the stores' delivery times differ (the shopper chooses how to ship).
+  final MixedShipments? mixed;
+
+  factory DeliveryFee.fromJson(Map<String, dynamic> j) => DeliveryFee(
+        fee: numOf(j['fee']),
+        pending: j['feeStatus'] == 'pending',
+        platformFree: j['platformFree'] == true,
+        mixed: MixedShipments.tryFromJson(j['mixed']),
       );
 }

@@ -1,4 +1,5 @@
 import 'bilingual.dart';
+import 'media.dart';
 import 'order.dart';
 import 'store.dart';
 
@@ -127,8 +128,9 @@ class OwnerOrdersPage {
 }
 
 class OrderItemLine {
-  const OrderItemLine({required this.name, required this.qty, required this.price, this.color, this.size});
+  const OrderItemLine({required this.name, required this.qty, required this.price, this.color, this.size, this.image});
 
+  final MediaImage? image;
   final Bilingual name;
   final int qty;
   final num price;
@@ -141,6 +143,7 @@ class OrderItemLine {
         price: numOf(j['price']),
         color: strOf(j['color']),
         size: strOf(j['size']),
+        image: MediaImage.fromJson(j['image']),
       );
 }
 

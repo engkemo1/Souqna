@@ -2,6 +2,8 @@
 /// Only non-sensitive fields come back (first name, city, masked phone, never the street address).
 library;
 
+import 'media.dart';
+
 const trackStatusLabels = <String, String>{
   'pending': 'مستنيين تأكيد المحل',
   'confirmed': 'الطلب اتأكد',
@@ -71,8 +73,10 @@ class TrackedItem {
     this.color,
     this.size,
     this.isGift = false,
+    this.image,
   });
 
+  final MediaImage? image;
   final String name;
   final int qty;
   final num price;
@@ -87,6 +91,7 @@ class TrackedItem {
         color: _str(j['color']),
         size: _str(j['size']),
         isGift: j['isGift'] == true,
+        image: MediaImage.fromJson(j['image']),
       );
 }
 

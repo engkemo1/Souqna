@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../data/admin_repository.dart';
 import '../../widgets/app_states.dart';
@@ -74,6 +76,18 @@ class _AdminOrdersTabState extends State<AdminOrdersTab> {
     }
   }
 
+  Future<void> _export(int days) async {
+    try {
+      final bytes = await context.read<AdminRepository>().exportCsv('orders', days);
+      await Share.shareXFiles(
+        [XFile.fromData(Uint8List.fromList(bytes), mimeType: 'text/csv', name: 'twist-orders.csv')],
+        fileNameOverrides: ['twist-orders-${days}d.csv'],
+      );
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errorText(e))));
+    }
+  }
+
   void _onSearch(String value) {
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 450), () {
@@ -88,14 +102,28 @@ class _AdminOrdersTabState extends State<AdminOrdersTab> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-          child: TextField(
-            controller: _search,
-            onChanged: _onSearch,
-            decoration: const InputDecoration(
-              hintText: 'رقم الطلب أو اسم العميل أو الموبايل',
-              prefixIcon: Icon(Icons.search),
+          child: Row(children: [
+            Expanded(
+              child: TextField(
+                controller: _search,
+                onChanged: _onSearch,
+                decoration: const InputDecoration(
+                  hintText: 'رقم الطلب أو اسم العميل أو الموبايل',
+                  prefixIcon: Icon(Icons.search),
+                ),
+              ),
             ),
-          ),
+            PopupMenuButton<int>(
+              tooltip: 'تصدير الطلبات CSV',
+              icon: const Icon(Icons.ios_share_rounded),
+              onSelected: _export,
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 7, child: Text('تصدير آخر 7 أيام')),
+                PopupMenuItem(value: 30, child: Text('تصدير آخر 30 يوم')),
+                PopupMenuItem(value: 90, child: Text('تصدير آخر 90 يوم')),
+              ],
+            ),
+          ]),
         ),
         SizedBox(
           height: 48,

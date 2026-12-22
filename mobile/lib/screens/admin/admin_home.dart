@@ -7,7 +7,21 @@ import 'package:provider/provider.dart';
 
 import '../../push/admin_push.dart';
 import '../../state/admin_session.dart';
+import 'admin_alerts_screen.dart';
+import 'admin_couriers_screen.dart';
+import 'admin_deliveries_screen.dart';
 import 'admin_orders_tab.dart';
+import 'admin_product_review_screen.dart';
+import 'admin_new_store_screen.dart';
+import 'admin_audit_screen.dart';
+import 'admin_catalog_health_screen.dart';
+import 'admin_insights_screen.dart';
+import 'admin_staff_screen.dart';
+import 'admin_twila_screen.dart';
+import 'admin_system_screen.dart';
+import 'admin_visitors_screen.dart';
+import 'admin_services_screen.dart';
+import 'admin_products_screen.dart';
 import 'admin_coupons_screen.dart';
 import 'admin_customers_screen.dart';
 import 'admin_delivery_rates_screen.dart';
@@ -69,10 +83,19 @@ class _AdminHomeState extends State<AdminHome> {
 
   @override
   Widget build(BuildContext context) {
+    final session = context.watch<AdminSession>();
+    // Tabs a staff member may not open are left out (the server refuses them anyway).
+    final tabs = <({String title, String nav, String section, IconData icon, IconData active, Widget page})>[
+      (title: 'نظرة على المنصة', nav: 'نظرة عامة', section: 'home', icon: Icons.insights_outlined, active: Icons.insights_rounded, page: const AdminOverviewTab()),
+      (title: 'الطلبات', nav: 'الطلبات', section: 'orders', icon: Icons.receipt_long_outlined, active: Icons.receipt_long_rounded, page: const AdminOrdersTab()),
+      (title: 'المحلات', nav: 'المحلات', section: 'stores', icon: Icons.storefront_outlined, active: Icons.storefront_rounded, page: const AdminStoresTab()),
+      (title: 'المزيد', nav: 'المزيد', section: '*', icon: Icons.grid_view_outlined, active: Icons.grid_view_rounded, page: const _AdminMore()),
+    ].where((t) => t.section == '*' || session.can(t.section)).toList();
+    final index = _index.clamp(0, tabs.length - 1);
     return Scaffold(
       appBar: navyAppBar(
-        title: const ['نظرة على المنصة', 'الطلبات', 'المحلات', 'المزيد'][_index],
-        subtitle: 'Twist Admin',
+        title: tabs[index].title,
+        subtitle: session.isStaff && session.displayName.isNotEmpty ? 'Twist Admin · ${session.displayName}' : 'Twist Admin',
         actions: [
           IconButton(
             tooltip: 'تسجيل الخروج',
@@ -81,30 +104,59 @@ class _AdminHomeState extends State<AdminHome> {
           ),
         ],
       ),
-      body: IndexedStack(
-        index: _index,
-        children: const [AdminOverviewTab(), AdminOrdersTab(), AdminStoresTab(), _AdminMore()],
-      ),
+      body: IndexedStack(index: index, children: [for (final t in tabs) t.page]),
       bottomNavigationBar: FloatingNavBar(
-        index: _index,
+        index: index,
         onTap: (i) => setState(() => _index = i),
-        items: const [
-          ChromeNavItem('نظرة عامة', Icons.insights_outlined, Icons.insights_rounded),
-          ChromeNavItem('الطلبات', Icons.receipt_long_outlined, Icons.receipt_long_rounded),
-          ChromeNavItem('المحلات', Icons.storefront_outlined, Icons.storefront_rounded),
-          ChromeNavItem('المزيد', Icons.grid_view_outlined, Icons.grid_view_rounded),
-        ],
+        items: [for (final t in tabs) ChromeNavItem(t.nav, t.icon, t.active)],
       ),
     );
   }
 }
+
+/// The permission section each More entry belongs to (staff only see the ones they may open).
+const _tileSection = <String, String>{
+  'أدوات النمو': 'marketing',
+  'تويلا (المساعدة الذكية)': 'ai',
+  'النمو وصحة الكتالوج': 'analytics',
+  'الموظفين والصلاحيات': 'owner',
+  'السيرفر والنسخ': 'system',
+  'رحلة الزوار': 'analytics',
+  'تحليلات السوق': 'analytics',
+  'سجل الحركات': 'system',
+  'محل جديد': 'stores',
+  'التنبيهات': 'home',
+  'التوصيل والمناديب': 'deliveries',
+  'المنتجات': 'catalog',
+  'مراجعة المنتجات': 'catalog',
+  'إعلانات الصفحة الرئيسية': 'marketing',
+  'حملات التخفيضات': 'marketing',
+  'ستوري المحلات': 'catalog',
+  'الزيارات': 'analytics',
+  'العملاء': 'customers',
+  'عجلة الحظ': 'marketing',
+  'الأقسام': 'catalog',
+  'رسوم التوصيل': 'network',
+  'طلبات العملاء': 'requests',
+  'التقييمات': 'reviews',
+  'اشتراكات المحلات': 'stores',
+  'المناديب': 'network',
+  'خدمات المحلات': 'requests',
+  'كوبونات تويست': 'marketing',
+};
 
 class _AdminMore extends StatelessWidget {
   const _AdminMore();
 
   @override
   Widget build(BuildContext context) {
-    Widget tile(IconData icon, String title, String sub, Widget page) => ListTile(
+    final session = context.watch<AdminSession>();
+    Widget tile(IconData icon, String title, String sub, Widget page) {
+      final section = _tileSection[title] ?? 'system';
+      final allowed = section == 'owner' ? session.canManageStaff : session.can(section);
+      if (!allowed) return const SizedBox.shrink();
+      return Column(children: [
+        ListTile(
           leading: Container(
             width: 40,
             height: 40,
@@ -115,7 +167,10 @@ class _AdminMore extends StatelessWidget {
           subtitle: Text(sub),
           trailing: const Icon(LucideIcons.chevronLeft, color: kMuted),
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => page)),
-        );
+        ),
+        const Divider(height: 1),
+      ]);
+    }
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -124,32 +179,32 @@ class _AdminMore extends StatelessWidget {
           clipBehavior: Clip.antiAlias,
           child: Column(
             children: [
+              tile(Icons.auto_fix_high_outlined, 'تويلا (المساعدة الذكية)', 'ملاحظات العملاء، الدروس، ولوك اليوم', const AdminTwilaScreen()),
               tile(Icons.rocket_launch_outlined, 'أدوات النمو', 'صفقة الساعة والبحث بالصورة', const AdminGrowthScreen()),
-              const Divider(height: 1),
+              tile(Icons.trending_up_rounded, 'النمو وصحة الكتالوج', 'منتجات صاعدة، منتجات ناقصة بيانات، ومحلات تقييمها ضعيف', const AdminCatalogHealthScreen()),
+              tile(Icons.admin_panel_settings_outlined, 'الموظفين والصلاحيات', 'حساب لكل موظف وتحدد يشوف إيه ويعدّل إيه', const AdminStaffScreen()),
+              tile(Icons.dns_outlined, 'السيرفر والنسخ', 'صحة السيرفر والمساحة والنسخ الاحتياطي', const AdminSystemScreen()),
+              tile(Icons.explore_outlined, 'رحلة الزوار', 'كل زائر: فتح إيه، بحث عن إيه، وإيه اللي وقّفه', const AdminVisitorsScreen()),
+              tile(Icons.insights_rounded, 'تحليلات السوق', 'الإيراد والعمولة ورحلة الشراء وترتيب المحلات', const AdminInsightsScreen()),
+              tile(Icons.history_rounded, 'سجل الحركات', 'كل تعديل اتعمل من الأدمن ومين عمله', const AdminAuditScreen()),
+              tile(Icons.add_business_outlined, 'محل جديد', 'افتح حساب لمحل وابعتله بيانات الدخول', const AdminNewStoreScreen()),
+              tile(Icons.notifications_active_outlined, 'التنبيهات', 'اللي محتاج تصرّف منك دلوقتي', const AdminAlertsScreen()),
+              tile(Icons.local_shipping_outlined, 'التوصيل والمناديب', 'عيّن مندوب، المتأخر، وحساب كل مندوب', const AdminDeliveriesScreen()),
+              tile(Icons.inventory_2_outlined, 'المنتجات', 'راجع وعدّل السعر والمخزون والحالة', const AdminProductsScreen()),
+              tile(Icons.fact_check_outlined, 'مراجعة المنتجات', 'قسم غلط وصور ضعيفة وبيانات ناقصة', const AdminProductReviewScreen()),
               tile(Icons.campaign_outlined, 'إعلانات الصفحة الرئيسية', 'البانرات الكبيرة فوق السوق', const AdminHomepageAdsScreen()),
-              const Divider(height: 1),
               tile(Icons.local_fire_department_outlined, 'حملات التخفيضات', 'شغّل أو أوقف حملة', const AdminCampaignsScreen()),
-              const Divider(height: 1),
               tile(Icons.auto_awesome_outlined, 'ستوري المحلات', 'شوف ومسّح أي ستوري', const AdminStoriesScreen()),
-              const Divider(height: 1),
               tile(Icons.show_chart_rounded, 'الزيارات', 'كام زيارة النهاردة وجايين منين', const AdminTrafficScreen()),
-              const Divider(height: 1),
               tile(Icons.people_outline, 'العملاء', 'كل اللي طلبوا، وحظر الأرقام', const AdminCustomersScreen()),
-              const Divider(height: 1),
               tile(Icons.casino_outlined, 'عجلة الحظ', 'شغّلها وتحكّم في الجوايز والتكلفة', const AdminWheelScreen()),
-              const Divider(height: 1),
               tile(Icons.category_outlined, 'الأقسام', 'إظهار وإخفاء أقسام المنصة', const AdminDepartmentsScreen()),
-              const Divider(height: 1),
               tile(Icons.local_shipping_outlined, 'رسوم التوصيل', 'سعر الشحن لكل محافظة ومدينة', const AdminDeliveryRatesScreen()),
-              const Divider(height: 1),
               tile(Icons.inbox_outlined, 'طلبات العملاء', 'تصميم خاص وتصنيع، ومش لاقيها نوفرهالك', const AdminRequestsScreen()),
-              const Divider(height: 1),
               tile(Icons.star_outline_rounded, 'التقييمات', 'راجع وأخفي تقييمات كل المحلات', const AdminReviewsScreen()),
-              const Divider(height: 1),
               tile(Icons.payments_outlined, 'اشتراكات المحلات', 'مين دفع ومين متأخر، وفكّره على واتساب', const AdminSubscriptionsScreen()),
-              const Divider(height: 1),
-              tile(Icons.two_wheeler_outlined, 'المناديب', 'مناديب التوصيل وأرقامهم', const AdminCouriersScreen()),
-              const Divider(height: 1),
+              tile(Icons.two_wheeler_outlined, 'المناديب', 'ضيف وعدّل مناديب التوصيل', const AdminCouriersManageScreen()),
+              tile(Icons.build_outlined, 'خدمات المحلات', 'تصوير وتصميم بنر وغلاف', const AdminServicesScreen()),
               tile(Icons.local_offer_outlined, 'كوبونات تويست', 'شغّل أو وقّف الكوبونات', const AdminCouponsScreen()),
             ],
           ),

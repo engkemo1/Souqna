@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import '../widgets/fav_button.dart';
+import '../widgets/scroll_top_button.dart';
+import '../widgets/notif_button.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -27,7 +30,6 @@ import '../state/buyer.dart';
 import 'notifications_screen.dart';
 import '../widgets/personal_shelves.dart';
 import '../widgets/wheel_banner.dart';
-import 'twila_screen.dart';
 import 'search_screen.dart';
 import 'store_screen.dart';
 import 'story_viewer.dart';
@@ -44,6 +46,14 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
   late Future<MarketHome> _future = context.read<Repository>().marketHome();
   late Future<List<StoryGroup>> _stories = _loadStories();
   Future<List<StoryGroup>> _loadStories() async {
@@ -80,6 +90,8 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      floatingActionButton: ScrollTopButton(controller: _scroll, bottomInset: 84),
+      floatingActionButtonLocation: FloatingActionButtonLocation.startFloat,
       body: SafeArea(
         bottom: false, // the page scrolls behind the floating bottom bar
         child: FutureBuilder<MarketHome>(
@@ -92,10 +104,11 @@ class _HomeScreenState extends State<HomeScreen> {
             return RefreshIndicator(
               onRefresh: _reload,
               child: CustomScrollView(
+                controller: _scroll,
                 physics: const AlwaysScrollableScrollPhysics(),
                 slivers: [
-                  // A deep-blue header with the greeting, the basket and the search box. It slides away while
-                  // scrolling down and comes straight back on the first scroll up.
+                  // The header (logo, heart, bell, basket and the search box) slides away while scrolling down
+                  // and comes straight back on the first pull up, so the products get the whole screen.
                   SliverAppBar(
                     floating: true,
                     snap: true,
@@ -104,34 +117,28 @@ class _HomeScreenState extends State<HomeScreen> {
                     surfaceTintColor: Colors.transparent,
                     elevation: 0,
                     scrolledUnderElevation: 0,
-                    toolbarHeight: 64,
+                    toolbarHeight: 60,
                     titleSpacing: 16,
                     shape: const Border(bottom: BorderSide(color: kLine)),
-                    title: _HeaderRow(onNotifications: () => _open(const NotificationsScreen())),
+                    title: const _HeaderRow(),
                     bottom: PreferredSize(
-                      preferredSize: Size.fromHeight(greet == null ? 62 : 94),
+                      preferredSize: const Size.fromHeight(60),
                       child: Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (greet != null)
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 6),
-                                child: Align(
-                                  alignment: AlignmentDirectional.centerStart,
-                                  child: Text(greet, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kNavy, fontSize: 16, fontWeight: FontWeight.w800)),
-                                ),
-                              ),
-                            _SearchBar(
-                              onSearch: () => _open(const SearchScreen(autofocus: true)),
-                              onPhoto: () => _open(const VisualSearchScreen()),
-                            ),
-                          ],
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                        child: _SearchBar(
+                          onSearch: () => _open(const SearchScreen(autofocus: true)),
+                          onPhoto: () => _open(const VisualSearchScreen()),
                         ),
                       ),
                     ),
                   ),
+                  if (greet != null)
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                        child: Text(greet, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kNavy, fontSize: 16, fontWeight: FontWeight.w800)),
+                      ),
+                    ),
                   if (loading) const SliverToBoxAdapter(child: _HomeSkeleton()),
                   if (!loading && snap.hasError)
                     SliverFillRemaining(
@@ -165,27 +172,27 @@ class _HomeScreenState extends State<HomeScreen> {
           },
         ),
       ),
-      // 2. What is new / on offer today.
-      SliverToBoxAdapter(child: ServiceBanners(onOpen: (href) => openAppLink(context, href))),
-      SliverToBoxAdapter(child: PromoBanners(placement: 'market_top', onOpen: _openAd)),
-      SliverToBoxAdapter(child: _TwilaBanner(onTap: () => _open(const TwilaScreen()))),
-      const SliverToBoxAdapter(child: WheelBanner()),
+      // 1. The quick ways in (services, track, offers), then what is on offer today.
       SliverToBoxAdapter(child: _Shortcuts(onOpen: (href) => openAppLink(context, href))),
+      SliverToBoxAdapter(child: PromoBanners(placement: 'market_top', onOpen: _openAd)),
+      const SliverToBoxAdapter(child: HourDealBar()),
+      SliverToBoxAdapter(child: ServiceBanners(onOpen: (href) => openAppLink(context, href))),
+      // 2. Departments, then the reassurance strip and the quick search chips.
+      ..._departments(home),
+      SliverToBoxAdapter(child: _TrustStrip(products: home.productCount)),
       SliverToBoxAdapter(
         child: StreetStrip(
           onDepartment: (slug, label) => _open(SearchScreen(title: label, department: slug)),
           onSearch: (q) => _open(SearchScreen(title: q, query: q)),
         ),
       ),
-      const SliverToBoxAdapter(child: HourDealBar()),
-      SliverToBoxAdapter(child: _TrustStrip(products: home.productCount)),
-      // 3. Services, departments, shops.
-      ..._departments(home),
       SliverToBoxAdapter(child: PromoBanners(placement: 'market_hero', onOpen: _openAd)),
+      // 3. Shops and the product shelves (the offers shelf comes first from the server).
       ..._stores(home),
-      // 4. Product shelves.
       for (final shelf in home.shelves) ..._shelf(shelf),
       const SliverToBoxAdapter(child: PersonalShelves()),
+      // 4. The game and the ads sit lower, so they do not push the products down.
+      const SliverToBoxAdapter(child: WheelBanner()),
       SliverToBoxAdapter(child: PromoBanners(placement: 'market_strip', onOpen: _openAd)),
       SliverToBoxAdapter(child: PromoBanners(placement: 'ads', title: 'إعلانات مميزة', onOpen: _openAd)),
       SliverToBoxAdapter(child: PromoBanners(placement: 'market_bottom', onOpen: _openAd)),
@@ -249,7 +256,7 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Widget> _shelf(Shelf shelf) {
     final deals = shelf.href.contains('sale=1');
     final list = SizedBox(
-      height: 300,
+      height: productTileHeight(context, 150),
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -300,31 +307,18 @@ class _HomeScreenState extends State<HomeScreen> {
 }
 
 class _HeaderRow extends StatelessWidget {
-  const _HeaderRow({required this.onNotifications});
-
-  final VoidCallback onNotifications;
-
-  Widget _round(Widget child) => Container(
-        width: 44,
-        height: 44,
-        decoration: BoxDecoration(
-          color: kSurface,
-          borderRadius: BorderRadius.circular(15),
-          border: Border.all(color: kLine),
-        ),
-        child: child,
-      );
+  const _HeaderRow();
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    return const Row(
       children: [
         // the same wordmark as the website header
-        const BrandLogo(height: 40),
-        const Spacer(),
-        _round(IconButton(tooltip: 'الإشعارات', onPressed: onNotifications, icon: const Icon(LucideIcons.bell, color: kNavy, size: 21))),
-        const SizedBox(width: 8),
-        _round(const CartButton()),
+        BrandLogo(height: 36),
+        Spacer(),
+        FavButton(),
+        NotifButton(),
+        CartButton(),
       ],
     );
   }
@@ -520,7 +514,7 @@ class _Shortcuts extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const items = <(String, String, String)>[
-      ('assets/brand/i3d-camera.png', 'بحث بصورة', '/visual'),
+      ('assets/brand/i3d-fire.png', 'العروض', '/search?sale=1'),
       ('assets/brand/i3d-magnifying-glass-tilted-left.png', 'نوفرهالك', '/request'),
       ('assets/brand/i3d-scissors.png', 'تصميم خاص', '/custom-design'),
       ('assets/brand/i3d-delivery-truck.png', 'تتبّع طلبك', '/track'),
@@ -550,55 +544,6 @@ class _Shortcuts extends StatelessWidget {
             ),
           ],
         ],
-      ),
-    );
-  }
-}
-
-/// Entry to Twila, the shopping stylist.
-class _TwilaBanner extends StatelessWidget {
-  const _TwilaBanner({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(22),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(22),
-            gradient: const LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Color(0xFF0A3A75), kNavy]),
-            boxShadow: const [BoxShadow(color: Color(0x2603244D), blurRadius: 16, offset: Offset(0, 8))],
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 62,
-                height: 62,
-                padding: const EdgeInsets.all(2),
-                decoration: const BoxDecoration(color: kOrange, shape: BoxShape.circle),
-                child: ClipOval(child: Image.asset('assets/brand/twila.webp', fit: BoxFit.cover, alignment: Alignment.topCenter)),
-              ),
-              const SizedBox(width: 12),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('اسأل تويلا', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800)),
-                    SizedBox(height: 2),
-                    Text('مساعدة الستايل: قولّي المناسبة والميزانية وترشحلك إطلالة كاملة', style: TextStyle(color: Color(0xFFC2CAD6), fontSize: 12.5, height: 1.4)),
-                  ],
-                ),
-              ),
-              const Icon(LucideIcons.chevronLeft, color: Colors.white, size: 20),
-            ],
-          ),
-        ),
       ),
     );
   }

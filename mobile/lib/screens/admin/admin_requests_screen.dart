@@ -46,6 +46,7 @@ class _RequestsList extends StatefulWidget {
 }
 
 class _RequestsListState extends State<_RequestsList> with AutomaticKeepAliveClientMixin {
+  String _term = '';
   late Future<List<AdminRequest>> _future = context.read<AdminRepository>().requests(sourcing: widget.sourcing);
 
   @override
@@ -80,16 +81,24 @@ class _RequestsListState extends State<_RequestsList> with AutomaticKeepAliveCli
       builder: (context, snap) {
         if (snap.connectionState != ConnectionState.done) return const LoadingView();
         if (snap.hasError) return ErrorView(message: errorText(snap.error), onRetry: _refresh);
-        final items = snap.requireData;
-        if (items.isEmpty) return const EmptyState(icon: Icons.inbox_outlined, title: 'مفيش طلبات لسه');
+        final all = snap.requireData;
+        final items = _term.isEmpty ? all : all.where((r) => '${r.name} ${r.phone} ${r.title}'.toLowerCase().contains(_term)).toList();
+        if (all.isEmpty) return const EmptyState(icon: Icons.inbox_outlined, title: 'مفيش طلبات لسه');
         return RefreshIndicator(
           onRefresh: _refresh,
           child: ListView.separated(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.all(12),
-            itemCount: items.length,
+            itemCount: items.length + 1,
             separatorBuilder: (_, __) => const SizedBox(height: 10),
             itemBuilder: (context, i) {
+              if (i == 0) {
+                  return TextField(
+                    decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'دوّر بالاسم أو الرقم أو الطلب', isDense: true),
+                    onChanged: (v) => setState(() => _term = v.trim().toLowerCase()),
+                  );
+                }
+                i -= 1;
               final r = items[i];
               final fresh = r.status == 'new';
               return Container(

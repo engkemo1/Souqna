@@ -12,7 +12,9 @@ import '../theme.dart';
 import '../util/app_links.dart';
 import '../widgets/brand.dart';
 import 'buyer_auth_screen.dart';
+import 'cart_screen.dart';
 import 'edit_details_screen.dart';
+import 'favorites_screen.dart';
 import 'my_orders_screen.dart';
 
 const _site = 'https://twistegy.com';
@@ -33,7 +35,7 @@ class AccountScreen extends StatelessWidget {
     final name = buyer.signedIn ? buyer.name : (saved.customer?.name ?? '');
     final phone = buyer.signedIn && buyer.phone.isNotEmpty ? buyer.phone : (saved.customer?.phone ?? '');
     return Scaffold(
-      appBar: navyAppBar(title: 'حسابي'),
+      appBar: tabAppBar(),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
         children: [
@@ -102,9 +104,9 @@ class AccountScreen extends StatelessWidget {
                 const SizedBox(height: 14),
                 Row(
                   children: [
-                    _Stat(value: '${saved.orders.length}', label: 'طلباتي'),
-                    _Stat(value: '$favorites', label: 'المفضلة'),
-                    _Stat(value: '$cartCount', label: 'في السلة'),
+                    _Stat(value: '${saved.orders.length}', label: 'طلباتي', onTap: () => _push(context, const MyOrdersScreen())),
+                    _Stat(value: '$favorites', label: 'المفضلة', onTap: () => _push(context, const FavoritesScreen())),
+                    _Stat(value: '$cartCount', label: 'في السلة', onTap: () => _push(context, const CartScreen())),
                   ],
                 ),
               ],
@@ -117,6 +119,18 @@ class AccountScreen extends StatelessWidget {
               title: 'طلباتي',
               subtitle: saved.orders.isEmpty ? 'تابع حالة طلباتك' : '${saved.orders.length} طلب على الموبايل ده',
               onTap: () => _push(context, const MyOrdersScreen()),
+            ),
+            _Row(
+              icon: LucideIcons.heart,
+              title: 'المفضلة',
+              subtitle: favorites == 0 ? 'المنتجات اللي عجبتك' : '$favorites منتج محفوظ',
+              onTap: () => _push(context, const FavoritesScreen()),
+            ),
+            _Row(
+              icon: LucideIcons.shoppingBag,
+              title: 'السلة',
+              subtitle: cartCount == 0 ? 'السلة فاضية' : '$cartCount قطعة جاهزة للطلب',
+              onTap: () => _push(context, const CartScreen()),
             ),
             _Row(
               icon: LucideIcons.packageSearch,
@@ -242,19 +256,27 @@ class AccountScreen extends StatelessWidget {
 }
 
 class _Stat extends StatelessWidget {
-  const _Stat({required this.value, required this.label});
+  const _Stat({required this.value, required this.label, required this.onTap});
 
   final String value;
   final String label;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     return Expanded(
-      child: Column(
-        children: [
-          Text(value, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
-          Text(label, style: const TextStyle(color: Color(0xFFC2CAD6), fontSize: 12)),
-        ],
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Column(
+            children: [
+              Text(value, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
+              Text(label, style: const TextStyle(color: Color(0xFFC2CAD6), fontSize: 12)),
+            ],
+          ),
+        ),
       ),
     );
   }

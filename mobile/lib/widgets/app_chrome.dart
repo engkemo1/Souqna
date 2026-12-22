@@ -1,6 +1,33 @@
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
+import 'brand.dart';
+import 'cart_button.dart';
+import 'fav_button.dart';
+import 'notif_button.dart';
+
+/// The shopper app's top bar: white, the screen title on the start side and the Twist logo on the far side.
+AppBar brandAppBar({required Widget title, List<Widget> actions = const [], PreferredSizeWidget? bottom, bool back = true}) {
+  return AppBar(
+    automaticallyImplyLeading: back,
+    title: title,
+    bottom: bottom,
+    actions: [
+      ...actions,
+      const Padding(padding: EdgeInsetsDirectional.only(start: 4, end: 14), child: BrandLogo(height: 26)),
+    ],
+  );
+}
+
+/// The top bar of the bottom-bar tabs: no title, just the logo, with the favourites heart and the basket.
+AppBar tabAppBar({List<Widget> extra = const []}) {
+  return AppBar(
+    automaticallyImplyLeading: false,
+    titleSpacing: 16,
+    title: const Align(alignment: AlignmentDirectional.centerStart, child: BrandLogo(height: 34)),
+    actions: [...extra, const FavButton(), const NotifButton(), const CartButton(), const SizedBox(width: 6)],
+  );
+}
 
 /// The deep-blue header used by the shop and admin apps (same navy as the website's dashboards).
 AppBar navyAppBar({required String title, String? subtitle, List<Widget> actions = const []}) {

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import '../widgets/app_chrome.dart';
 import 'package:flutter/services.dart';
 
 import '../config/contact.dart';
+import '../models/order.dart';
 import '../theme.dart';
 import '../util/app_links.dart';
 import '../util/format.dart';
@@ -9,22 +11,19 @@ import 'track_screen.dart';
 
 /// Shown after an order is placed: what happens next, the order number, and ways to follow it.
 class OrderDoneScreen extends StatelessWidget {
-  const OrderDoneScreen({
-    super.key,
-    required this.number,
-    required this.total,
-    required this.trackToken,
-  });
+  const OrderDoneScreen({super.key, required this.orders});
 
-  final String number;
-  final num total;
-  final String trackToken;
+  /// One order per store (a basket from three stores gives three orders).
+  final List<PlacedOrder> orders;
+
+  num get _total => orders.fold<num>(0, (s, o) => s + o.total);
+  String get _numbers => orders.map((o) => o.number).join('، ');
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: kBg,
-      appBar: AppBar(automaticallyImplyLeading: false, title: const Text('تم استلام طلبك')),
+      appBar: brandAppBar(back: false, title: const Text('تم استلام طلبك')),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
@@ -37,7 +36,12 @@ class OrderDoneScreen extends StatelessWidget {
             child: Text('شكراً! طلبك اتسجّل', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: kNavy)),
           ),
           const SizedBox(height: 6),
-          const Center(child: Text('هنكلمك على رقمك نأكد الطلب.', style: TextStyle(color: kMuted))),
+          Center(
+            child: Text(
+              orders.length > 1 ? 'اتسجّل ${orders.length} طلبات، واحد لكل محل.' : 'هنكلمك على رقمك نأكد الطلب.',
+              style: const TextStyle(color: kMuted),
+            ),
+          ),
           const SizedBox(height: 20),
           Container(
             padding: const EdgeInsets.all(18),
@@ -48,27 +52,16 @@ class OrderDoneScreen extends StatelessWidget {
             ),
             child: Column(
               children: [
-                const Text('رقم الطلب', style: TextStyle(color: kMuted)),
-                const SizedBox(height: 4),
-                SelectableText(
-                  number,
-                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, letterSpacing: 1, color: kNavy),
-                ),
-                TextButton.icon(
-                  onPressed: () async {
-                    await Clipboard.setData(ClipboardData(text: number));
-                    if (!context.mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اتنسخ رقم الطلب')));
-                  },
-                  icon: const Icon(Icons.copy_outlined, size: 18),
-                  label: const Text('انسخ الرقم'),
-                ),
+                for (var i = 0; i < orders.length; i++) ...[
+                  if (i > 0) const Divider(height: 24, color: kLine),
+                  _OrderRow(order: orders[i], showStore: orders.length > 1),
+                ],
                 const Divider(height: 24),
                 Row(
                   children: [
                     const Text('الإجمالي', style: TextStyle(color: kMuted)),
                     const Spacer(),
-                    Text(formatEgp(total), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17, color: kNavy)),
+                    Text(formatEgp(_total), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17, color: kNavy)),
                   ],
                 ),
                 const SizedBox(height: 6),
@@ -99,19 +92,24 @@ class OrderDoneScreen extends StatelessWidget {
           ),
           const SizedBox(height: 20),
           FilledButton.icon(
-            onPressed: trackToken.isEmpty
+            onPressed: orders.isEmpty || orders.first.trackToken.isEmpty
                 ? null
                 : () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(builder: (_) => TrackScreen(token: trackToken)),
+                      MaterialPageRoute<void>(builder: (_) => TrackScreen(token: orders.first.trackToken)),
                     ),
             icon: const Icon(Icons.local_shipping_outlined),
-            label: const Text('تابع طلبك'),
+            label: Text(orders.length > 1 ? 'تابع أول طلب' : 'تابع طلبك'),
           ),
+          if (orders.length > 1)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text('كل طلباتك هتلاقيها في «طلباتي» من حسابك.', textAlign: TextAlign.center, style: TextStyle(color: kMuted, fontSize: 12.5)),
+            ),
           const SizedBox(height: 10),
           OutlinedButton.icon(
             onPressed: () => openAppLink(
               context,
-              Contact.whatsappLink('أهلاً، عندي سؤال عن طلبي رقم $number'),
+              Contact.whatsappLink('أهلاً، عندي سؤال عن ${orders.length > 1 ? 'طلباتي أرقام' : 'طلبي رقم'} $_numbers'),
               external: true,
             ),
             icon: const Icon(Icons.chat_outlined, color: Color(0xFF1FA855)),
@@ -162,6 +160,38 @@ class _Step extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// One placed order: its number (copyable) and, when the basket had several stores, which store it is for.
+class _OrderRow extends StatelessWidget {
+  const _OrderRow({required this.order, required this.showStore});
+
+  final PlacedOrder order;
+  final bool showStore;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Text(showStore && order.storeName.isNotEmpty ? 'رقم الطلب · ${order.storeName}' : 'رقم الطلب', style: const TextStyle(color: kMuted)),
+        const SizedBox(height: 4),
+        SelectableText(
+          order.number,
+          style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, letterSpacing: 1, color: kNavy),
+        ),
+        TextButton.icon(
+          onPressed: () async {
+            await Clipboard.setData(ClipboardData(text: order.number));
+            if (!context.mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اتنسخ رقم الطلب')));
+          },
+          icon: const Icon(Icons.copy_outlined, size: 18),
+          label: const Text('انسخ الرقم'),
+        ),
+        if (showStore) Text(formatEgp(order.total), style: const TextStyle(color: kMuted, fontWeight: FontWeight.w600)),
+      ],
     );
   }
 }

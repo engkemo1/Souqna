@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/app_chrome.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -10,6 +11,7 @@ import '../widgets/app_states.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/cart_button.dart';
 import '../widgets/product_tile.dart';
+import '../widgets/scroll_top_button.dart';
 
 const _sortLabels = <String, String>{
   'relevance': 'الأكثر ملاءمة',
@@ -185,7 +187,9 @@ class _SearchScreenState extends State<SearchScreen> {
   Widget build(BuildContext context) {
     final title = widget.title ?? (widget.sale ? 'العروض' : 'البحث');
     return Scaffold(
-      appBar: AppBar(title: Text(title), actions: const [CartButton()]),
+      floatingActionButton: ScrollTopButton(controller: _scroll),
+      floatingActionButtonLocation: FloatingActionButtonLocation.startFloat,
+      appBar: brandAppBar(title: Text(title), actions: const [CartButton()]),
       body: Column(
         children: [
           Container(
@@ -319,11 +323,11 @@ class _SearchScreenState extends State<SearchScreen> {
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
             sliver: SliverGrid(
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 2,
                 mainAxisSpacing: 14,
                 crossAxisSpacing: 12,
-                childAspectRatio: 0.58,
+                mainAxisExtent: productTileHeight(context, (MediaQuery.sizeOf(context).width - 36) / 2),
               ),
               delegate: SliverChildBuilderDelegate(
                 (context, i) => ProductTile(

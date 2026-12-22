@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import '../widgets/app_chrome.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
@@ -108,7 +109,7 @@ class _SourcingScreenState extends State<SourcingScreen> {
   Widget build(BuildContext context) {
     if (_number != null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('مش لاقيها؟ نوفرهالك')),
+        appBar: brandAppBar(title: const Text('مش لاقيها؟ نوفرهالك')),
         body: RequestSent(
           number: _number!,
           message: 'هنراجع طلبك ونكلمك نأكد السعر والتوافر قبل أي طلب. مفيش دفع دلوقتي.',
@@ -117,7 +118,7 @@ class _SourcingScreenState extends State<SourcingScreen> {
       );
     }
     return Scaffold(
-      appBar: AppBar(title: const Text('مش لاقيها؟ نوفرهالك')),
+      appBar: brandAppBar(title: const Text('مش لاقيها؟ نوفرهالك')),
       body: Form(
         key: _formKey,
         child: ListView(

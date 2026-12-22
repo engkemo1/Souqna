@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/app_chrome.dart';
 import 'package:provider/provider.dart';
 
 import '../data/repository.dart';
@@ -59,7 +60,7 @@ class _TrackLookupScreenState extends State<TrackLookupScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('تتبّع طلبي')),
+      appBar: brandAppBar(title: const Text('تتبّع طلبي')),
       body: Form(
         key: _formKey,
         child: ListView(

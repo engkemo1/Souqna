@@ -16,15 +16,30 @@ class CartButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final count = context.watch<CartState>().count;
-    return IconButton(
-      tooltip: 'السلة',
-      onPressed: () => Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => const CartScreen()),
-      ),
-      icon: Badge(
-        isLabelVisible: count > 0,
-        label: Text('$count'),
-        child: Icon(LucideIcons.shoppingBag, color: Colors.white, size: 22),
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(end: 6),
+      child: InkResponse(
+        radius: 26,
+        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CartScreen())),
+        child: Tooltip(
+          message: 'السلة',
+          child: Container(
+            width: 42,
+            height: 42,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: light ? const Color(0x24FFFFFF) : const Color(0xFFEAF0F8),
+              shape: BoxShape.circle,
+            ),
+            child: Badge(
+              isLabelVisible: count > 0,
+              backgroundColor: kOrange,
+              textColor: Colors.white,
+              label: Text('$count', style: const TextStyle(fontWeight: FontWeight.w800)),
+              child: Icon(LucideIcons.shoppingBag, color: light ? Colors.white : kNavy, size: 22),
+            ),
+          ),
+        ),
       ),
     );
   }

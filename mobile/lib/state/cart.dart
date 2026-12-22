@@ -8,24 +8,30 @@ import '../models/product.dart';
 /// One basket line. Only ids and quantities go to the server; prices come from /quote.
 class CartLine {
   CartLine({
+    required this.storeSlug,
+    required this.storeName,
     required this.productId,
     required this.name,
     this.image,
     this.variantId,
     this.color,
+    this.colorName,
     this.size,
     this.qty = 1,
   });
 
+  final String storeSlug;
+  final String storeName;
   final int productId;
   final String name;
   final String? image;
   final int? variantId;
   final String? color;
+  final String? colorName;
   final String? size;
   int qty;
 
-  String get key => '$productId:${variantId ?? ''}:${color ?? ''}:${size ?? ''}';
+  String get key => '$storeSlug:$productId:${variantId ?? ''}:${color ?? ''}:${size ?? ''}';
 
   Map<String, dynamic> toQuoteItem() => {
         'productId': productId,
@@ -36,31 +42,50 @@ class CartLine {
       };
 
   Map<String, dynamic> toJson() => {
+        'storeSlug': storeSlug,
+        'storeName': storeName,
         'productId': productId,
         'name': name,
         if (image != null) 'image': image,
         if (variantId != null) 'variantId': variantId,
         if (color != null) 'color': color,
+        if (colorName != null) 'colorName': colorName,
         if (size != null) 'size': size,
         'qty': qty,
       };
 
-  static CartLine? fromJson(Object? raw) {
+  /// [fallbackSlug] / [fallbackName] carry the store of a basket saved by the older one-store version.
+  static CartLine? fromJson(Object? raw, {String? fallbackSlug, String? fallbackName}) {
     if (raw is! Map) return null;
     final id = raw['productId'];
     final name = raw['name'];
-    if (id is! int || name is! String) return null;
+    final slug = raw['storeSlug'] is String ? raw['storeSlug'] as String : fallbackSlug;
+    if (id is! int || name is! String || slug == null || slug.isEmpty) return null;
     final qty = raw['qty'];
     return CartLine(
+      storeSlug: slug,
+      storeName: raw['storeName'] is String ? raw['storeName'] as String : (fallbackName ?? slug),
       productId: id,
       name: name,
       image: raw['image'] is String ? raw['image'] as String : null,
       variantId: raw['variantId'] is int ? raw['variantId'] as int : null,
       color: raw['color'] is String ? raw['color'] as String : null,
+      colorName: raw['colorName'] is String ? raw['colorName'] as String : null,
       size: raw['size'] is String ? raw['size'] as String : null,
       qty: qty is int ? qty.clamp(1, CartState.maxQty).toInt() : 1,
     );
   }
+}
+
+/// The lines of one store inside the basket.
+class CartGroup {
+  CartGroup(this.slug, this.name, this.lines);
+
+  final String slug;
+  final String name;
+  final List<CartLine> lines;
+
+  int get count => lines.fold(0, (sum, l) => sum + l.qty);
 }
 
 /// Where the basket is kept between launches. The app uses [SharedPrefsCartStore]; tests can pass a fake.
@@ -81,25 +106,37 @@ class SharedPrefsCartStore implements CartStorage {
   }
 }
 
-/// The basket. It belongs to one store at a time, because checkout is per store.
+/// One basket for the whole marketplace (like the website): lines from any number of stores, grouped by store.
+/// Checkout places one order per store in a single go.
 class CartState extends ChangeNotifier {
   CartState({CartStorage? storage}) : _storage = storage;
 
   static const maxQty = 20;
 
   final CartStorage? _storage;
-  final Map<String, CartLine> _lines = {};
-  String? storeSlug;
-  String? storeName;
+  final Map<String, CartLine> _lines = {}; // insertion order = the order things were added
 
   List<CartLine> get lines => _lines.values.toList(growable: false);
   bool get isEmpty => _lines.isEmpty;
   int get count => _lines.values.fold(0, (sum, line) => sum + line.qty);
 
-  /// True when [slug] can take a new item without discarding the current basket.
-  bool canAddFrom(String slug) => _lines.isEmpty || storeSlug == slug;
+  /// The lines grouped by store, stores in the order their first item was added.
+  List<CartGroup> get groups {
+    final map = <String, CartGroup>{};
+    for (final line in _lines.values) {
+      map.putIfAbsent(line.storeSlug, () => CartGroup(line.storeSlug, line.storeName, [])).lines.add(line);
+    }
+    return map.values.toList(growable: false);
+  }
 
-  /// Loads the saved basket. A broken saved value is dropped instead of crashing the app.
+  int get storeCount => _lines.values.map((l) => l.storeSlug).toSet().length;
+
+  List<CartLine> linesOf(String slug) => _lines.values.where((l) => l.storeSlug == slug).toList(growable: false);
+
+  /// A basket can hold any store now; kept so older call sites keep working.
+  bool canAddFrom(String slug) => true;
+
+  /// Loads the saved basket (also the old one-store format). A broken saved value is dropped instead of crashing the app.
   Future<void> restore() async {
     final storage = _storage;
     if (storage == null) return;
@@ -108,23 +145,19 @@ class CartState extends ChangeNotifier {
       if (raw == null || raw.isEmpty) return;
       final data = jsonDecode(raw);
       if (data is! Map) return;
-      final slug = data['storeSlug'];
-      final name = data['storeName'];
       final items = data['lines'];
-      if (slug is! String || items is! List) return;
+      if (items is! List) return;
+      final oldSlug = data['storeSlug'] is String ? data['storeSlug'] as String : null;
+      final oldName = data['storeName'] is String ? data['storeName'] as String : null;
       _lines.clear();
       for (final item in items) {
-        final line = CartLine.fromJson(item);
+        final line = CartLine.fromJson(item, fallbackSlug: oldSlug, fallbackName: oldName);
         if (line != null) _lines[line.key] = line;
       }
       if (_lines.isEmpty) return;
-      storeSlug = slug;
-      storeName = name is String ? name : null;
       notifyListeners();
     } catch (_) {
       _lines.clear();
-      storeSlug = null;
-      storeName = null;
     }
   }
 
@@ -136,13 +169,7 @@ class CartState extends ChangeNotifier {
   void _save() {
     final storage = _storage;
     if (storage == null) return;
-    final json = _lines.isEmpty || storeSlug == null
-        ? ''
-        : jsonEncode({
-            'storeSlug': storeSlug,
-            'storeName': storeName,
-            'lines': _lines.values.map((l) => l.toJson()).toList(),
-          });
+    final json = _lines.isEmpty ? '' : jsonEncode({'version': 2, 'lines': _lines.values.map((l) => l.toJson()).toList()});
     // Saving is best effort: the basket still works in memory if the device refuses.
     storage.write(json).catchError((_) {});
   }
@@ -153,20 +180,20 @@ class CartState extends ChangeNotifier {
     required ProductCard product,
     int? variantId,
     String? color,
+    String? colorName,
     String? size,
+    String? image, // photo of the chosen colour; falls back to the product's main photo
     int qty = 1,
   }) {
-    if (!canAddFrom(storeSlug)) {
-      _lines.clear();
-    }
-    this.storeSlug = storeSlug;
-    this.storeName = storeName;
     final line = CartLine(
+      storeSlug: storeSlug,
+      storeName: storeName.isEmpty ? storeSlug : storeName,
       productId: product.id,
       name: product.name.pick(),
-      image: product.image?.url(preferred: 'thumb'),
+      image: image ?? product.image?.url(preferred: 'thumb'),
       variantId: variantId,
       color: color,
+      colorName: colorName,
       size: size,
       qty: qty.clamp(1, maxQty).toInt(),
     );
@@ -187,29 +214,25 @@ class CartState extends ChangeNotifier {
     } else {
       line.qty = qty.clamp(1, maxQty).toInt();
     }
-    if (_lines.isEmpty) {
-      storeSlug = null;
-      storeName = null;
-    }
     _changed();
   }
 
   void remove(String key) {
     if (_lines.remove(key) == null) return;
-    if (_lines.isEmpty) {
-      storeSlug = null;
-      storeName = null;
-    }
+    _changed();
+  }
+
+  /// Takes one store's lines out of the basket (a closed shop, or the shopper's choice).
+  void removeStore(String slug) {
+    _lines.removeWhere((_, l) => l.storeSlug == slug);
     _changed();
   }
 
   void clear() {
     _lines.clear();
-    storeSlug = null;
-    storeName = null;
     _changed();
   }
 
-  List<Map<String, dynamic>> toQuoteItems() =>
-      _lines.values.map((line) => line.toQuoteItem()).toList(growable: false);
+  List<Map<String, dynamic>> toQuoteItems(String slug) =>
+      _lines.values.where((l) => l.storeSlug == slug).map((line) => line.toQuoteItem()).toList(growable: false);
 }

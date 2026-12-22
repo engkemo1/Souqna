@@ -19,6 +19,7 @@ class AdminReviewsScreen extends StatefulWidget {
 
 class _AdminReviewsScreenState extends State<AdminReviewsScreen> {
   String _status = '';
+  String _term = '';
   late Future<AdminReviewsPage> _future = _load();
 
   Future<AdminReviewsPage> _load() => context.read<AdminRepository>().reviews(status: _status);
@@ -68,13 +69,20 @@ class _AdminReviewsScreenState extends State<AdminReviewsScreen> {
               ],
             ),
           ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+            child: TextField(
+              decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'دوّر في التعليق أو المحل أو المنتج أو الاسم', isDense: true),
+              onChanged: (v) => setState(() => _term = v.trim().toLowerCase()),
+            ),
+          ),
           Expanded(
             child: FutureBuilder<AdminReviewsPage>(
               future: _future,
               builder: (context, snap) {
                 if (snap.connectionState != ConnectionState.done) return const LoadingView();
                 if (snap.hasError) return ErrorView(message: errorText(snap.error), onRetry: _refresh);
-                final items = snap.requireData.items;
+                final items = snap.requireData.items.where((r) => _term.isEmpty || '${r.name} ${r.store} ${r.product} ${r.comment}'.toLowerCase().contains(_term)).toList();
                 if (items.isEmpty) return const EmptyState(icon: Icons.star_outline_rounded, title: 'مفيش تقييمات');
                 return RefreshIndicator(
                   onRefresh: _refresh,

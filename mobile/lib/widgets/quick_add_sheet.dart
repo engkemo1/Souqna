@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../data/repository.dart';
 import '../models/product.dart';
 import '../screens/cart_screen.dart';
+import '../screens/product_screen.dart';
 import '../state/cart.dart';
 import '../theme.dart';
 import '../util/format.dart';
@@ -93,6 +94,21 @@ class _QuickAddSheetState extends State<_QuickAddSheet> {
     return m.isNotEmpty && m.every((v) => v.stock <= 0);
   }
 
+  String? _pickedColorName(ProductDetail p, ProductVariant? variant) {
+    final c = variant?.color ?? _color;
+    if (c == null) return null;
+    final n = _colorName(p, c);
+    return n.isEmpty ? null : n;
+  }
+
+  String? _colorThumb(ProductDetail p, String? color) {
+    if (color == null || color.isEmpty) return null;
+    for (final m in p.media) {
+      if ((m.colorHex ?? '').toUpperCase() == color.toUpperCase()) return m.url(preferred: 'thumb');
+    }
+    return null;
+  }
+
   Future<void> _add(ProductDetail p) async {
     final colors = _colors(p);
     final sizes = _sizes(p);
@@ -107,27 +123,15 @@ class _QuickAddSheetState extends State<_QuickAddSheet> {
       return;
     }
     final cart = context.read<CartState>();
-    if (!cart.canAddFrom(widget.storeSlug)) {
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (d) => AlertDialog(
-          title: const Text('سلة مختلفة'),
-          content: const Text('السلة فيها منتجات من محل تاني. نفضّيها ونضيف المنتج ده؟'),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('لا')),
-            FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('تأكيد')),
-          ],
-        ),
-      );
-      if (confirmed != true || !mounted) return;
-    }
     cart.add(
       storeSlug: widget.storeSlug,
       storeName: widget.storeName,
       product: p.card,
       variantId: variant?.id,
       color: variant?.color ?? _color,
+      colorName: _pickedColorName(p, variant),
       size: variant?.size ?? _size,
+      image: _colorThumb(p, variant?.color ?? _color),
       qty: _qty,
     );
     if (!mounted) return;
@@ -147,7 +151,7 @@ class _QuickAddSheetState extends State<_QuickAddSheet> {
     final bottom = MediaQuery.of(context).viewInsets.bottom + MediaQuery.of(context).padding.bottom;
     return Container(
       decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
-      padding: EdgeInsets.fromLTRB(20, 10, 20, 16 + bottom),
+      padding: EdgeInsets.fromLTRB(18, 10, 18, 14 + bottom),
       child: FutureBuilder<ProductDetail>(
         future: _future,
         builder: (context, snap) {
@@ -170,133 +174,181 @@ class _QuickAddSheetState extends State<_QuickAddSheet> {
     final soldOutAll = p.trackStock && p.variants.isNotEmpty && p.variants.every((v) => v.stock <= 0);
     final maxQty = variant != null && p.trackStock ? variant.stock.clamp(1, CartState.maxQty).toInt() : CartState.maxQty;
     if (_qty > maxQty) _qty = maxQty;
-    return SingleChildScrollView(
+    final maxH = MediaQuery.of(context).size.height * 0.86;
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: maxH),
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Center(child: Container(width: 44, height: 5, decoration: BoxDecoration(color: kLine, borderRadius: BorderRadius.circular(5)))),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(14),
-                child: SizedBox(width: 66, height: 80, child: NetImage(url: p.card.image?.url(preferred: 'sm'))),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(p.card.name.pick(), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, color: kNavy, fontSize: 15.5, height: 1.3)),
-                    const SizedBox(height: 4),
-                    Text(formatEgp(p.card.price), style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17, color: p.card.discount > 0 ? kSale : kNavy)),
+          const SizedBox(height: 12),
+          // Everything the shopper chooses scrolls; the quantity and the button below it never move.
+          Flexible(
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: SizedBox(width: 58, height: 72, child: NetImage(url: p.card.image?.url(preferred: 'sm'))),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(p.card.name.pick(), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, color: kNavy, fontSize: 15, height: 1.3)),
+                            if (widget.storeName.isNotEmpty) Text(widget.storeName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kMuted, fontSize: 12)),
+                            const SizedBox(height: 2),
+                            Wrap(
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              spacing: 8,
+                              children: [
+                                Text(formatEgp(p.card.price), style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16.5, color: p.card.discount > 0 ? kSale : kNavy)),
+                                if (p.card.compareAt != null) Text(formatEgp(p.card.compareAt!), style: const TextStyle(color: kMuted, decoration: TextDecoration.lineThrough, fontSize: 12)),
+                                if (p.card.discount > 0)
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                                    decoration: BoxDecoration(color: kSale, borderRadius: BorderRadius.circular(6)),
+                                    child: Text('-${p.card.discount}%', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
+                                  ),
+                              ],
+                            ),
+                            InkWell(
+                              onTap: () {
+                                final nav = Navigator.of(context);
+                                nav.pop();
+                                nav.push(MaterialPageRoute(builder: (_) => ProductScreen(storeSlug: widget.storeSlug, storeName: widget.storeName, productSlug: p.card.slug)));
+                              },
+                              child: const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 4),
+                                child: Text('تفاصيل المنتج ›', style: TextStyle(color: kOrangeInk, fontWeight: FontWeight.w700, fontSize: 12.5)),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      InkResponse(onTap: () => Navigator.pop(context), radius: 22, child: const Padding(padding: EdgeInsets.all(6), child: Icon(LucideIcons.x, color: kMuted, size: 20))),
+                    ],
+                  ),
+                  if (colors.isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    Row(children: [
+                      const Text('اللون', style: TextStyle(fontWeight: FontWeight.w800, color: kNavy, fontSize: 14)),
+                      if (_color != null && _colorName(p, _color!).isNotEmpty) Text('  ·  ${_colorName(p, _color!)}', style: const TextStyle(color: kMuted, fontSize: 13)),
+                    ]),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final c in colors)
+                          GestureDetector(
+                            onTap: _colorSoldOut(p, c)
+                                ? null
+                                : () => setState(() {
+                                      _color = c;
+                                      if (_size != null && _sizeSoldOut(p, _size!)) _size = null;
+                                    }),
+                            child: Opacity(
+                              opacity: _colorSoldOut(p, c) ? 0.35 : 1,
+                              child: Container(
+                                width: 36,
+                                height: 36,
+                                padding: const EdgeInsets.all(3),
+                                decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: _color == c ? kOrange : kLine, width: _color == c ? 2.5 : 1.5)),
+                                child: DecoratedBox(decoration: BoxDecoration(shape: BoxShape.circle, color: _hex(c) ?? kLine, border: Border.all(color: const Color(0x14000000)))),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
                   ],
-                ),
+                  if (sizes.isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    Row(children: [
+                      const Text('المقاس', style: TextStyle(fontWeight: FontWeight.w800, color: kNavy, fontSize: 14)),
+                      if (_size != null) Text('  ·  $_size', style: const TextStyle(color: kMuted, fontSize: 13)),
+                    ]),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final s in sizes)
+                          GestureDetector(
+                            onTap: _sizeSoldOut(p, s) ? null : () => setState(() => _size = s),
+                            child: Container(
+                              constraints: const BoxConstraints(minWidth: 44, minHeight: 36),
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: _size == s ? kNavy : Colors.white,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: _size == s ? kNavy : kLine, width: 1.4),
+                              ),
+                              child: Text(
+                                s,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 13.5,
+                                  color: _size == s ? Colors.white : (_sizeSoldOut(p, s) ? const Color(0xFFA3ACB9) : kNavy),
+                                  decoration: _sizeSoldOut(p, s) ? TextDecoration.lineThrough : null,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  _note(p, colors, sizes, variant, soldOutAll),
+                ],
               ),
-              IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(LucideIcons.x, color: kMuted)),
-            ],
+            ),
           ),
-          if (colors.isNotEmpty) ...[
-            const SizedBox(height: 18),
-            Row(children: [
-              const Text('اللون', style: TextStyle(fontWeight: FontWeight.w800, color: kNavy)),
-              if (_color != null && _colorName(p, _color!).isNotEmpty) Text('  ·  ${_colorName(p, _color!)}', style: const TextStyle(color: kMuted)),
-              if (_showErrors && _color == null) const Text('  اختار لون', style: TextStyle(color: kSale, fontSize: 12.5, fontWeight: FontWeight.w700)),
-            ]),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: [
-                for (final c in colors)
-                  GestureDetector(
-                    onTap: _colorSoldOut(p, c)
-                        ? null
-                        : () => setState(() {
-                              _color = c;
-                              if (_size != null && _sizeSoldOut(p, _size!)) _size = null;
-                            }),
-                    child: Opacity(
-                      opacity: _colorSoldOut(p, c) ? 0.35 : 1,
-                      child: Container(
-                        width: 40,
-                        height: 40,
-                        padding: const EdgeInsets.all(3),
-                        decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: _color == c ? kOrange : kLine, width: _color == c ? 2.5 : 1.5)),
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(shape: BoxShape.circle, color: _hex(c) ?? kLine, border: Border.all(color: const Color(0x14000000))),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ],
-          if (sizes.isNotEmpty) ...[
-            const SizedBox(height: 18),
-            Row(children: [
-              const Text('المقاس', style: TextStyle(fontWeight: FontWeight.w800, color: kNavy)),
-              if (_size != null) Text('  ·  $_size', style: const TextStyle(color: kMuted)),
-              if (_showErrors && _size == null) const Text('  اختار مقاس', style: TextStyle(color: kSale, fontSize: 12.5, fontWeight: FontWeight.w700)),
-            ]),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final s in sizes)
-                  GestureDetector(
-                    onTap: _sizeSoldOut(p, s) ? null : () => setState(() => _size = s),
-                    child: Container(
-                      constraints: const BoxConstraints(minWidth: 50),
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: _size == s ? kNavy : Colors.white,
-                        borderRadius: BorderRadius.circular(13),
-                        border: Border.all(color: _size == s ? kNavy : kLine, width: 1.5),
-                      ),
-                      child: Text(
-                        s,
-                        style: TextStyle(
-                          fontWeight: FontWeight.w800,
-                          color: _size == s ? Colors.white : (_sizeSoldOut(p, s) ? const Color(0xFFA3ACB9) : kNavy),
-                          decoration: _sizeSoldOut(p, s) ? TextDecoration.lineThrough : null,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ],
-          const SizedBox(height: 18),
+          const SizedBox(height: 6),
           Row(
             children: [
               Container(
-                decoration: BoxDecoration(color: kBg, borderRadius: BorderRadius.circular(14)),
+                decoration: BoxDecoration(color: kBg, borderRadius: BorderRadius.circular(14), border: Border.all(color: kLine)),
                 child: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    IconButton(onPressed: _qty > 1 ? () => setState(() => _qty--) : null, icon: const Icon(LucideIcons.minus, size: 18, color: kNavy)),
-                    SizedBox(width: 26, child: Text('$_qty', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: kNavy))),
-                    IconButton(onPressed: _qty < maxQty ? () => setState(() => _qty++) : null, icon: const Icon(LucideIcons.plus, size: 18, color: kNavy)),
+                    _QtyButton(icon: LucideIcons.minus, onTap: _qty > 1 ? () => setState(() => _qty--) : null),
+                    SizedBox(width: 28, child: Text('$_qty', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: kNavy))),
+                    _QtyButton(icon: LucideIcons.plus, onTap: _qty < maxQty ? () => setState(() => _qty++) : null),
                   ],
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
               Expanded(
                 child: SizedBox(
-                  height: 54,
-                  child: FilledButton.icon(
+                  height: 52,
+                  child: FilledButton(
                     onPressed: soldOutAll ? null : () => _add(p),
                     style: FilledButton.styleFrom(
                       backgroundColor: kOrange,
                       foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                      textStyle: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
                     ),
-                    icon: const Icon(LucideIcons.shoppingBag, size: 19),
-                    label: Text(soldOutAll ? 'نفدت الكمية' : 'أضف للسلة'),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        const Icon(LucideIcons.shoppingBag, size: 18),
+                        const SizedBox(width: 8),
+                        Text(soldOutAll ? 'نفدت الكمية' : 'أضف للسلة', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15.5)),
+                        if (!soldOutAll) ...[
+                          const SizedBox(width: 8),
+                          Text('· ${formatEgp(p.card.price * _qty)}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+                        ],
+                      ]),
+                    ),
                   ),
                 ),
               ),
@@ -306,4 +358,46 @@ class _QuickAddSheetState extends State<_QuickAddSheet> {
       ),
     );
   }
+
+  /// One clear line above the button: what is missing, how many are left, or that it is sold out.
+  Widget _note(ProductDetail p, List<String> colors, List<String> sizes, ProductVariant? variant, bool soldOutAll) {
+    String? text;
+    var bad = false;
+    if (soldOutAll) {
+      text = 'المنتج ده خلص';
+      bad = true;
+    } else if ((colors.isNotEmpty && _color == null) || (sizes.isNotEmpty && _size == null)) {
+      final need = [if (colors.isNotEmpty && _color == null) 'اللون', if (sizes.isNotEmpty && _size == null) 'المقاس'].join(' و');
+      text = 'اختار $need الأول';
+      bad = _showErrors;
+    } else if (p.variants.isNotEmpty && variant == null) {
+      text = 'الاختيار ده مش متاح، جرّب لون أو مقاس تاني';
+      bad = true;
+    } else if (variant != null && p.trackStock && variant.stock > 0 && variant.stock <= 5) {
+      text = 'متبقي ${variant.stock} قطع بس';
+    }
+    if (text == null) return const SizedBox.shrink();
+    final color = bad ? kSale : kOrangeInk;
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      decoration: BoxDecoration(color: color.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(12)),
+      child: Text(text, style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 13)),
+    );
+  }
+}
+
+class _QtyButton extends StatelessWidget {
+  const _QtyButton({required this.icon, required this.onTap});
+
+  final IconData icon;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => InkResponse(
+        onTap: onTap,
+        radius: 22,
+        child: SizedBox(width: 38, height: 52, child: Icon(icon, size: 18, color: onTap == null ? const Color(0xFFB8C0CC) : kNavy)),
+      );
 }

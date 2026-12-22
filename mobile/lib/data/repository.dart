@@ -184,6 +184,36 @@ class Repository {
     return PlacedOrder.fromJson(_map(j['order']));
   }
 
+  /// One courier fee for a whole basket that may hold several stores (same call the website's checkout makes).
+  Future<DeliveryFee> marketDeliveryFee({
+    required String governorate,
+    required String city,
+    String? phone,
+    String shipments = 'together', // or 'split': one shipment per delivery time
+    required List<Map<String, dynamic>> stores,
+  }) async {
+    final body = <String, dynamic>{
+      'governorate': governorate,
+      'city': city,
+      'shipments': shipments,
+      'stores': stores,
+      if (phone != null && phone.isNotEmpty) 'phone': phone,
+    };
+    return DeliveryFee.fromJson(_map(await _api.post('/marketplace/delivery-fee', body)));
+  }
+
+  /// Delivery areas the courier price list knows: [{governorate, city}], for the checkout's quick picks.
+  Future<List<Map<String, dynamic>>> deliveryAreas() async {
+    final j = _map(await _api.get('/marketplace/delivery-areas'));
+    return _list(j['areas']);
+  }
+
+  /// Places one order per store in a single request (POST /marketplace/orders).
+  Future<List<PlacedOrder>> placeMarketOrder(Map<String, dynamic> body) async {
+    final j = _map(await _api.post('/marketplace/orders', body));
+    return _list(j['orders']).map(PlacedOrder.fromJson).toList();
+  }
+
   /// Public tracking by the private token given at checkout. No login needed.
   Future<TrackedOrder> trackOrder(String token) async {
     final j = _map(await _api.get('/track/$token'));
@@ -269,6 +299,12 @@ class Repository {
     return _map(j['store']);
   }
 
+  /// Saves the storefront colours. Returns the server's report (contrast fixes it applied).
+  Future<List<Map<String, dynamic>>> saveOwnerTheme(Map<String, String> colors) async {
+    final j = _map(await _api.put('/owner/store/theme', colors));
+    return _list(j['report']);
+  }
+
   Future<void> saveOwnerStore(Map<String, dynamic> body) async {
     await _api.put('/owner/store', body);
   }
@@ -278,8 +314,8 @@ class Repository {
     await _api.put('/owner/store/same-day', {'on': on, if (until != null) 'until': until});
   }
 
-  Future<OwnerOrdersPage> ownerOrders({String? status, int page = 1}) async {
-    final query = <String, String>{'page': '$page', 'limit': '20'};
+  Future<OwnerOrdersPage> ownerOrders({String? status, String term = '', int page = 1}) async {
+    final query = <String, String>{'page': '$page', 'limit': '20', if (term.isNotEmpty) 'q': term};
     if (status != null && status != 'all') query['status'] = status;
     final j = _map(await _api.get('/owner/orders', query: query));
     return OwnerOrdersPage.fromJson(j);
@@ -340,6 +376,13 @@ class Repository {
       }));
 
   /// Shopper notifications (`/buyer/notifications`), newest first.
+  /// Twist-wide free-delivery threshold (EGP), or null when there is none right now.
+  Future<num?> freeShippingOver() async {
+    final j = _map(await _api.get('/marketplace/free-shipping'));
+    final over = j['over'];
+    return (j['enabled'] == true && over is num && over > 0) ? over : null;
+  }
+
   Future<List<Map<String, dynamic>>> buyerNotifications() async {
     final j = _map(await _api.get('/buyer/notifications'));
     final list = j['items'];
@@ -352,8 +395,9 @@ class Repository {
   }
 
   /// Uploads product photos (`POST /owner/media`) and returns the new media ids.
-  Future<List<int>> uploadOwnerPhotos(List<MapEntry<String, List<int>>> files) async {
-    final j = _map(await _api.postFiles('/owner/media', field: 'files', files: files));
+  /// [kind] 'banner' keeps a wide picture as it is (the default 'product' cuts a product out on a clean background).
+  Future<List<int>> uploadOwnerPhotos(List<MapEntry<String, List<int>>> files, {String? kind}) async {
+    final j = _map(await _api.postFiles(kind == null ? '/owner/media' : '/owner/media?kind=$kind', field: 'files', files: files));
     final list = j['media'];
     if (list is! List) return const [];
     return [for (final m in list) if (m is Map && m['id'] is num) (m['id'] as num).toInt()];
@@ -378,6 +422,23 @@ class Repository {
   /// Saves the whole product (`PUT /owner/products/:id`).
   Future<void> saveOwnerProductFull(int id, Map<String, dynamic> body) async {
     await _api.put('/owner/products/$id', body);
+  }
+
+  Future<List<Map<String, dynamic>>> ownerServices() async => _list(_map(await _api.get('/owner/services'))['items']);
+
+  Future<void> requestPhotoshoot({required String plan, int? items, String? date, String? phone, String? notes}) async {
+    await _api.post('/owner/services', {
+      'plan': plan,
+      if (items != null) 'items_count': items,
+      if (date != null && date.isNotEmpty) 'preferred_date': date,
+      if (phone != null && phone.isNotEmpty) 'phone': phone,
+      if (notes != null && notes.isNotEmpty) 'notes': notes,
+    });
+  }
+
+  /// what: 'banner' or 'cover'.
+  Future<void> requestDesign({required String what, String? notes}) async {
+    await _api.post('/owner/services/design', {'what': what, if (notes != null && notes.isNotEmpty) 'notes': notes});
   }
 
   Future<List<Map<String, dynamic>>> ownerCategories() async => _list(_map(await _api.get('/owner/categories'))['items']);
@@ -437,6 +498,19 @@ class Repository {
     });
   }
 
+  /// Creates ([id] null) or fully saves a banner; [body] uses the server's snake_case fields.
+  Future<void> saveOwnerBanner(Map<String, dynamic> body, {int? id}) async {
+    if (id == null) {
+      await _api.post('/owner/banners', body);
+    } else {
+      await _api.put('/owner/banners/$id', body);
+    }
+  }
+
+  Future<void> reorderOwnerBanners(List<int> ids) async {
+    await _api.put('/owner/banners-order', {'ids': ids});
+  }
+
   Future<void> deleteOwnerBanner(int id) async {
     await _api.delete('/owner/banners/$id');
   }
@@ -460,6 +534,10 @@ class Repository {
 
   Future<void> createOwnerOffer(Map<String, dynamic> body) async {
     await _api.post('/owner/offers', body);
+  }
+
+  Future<void> updateOwnerOffer(int id, Map<String, dynamic> body) async {
+    await _api.put('/owner/offers/$id', body);
   }
 
   Future<void> setOwnerOfferActive(int id, bool on) async {

@@ -14,8 +14,15 @@ import '../widgets/product_tile.dart';
 import '../widgets/quick_add_sheet.dart';
 
 /// "المفضلة": the products the shopper hearted, one row each, with a quick order button.
-class FavoritesScreen extends StatelessWidget {
+class FavoritesScreen extends StatefulWidget {
   const FavoritesScreen({super.key});
+
+  @override
+  State<FavoritesScreen> createState() => _FavoritesScreenState();
+}
+
+class _FavoritesScreenState extends State<FavoritesScreen> {
+  String _term = '';
 
   void _open(BuildContext context, ProductCard p) {
     if ((p.storeSlug ?? '').isEmpty) {
@@ -29,28 +36,41 @@ class FavoritesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final items = context.watch<FavoritesState>().items;
+    final all = context.watch<FavoritesState>().items;
+    final items = _term.isEmpty ? all : all.where((p) => '${p.name.pick()} ${p.storeName ?? ''}'.toLowerCase().contains(_term)).toList();
     return Scaffold(
       backgroundColor: kBg,
-      appBar: navyAppBar(
-        title: 'المفضلة',
-        subtitle: items.isEmpty ? null : '${items.length} منتج محفوظ',
-        actions: const [CartButton()],
-      ),
-      body: items.isEmpty
+      appBar: brandAppBar(title: Text(all.isEmpty ? 'المفضلة' : 'المفضلة · ${all.length}'), actions: const [CartButton()]),
+      body: all.isEmpty
           ? const EmptyState(
               icon: Icons.favorite_border_rounded,
               title: 'لسه مفيش منتجات في المفضلة',
               body: 'اضغط على القلب في أي منتج علشان تحفظه وترجعله بعدين.',
             )
-          : ListView.separated(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
-              itemCount: items.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 12),
-              itemBuilder: (context, i) => _FavRow(
-                product: items[i],
-                onOpen: () => _open(context, items[i]),
-              ),
+          : Column(
+              children: [
+                if (all.length >= 5)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                    child: TextField(
+                      decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'دوّر في المفضلة', isDense: true),
+                      onChanged: (v) => setState(() => _term = v.trim().toLowerCase()),
+                    ),
+                  ),
+                Expanded(
+                  child: items.isEmpty
+                      ? const Center(child: Text('مفيش نتيجة للبحث ده.', style: TextStyle(color: kMuted)))
+                      : ListView.separated(
+                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
+                          itemCount: items.length,
+                          separatorBuilder: (_, __) => const SizedBox(height: 12),
+                          itemBuilder: (context, i) => _FavRow(
+                            product: items[i],
+                            onOpen: () => _open(context, items[i]),
+                          ),
+                        ),
+                ),
+              ],
             ),
     );
   }

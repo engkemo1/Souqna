@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/app_chrome.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
@@ -57,7 +58,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     final signedIn = context.watch<BuyerState>().signedIn;
     return Scaffold(
       backgroundColor: kBg,
-      appBar: AppBar(title: const Text('الإشعارات')),
+      appBar: brandAppBar(title: const Text('الإشعارات')),
       body: !signedIn
           ? Center(
               child: Padding(

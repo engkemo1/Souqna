@@ -40,6 +40,7 @@ class AdminSubscriptionsScreen extends StatefulWidget {
 }
 
 class _AdminSubscriptionsScreenState extends State<AdminSubscriptionsScreen> {
+  String _term = '';
   late Future<AdminSubscriptions> _future = context.read<AdminRepository>().subscriptions();
 
   Future<void> _refresh() async {
@@ -67,15 +68,22 @@ class _AdminSubscriptionsScreenState extends State<AdminSubscriptionsScreen> {
           final all = snap.requireData;
           if (all.items.isEmpty) return const EmptyState(icon: Icons.payments_outlined, title: 'مفيش محلات');
           final order = {'overdue': 0, 'due': 1, 'unregistered': 2, 'paid': 3, 'free': 4};
-          final items = [...all.items]..sort((a, b) => (order[a.status] ?? 9).compareTo(order[b.status] ?? 9));
+          final items = [...all.items.where((x) => _term.isEmpty || '${x.name} ${x.phone ?? ''}'.toLowerCase().contains(_term))]..sort((a, b) => (order[a.status] ?? 9).compareTo(order[b.status] ?? 9));
           return RefreshIndicator(
             onRefresh: _refresh,
             child: ListView.separated(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.all(12),
-              itemCount: items.length,
+              itemCount: items.length + 1,
               separatorBuilder: (_, __) => const SizedBox(height: 10),
               itemBuilder: (context, i) {
+                if (i == 0) {
+                  return TextField(
+                    decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'دوّر باسم المحل أو رقمه', isDense: true),
+                    onChanged: (v) => setState(() => _term = v.trim().toLowerCase()),
+                  );
+                }
+                i -= 1;
                 final s = items[i];
                 final late = s.status == 'overdue' || s.status == 'due';
                 return Container(

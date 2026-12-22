@@ -121,6 +121,17 @@ class AdminRepository {
     return session is String && session.isNotEmpty ? session : null;
   }
 
+  /// Staff sign-in (username + password). Returns the session token, which then rides in x-admin-key.
+  Future<String> staffLogin(String username, String password) async {
+    final data = _map(await _api.post('/admin/staff/login', {'username': username, 'password': password}));
+    final token = data['token'];
+    if (token is! String || token.isEmpty) throw ApiException(500, 'bad_response', 'رد غير متوقع من السيرفر.');
+    return token;
+  }
+
+  /// Who is signed in and what they may do: {role, name, canManageStaff, perms: {section: none|view|edit}}.
+  Future<Map<String, dynamic>> adminMe() async => _map(await _api.get('/admin/me'));
+
   Future<AdminOverview> overview() async =>
       AdminOverview.fromJson(_map(await _api.get('/admin/overview')));
 
@@ -137,6 +148,126 @@ class AdminRepository {
       counts: _map(data['counts']).map((k, v) => MapEntry(k, _n(v).toInt())),
     );
   }
+
+  /// One order with its items, totals and notes.
+  Future<Map<String, dynamic>> orderDetail(int id) async => _map(await _api.get('/admin/orders/$id'));
+
+  /// Platform-delivered orders only: 'shipped' (out for delivery) or 'delivered'.
+  Future<void> setOrderStatus(int id, String status) => _api.patch('/admin/orders/$id/status', {'status': status});
+
+  Future<List<Map<String, dynamic>>> adminStoreList() async => _list(_map(await _api.get('/admin/stores'))['stores']);
+
+  Future<List<Map<String, dynamic>>> storeProducts(String slug) async =>
+      _list(_map(await _api.get('/admin/stores/$slug/products'))['products']);
+
+  /// body: any of price, stock, status ('active'|'draft'|'archived'), featured.
+  Future<void> updateStoreProduct(String slug, int id, Map<String, dynamic> body) =>
+      _api.patch('/admin/stores/$slug/products/$id', body);
+
+  // ---- deliveries, courier accounts, alerts, product review, store editing ----
+  Future<Map<String, dynamic>> deliveries() async => _map(await _api.get('/admin/deliveries'));
+
+  Future<List<Map<String, dynamic>>> deliveryPeople() async => _list(_map(await _api.get('/admin/delivery-people'))['items']);
+
+  /// Gives a delivery run to a courier (and what the courier is paid). [customerFee] offers the shopper a fee for a marketplace basket.
+  Future<void> assignDelivery({required int orderId, required int? courierCost, required int? personId, int? customerFee}) => _api.patch('/admin/delivery-runs', {
+        'orderId': orderId,
+        'courierCost': courierCost,
+        'deliveryPersonId': personId,
+        if (customerFee != null) 'customerFee': customerFee,
+      });
+
+  Future<Map<String, dynamic>> couriersOwed() async => _map(await _api.get('/admin/deliveries/owed'));
+
+  Future<void> settleCourier(int id) => _api.post('/admin/deliveries/settle-courier/$id');
+
+  Future<Map<String, dynamic>> alerts() async => _map(await _api.get('/admin/notifications'));
+
+  /// Admin product review: tab = issues | needs_review | unreviewed | approved | flagged | all.
+  Future<Map<String, dynamic>> reviewProducts({String tab = 'issues', String term = '', int page = 1}) async =>
+      _map(await _api.get('/admin/products', query: {'tab': tab, 'page': '$page', 'limit': '20', if (term.isNotEmpty) 'q': term}));
+
+  /// action: approve | set_status | apply_suggested_department | set_department.
+  Future<void> bulkProducts(List<int> ids, String action, {String? status, String? department}) => _api.post('/admin/products/bulk', {
+        'ids': ids,
+        'action': action,
+        if (status != null) 'status': status,
+        if (department != null) 'department': department,
+      });
+
+  Future<void> updateStore(String slug, Map<String, dynamic> body) => _api.patch('/admin/stores/$slug', body);
+
+  Future<Map<String, dynamic>> services({String status = 'all'}) async =>
+      _map(await _api.get('/admin/services', query: {'status': status}));
+
+  Future<void> updateService(int id, {String? status, String? note}) => _api.patch('/admin/services/$id', {
+        if (status != null) 'status': status,
+        if (note != null) 'admin_note': note,
+      });
+
+  Future<void> saveCourier({int? id, required String name, required String phone}) async {
+    final body = {'name': name, 'phone': phone};
+    if (id == null) {
+      await _api.post('/admin/delivery-people', body);
+    } else {
+      await _api.patch('/admin/delivery-people/$id', body);
+    }
+  }
+
+  Future<void> deleteCourier(int id) => _api.delete('/admin/delivery-people/$id');
+
+  /// New password for the store owner (generated). Returns {slug, email, password, storeUrl, loginUrl}.
+  Future<Map<String, dynamic>> resetStorePassword(String slug) async => _map(await _api.post('/admin/stores/$slug/reset-password', {}));
+
+  /// A link (valid 7 days) the owner opens to set their own password. Returns {url, expires}.
+  Future<Map<String, dynamic>> storeSetupLink(String slug) async => _map(await _api.post('/admin/stores/$slug/setup-link', {}));
+
+  Future<Map<String, dynamic>> insights(int days) async => _map(await _api.get('/admin/insights', query: {'days': '$days'}));
+  Future<Map<String, dynamic>> commission(int days) async => _map(await _api.get('/admin/commission', query: {'days': '$days'}));
+
+  Future<Map<String, dynamic>> growth() async => _map(await _api.get('/admin/growth'));
+
+  /// Visitor sessions. range: today|yesterday|7d|30d; filter: all|live|search|zero|error|abandoned|ordered.
+  Future<Map<String, dynamic>> visitors({String range = 'today', String filter = 'all', String q = '', int page = 1}) async =>
+      _map(await _api.get('/admin/visitors', query: {'range': range, 'filter': filter, 'page': '$page', if (q.isNotEmpty) 'q': q}));
+
+  /// Sends a come-back offer to a visitor (push if possible). Returns {code, text, pushed, phone, expires}.
+  Future<Map<String, dynamic>> sendVisitorOffer(String sid, Map<String, dynamic> body) async => _map(await _api.post('/admin/visitors/$sid/offer', body));
+
+  Future<Map<String, dynamic>> visitorDetail(String sid) async => _map(await _api.get('/admin/visitors/$sid'));
+
+  /// A CSV export from the web panel (orders, stores, search-gaps…). Returns UTF-8 bytes with a BOM so Excel reads Arabic.
+  Future<List<int>> exportCsv(String kind, int days) async {
+    final bytes = await _api.getBytes('/admin/export/$kind', query: {'days': '$days'});
+    return [0xEF, 0xBB, 0xBF, ...bytes];
+  }
+
+  // ---- staff accounts (owner only): {users, sections}
+  Future<Map<String, dynamic>> staffUsers() async => _map(await _api.get('/admin/staff'));
+  Future<void> createStaff(Map<String, dynamic> body) async {
+    await _api.post('/admin/staff', body);
+  }
+
+  Future<void> updateStaff(int id, Map<String, dynamic> body) async {
+    await _api.patch('/admin/staff/$id', body);
+  }
+
+  Future<void> deleteStaff(int id) => _api.delete('/admin/staff/$id');
+
+  // ---- server health and backups
+  Future<Map<String, dynamic>> systemStatus() async => _map(await _api.get('/admin/status'));
+  Future<Map<String, dynamic>> systemResources() async => _map(await _api.get('/admin/resources'));
+  /// A consistent copy of the whole database (every customer and order in it). Returns the file bytes.
+  Future<List<int>> downloadDatabase() => _api.getBytes('/admin/backup/db');
+
+  Future<Map<String, dynamic>> runBackup() async => _map(await _api.post('/admin/backup/run'));
+  Future<Map<String, dynamic>> runOffsiteBackup() async => _map(await _api.post('/admin/backup/offsite'));
+
+  /// Recent admin actions (method, path, status, actor, at, fields).
+  Future<List<Map<String, dynamic>>> auditLog() async => _list(_map(await _api.get('/admin/audit', query: {'limit': '300'}))['items']);
+
+  /// Creates a store and its owner account. Returns {slug, email, password, storeUrl, loginUrl, setup: {url}}.
+  Future<Map<String, dynamic>> createStore(Map<String, dynamic> body) async => _map(await _api.post('/admin/stores', body));
 
   Future<void> registerPush(String token) => _api.post('/admin/push/fcm', {'token': token});
 
@@ -262,8 +393,65 @@ class AdminRepository {
   // ---- sale campaigns
   Future<List<Map<String, dynamic>>> saleCampaigns() async => _list(_map(await _api.get('/admin/sale-campaigns'))['campaigns']);
 
+  /// Campaigns plus the lists the editor needs: `{campaigns, stores:[{id,name}], departments:[{slug,name}]}`.
+  Future<Map<String, dynamic>> campaignOptions() async => _map(await _api.get('/admin/sale-campaigns'));
+
+  /// Creates (no [id]) or updates a campaign; fields left out keep their saved value.
+  Future<void> saveCampaign(Map<String, dynamic> body, {int? id}) async {
+    if (id == null) {
+      await _api.post('/admin/sale-campaigns', body);
+    } else {
+      await _api.put('/admin/sale-campaigns/$id', body);
+    }
+  }
+
+  Future<Map<String, dynamic>> estimateCampaign(Map<String, dynamic> body) async => _map(await _api.post('/admin/sale-campaigns/estimate', body));
+
+  Future<Map<String, dynamic>> campaignReport(int id) async => _map(await _api.get('/admin/sale-campaigns/$id/report'));
+
   Future<void> setCampaignStatus(int id, String status) async {
     await _api.post('/admin/sale-campaigns/$id/status', {'status': status});
+  }
+
+  // ---- Twila (the AI stylist): training, customer feedback, look of the day
+  Future<Map<String, dynamic>> stylistTraining() async => _map(await _api.get('/admin/stylist/training'));
+  Future<void> saveStylistGuidance(String text) async {
+    await _api.put('/admin/stylist/training', {'guidance': text});
+  }
+
+  Future<void> approveStylistLesson(String id) async {
+    await _api.post('/admin/stylist/training/lessons/$id/approve');
+  }
+
+  Future<void> deleteStylistLesson(String id) async {
+    await _api.delete('/admin/stylist/training/lessons/$id');
+  }
+
+  Future<List<Map<String, dynamic>>> stylistFeedback() async => _list(_map(await _api.get('/admin/stylist/feedback'))['items']);
+  Future<void> deleteStylistFeedback(String id) async {
+    await _api.delete('/admin/stylist/feedback/$id');
+  }
+
+  /// Turns a customer's complaint into a draft lesson with the answer Twila should give.
+  Future<void> teachStylistFromFeedback(String id, String answer) async {
+    await _api.post('/admin/stylist/feedback/$id/lesson', {'answer': answer});
+  }
+
+  Future<Map<String, dynamic>> lookOfDay() async => _map(await _api.get('/admin/look-of-day'));
+  Future<void> setLookOfDayMode(String mode) async {
+    await _api.put('/admin/look-of-day', {'mode': mode});
+  }
+
+  Future<void> generateLookProposal() async {
+    await _api.post('/admin/look-of-day/ai-proposal');
+  }
+
+  Future<void> approveLookProposal() async {
+    await _api.post('/admin/look-of-day/approve-ai');
+  }
+
+  Future<void> discardLookProposal() async {
+    await _api.delete('/admin/look-of-day/ai-proposal');
   }
 
   // ---- stories of all shops
@@ -274,12 +462,16 @@ class AdminRepository {
   }
 
   /// A simple store-wide discount campaign, saved as a draft so it can be reviewed before it goes live.
-  Future<void> createSimpleCampaign({required String name, required int percent, required int days, String headline = ''}) async {
+  Future<void> deleteCampaign(int id) => _api.delete('/admin/sale-campaigns/$id');
+
+  /// kind 'discount' (percent off everything) or 'shipping' (free delivery above [minSubtotal]).
+  Future<void> createSimpleCampaign({required String name, required int percent, required int days, String headline = '', String kind = 'discount', int minSubtotal = 0}) async {
     final now = DateTime.now().millisecondsSinceEpoch;
     await _api.post('/admin/sale-campaigns', {
-      'kind': 'discount',
+      'kind': kind,
       'name': name,
-      'percent': percent,
+      if (kind == 'shipping') 'minSubtotal': minSubtotal,
+      if (kind == 'discount') 'percent': percent,
       'mode': 'best',
       'startsAt': now,
       'endsAt': now + days * 86400000,

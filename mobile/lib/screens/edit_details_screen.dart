@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/app_chrome.dart';
 import 'package:provider/provider.dart';
 
 import '../state/saved.dart';
@@ -46,7 +47,7 @@ class _EditDetailsScreenState extends State<EditDetailsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('بياناتي')),
+      appBar: brandAppBar(title: const Text('بياناتي')),
       body: Form(
         key: _formKey,
         child: ListView(

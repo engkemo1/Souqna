@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/app_chrome.dart';
 import 'package:provider/provider.dart';
 
 import '../data/repository.dart';
@@ -39,7 +40,7 @@ class _StoresScreenState extends State<StoresScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('محلات بنها'), actions: const [CartButton()]),
+      appBar: brandAppBar(title: const Text('المحلات'), actions: const [CartButton()]),
       body: FutureBuilder<List<Store>>(
         future: _future,
         builder: (context, snap) {

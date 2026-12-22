@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/app_chrome.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -8,6 +9,7 @@ import '../models/tracking.dart';
 import '../theme.dart';
 import '../util/format.dart';
 import '../widgets/app_states.dart';
+import '../widgets/order_item_photo.dart';
 
 String _two(int n) => n.toString().padLeft(2, '0');
 
@@ -80,7 +82,7 @@ class _TrackScreenState extends State<TrackScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('تابع طلبك')),
+      appBar: brandAppBar(title: const Text('تابع طلبك')),
       body: FutureBuilder<TrackedOrder>(
         future: _future,
         builder: (context, snapshot) {
@@ -302,20 +304,14 @@ class _TrackScreenState extends State<TrackScreen> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                OrderItemPhoto(image: it.image, size: 52),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(it.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                      Text(
-                        [
-                          if (it.color != null) it.color!,
-                          if (it.size != null) it.size!,
-                          'x${it.qty}',
-                          if (it.isGift) 'هدية',
-                        ].join(' · '),
-                        style: const TextStyle(color: kMuted, fontSize: 12),
-                      ),
+                      OrderVariantLine(color: it.color, size: it.size, extra: ['x${it.qty}', if (it.isGift) 'هدية']),
                     ],
                   ),
                 ),
@@ -384,7 +380,7 @@ class _TrackScreenState extends State<TrackScreen> {
                 child: OutlinedButton.icon(
                   onPressed: () {
                     final d = o.storePhone!.replaceAll(RegExp(r'[^0-9]'), '');
-                    launchUrl(Uri.parse('https://wa.me/${d.startsWith('0') ? '2$d' : d}'), mode: LaunchMode.externalApplication);
+                    launchUrl(Uri.parse(whatsappLink(d)), mode: LaunchMode.externalApplication);
                   },
                   icon: const Icon(LucideIcons.messageCircle, size: 17, color: Color(0xFF1FA855)),
                   label: const Text('واتساب', style: TextStyle(color: Color(0xFF1FA855))),

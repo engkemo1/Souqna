@@ -6,6 +6,7 @@ import '../../theme.dart';
 import '../../widgets/app_chrome.dart';
 import '../../widgets/app_states.dart';
 import '../../widgets/empty_state.dart';
+import 'admin_campaign_edit_screen.dart';
 
 /// Sale campaigns (Black Friday, Ramadan...): see which are live and start or stop one with a tap.
 class AdminCampaignsScreen extends StatefulWidget {
@@ -44,55 +45,27 @@ class _AdminCampaignsScreenState extends State<AdminCampaignsScreen> {
     }
   }
 
-  Future<void> _create() async {
-    final name = TextEditingController();
-    final percent = TextEditingController(text: '20');
-    final days = TextEditingController(text: '3');
-    String? error;
-    final ok = await showModalBottomSheet<bool>(
+  Future<void> _delete(Map c) async {
+    final ok = await showDialog<bool>(
       context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (sheet) => StatefulBuilder(
-        builder: (sheet, setS) => Padding(
-          padding: EdgeInsets.fromLTRB(20, 4, 20, MediaQuery.of(sheet).viewInsets.bottom + 20),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Text('حملة جديدة', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: kNavy)),
-            const SizedBox(height: 4),
-            const Text('هتتحفظ مسودة وانت تشغّلها لما تكون جاهز.', style: TextStyle(color: kMuted, fontSize: 12.5)),
-            const SizedBox(height: 12),
-            TextField(controller: name, decoration: const InputDecoration(labelText: 'اسم الحملة (مثال: تخفيضات الجمعة)')),
-            const SizedBox(height: 10),
-            Row(children: [
-              Expanded(child: TextField(controller: percent, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'نسبة الخصم ٪'))),
-              const SizedBox(width: 10),
-              Expanded(child: TextField(controller: days, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'مدتها بالأيام'))),
-            ]),
-            if (error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(error!, style: const TextStyle(color: kSale))),
-            const SizedBox(height: 14),
-            FilledButton(
-              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
-              onPressed: () {
-                final p = int.tryParse(percent.text.trim()) ?? 0;
-                final d = int.tryParse(days.text.trim()) ?? 0;
-                if (name.text.trim().length < 2) return setS(() => error = 'اكتب اسم للحملة.');
-                if (p < 1 || p > 90) return setS(() => error = 'النسبة من 1 لـ 90.');
-                if (d < 1 || d > 60) return setS(() => error = 'المدة من 1 لـ 60 يوم.');
-                Navigator.pop(sheet, true);
-              },
-              child: const Text('احفظ كمسودة'),
-            ),
-          ]),
-        ),
+      builder: (d) => AlertDialog(
+        title: const Text('مسح الحملة؟'),
+        content: Text('${c['name']}\nمش هينفع ترجّعها.'),
+        actions: [TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('لا')), FilledButton(style: FilledButton.styleFrom(backgroundColor: kSale), onPressed: () => Navigator.pop(d, true), child: const Text('امسح'))],
       ),
     );
     if (ok != true || !mounted) return;
     try {
-      await context.read<AdminRepository>().createSimpleCampaign(name: name.text.trim(), percent: int.parse(percent.text.trim()), days: int.parse(days.text.trim()), headline: name.text.trim());
+      await context.read<AdminRepository>().deleteCampaign((c['id'] as num).toInt());
       _refresh();
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errorText(e))));
     }
+  }
+
+  Future<void> _edit(Map<String, dynamic>? c) async {
+    final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => AdminCampaignEditScreen(campaign: c)));
+    if (saved == true) _refresh();
   }
 
   @override
@@ -103,7 +76,7 @@ class _AdminCampaignsScreenState extends State<AdminCampaignsScreen> {
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: kOrange,
         foregroundColor: Colors.white,
-        onPressed: _create,
+        onPressed: () => _edit(null),
         icon: const Icon(Icons.add),
         label: const Text('حملة جديدة'),
       ),
@@ -139,11 +112,14 @@ class _AdminCampaignsScreenState extends State<AdminCampaignsScreen> {
                       ),
                     ]),
                     const SizedBox(height: 4),
-                    Text('خصم ${c['percent']}٪ · ${'${c['startsAt'] ?? ''}'.split(' ').first} ← ${'${c['endsAt'] ?? ''}'.split(' ').first}', style: const TextStyle(color: kMuted, fontSize: 12.5)),
+                    Text('${c['kind'] == 'shipping' ? 'شحن مجاني' : 'خصم ${c['percent']}٪'} · ${'${c['startsAt'] ?? ''}'.split(' ').first} ← ${'${c['endsAt'] ?? ''}'.split(' ').first}', style: const TextStyle(color: kMuted, fontSize: 12.5)),
                     const SizedBox(height: 8),
                     Row(children: [
                       if (status != 'active') FilledButton(onPressed: status == 'ended' ? null : () => _set(c, 'active', 'تشغيل الحملة؟'), child: const Text('شغّل')),
                       if (status == 'active') OutlinedButton(onPressed: () => _set(c, 'ended', 'إنهاء الحملة دلوقتي؟'), child: const Text('إنهاء')),
+                      if (status != 'ended') ...[const SizedBox(width: 8), OutlinedButton(onPressed: () => _edit(c), child: const Text('تعديل'))],
+                      if (status == 'ended') ...[const SizedBox(width: 8), OutlinedButton(onPressed: () => _edit(c), child: const Text('التقرير'))],
+                      if (status != 'active') ...[const SizedBox(width: 8), TextButton(onPressed: () => _delete(c), child: const Text('مسح', style: TextStyle(color: kSale)))],
                     ]),
                   ]),
                 );

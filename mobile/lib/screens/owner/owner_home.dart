@@ -17,6 +17,8 @@ import 'owner_categories_screen.dart';
 import 'owner_offers_screen.dart';
 import 'owner_stories_screen.dart';
 import 'products_tab.dart';
+import 'owner_services_screen.dart';
+import 'owner_theme_screen.dart';
 import 'reviews_screen.dart';
 
 /// Owner area: overview, orders, products and a "more" page (reviews, customers, account).
@@ -110,6 +112,8 @@ class _MoreTab extends StatelessWidget {
               const Divider(height: 1),
               tile(Icons.local_offer_outlined, 'العروض والكوبونات', 'اعمل كوبون خصم أو شحن مجاني', () => _open(context, const OwnerOffersScreen())),
               const Divider(height: 1),
+              tile(Icons.palette_outlined, 'شكل المتجر', 'قوالب جاهزة وألوان محلك', () => _open(context, const OwnerThemeScreen())),
+              const Divider(height: 1),
               tile(Icons.image_outlined, 'البانرات', 'صور كبيرة في أول صفحة محلك', () => _open(context, const OwnerBannersScreen())),
               const Divider(height: 1),
               tile(Icons.category_outlined, 'الأقسام', 'نظّم منتجاتك في أقسام', () => _open(context, const OwnerCategoriesScreen())),
@@ -117,6 +121,8 @@ class _MoreTab extends StatelessWidget {
               tile(Icons.auto_awesome_outlined, 'الستوري', 'انشر ستوري لمدة 24 ساعة', () => _open(context, const OwnerStoriesScreen())),
               const Divider(height: 1),
               tile(Icons.star_outline_rounded, 'التقييمات', 'رد على العملاء أو أخفي تقييم', () => _open(context, const OwnerReviewsScreen())),
+              const Divider(height: 1),
+              tile(Icons.camera_alt_outlined, 'خدمات من Twist', 'تصوير منتجات، تصميم بنر وغلاف', () => _open(context, const OwnerServicesScreen())),
               const Divider(height: 1),
               tile(Icons.people_outline, 'العملاء', 'مين بيشتري منك وكام', () => _open(context, const OwnerCustomersScreen())),
               const Divider(height: 1),

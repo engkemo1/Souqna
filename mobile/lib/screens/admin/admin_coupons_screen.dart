@@ -18,6 +18,7 @@ class AdminCouponsScreen extends StatefulWidget {
 }
 
 class _AdminCouponsScreenState extends State<AdminCouponsScreen> {
+  String _term = '';
   late Future<List<AdminCoupon>> _future = context.read<AdminRepository>().coupons();
 
   Future<void> _refresh() async {
@@ -64,8 +65,9 @@ class _AdminCouponsScreenState extends State<AdminCouponsScreen> {
         builder: (context, snap) {
           if (snap.connectionState != ConnectionState.done) return const LoadingView();
           if (snap.hasError) return ErrorView(message: errorText(snap.error), onRetry: _refresh);
-          final items = snap.requireData;
-          if (items.isEmpty) {
+          final all = snap.requireData;
+          final items = _term.isEmpty ? all : all.where((c) => '${c.code} ${c.title}'.toLowerCase().contains(_term)).toList();
+          if (all.isEmpty) {
             return const EmptyState(icon: Icons.local_offer_outlined, title: 'مفيش كوبونات', body: 'اضغط «كوبون جديد» وابدأ.');
           }
           return RefreshIndicator(
@@ -73,9 +75,16 @@ class _AdminCouponsScreenState extends State<AdminCouponsScreen> {
             child: ListView.separated(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.all(12),
-              itemCount: items.length,
+              itemCount: items.length + 1,
               separatorBuilder: (_, __) => const SizedBox(height: 10),
               itemBuilder: (context, i) {
+                if (i == 0) {
+                  return TextField(
+                    decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'دوّر بالكود أو الاسم', isDense: true),
+                    onChanged: (v) => setState(() => _term = v.trim().toLowerCase()),
+                  );
+                }
+                i -= 1;
                 final c = items[i];
                 return Container(
                   padding: const EdgeInsets.all(14),

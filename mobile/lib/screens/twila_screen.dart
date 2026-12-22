@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/app_chrome.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
@@ -156,28 +157,18 @@ class _TwilaScreenState extends State<TwilaScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: kBg,
-      appBar: AppBar(
-        backgroundColor: kNavy,
-        foregroundColor: Colors.white,
-        centerTitle: false,
-        titleSpacing: 0,
+      appBar: brandAppBar(
         title: Row(
           children: [
             Container(
-              width: 42,
-              height: 42,
+              width: 38,
+              height: 38,
               padding: const EdgeInsets.all(1.5),
               decoration: const BoxDecoration(color: kOrange, shape: BoxShape.circle),
               child: ClipOval(child: Image.asset('assets/brand/twila.webp', fit: BoxFit.cover, alignment: Alignment.topCenter)),
             ),
             const SizedBox(width: 10),
-            const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('تويلا', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800)),
-                Text('مساعدة الستايل بتاعتك', style: TextStyle(color: Color(0xFFC2CAD6), fontSize: 11.5, fontWeight: FontWeight.w500)),
-              ],
-            ),
+            const Text('تويلا'),
           ],
         ),
         actions: [
@@ -361,7 +352,7 @@ class _TwilaScreenState extends State<TwilaScreen> {
                   ),
                 ),
               SizedBox(
-                height: 300,
+                height: productTileHeight(context, 150),
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   itemCount: g.cards.length,

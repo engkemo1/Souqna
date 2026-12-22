@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -151,6 +152,23 @@ class ApiClient {
           body: jsonEncode(body ?? <String, dynamic>{}),
         ),
       );
+
+  /// Downloads a raw body (a CSV export). Errors are mapped like any other request.
+  Future<Uint8List> getBytes(String path, {Map<String, String>? query}) async {
+    http.Response response;
+    try {
+      response = await _http.get(_uri(path, query), headers: {..._headers(), 'Accept': '*/*'}).timeout(const Duration(seconds: 60));
+    } on SocketException {
+      throw ApiException(0, 'network', 'تعذّر الاتصال بالسيرفر. اتأكد من الإنترنت.');
+    } on TimeoutException {
+      throw ApiException(0, 'timeout', 'السيرفر بطيء حالياً. حاول تاني.');
+    } on http.ClientException {
+      throw ApiException(0, 'network', 'تعذّر الاتصال بالسيرفر. اتأكد من الإنترنت.');
+    }
+    if (response.statusCode >= 200 && response.statusCode < 300) return response.bodyBytes;
+    _decode(response); // throws the mapped ApiException
+    throw ApiException(response.statusCode, 'http_${response.statusCode}', 'حصلت مشكلة. حاول تاني.');
+  }
 
   Future<dynamic> delete(String path) => _send(() => _http.delete(_uri(path), headers: _headers()));
 

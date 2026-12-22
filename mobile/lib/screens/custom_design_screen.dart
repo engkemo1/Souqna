@@ -1,4 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../config/contact.dart';
+import '../util/app_links.dart';
+import '../widgets/app_chrome.dart';
 import 'package:provider/provider.dart';
 
 import '../data/repository.dart';
@@ -7,17 +12,29 @@ import '../theme.dart';
 import '../widgets/app_states.dart';
 import '../widgets/request_form.dart';
 
-const _kinds = <(String, String)>[
-  ('graduation', 'تخرّج / مناقشة مشروع'),
-  ('company', 'شركة / موظفين'),
-  ('restaurant', 'مطعم / كافيه'),
-  ('team', 'مدرسة / فريق / نادي'),
-  ('baby', 'طقم سبوع للأطفال'),
-  ('dress', 'فستان بتصميمك'),
-  ('suit', 'بدلة بتصميمك'),
-  ('event', 'مناسبة (خطوبة · فرح · عيد ميلاد)'),
-  ('other', 'أي حاجة تانية'),
+const _kinds = <(String, String, IconData)>[
+  ('graduation', 'تخرّج / مناقشة مشروع', Icons.school_outlined),
+  ('company', 'شركة / موظفين', Icons.business_center_outlined),
+  ('restaurant', 'مطعم / كافيه', Icons.restaurant_outlined),
+  ('team', 'مدرسة / فريق / نادي', Icons.groups_outlined),
+  ('baby', 'طقم سبوع للأطفال', Icons.child_care_outlined),
+  ('dress', 'فستان بتصميمك', Icons.checkroom_outlined),
+  ('suit', 'بدلة بتصميمك', Icons.style_outlined),
+  ('event', 'مناسبة (خطوبة · فرح)', Icons.celebration_outlined),
+  ('other', 'أي حاجة تانية', Icons.edit_note_rounded),
 ];
+
+/// Arabic-Indic digits -> western, so "٠١٢٣" works in the phone and number fields.
+String _latin(String v) {
+  const ar = '٠١٢٣٤٥٦٧٨٩';
+  final b = StringBuffer();
+  for (final r in v.runes) {
+    final c = String.fromCharCode(r);
+    final i = ar.indexOf(c);
+    b.write(i >= 0 ? '$i' : c);
+  }
+  return b.toString();
+}
 
 /// «تصميم خاص» / تصنيع للغير: tell Twist what you want made; customer service calls back. No payment.
 class CustomDesignScreen extends StatefulWidget {
@@ -36,6 +53,7 @@ class _CustomDesignScreenState extends State<CustomDesignScreen> {
   final _qty = TextEditingController();
   final _budget = TextEditingController();
   final _neededBy = TextEditingController();
+  final _link = TextEditingController();
   final _name = TextEditingController();
   final _phone = TextEditingController();
   late String _kind = _kinds.any((k) => k.$1 == widget.kind) ? widget.kind! : 'other';
@@ -54,7 +72,7 @@ class _CustomDesignScreenState extends State<CustomDesignScreen> {
 
   @override
   void dispose() {
-    for (final c in [_details, _item, _qty, _budget, _neededBy, _name, _phone]) {
+    for (final c in [_details, _item, _qty, _budget, _neededBy, _link, _name, _phone]) {
       c.dispose();
     }
     super.dispose();
@@ -68,14 +86,15 @@ class _CustomDesignScreenState extends State<CustomDesignScreen> {
     });
     final body = <String, dynamic>{
       'name': _name.text.trim(),
-      'phone': _phone.text.trim(),
+      'phone': _latin(_phone.text.trim()),
       'kind': _kind,
       'details': _details.text.trim(),
       'contact_pref': _contact,
       if (_item.text.trim().isNotEmpty) 'item': _item.text.trim(),
-      if (_qty.text.trim().isNotEmpty) 'qty': _qty.text.trim(),
-      if (_budget.text.trim().isNotEmpty) 'budget': _budget.text.trim(),
+      if (_qty.text.trim().isNotEmpty) 'qty': _latin(_qty.text.trim()),
+      if (_budget.text.trim().isNotEmpty) 'budget': _latin(_budget.text.trim()),
       if (_neededBy.text.trim().isNotEmpty) 'needed_by': _neededBy.text.trim(),
+      if (_link.text.trim().isNotEmpty) 'link': _link.text.trim(),
     };
     try {
       final number = await context.read<Repository>().sendCustomRequest(body);
@@ -97,20 +116,28 @@ class _CustomDesignScreenState extends State<CustomDesignScreen> {
   Widget build(BuildContext context) {
     if (_number != null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('تصميم خاص')),
+        appBar: brandAppBar(title: const Text('تصميم خاص')),
         body: RequestSent(
           number: _number == '-' ? '' : _number!,
           message: 'خدمة العملاء هتكلمك ${_contact == 'whatsapp' ? 'على واتساب' : 'تليفون'} قريب عشان نتفق على التفاصيل والسعر.',
           onDone: () => Navigator.of(context).pop(),
+          extra: OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF1FA855), minimumSize: const Size.fromHeight(46)),
+            onPressed: () => openAppLink(context, Contact.whatsappLink('أهلاً، ده طلب التصميم رقم ${_number == '-' ? '' : _number}. هبعتلكم صور التصميم اللي في دماغي.'), external: true),
+            icon: const Icon(Icons.photo_camera_outlined, size: 19),
+            label: const Text('ابعت صور التصميم على واتساب'),
+          ),
         ),
       );
     }
     return Scaffold(
-      appBar: AppBar(title: const Text('تصميم خاص')),
+      appBar: brandAppBar(title: const Text('تصميم خاص')),
       body: Form(
         key: _formKey,
+        autovalidateMode: AutovalidateMode.onUserInteraction,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           children: [
             Image.asset('assets/brand/card-design.webp', height: 100, fit: BoxFit.contain),
             const SizedBox(height: 10),
@@ -140,20 +167,41 @@ class _CustomDesignScreenState extends State<CustomDesignScreen> {
             const SizedBox(height: 18),
             FormSection(
               number: 1,
-              title: 'الطلب لمين؟',
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final k in _kinds)
-                    ChoiceChip(
-                      label: Text(k.$2),
-                      selected: _kind == k.$1,
-                      showCheckmark: false,
-                      onSelected: (_) => setState(() => _kind = _kind == k.$1 ? 'other' : k.$1),
-                    ),
-                ],
-              ),
+              title: 'الطلب لمين؟ (اختياري)',
+              child: LayoutBuilder(builder: (context, c) {
+                final w = (c.maxWidth - 8) / 2;
+                return Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final k in _kinds)
+                      SizedBox(
+                        width: w,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(14),
+                          onTap: () => setState(() => _kind = _kind == k.$1 ? 'other' : k.$1),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                            decoration: BoxDecoration(
+                              color: _kind == k.$1 ? kNavy : Colors.white,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: _kind == k.$1 ? kNavy : kLine, width: 1.5),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(k.$3, size: 20, color: _kind == k.$1 ? kOrange : kNavy),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(k.$2, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, height: 1.25, color: _kind == k.$1 ? Colors.white : kNavy)),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              }),
             ),
             const SizedBox(height: 18),
             FormSection(
@@ -192,6 +240,19 @@ class _CustomDesignScreenState extends State<CustomDesignScreen> {
                           Expanded(child: _field(_neededBy, 'محتاجه إمتى', hint: 'آخر الشهر')),
                         ],
                       ),
+                      const SizedBox(height: 10),
+                      TextFormField(
+                        controller: _link,
+                        keyboardType: TextInputType.url,
+                        textDirection: TextDirection.ltr,
+                        decoration: const InputDecoration(labelText: 'رابط صورة أو تصميم عجبك', hintText: 'https://...'),
+                        validator: (v) {
+                          final t = (v ?? '').trim();
+                          if (t.isEmpty) return null;
+                          final u = Uri.tryParse(t);
+                          return (u != null && (u.scheme == 'http' || u.scheme == 'https') && u.host.contains('.')) ? null : 'اكتب رابط صحيح أو سيبه فاضي';
+                        },
+                      ),
                       const SizedBox(height: 8),
                     ],
                   ),
@@ -215,7 +276,7 @@ class _CustomDesignScreenState extends State<CustomDesignScreen> {
                     keyboardType: TextInputType.phone,
                     textDirection: TextDirection.ltr,
                     decoration: const InputDecoration(labelText: 'رقم الموبايل', hintText: '01XXXXXXXXX'),
-                    validator: phoneError,
+                    validator: (v) => phoneError(_latin(v ?? '')),
                   ),
                   const SizedBox(height: 10),
                   Row(
@@ -249,9 +310,10 @@ class _CustomDesignScreenState extends State<CustomDesignScreen> {
             const SizedBox(height: 18),
             FilledButton(
               onPressed: _busy ? null : _submit,
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
               child: _busy
                   ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
-                  : const Text('ابعت الطلب'),
+                  : const Text('ابعت الطلب', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
             ),
             const SizedBox(height: 8),
             const Text(
@@ -269,6 +331,7 @@ class _CustomDesignScreenState extends State<CustomDesignScreen> {
     return TextFormField(
       controller: c,
       keyboardType: number ? TextInputType.number : TextInputType.text,
+      inputFormatters: number ? [FilteringTextInputFormatter.allow(RegExp(r'[0-9٠-٩]'))] : null,
       decoration: InputDecoration(labelText: label, hintText: hint),
     );
   }

@@ -7,6 +7,8 @@ import '../../theme.dart';
 import '../../util/app_links.dart';
 import '../../util/format.dart';
 import '../../widgets/app_states.dart';
+import 'admin_products_screen.dart';
+import 'admin_store_edit_screen.dart';
 
 const _flagLabels = <String, (String, Color)>{
   'overdue': ('طلبات متأخرة', kSale),
@@ -25,6 +27,7 @@ class AdminStoresTab extends StatefulWidget {
 
 class _AdminStoresTabState extends State<AdminStoresTab> {
   int _days = 30;
+  String _term = '';
   late Future<AdminStoresReport> _future = _load();
 
   Future<AdminStoresReport> _load() => context.read<AdminRepository>().storesReport(days: _days);
@@ -77,7 +80,12 @@ class _AdminStoresTabState extends State<AdminStoresTab> {
                 ],
               ),
               const SizedBox(height: 12),
-              for (final s in r.items) _StoreCard(store: s),
+              TextField(
+                decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'دوّر باسم المحل أو صاحبه أو رقمه', isDense: true),
+                onChanged: (v) => setState(() => _term = v.trim().toLowerCase()),
+              ),
+              const SizedBox(height: 12),
+              for (final s in r.items.where((s) => _term.isEmpty || '${s.name} ${s.owner} ${s.phone} ${s.slug}'.toLowerCase().contains(_term))) _StoreCard(store: s),
             ],
           );
         },
@@ -145,6 +153,21 @@ class _StoreCard extends StatelessWidget {
               _Stat(formatEgp(s.revenue), 'مبيعات'),
               _Stat('${s.cancelRate}%', 'إلغاء'),
               _Stat(s.confirmMinutes == null ? '-' : '${s.confirmMinutes} د', 'تأكيد'),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              TextButton.icon(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AdminStoreProductsScreen(slug: s.slug, name: s.name))),
+                icon: const Icon(Icons.inventory_2_outlined, size: 18),
+                label: const Text('المنتجات'),
+              ),
+              TextButton.icon(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AdminStoreEditScreen(slug: s.slug))),
+                icon: const Icon(Icons.edit_outlined, size: 18),
+                label: const Text('تعديل المحل'),
+              ),
             ],
           ),
           if (s.flags.isNotEmpty) ...[

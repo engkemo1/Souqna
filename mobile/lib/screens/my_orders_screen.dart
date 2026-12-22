@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/app_chrome.dart';
 import 'package:provider/provider.dart';
 
 import '../data/repository.dart';
@@ -24,6 +25,7 @@ class MyOrdersScreen extends StatefulWidget {
 
 class _MyOrdersScreenState extends State<MyOrdersScreen> {
   Future<List<TrackedOrder>>? _future;
+  String _term = '';
 
   @override
   void didChangeDependencies() {
@@ -55,7 +57,7 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('طلباتي')),
+      appBar: brandAppBar(title: const Text('طلباتي')),
       body: FutureBuilder<List<TrackedOrder>>(
         future: _future,
         builder: (context, snapshot) {
@@ -75,15 +77,32 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
               onAction: () => Navigator.of(context).popUntil((r) => r.isFirst),
             );
           }
-          return RefreshIndicator(
-            onRefresh: _refresh,
-            child: ListView.separated(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
-              itemCount: orders.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 10),
-              itemBuilder: (context, i) => _OrderTile(order: orders[i]),
-            ),
+          final shown = _term.isEmpty ? orders : orders.where((o) => '${o.number} ${o.storeName}'.toLowerCase().contains(_term)).toList();
+          return Column(
+            children: [
+              if (orders.length >= 5)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: TextField(
+                    decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'دوّر برقم الطلب أو اسم المحل', isDense: true),
+                    onChanged: (v) => setState(() => _term = v.trim().toLowerCase()),
+                  ),
+                ),
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: _refresh,
+                  child: shown.isEmpty
+                      ? ListView(physics: const AlwaysScrollableScrollPhysics(), children: const [Padding(padding: EdgeInsets.all(40), child: Center(child: Text('مفيش نتيجة للبحث ده.', style: TextStyle(color: kMuted))))])
+                      : ListView.separated(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
+                          itemCount: shown.length,
+                          separatorBuilder: (_, __) => const SizedBox(height: 10),
+                          itemBuilder: (context, i) => _OrderTile(order: shown[i]),
+                        ),
+                ),
+              ),
+            ],
           );
         },
       ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/app_chrome.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -13,6 +14,7 @@ import '../widgets/cart_button.dart';
 import '../widgets/net_image.dart';
 import '../util/format.dart';
 import '../widgets/product_tile.dart';
+import '../widgets/scroll_top_button.dart';
 import 'product_screen.dart';
 
 const _sortLabels = <String, String>{
@@ -164,7 +166,9 @@ class _StoreScreenState extends State<StoreScreen> {
   Widget build(BuildContext context) {
     final title = _home?.store.name.pick() ?? widget.fallbackName;
     return Scaffold(
-      appBar: AppBar(title: Text(title), actions: const [CartButton()]),
+      floatingActionButton: ScrollTopButton(controller: _scroll),
+      floatingActionButtonLocation: FloatingActionButtonLocation.startFloat,
+      appBar: brandAppBar(title: Text(title), actions: const [CartButton()]),
       body: _buildBody(),
     );
   }
@@ -250,11 +254,11 @@ class _StoreScreenState extends State<StoreScreen> {
             SliverPadding(
               padding: const EdgeInsets.all(12),
               sliver: SliverGrid(
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: 2,
                   mainAxisSpacing: 14,
                   crossAxisSpacing: 12,
-                  childAspectRatio: 0.58,
+                  mainAxisExtent: productTileHeight(context, (MediaQuery.sizeOf(context).width - 36) / 2),
                 ),
                 delegate: SliverChildBuilderDelegate(
                   (context, i) => ProductTile(

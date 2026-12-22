@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/app_chrome.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -138,6 +139,41 @@ class _ProductScreenState extends State<ProductScreen> {
       ..showSnackBar(const SnackBar(content: Text('اتنسخ رابط المنتج، ابعته لأي حد')));
   }
 
+  /// The shop's photo tagged with this colour (small size), or null.
+  String? _colorPhoto(ProductDetail p, String color) {
+    for (final m in p.media) {
+      if ((m.colorHex ?? '').toUpperCase() == color.toUpperCase()) return m.url(preferred: 'sm');
+    }
+    return null;
+  }
+
+  /// Thumbnail of the photo tagged with [color], for the basket line.
+  String? _colorThumb(ProductDetail p, String? color) {
+    if (color == null || color.isEmpty) return null;
+    for (final m in p.media) {
+      if ((m.colorHex ?? '').toUpperCase() == color.toUpperCase()) return m.url(preferred: 'thumb');
+    }
+    return null;
+  }
+
+  /// Slides the gallery to the first photo the shop tagged with this colour.
+  void _showColorPhoto(ProductDetail p, String color) {
+    final photos = p.media.isNotEmpty ? p.media : [if (p.card.image != null) p.card.image!];
+    var index = -1;
+    var shown = 0;
+    for (final m in photos) {
+      if ((m.url(preferred: 'lg') ?? '').isEmpty) continue;
+      if ((m.colorHex ?? '').toUpperCase() == color.toUpperCase()) {
+        index = shown;
+        break;
+      }
+      shown++;
+    }
+    if (index >= 0 && _gallery.hasClients) {
+      _gallery.animateToPage(index, duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
+    }
+  }
+
   void _openGallery(List<String> urls, int start) {
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => _FullGallery(urls: urls, start: start)));
   }
@@ -150,11 +186,11 @@ class _ProductScreenState extends State<ProductScreen> {
       future: _future,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
-          return Scaffold(appBar: AppBar(title: Text(widget.storeName)), body: const LoadingView());
+          return Scaffold(appBar: brandAppBar(title: Text(widget.storeName)), body: const LoadingView());
         }
         if (snapshot.hasError) {
           return Scaffold(
-            appBar: AppBar(title: Text(widget.storeName)),
+            appBar: brandAppBar(title: Text(widget.storeName)),
             body: ErrorView(message: errorText(snapshot.error), onRetry: _retry),
           );
         }
@@ -330,10 +366,14 @@ class _ProductScreenState extends State<ProductScreen> {
                               value: c,
                               selected: _color == c,
                               soldOut: _colorSoldOut(p, c),
-                              onTap: () => setState(() {
-                                _color = c;
-                                if (_size != null && _sizeSoldOut(p, _size!)) _size = null;
-                              }),
+                              photoUrl: _colorPhoto(p, c),
+                              onTap: () {
+                                setState(() {
+                                  _color = c;
+                                  if (_size != null && _sizeSoldOut(p, _size!)) _size = null;
+                                });
+                                _showColorPhoto(p, c);
+                              },
                             ),
                         ],
                       ),
@@ -492,7 +532,7 @@ class _ProductScreenState extends State<ProductScreen> {
               if (p.related.isNotEmpty) ...[
                 const SectionHeader(title: 'ممكن يعجبك كمان'),
                 SizedBox(
-                  height: 300,
+                  height: productTileHeight(context, 150),
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
                     padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -565,7 +605,7 @@ class _ProductScreenState extends State<ProductScreen> {
           ),
         ],
       ),
-      bottomNavigationBar: _buyBar(p, variant, selectionOk, soldOut, qty, maxQty, needsColor),
+      bottomNavigationBar: _buyBar(p, variant, selectionOk, soldOut, qty, maxQty, needsColor, needsSize, availableStock),
     );
   }
 
@@ -618,6 +658,16 @@ class _ProductScreenState extends State<ProductScreen> {
                                   ),
                                 ),
                             ],
+                          ),
+                        ),
+                      if (urls.length > 1)
+                        Positioned(
+                          bottom: 12,
+                          right: 14,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                            decoration: BoxDecoration(color: const Color(0x99000000), borderRadius: BorderRadius.circular(12)),
+                            child: Text('${_photo + 1}/${urls.length}', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
                           ),
                         ),
                       if (p.card.discount > 0)
@@ -734,13 +784,17 @@ class _ProductScreenState extends State<ProductScreen> {
     );
   }
 
-  Widget _buyBar(ProductDetail p, ProductVariant? variant, bool selectionOk, bool soldOut, int qty, int maxQty, bool needsColor) {
-    final label = soldOut ? 'نفدت الكمية' : 'أضف للسلة';
+  Widget _buyBar(ProductDetail p, ProductVariant? variant, bool selectionOk, bool soldOut, int qty, int maxQty, bool needsColor, bool needsSize, int? availableStock) {
     Widget step(IconData icon, VoidCallback? onTap) => InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(12),
-          child: SizedBox(width: 34, height: 44, child: Icon(icon, size: 18, color: onTap == null ? const Color(0xFFB8C0CC) : kNavy)),
+          child: SizedBox(width: 38, height: 42, child: Icon(icon, size: 18, color: onTap == null ? const Color(0xFFB8C0CC) : kNavy)),
         );
+    // what is still to choose, said in plain words, before the shopper even taps
+    final missing = <String>[if (needsColor && _color == null) 'اللون', if (needsSize && _size == null) 'المقاس'];
+    final unit = p.card.price;
+    final lineTotal = unit * qty;
+    final lineOld = p.card.compareAt == null ? null : p.card.compareAt! * qty;
     return Container(
       decoration: const BoxDecoration(
         color: Colors.white,
@@ -750,69 +804,90 @@ class _ProductScreenState extends State<ProductScreen> {
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-          child: Row(
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Container(
-                height: 50,
-                decoration: BoxDecoration(color: kSurface, borderRadius: BorderRadius.circular(14)),
-                child: Row(
-                  children: [
-                    step(LucideIcons.minus, qty > 1 ? () => setState(() => _qty = qty - 1) : null),
-                    SizedBox(
-                      width: 22,
-                      child: Text('$qty', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: kNavy)),
-                    ),
-                    step(LucideIcons.plus, qty < maxQty ? () => setState(() => _qty = qty + 1) : null),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                flex: 4,
-                child: OutlinedButton(
-                  onPressed: soldOut ? null : () => _onAdd(p, variant, selectionOk, qty, goToCart: false),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, 50),
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    side: const BorderSide(color: kNavy, width: 1.5),
-                    foregroundColor: kNavy,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              if (soldOut)
+                _barNote(Icons.block_rounded, 'نفدت الكمية دلوقتي', kSale, const Color(0xFFFDECEC))
+              else if (missing.isNotEmpty)
+                GestureDetector(
+                  onTap: () {
+                    setState(() => _showErrors = true);
+                    _scrollTo(_pickKey);
+                  },
+                  child: _barNote(
+                    Icons.touch_app_rounded,
+                    'اختار ${missing.join(' و')} الأول',
+                    _showErrors ? kSale : const Color(0xFFB45309),
+                    _showErrors ? const Color(0xFFFDECEC) : const Color(0xFFFFF4E5),
                   ),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
+                )
+              else if (availableStock != null && availableStock > 0 && availableStock <= 5)
+                _barNote(Icons.local_fire_department_rounded, availableStock == 1 ? 'متبقي قطعة واحدة بس' : 'متبقي $availableStock قطع بس', const Color(0xFFB45309), const Color(0xFFFFF4E5)),
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (lineOld != null)
+                          Text(formatEgp(lineOld), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kMuted, decoration: TextDecoration.lineThrough, fontSize: 12, height: 1.2)),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: AlignmentDirectional.centerStart,
+                          child: Text(formatEgp(lineTotal), maxLines: 1, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, height: 1.25, color: p.card.discount > 0 ? kSale : kNavy)),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Container(
+                    height: 42,
+                    decoration: BoxDecoration(color: kSurface, borderRadius: BorderRadius.circular(14), border: Border.all(color: kLine)),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(LucideIcons.shoppingBag, size: 17),
-                        const SizedBox(width: 6),
-                        Text(label, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+                        step(LucideIcons.minus, !soldOut && qty > 1 ? () => setState(() => _qty = qty - 1) : null),
+                        SizedBox(width: 26, child: Text('$qty', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: kNavy))),
+                        step(LucideIcons.plus, !soldOut && qty < maxQty ? () => setState(() => _qty = qty + 1) : null),
                       ],
                     ),
                   ),
-                ),
+                ],
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                flex: 5,
-                child: FilledButton(
-                  onPressed: soldOut ? null : () => _onAdd(p, variant, selectionOk, qty, goToCart: true),
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(0, 50),
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                  ),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Text('اطلب الآن', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-                        if (!soldOut) Text(formatEgp(p.card.price * qty), style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
-                      ],
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: soldOut ? null : () => _onAdd(p, variant, selectionOk, qty, goToCart: false),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 50),
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        side: BorderSide(color: soldOut ? kLine : kNavy, width: 1.5),
+                        foregroundColor: kNavy,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      ),
+                      icon: const Icon(LucideIcons.shoppingBag, size: 18),
+                      label: const Text('أضف للسلة', maxLines: 1, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5)),
                     ),
                   ),
-                ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: soldOut ? null : () => _onAdd(p, variant, selectionOk, qty, goToCart: true),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 50),
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      ),
+                      child: const Text('اطلب الآن', maxLines: 1, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15.5)),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -821,6 +896,19 @@ class _ProductScreenState extends State<ProductScreen> {
     );
   }
 
+  Widget _barNote(IconData icon, String text, Color color, Color bg) => Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
+        child: Row(
+          children: [
+            Icon(icon, size: 18, color: color),
+            const SizedBox(width: 8),
+            Expanded(child: Text(text, style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 13))),
+          ],
+        ),
+      );
+
   Future<void> _onAdd(ProductDetail p, ProductVariant? variant, bool selectionOk, int qty, {required bool goToCart}) async {
     if (!selectionOk) {
       setState(() => _showErrors = true);
@@ -828,27 +916,15 @@ class _ProductScreenState extends State<ProductScreen> {
       return;
     }
     final cart = context.read<CartState>();
-    if (!cart.canAddFrom(widget.storeSlug)) {
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('سلة مختلفة'),
-          content: const Text('السلة فيها منتجات من محل تاني. نفضّيها ونضيف المنتج ده؟'),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('لا')),
-            FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('تأكيد')),
-          ],
-        ),
-      );
-      if (confirmed != true || !mounted) return;
-    }
     cart.add(
       storeSlug: widget.storeSlug,
       storeName: widget.storeName,
       product: p.card,
       variantId: variant?.id,
       color: variant?.color ?? _color,
+      colorName: (variant?.color ?? _color) == null || _colorName(p, (variant?.color ?? _color)!).isEmpty ? null : _colorName(p, (variant?.color ?? _color)!),
       size: variant?.size ?? _size,
+      image: _colorThumb(p, variant?.color ?? _color),
       qty: qty,
     );
     if (!mounted) return;
@@ -1061,12 +1137,15 @@ class _SizeOption extends StatelessWidget {
 
 /// Colour swatch when the value is a hex colour, otherwise a text chip.
 class _ColorOption extends StatelessWidget {
-  const _ColorOption({required this.value, required this.selected, required this.soldOut, required this.onTap});
+  const _ColorOption({required this.value, required this.selected, required this.soldOut, required this.onTap, this.photoUrl});
 
   final String value;
   final bool selected;
   final bool soldOut;
   final VoidCallback onTap;
+
+  /// The shop's photo for this colour, when it tagged one: shown instead of a plain dot.
+  final String? photoUrl;
 
   Color? get _swatch {
     final hex = value.replaceFirst('#', '');
@@ -1082,7 +1161,27 @@ class _ColorOption extends StatelessWidget {
       onTap: soldOut ? null : onTap,
       child: Opacity(
         opacity: soldOut ? 0.4 : 1,
-        child: swatch != null
+        child: photoUrl != null
+            ? Container(
+                width: 54,
+                height: 66,
+                padding: const EdgeInsets.all(2),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: selected ? kOrange : kLine, width: selected ? 2.5 : 1),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(9),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      NetImage(url: photoUrl),
+                      if (selected) Container(color: const Color(0x33000000), child: const Icon(Icons.check_rounded, color: Colors.white, size: 22)),
+                    ],
+                  ),
+                ),
+              )
+            : swatch != null
             ? Container(
                 width: 44,
                 height: 44,
@@ -1112,26 +1211,89 @@ class _ColorOption extends StatelessWidget {
   }
 }
 
-/// Full-screen, zoomable photos.
-class _FullGallery extends StatelessWidget {
+/// Full-screen photos: swipe, pinch or double-tap to zoom, with a counter.
+class _FullGallery extends StatefulWidget {
   const _FullGallery({required this.urls, required this.start});
 
   final List<String> urls;
   final int start;
 
   @override
+  State<_FullGallery> createState() => _FullGalleryState();
+}
+
+class _FullGalleryState extends State<_FullGallery> {
+  late final _page = PageController(initialPage: widget.start);
+  late int _i = widget.start;
+
+  @override
+  void dispose() {
+    _page.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.black,
-      appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white, elevation: 0),
+      appBar: AppBar(
+        backgroundColor: Colors.black,
+        foregroundColor: Colors.white,
+        elevation: 0,
+        title: widget.urls.length > 1 ? Text('${_i + 1} / ${widget.urls.length}', style: const TextStyle(fontSize: 15)) : null,
+      ),
       body: PageView.builder(
-        controller: PageController(initialPage: start),
-        itemCount: urls.length,
-        itemBuilder: (_, i) => InteractiveViewer(
-          minScale: 1,
-          maxScale: 4,
-          child: Center(child: NetImage(url: urls[i], fit: BoxFit.contain)),
-        ),
+        controller: _page,
+        itemCount: widget.urls.length,
+        onPageChanged: (i) => setState(() => _i = i),
+        itemBuilder: (_, i) => _ZoomPhoto(url: widget.urls[i]),
+      ),
+    );
+  }
+}
+
+class _ZoomPhoto extends StatefulWidget {
+  const _ZoomPhoto({required this.url});
+
+  final String url;
+
+  @override
+  State<_ZoomPhoto> createState() => _ZoomPhotoState();
+}
+
+class _ZoomPhotoState extends State<_ZoomPhoto> {
+  final _controller = TransformationController();
+  Offset _tap = Offset.zero;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _toggleZoom() {
+    if (_controller.value.getMaxScaleOnAxis() > 1.05) {
+      _controller.value = Matrix4.identity();
+    } else {
+      const scale = 2.5;
+      final x = -_tap.dx * (scale - 1);
+      final y = -_tap.dy * (scale - 1);
+      _controller.value = Matrix4.identity()
+        ..translate(x, y)
+        ..scale(scale);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onDoubleTapDown: (d) => _tap = d.localPosition,
+      onDoubleTap: _toggleZoom,
+      child: InteractiveViewer(
+        transformationController: _controller,
+        minScale: 1,
+        maxScale: 4,
+        child: Center(child: NetImage(url: widget.url, fit: BoxFit.contain)),
       ),
     );
   }

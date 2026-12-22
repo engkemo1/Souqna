@@ -25,6 +25,9 @@ void openProduct(BuildContext context, ProductCard product, {String? storeSlug, 
   );
 }
 
+/// The height a [ProductTile] needs at [width]: the photo plus the text block (which grows with the phone's font size).
+double productTileHeight(BuildContext context, double width) => width * 1.1 + 134 * MediaQuery.textScalerOf(context).scale(1);
+
 /// A product card: soft shadow, big rounded photo with sale / new pill and a heart, then name, shop, price and rating.
 /// It dips slightly while pressed and the heart pops when it is tapped.
 class ProductTile extends StatefulWidget {
@@ -46,9 +49,8 @@ class _ProductTileState extends State<ProductTile> {
   @override
   Widget build(BuildContext context) {
     final product = widget.product;
-    final image = product.image?.url(preferred: 'sm');
+    final image = product.image?.url(preferred: 'md');
     final fav = context.select<FavoritesState, bool>((f) => f.isFavorite(product.id));
-    final store = widget.showStore ? (product.storeName ?? '') : '';
     final hasRating = (product.rating ?? 0) > 0 && product.ratingCount > 0;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -70,15 +72,12 @@ class _ProductTileState extends State<ProductTile> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              AspectRatio(
-                aspectRatio: 1 / 1.1,
+              Expanded(
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
                     NetImage(url: image),
-                    if (product.discount > 0)
-                      Positioned(top: 8, right: 8, child: _Badge('-${product.discount}%', kSale))
-                    else if (product.isNew)
+                    if (product.isNew && product.discount <= 0)
                       const Positioned(top: 8, right: 8, child: _Badge('جديد', kNavy)),
                     Positioned(
                       top: 6,
@@ -102,19 +101,15 @@ class _ProductTileState extends State<ProductTile> {
                         ),
                       ),
                     ),
-                    if (hasRating)
+                    if (product.stock == 'low' && !product.isOutOfStock)
                       Positioned(
                         bottom: 8,
                         right: 8,
                         child: DecoratedBox(
-                          decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.94), borderRadius: BorderRadius.circular(10)),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                            child: Row(mainAxisSize: MainAxisSize.min, children: [
-                              const Icon(Icons.star_rounded, size: 13, color: Color(0xFFF5A623)),
-                              const SizedBox(width: 2),
-                              Text(product.rating!.toStringAsFixed(1), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: kNavy)),
-                            ]),
+                          decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.94), borderRadius: BorderRadius.circular(8)),
+                          child: const Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                            child: Text('آخر القطع', style: TextStyle(fontSize: 11, height: 1.1, color: kSale, fontWeight: FontWeight.w800)),
                           ),
                         ),
                       ),
@@ -128,10 +123,10 @@ class _ProductTileState extends State<ProductTile> {
                           child: Container(
                             width: 38,
                             height: 38,
-                            decoration: BoxDecoration(
+                            decoration: const BoxDecoration(
                               color: kOrange,
                               shape: BoxShape.circle,
-                              boxShadow: const [BoxShadow(color: Color(0x66F8620A), blurRadius: 10, offset: Offset(0, 4))],
+                              boxShadow: [BoxShadow(color: Color(0x66F8620A), blurRadius: 10, offset: Offset(0, 4))],
                             ),
                             child: const Icon(LucideIcons.shoppingBag, size: 18, color: Colors.white),
                           ),
@@ -147,62 +142,78 @@ class _ProductTileState extends State<ProductTile> {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+                padding: const EdgeInsets.fromLTRB(9, 8, 9, 10),
                 child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (store.isNotEmpty || product.stock == 'low')
-                      Row(
-                        children: [
-                          Expanded(child: Text(store, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: kMuted, fontWeight: FontWeight.w600))),
-                          if (product.stock == 'low') const Text('آخر القطع', style: TextStyle(fontSize: 10.5, color: kSale, fontWeight: FontWeight.w800)),
-                        ],
-                      ),
-                    Text(product.name.pick(), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, height: 1.25, fontSize: 13, color: kNavy)),
-                    const SizedBox(height: 5),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
-                      children: [
-                        Text(formatEgp(product.price), style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: product.discount > 0 ? kSale : kNavy)),
-                        if (product.compareAt != null) ...[
-                          const SizedBox(width: 6),
-                          Flexible(
-                            child: Text(formatEgp(product.compareAt!), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kMuted, decoration: TextDecoration.lineThrough, fontSize: 11)),
-                          ),
-                        ],
-                      ],
+                    // name: two lines
+                    SizedBox(
+                      height: 36,
+                      child: Text(product.name.pick(), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w400, height: 1.3, fontSize: 13.5, color: kInk)),
                     ),
-                    if (product.colors.isNotEmpty || product.sizes.isNotEmpty) ...[
-                      const SizedBox(height: 6),
-                      Row(
+                    const SizedBox(height: 3),
+                    // price, big
+                    SizedBox(
+                      height: 24,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Text(formatEgp(product.price), maxLines: 1, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18, height: 1.3, color: kInk)),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    // old price and the discount pill
+                    SizedBox(
+                      height: 20,
+                      child: product.compareAt != null
+                          ? Row(
+                              children: [
+                                Flexible(child: Text(formatEgp(product.compareAt!), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kMuted, decoration: TextDecoration.lineThrough, fontSize: 12, height: 1.3))),
+                                if (product.discount > 0) ...[
+                                  const SizedBox(width: 10),
+                                  _Badge('-${product.discount}%', kSale),
+                                ],
+                              ],
+                            )
+                          : null,
+                    ),
+                    const SizedBox(height: 3),
+                    // stars with the number of ratings, colour dots at the end
+                    SizedBox(
+                      height: 16,
+                      child: Row(
                         children: [
+                          if (hasRating) ...[
+                            for (var i = 1; i <= 5; i++)
+                              Icon(
+                                product.rating! >= i - 0.25 ? Icons.star_rounded : (product.rating! >= i - 0.75 ? Icons.star_half_rounded : Icons.star_outline_rounded),
+                                size: 13,
+                                color: const Color(0xFFF5A623),
+                              ),
+                            const SizedBox(width: 3),
+                            Text('(${product.ratingCount})', style: const TextStyle(fontSize: 11.5, height: 1.2, color: kMuted)),
+                          ],
+                          const Spacer(),
                           for (final c in product.colors.take(4))
                             Container(
-                              width: 12,
-                              height: 12,
-                              margin: const EdgeInsetsDirectional.only(end: 4),
+                              width: 11,
+                              height: 11,
+                              margin: const EdgeInsetsDirectional.only(start: 3),
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
                                 color: _parseHex(c.hex) ?? kLine,
-                                border: Border.all(color: const Color(0x22000000)),
+                                border: Border.all(color: const Color(0x26000000)),
                               ),
                             ),
-                          if (product.sizes.isNotEmpty)
-                            Expanded(
-                              child: Text(
-                                product.sizes.take(6).join(' · '),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                textAlign: TextAlign.end,
-                                style: const TextStyle(fontSize: 10.5, color: kMuted, fontWeight: FontWeight.w700),
-                              ),
-                            )
-                          else
-                            const Spacer(),
                         ],
                       ),
-                    ],
+                    ),
+                    if (product.sizes.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 3),
+                        child: Text(product.sizes.take(6).join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, height: 1.2, color: kMuted)),
+                      ),
                   ],
                 ),
               ),

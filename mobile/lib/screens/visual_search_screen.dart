@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import '../widgets/app_chrome.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
@@ -213,7 +214,7 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
   Widget build(BuildContext context) {
     final idle = _photo == null && !_busy;
     return Scaffold(
-      appBar: AppBar(title: const Text('بحث بصورة'), actions: const [CartButton()]),
+      appBar: brandAppBar(title: const Text('بحث بصورة'), actions: const [CartButton()]),
       body: ListView(
         padding: const EdgeInsets.only(bottom: 28),
         children: [
@@ -253,7 +254,7 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
                     const SizedBox(height: 8),
                     const SectionHeader(title: 'أو تصفّح الأكثر طلباً'),
                     SizedBox(
-                      height: 322,
+                      height: productTileHeight(context, 156),
                       child: ListView.separated(
                         scrollDirection: Axis.horizontal,
                         padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -276,11 +277,11 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       padding: const EdgeInsets.symmetric(horizontal: 12),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
         mainAxisSpacing: 14,
         crossAxisSpacing: 12,
-        childAspectRatio: 0.58,
+        mainAxisExtent: productTileHeight(context, (MediaQuery.sizeOf(context).width - 36) / 2),
       ),
       itemCount: items.length,
       itemBuilder: (context, i) => ProductTile(
