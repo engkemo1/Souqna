@@ -29,6 +29,85 @@ class _AdminStoresTabState extends State<AdminStoresTab> {
   int _days = 30;
   String _term = '';
   late Future<AdminStoresReport> _future = _load();
+  final _sel = <String>{};
+  bool _busy = false;
+
+  void _toggle(String slug) => setState(() => _sel.contains(slug) ? _sel.remove(slug) : _sel.add(slug));
+
+  Future<void> _bulk(String action, String done, {num? rate, bool confirm = false}) async {
+    if (confirm) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (d) => AlertDialog(
+          title: Text('$done؟'),
+          content: Text('هيتطبّق على ${_sel.length} محل.'),
+          actions: [TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('لا')), FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('تمام'))],
+        ),
+      );
+      if (ok != true || !mounted) return;
+    }
+    setState(() => _busy = true);
+    try {
+      final r = await context.read<AdminRepository>().bulkStores(_sel.toList(), action, rate: rate);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$done (${r['done'] ?? _sel.length} محل)')));
+      setState(_sel.clear);
+      _refresh();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errorText(e))));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _rate() async {
+    final c = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: Text('عمولة ${_sel.length} محل'),
+        content: TextField(controller: c, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'النسبة % (فاضي = العامة)')),
+        actions: [TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('لا')), FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('طبّق'))],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final raw = c.text.trim();
+    final v = raw.isEmpty ? null : num.tryParse(raw);
+    if (raw.isNotEmpty && (v == null || v < 0 || v > 100)) return;
+    await _bulk('commission', 'اتحفظت العمولة', rate: v);
+  }
+
+  Widget _bar() => Material(
+        elevation: 8,
+        color: Colors.white,
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Row(children: [
+                IconButton(onPressed: () => setState(_sel.clear), icon: const Icon(Icons.close)),
+                Expanded(child: Text('${_sel.length} محل متحدد', style: const TextStyle(fontWeight: FontWeight.w800))),
+              ]),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(children: [
+                  for (final a in <(String, VoidCallback)>[
+                    ('إظهار', () => _bulk('show', 'اتظهروا')),
+                    ('إخفاء', () => _bulk('hide', 'اتخفّوا')),
+                    ('تمييز', () => _bulk('feature', 'اتميّزوا')),
+                    ('شيل التمييز', () => _bulk('unfeature', 'اتشال التمييز')),
+                    ('تفعيل', () => _bulk('activate', 'اتفعّلوا')),
+                    ('إيقاف', () => _bulk('suspend', 'اتوقفوا', confirm: true)),
+                    ('عمولة', _rate),
+                  ])
+                    Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: OutlinedButton(onPressed: _busy ? null : a.$2, child: Text(a.$1))),
+                ]),
+              ),
+            ]),
+          ),
+        ),
+      );
 
   Future<AdminStoresReport> _load() => context.read<AdminRepository>().storesReport(days: _days);
 
@@ -42,7 +121,8 @@ class _AdminStoresTabState extends State<AdminStoresTab> {
 
   @override
   Widget build(BuildContext context) {
-    return RefreshIndicator(
+    return Stack(children: [
+      Positioned.fill(child: RefreshIndicator(
       onRefresh: _refresh,
       child: FutureBuilder<AdminStoresReport>(
         future: _future,
@@ -85,12 +165,15 @@ class _AdminStoresTabState extends State<AdminStoresTab> {
                 onChanged: (v) => setState(() => _term = v.trim().toLowerCase()),
               ),
               const SizedBox(height: 12),
-              for (final s in r.items.where((s) => _term.isEmpty || '${s.name} ${s.owner} ${s.phone} ${s.slug}'.toLowerCase().contains(_term))) _StoreCard(store: s),
+              for (final s in r.items.where((s) => _term.isEmpty || '${s.name} ${s.owner} ${s.phone} ${s.slug}'.toLowerCase().contains(_term))) _StoreCard(store: s, selected: _sel.contains(s.slug), onLongPress: () => _toggle(s.slug), onTap: _sel.isEmpty ? null : () => _toggle(s.slug)),
+              if (_sel.isNotEmpty) const SizedBox(height: 110),
             ],
           );
         },
       ),
-    );
+    )),
+      if (_sel.isNotEmpty) Positioned(bottom: 0, left: 0, right: 0, child: _bar()),
+    ]);
   }
 }
 
@@ -119,17 +202,23 @@ class _Kpi extends StatelessWidget {
 }
 
 class _StoreCard extends StatelessWidget {
-  const _StoreCard({required this.store});
+  const _StoreCard({required this.store, this.selected = false, this.onLongPress, this.onTap});
 
   final AdminStoreRow store;
+  final bool selected;
+  final VoidCallback? onLongPress;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final s = store;
-    return Container(
+    return GestureDetector(
+      onLongPress: onLongPress,
+      onTap: onTap,
+      child: Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: kLine)),
+      decoration: BoxDecoration(color: selected ? const Color(0xFFFFF1E8) : Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: selected ? kOrange : kLine, width: selected ? 2 : 1)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -189,6 +278,7 @@ class _StoreCard extends StatelessWidget {
             ),
           ],
         ],
+      ),
       ),
     );
   }

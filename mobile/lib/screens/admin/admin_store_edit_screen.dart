@@ -36,8 +36,90 @@ class _AdminStoreEditScreenState extends State<AdminStoreEditScreen> {
   bool _showEmpty = false;
   bool _busy = false;
   String? _error;
+  final _ownRate = TextEditingController();
+  final _defRate = TextEditingController();
+  String _defaultRate = '';
+  bool _commissionLoaded = false;
+
+  Future<void> _loadCommission() async {
+    if (_commissionLoaded) return;
+    _commissionLoaded = true;
+    try {
+      final r = await context.read<AdminRepository>().commission();
+      final settings = r['settings'] is Map ? Map<String, dynamic>.from(r['settings'] as Map) : <String, dynamic>{};
+      final over = (r['overrides'] is List ? r['overrides'] as List : const []).whereType<Map>().where((o) => _t(o['slug']) == widget.slug).toList();
+      if (!mounted) return;
+      setState(() {
+        _defaultRate = _t(settings['defaultRate']);
+        _defRate.text = _defaultRate;
+        _ownRate.text = over.isEmpty ? '' : _t(over.first['rate']);
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _saveRate() async {
+    final raw = _ownRate.text.trim();
+    final v = raw.isEmpty ? null : num.tryParse(raw);
+    if (raw.isNotEmpty && (v == null || v < 0 || v > 100)) return _snack('النسبة بين 0 و100');
+    try {
+      await context.read<AdminRepository>().saveStoreCommission(widget.slug, v);
+      _snack(v == null ? 'المحل بقى على النسبة العامة' : 'اتحفظت نسبة المحل');
+    } catch (e) {
+      _snack(errorText(e));
+    }
+  }
+
+  Future<void> _saveDefaultRate() async {
+    final v = num.tryParse(_defRate.text.trim());
+    if (v == null || v < 0 || v > 100) return _snack('النسبة بين 0 و100');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('تغيير النسبة العامة؟'),
+        content: const Text('بتأثر على كل المحلات اللي مالهاش نسبة خاصة.'),
+        actions: [TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('لا')), FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('احفظ'))],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await context.read<AdminRepository>().saveCommissionSettings(defaultRate: v);
+      setState(() => _defaultRate = _defRate.text.trim());
+      _snack('اتحفظت النسبة العامة');
+    } catch (e) {
+      _snack(errorText(e));
+    }
+  }
+
+  void _snack(String m) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+
+  Future<void> _deleteStore() async {
+    final c = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('حذف المحل نهائيًا؟'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('هيتمسح المحل بكل منتجاته وطلباته وصوره وحساب صاحبه. مفيش رجوع.', style: TextStyle(color: kSale)),
+          const SizedBox(height: 10),
+          Text('اكتب ${widget.slug} للتأكيد'),
+          TextField(controller: c, textDirection: TextDirection.ltr),
+        ]),
+        actions: [TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('لا')), FilledButton(style: FilledButton.styleFrom(backgroundColor: kSale), onPressed: () => Navigator.pop(d, true), child: const Text('احذف نهائي'))],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await context.read<AdminRepository>().deleteStore(widget.slug, c.text.trim());
+      if (!mounted) return;
+      _snack('اتحذف المحل');
+      Navigator.of(context).popUntil((r) => r.isFirst);
+    } catch (e) {
+      _snack(errorText(e));
+    }
+  }
 
   Future<Map<String, dynamic>> _load() async {
+    _loadCommission();
     final all = await context.read<AdminRepository>().adminStoreList();
     final s = all.firstWhere((e) => _t(e['slug']) == widget.slug, orElse: () => <String, dynamic>{});
     if (s.isEmpty) throw StateError('store_missing');
@@ -57,7 +139,7 @@ class _AdminStoreEditScreenState extends State<AdminStoreEditScreen> {
 
   @override
   void dispose() {
-    for (final c in [_nameAr, _nameEn, _phone, _zone, _sort]) {
+    for (final c in [_nameAr, _nameEn, _phone, _zone, _sort, _ownRate, _defRate]) {
       c.dispose();
     }
     super.dispose();
@@ -238,11 +320,29 @@ class _AdminStoreEditScreenState extends State<AdminStoreEditScreen> {
                   ],
                 ),
                 const SizedBox(height: 18),
+                const Text('عمولة تويست', style: TextStyle(fontWeight: FontWeight.w800, color: kNavy)),
+                const SizedBox(height: 4),
+                Text(_defaultRate.isEmpty ? '' : 'النسبة العامة الحالية: $_defaultRate% من سعر المنتجات بعد خصم المحل.', style: const TextStyle(color: kMuted, fontSize: 12.5)),
+                const SizedBox(height: 8),
+                Row(children: [
+                  Expanded(child: TextField(controller: _ownRate, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'نسبة خاصة بالمحل % (فاضي = العامة)', isDense: true))),
+                  const SizedBox(width: 8),
+                  OutlinedButton(onPressed: _saveRate, child: const Text('حفظ')),
+                ]),
+                const SizedBox(height: 8),
+                Row(children: [
+                  Expanded(child: TextField(controller: _defRate, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'النسبة العامة % (كل المحلات)', isDense: true))),
+                  const SizedBox(width: 8),
+                  OutlinedButton(onPressed: _saveDefaultRate, child: const Text('حفظ')),
+                ]),
+                const SizedBox(height: 18),
                 FilledButton(
                   style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
                   onPressed: _busy ? null : _save,
                   child: _busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white)) : const Text('حفظ التعديلات', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
                 ),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(style: OutlinedButton.styleFrom(foregroundColor: kSale, minimumSize: const Size.fromHeight(48)), onPressed: _deleteStore, icon: const Icon(Icons.delete_forever_outlined, size: 18), label: const Text('حذف المحل نهائيًا')),
               ],
             ),
           );

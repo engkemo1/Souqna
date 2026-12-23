@@ -170,6 +170,11 @@ class ApiClient {
     throw ApiException(response.statusCode, 'http_${response.statusCode}', 'حصلت مشكلة. حاول تاني.');
   }
 
+  /// DELETE that carries a JSON body (the server asks to type the store name to confirm).
+  Future<dynamic> deleteWithBody(String path, Object body) => _send(
+        () => _http.delete(_uri(path), headers: _headers(withBody: true), body: jsonEncode(body)),
+      );
+
   Future<dynamic> delete(String path) => _send(() => _http.delete(_uri(path), headers: _headers()));
 
   Future<dynamic> _send(Future<http.Response> Function() call) async {

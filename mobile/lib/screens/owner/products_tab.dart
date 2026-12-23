@@ -28,6 +28,87 @@ class ProductsTab extends StatefulWidget {
 }
 
 class _ProductsTabState extends State<ProductsTab> {
+  final _sel = <int>{};
+  bool _bulkBusy = false;
+
+  void _toggle(OwnerProduct p) => setState(() => _sel.contains(p.id) ? _sel.remove(p.id) : _sel.add(p.id));
+
+  Future<void> _bulk(String action, String done, {int? percent, int? endsAt, String? status}) async {
+    setState(() => _bulkBusy = true);
+    try {
+      final r = await context.read<Repository>().bulkOwnerProducts(_sel.toList(), action, percent: percent, endsAt: endsAt, status: status);
+      if (!mounted) return;
+      final skipped = r['skipped'] is List ? (r['skipped'] as List).length : 0;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$done${skipped > 0 ? ' · اتخطّى $skipped' : ''}')));
+      setState(_sel.clear);
+      _fetch(reset: true);
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errorText(e))));
+    } finally {
+      if (mounted) setState(() => _bulkBusy = false);
+    }
+  }
+
+  Future<void> _discount() async {
+    final pct = TextEditingController(text: '20');
+    DateTime? ends;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => StatefulBuilder(
+        builder: (d, setD) => AlertDialog(
+          title: Text('خصم على ${_sel.length} منتج'),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextField(controller: pct, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'نسبة الخصم % (1 لـ 90)')),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: () async {
+                final now = DateTime.now();
+                final x = await showDatePicker(context: d, initialDate: ends ?? now.add(const Duration(days: 7)), firstDate: now.add(const Duration(days: 1)), lastDate: now.add(const Duration(days: 390)));
+                if (x != null) setD(() => ends = DateTime(x.year, x.month, x.day, 23, 59));
+              },
+              icon: const Icon(Icons.event),
+              label: Text(ends == null ? 'ينتهي إمتى؟ (اختياري)' : '${ends!.year}-${ends!.month.toString().padLeft(2, '0')}-${ends!.day.toString().padLeft(2, '0')}'),
+            ),
+          ]),
+          actions: [TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('إلغاء')), FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('طبّق'))],
+        ),
+      ),
+    );
+    final p = int.tryParse(pct.text.trim()) ?? 0;
+    if (ok != true || p < 1 || p > 90 || !mounted) return;
+    await _bulk('discount', 'اتطبّق الخصم', percent: p, endsAt: ends?.millisecondsSinceEpoch);
+  }
+
+  Widget _bulkBar() => Material(
+        elevation: 8,
+        color: Colors.white,
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Row(children: [
+                IconButton(onPressed: () => setState(_sel.clear), icon: const Icon(Icons.close)),
+                Expanded(child: Text('${_sel.length} متحدد', style: const TextStyle(fontWeight: FontWeight.w800))),
+                TextButton(onPressed: () => setState(() => _sel.addAll(_items.map((e) => e.id))), child: const Text('حدّد الكل')),
+              ]),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(children: [
+                  for (final a in <(String, IconData, VoidCallback)>[
+                    ('خصم', Icons.percent, _discount),
+                    ('شيل الخصم', Icons.money_off, () => _bulk('clear_discount', 'اتشال الخصم')),
+                    ('إظهار', Icons.visibility_outlined, () => _bulk('status', 'اتظهروا', status: 'active')),
+                    ('إخفاء', Icons.visibility_off_outlined, () => _bulk('status', 'اتخفّوا', status: 'draft')),
+                  ])
+                    Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: OutlinedButton.icon(onPressed: _bulkBusy ? null : a.$3, icon: Icon(a.$2, size: 18), label: Text(a.$1))),
+                ]),
+              ),
+            ]),
+          ),
+        ),
+      );
+
   final _scroll = ScrollController();
   final _search = TextEditingController();
   final List<OwnerProduct> _items = [];
@@ -118,7 +199,8 @@ class _ProductsTabState extends State<ProductsTab> {
   Widget build(BuildContext context) {
     return Stack(children: [
       Positioned.fill(child: _list()),
-      Positioned(
+      if (_sel.isNotEmpty) Positioned(bottom: 0, left: 0, right: 0, child: _bulkBar()),
+      if (_sel.isEmpty) Positioned(
         bottom: 16,
         left: 16,
         child: FloatingActionButton.extended(
@@ -191,7 +273,8 @@ class _ProductsTabState extends State<ProductsTab> {
         separatorBuilder: (_, __) => const SizedBox(height: 10),
         itemBuilder: (context, i) {
           if (i >= _items.length) return const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator()));
-          return _ProductRow(product: _items[i], onTap: () => _edit(_items[i]));
+          final p = _items[i];
+          return _ProductRow(product: p, selected: _sel.contains(p.id), onLongPress: () => _toggle(p), onTap: _sel.isEmpty ? () => _edit(p) : () => _toggle(p));
         },
       ),
     );
@@ -199,10 +282,12 @@ class _ProductsTabState extends State<ProductsTab> {
 }
 
 class _ProductRow extends StatelessWidget {
-  const _ProductRow({required this.product, required this.onTap});
+  const _ProductRow({required this.product, required this.onTap, this.onLongPress, this.selected = false});
 
   final OwnerProduct product;
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+  final bool selected;
 
   @override
   Widget build(BuildContext context) {
@@ -210,10 +295,11 @@ class _ProductRow extends StatelessWidget {
     final out = p.trackStock && p.stock <= 0;
     final low = p.trackStock && p.stock > 0 && p.stockStatus == 'low';
     return Container(
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: kLine)),
+      decoration: BoxDecoration(color: selected ? const Color(0xFFFFF1E8) : Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: selected ? kOrange : kLine, width: selected ? 2 : 1)),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: onTap,
+        onLongPress: onLongPress,
         child: Padding(
           padding: const EdgeInsets.all(10),
           child: Row(
@@ -250,7 +336,7 @@ class _ProductRow extends StatelessWidget {
                   ],
                 ),
               ),
-              const Icon(Icons.edit_outlined, color: kMuted, size: 20),
+              Icon(selected ? Icons.check_circle : Icons.edit_outlined, color: selected ? kOrange : kMuted, size: 20),
             ],
           ),
         ),

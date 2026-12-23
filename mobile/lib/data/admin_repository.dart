@@ -227,6 +227,21 @@ class AdminRepository {
         if (department != null) 'department': department,
       });
 
+  /// `{settings:{defaultRate, subscribedRate}, overrides:[{slug, rate}]}` plus the report numbers.
+  Future<Map<String, dynamic>> commission() async => _map(await _api.get('/admin/commission', query: {'days': '30'}));
+
+  /// null = follow the general rate.
+  Future<void> saveStoreCommission(String slug, num? rate) => _api.put('/admin/commission/stores/$slug', {'rate': rate});
+
+  Future<void> saveCommissionSettings({required num defaultRate, num? subscribedRate}) => _api.put('/admin/commission/settings', {'defaultRate': defaultRate, 'subscribedRate': subscribedRate});
+
+  /// Permanent: removes the store, its products, orders, photos and the owner's account. `confirm` must be the store's slug.
+  Future<void> deleteStore(String slug, String confirm) => _api.deleteWithBody('/admin/stores/$slug', {'confirm': confirm});
+
+  /// action: hide | show | suspend | activate | feature | unfeature | commission (with rate) | whatsapp_on | whatsapp_off | hide_empty.
+  Future<Map<String, dynamic>> bulkStores(List<String> slugs, String action, {num? rate}) async =>
+      _map(await _api.post('/admin/stores/bulk', {'slugs': slugs, 'action': action, if (action == 'commission') 'rate': rate}));
+
   Future<void> updateStore(String slug, Map<String, dynamic> body) => _api.patch('/admin/stores/$slug', body);
 
   Future<Map<String, dynamic>> services({String status = 'all'}) async =>

@@ -305,6 +305,14 @@ class Repository {
     return _list(j['report']);
   }
 
+  /// slot = logo | cover. Returns the new media (`media`) the server saved.
+  Future<Map<String, dynamic>> uploadStoreImage(String slot, String filename, List<int> bytes) async =>
+      _map(await _api.postFile('/owner/store/$slot', field: 'file', bytes: bytes, filename: filename));
+
+  Future<void> deleteStoreImage(String slot) async {
+    await _api.delete('/owner/store/$slot');
+  }
+
   Future<void> saveOwnerStore(Map<String, dynamic> body) async {
     await _api.put('/owner/store', body);
   }
@@ -428,6 +436,10 @@ class Repository {
     if (list is! List) return const [];
     return [for (final m in list) if (m is Map && m['id'] is num) (m['id'] as num).toInt()];
   }
+
+  /// action: discount (percent, optional endsAt ms) | clear_discount | status (active|draft). Returns the server answer (`done`, `skipped`).
+  Future<Map<String, dynamic>> bulkOwnerProducts(List<int> ids, String action, {int? percent, int? endsAt, String? status}) async =>
+      _map(await _api.post('/owner/products/bulk', {'ids': ids, 'action': action, if (percent != null) 'percent': percent, if (endsAt != null) 'endsAt': endsAt, if (status != null) 'status': status}));
 
   /// Creates a product (`POST /owner/products`).
   Future<void> createOwnerProduct(Map<String, dynamic> body) async {
