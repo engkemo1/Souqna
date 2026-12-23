@@ -1,4 +1,4 @@
-import { Fragment, lazy, Suspense, useEffect, useState } from 'react';
+import { Fragment, lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Search, Store, MapPin, Sparkles, Camera, MessageSquare, Truck, BarChart3, Smartphone, Palette, Banknote, Image as ImageIcon, ArrowRight, ShoppingBag, Heart, User, Package } from 'lucide-react';
@@ -58,6 +58,19 @@ function HeroStats({ stats = {}, lang }) {
       </div>)}
     </div>
   );
+}
+
+/** Renders its children only when they are about to scroll into view (700px early), so the home page does not build 13 shelves of product cards (~10,000 elements) up front. */
+function LazyMount({ children, minHeight = 340 }) {
+  const ref = useRef(null);
+  const [on, setOn] = useState(() => typeof IntersectionObserver === 'undefined');
+  useEffect(() => {
+    if (on || !ref.current) return undefined;
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { setOn(true); io.disconnect(); } }, { rootMargin: '700px 0px' });
+    io.observe(ref.current);
+    return () => io.disconnect();
+  }, [on]);
+  return <div ref={ref} style={on ? undefined : { minHeight }}>{on ? children : null}</div>;
 }
 
 export default function MarketHome() {
@@ -128,7 +141,10 @@ export default function MarketHome() {
       {(base?.deptRails || []).map((r, i) => (
         <Fragment key={r.slug}>
           <div className={i % 2 === 0 ? '' : 'border-y border-line bg-secondary/50'}>
-            <ProductRail title={r.bestSellers ? (lang === 'ar' ? `الأكثر طلباً في ${r.name?.ar}` : `Best sellers in ${r.name?.en || r.name?.ar}`) : (r.name?.[lang] || r.name?.ar)} items={r.items} to={r.href} />
+            {(() => {
+              const rail = <ProductRail title={r.bestSellers ? (lang === 'ar' ? `الأكثر طلباً في ${r.name?.ar}` : `Best sellers in ${r.name?.en || r.name?.ar}`) : (r.name?.[lang] || r.name?.ar)} items={r.items} to={r.href} />;
+              return i < 3 ? rail : <LazyMount>{rail}</LazyMount>; // the first three shelves are built at once, the rest as you scroll to them
+            })()}
           </div>
           {i === 0 && <div className="container my-4"><InviteStrip /></div>}
           {/* UX: the photo-upload stylist is a side feature, so it sits after the first two shelves (never before products) and is desktop-only; mobile has the floating stylist button */}

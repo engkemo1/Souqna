@@ -32,6 +32,35 @@ Color _color(String hex) {
   return RegExp(r'^[0-9a-fA-F]{6}$').hasMatch(h) ? Color(int.parse('FF$h', radix: 16)) : kLine;
 }
 
+/// Common colour names a shop types (and the spellings they use) that are not in the presets: gold, silver, champagne...
+const _namedColors = <String, String>{
+  'ذهبي': '#C9A227', 'دهبي': '#C9A227', 'دهب': '#C9A227', 'ذهب': '#C9A227', 'جولد': '#C9A227', 'جولدن': '#C9A227', 'gold': '#C9A227', 'golden': '#C9A227',
+  'شامبين': '#E0CFA0', 'شامبانيا': '#E0CFA0', 'champagne': '#E0CFA0',
+  'فضي': '#B8BCC2', 'سيلفر': '#B8BCC2', 'سيلڤر': '#B8BCC2', 'سلفر': '#B8BCC2', 'سيلفير': '#B8BCC2', 'فضه': '#B8BCC2', 'فضى': '#B8BCC2', 'silver': '#B8BCC2',
+  'برونزي': '#A9743B', 'bronze': '#A9743B', 'نحاسي': '#B87333', 'copper': '#B87333', 'روز جولد': '#D9A08C', 'رزجولد': '#D9A08C',
+  'وردي': '#F2A6B8', 'فوشيا': '#C2185B', 'تركواز': '#1AA6A6', 'سماوي': '#7EC8E3', 'لبني': '#7EC8E3', 'لافندر': '#B39DDB', 'موف': '#9B68B0', 'موفي': '#9B68B0',
+  'هافان': '#8B5A3C', 'هفان': '#8B5A3C', 'هافانا': '#8B5A3C', 'عنابي': '#7B1E3A', 'كاكي': '#A39A6B', 'جملي': '#B5793D', 'رصاصي': '#5E636B', 'كريمي': '#F1E6C8',
+  'كافيه': '#8B6B4A', 'قهوه': '#5C3A21', 'قهوة': '#5C3A21', 'كشمير': '#C8B6A6', 'بترولي': '#1F5F6B', 'جينز': '#4A6FA5', 'خردلي': '#C9A227', 'نيلي': '#2E3A8C',
+};
+
+String _normName(String v) => v.toLowerCase().replaceAll(RegExp('[\u064B-\u0652]'), '').replaceAll(RegExp('[أإآ]'), 'ا').replaceAll('ة', 'ه').replaceAll('ى', 'ي').replaceAll(RegExp(r'\s+'), ' ').trim();
+
+/// The colour for a typed name when it is a known one (spelling-insensitive), made unique among [taken] (a colour is keyed by its hex).
+String? _knownHex(String name, Set<String> taken) {
+  final key = _normName(name);
+  String? hex;
+  _namedColors.forEach((k, v) {
+    if (hex == null && _normName(k) == key) hex = v;
+  });
+  var value = hex;
+  if (value == null) return null;
+  var n = int.parse(value.substring(1), radix: 16);
+  while (taken.contains('#${n.toRadixString(16).padLeft(6, '0').toUpperCase()}')) {
+    n = (n + 3) & 0xFFFFFF;
+  }
+  return '#${n.toRadixString(16).padLeft(6, '0').toUpperCase()}';
+}
+
 /// A tint for a colour typed by name that is not in the presets: stable per name, soft, and editable afterwards.
 String _tintFor(String name, Set<String> taken) {
   var h = 0;
@@ -294,7 +323,7 @@ class _OwnerProductEditorScreenState extends State<OwnerProductEditorScreen> {
         if (_colors.length >= 12) break;
         if (_colors.any((c) => c['name_ar'] == n || c['name_en'] == n)) continue;
         final preset = _presetColors.where((p) => p.$2 == n || p.$3.toLowerCase() == n.toLowerCase() && !taken.contains(p.$1)).toList();
-        final hex = preset.isNotEmpty ? preset.first.$1 : _tintFor(n, taken);
+        final hex = preset.isNotEmpty ? preset.first.$1 : (_knownHex(n, taken) ?? _tintFor(n, taken));
         taken.add(hex.toUpperCase());
         _colors.add({'hex': hex, 'name_ar': n.length > 30 ? n.substring(0, 30) : n, 'name_en': preset.isNotEmpty ? preset.first.$3 : (n.length > 30 ? n.substring(0, 30) : n)});
       }

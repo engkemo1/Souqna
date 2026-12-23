@@ -5,6 +5,14 @@ import { api } from './api.js';
 const cache = new Map();
 export const invalidate = (prefix = '') => { for (const k of cache.keys()) if (k.startsWith(prefix)) cache.delete(k); };
 export const primeCache = (key, data) => cache.set(key, data);
+// Two components asking for the same address at the same moment (the home page and the stylist button both want /marketplace) share ONE request.
+// The shared request is never aborted by one of them leaving; each caller just ignores the answer if it has already gone.
+const inflight = new Map();
+const shared = (path) => {
+  let p = inflight.get(path);
+  if (!p) { p = api(path).finally(() => inflight.delete(path)); inflight.set(path, p); }
+  return p;
+};
 
 export function useApi(path, { enabled = true, keepPrevious = true } = {}) {
   const [state, setState] = useState(() => ({
@@ -36,14 +44,15 @@ export function useApi(path, { enabled = true, keepPrevious = true } = {}) {
       error: null,
       loading: cached === undefined,
     }));
-    api(path, { signal: ctrl.signal })
+    shared(path)
       .then((data) => {
+        if (ctrl.signal.aborted) { cache.set(path, data); return; }
         cache.set(path, data);
         prev.current = data;
         setState({ path, data, error: null, loading: false });
       })
       .catch((error) => {
-        if (error.name !== 'AbortError') {
+        if (!ctrl.signal.aborted && error.name !== 'AbortError') {
           setState((s) => ({ ...s, path, error, loading: false }));
         }
       });
