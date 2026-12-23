@@ -317,10 +317,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   String _newKey() => '${DateTime.now().microsecondsSinceEpoch}-${Random().nextInt(1 << 30)}';
 
-  void _toast(String text) => ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(text)));
-
   Future<void> _placeOrder() async {
     setState(() => _placeError = null);
     if (!(_form.currentState?.validate() ?? false)) {

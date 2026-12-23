@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 
 import '../data/admin_repository.dart';
 
@@ -60,5 +61,13 @@ class AdminPush {
   Future<StreamSubscription<RemoteMessage>?> listen(void Function(RemoteMessage) onMessage) async {
     if (!await init()) return null;
     return FirebaseMessaging.onMessage.listen(onMessage);
+  }
+
+  /// The person tapped an alert (app in the background, or the tap that launched it).
+  Future<StreamSubscription<RemoteMessage>?> listenOpened(void Function(RemoteMessage) onOpen) async {
+    if (!await init()) return null;
+    final first = await FirebaseMessaging.instance.getInitialMessage();
+    if (first != null) WidgetsBinding.instance.addPostFrameCallback((_) => onOpen(first));
+    return FirebaseMessaging.onMessageOpenedApp.listen(onOpen);
   }
 }

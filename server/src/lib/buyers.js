@@ -6,7 +6,7 @@ import { q } from '../db/index.js';
 import { AppError } from './errors.js';
 import { vapidPublicKey } from './push.js';
 import { notifyGuestOrderWhatsApp } from './whatsapp.js';
-import { notifyOrderFcm } from './fcm.js';
+import { notifyOrderFcm, notifyBuyerFcm } from './fcm.js';
 
 const SECRET = `${config.jwtSecret}:buyer`;
 export const signBuyer = (b) => {
@@ -55,9 +55,10 @@ export function requireBuyer(req, _res, next) {
 }
 
 /** In-app notification + a phone push if the shopper enabled it. Never throws. */
-export function notifyBuyer(buyerId, { kind, title, body = '', url = '/account' }) {
+export function notifyBuyer(buyerId, { kind, title, body = '', url = '/account' }, { fcm = true } = {}) {
   try {
     q.run('INSERT INTO buyer_notifications (buyer_id, kind, title, body, url) VALUES (?,?,?,?,?)', [buyerId, kind, title, body, url]);
+    if (fcm) notifyBuyerFcm(buyerId, { title, body, url, tag: `${kind}-${buyerId}` }); // the shopper's phone app
     const subs = q.all('SELECT * FROM buyer_push WHERE buyer_id=?', [buyerId]);
     if (!subs.length) return;
     vapidPublicKey(); // makes sure VAPID is configured
@@ -101,13 +102,13 @@ export function notifyOrderStatus(orderId, status) {
   const t = (o?.delivery_by === 'pickup' ? PICKUP_TEXT : STATUS_TEXT)[status]; if (!t) return;
   if (!o) return;
   // The shopper's phone app (account or guest): same text, through Firebase
-  notifyOrderFcm(o.track_token, { title: t[0], body: t[1](o.number, o.sname), url: `/track/${o.track_token}`, tag: `order-${o.number}` });
+  notifyOrderFcm(o.track_token, { title: t[0], body: t[1](o.number, o.sname), url: `/track/${o.track_token}`, tag: `order-${o.number}` }, o.buyer_id);
   if (!o.buyer_id) { // ordered without an account: WhatsApp (when a customer template is configured)
     notifyOrderDevices(o.track_token, { title: t[0], body: t[1](o.number, o.sname), url: `/track/${o.track_token}`, tag: `order-${o.number}` }); // free phone push for devices that enabled it
     notifyGuestOrderWhatsApp({ phone: o.phone, name: o.customer_name, number: o.number, text: `${t[0].replace(/[\u{1F300}-\u{1FAFF}\u2705\u2714]/gu, '').trim()} — ${t[1](o.number, o.sname)}`, token: o.track_token });
     return;
   }
-  notifyBuyer(o.buyer_id, { kind: 'order', title: t[0], body: t[1](o.number, o.sname), url: `/track/${o.track_token}` });
+  notifyBuyer(o.buyer_id, { kind: 'order', title: t[0], body: t[1](o.number, o.sname), url: `/track/${o.track_token}` }, { fcm: false }); // already sent to the phone app above
 }
 
 const egp = (n) => `${Number(n).toLocaleString('en-US')} ج.م`;

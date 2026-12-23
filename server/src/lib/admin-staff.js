@@ -48,7 +48,7 @@ export const SECTION_KEYS = SECTIONS.map((s) => s.key);
 
 /** First match wins. Anything not listed is refused for staff (safe by default). */
 const RULES = [
-  [/^\/(me|notifications)(\/|$)/, '*'],
+  [/^\/(me|notifications|push|inbox)(\/|$)/, '*'],
   [/^\/staff(\/|$)/, 'owner'],
   [/^\/deliveries\/(commission|settlement|owed|settle|settle-courier)(\/|$)/, 'finance'],
   [/^\/(couriers|commission|economics)(\/|$)/, 'finance'],
@@ -59,7 +59,7 @@ const RULES = [
   [/^\/(stores|subscriptions)(\/|$)/, 'stores'],
   [/^\/(products|departments|category-aliases|category-migrations|category-requests|category-review|image-library|photos|stories|look-of-day|visual|visual-tags|slug-redirects|broken-links)(\/|$)/, 'catalog'],
   [/^\/(buyers|customers)(\/|$)/, 'customers'],
-  [/^\/(sale-campaigns|coupons|wheel|growth-tools|featured|homepage-ads|campaigns|free-shipping)(\/|$)/, 'marketing'],
+  [/^\/(sale-campaigns|coupons|wheel|growth-tools|notify|featured|homepage-ads|campaigns|free-shipping)(\/|$)/, 'marketing'],
   [/^\/(delivery-zones|delivery-rates|delivery-people)(\/|$)/, 'network'],
   [/^\/(traffic|visitors|insights|growth|metrics|reports|export|search-fix|search-synonyms)(\/|$)/, 'analytics'],
   [/^\/reviews(\/|$)/, 'reviews'],

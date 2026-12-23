@@ -37,6 +37,7 @@ class AdminOrder {
     required this.address,
     required this.createdAt,
     required this.platformDelivery,
+    this.raw = const <String, dynamic>{},
   });
 
   factory AdminOrder.fromJson(Map<String, dynamic> j) => AdminOrder(
@@ -53,6 +54,7 @@ class AdminOrder {
             .join('، '),
         createdAt: serverTimeIso(_s(j['created_at'])),
         platformDelivery: _s(j['delivery_by']) == 'platform',
+        raw: j,
       );
 
   final int id;
@@ -66,6 +68,9 @@ class AdminOrder {
   final String? createdAt;
   final bool platformDelivery;
 
+  /// The row exactly as the server sent it (delivery group, shipping state, notes...).
+  final Map<String, dynamic> raw;
+
   String get statusLabel => adminStatusLabels[status] ?? status;
 }
 
@@ -75,12 +80,16 @@ class AdminOrdersPage {
     required this.page,
     required this.pages,
     required this.counts,
+    this.stats = const <String, num>{},
   });
 
   final List<AdminOrder> items;
   final int page;
   final int pages;
   final Map<String, int> counts;
+
+  /// Today's numbers: todayOrders, todayCash, todayCancelled, pendingShipping.
+  final Map<String, num> stats;
 }
 
 class AdminTopStore {
@@ -135,17 +144,23 @@ class AdminRepository {
   Future<AdminOverview> overview() async =>
       AdminOverview.fromJson(_map(await _api.get('/admin/overview')));
 
-  Future<AdminOrdersPage> orders({String status = 'all', String term = '', int page = 1}) async {
+  Future<AdminOrdersPage> orders({String status = 'all', String term = '', int page = 1, String delivery = 'all', String from = '', String to = '', String min = '', String max = ''}) async {
     final data = _map(await _api.get('/admin/orders', query: {
       'status': status,
       'page': '$page',
       if (term.isNotEmpty) 'q': term,
+      if (delivery != 'all') 'delivery': delivery,
+      if (from.isNotEmpty) 'from': from,
+      if (to.isNotEmpty) 'to': to,
+      if (min.isNotEmpty) 'min': min,
+      if (max.isNotEmpty) 'max': max,
     }));
     return AdminOrdersPage(
       items: _list(data['items']).map(AdminOrder.fromJson).toList(),
       page: _n(data['page']).toInt(),
       pages: _n(data['pages']).toInt(),
       counts: _map(data['counts']).map((k, v) => MapEntry(k, _n(v).toInt())),
+      stats: _map(data['stats']).map((k, v) => MapEntry(k, _n(v))),
     );
   }
 
@@ -155,6 +170,45 @@ class AdminRepository {
   /// Platform-delivered orders only: 'shipped' (out for delivery) or 'delivered'.
   /// Admin override: any status, with a note. Cancelling gives the stock back.
   Future<void> adminSetOrderStatus(int id, String status, {String? note}) => _api.patch('/admin/orders/$id/admin-status', {'status': status, if (note != null && note.isNotEmpty) 'note': note});
+
+  /// Moves several orders to one status. Answer: `{done, failed:[{id, message}]}`.
+  Future<Map<String, dynamic>> bulkOrders(List<int> ids, String status, {String? note}) async =>
+      _map(await _api.post('/admin/orders/bulk', {'ids': ids, 'status': status, if (note != null && note.isNotEmpty) 'note': note}));
+
+  /// Generic call under `/admin` for the smaller admin screens (reports, zones...).
+  Future<dynamic> adminCall(String method, String path, {Object? body, Map<String, String>? query}) {
+    final p = '/admin$path';
+    switch (method) {
+      case 'POST':
+        return _api.post(p, body);
+      case 'PUT':
+        return _api.put(p, body);
+      case 'PATCH':
+        return _api.patch(p, body);
+      case 'DELETE':
+        return _api.delete(p);
+      default:
+        return _api.get(p, query: query);
+    }
+  }
+
+  /// Uploads one image file to an admin endpoint (field name `file`).
+  Future<dynamic> adminUpload(String path, String fileName, List<int> bytes, {String field = 'file'}) =>
+      _api.postFiles('/admin$path', field: field, files: [MapEntry(fileName, bytes)]);
+
+  /// Sets the shipping fee by hand (one fee for the whole basket).
+  Future<void> setOrderShipping(int id, int fee) => _api.patch('/admin/orders/$id/shipping', {'fee': fee});
+
+  /// Delays the delivery to [date] (yyyy-MM-dd) with a note, or puts it back to normal when [date] is null.
+  Future<void> setOrderEta(int id, String? date, {String? note}) => _api.patch('/admin/orders/$id/eta', {'date': date, if (note != null && note.isNotEmpty) 'note': note});
+
+  /// Pushes the shipping + total to the customer's phone (only when the admin asks).
+  Future<Map<String, dynamic>> notifyOrderPrice(int id) async => _map(await _api.post('/admin/orders/$id/notify-price', {}));
+
+  /// Merges several Twist-delivery orders of one customer into a single delivery.
+  Future<void> mergeOrders(List<int> ids) => _api.post('/admin/orders/merge', {'ids': ids});
+
+  Future<void> unmergeOrder(int id) => _api.post('/admin/orders/$id/unmerge', {});
 
   Future<void> reopenOrder(int id, String status, {bool force = false}) => _api.post('/admin/orders/$id/reopen', {'status': status, if (force) 'force': true});
 
@@ -228,7 +282,7 @@ class AdminRepository {
       });
 
   /// `{settings:{defaultRate, subscribedRate}, overrides:[{slug, rate}]}` plus the report numbers.
-  Future<Map<String, dynamic>> commission() async => _map(await _api.get('/admin/commission', query: {'days': '30'}));
+  Future<Map<String, dynamic>> commission([int days = 30]) async => _map(await _api.get('/admin/commission', query: {'days': '$days'}));
 
   /// null = follow the general rate.
   Future<void> saveStoreCommission(String slug, num? rate) => _api.put('/admin/commission/stores/$slug', {'rate': rate});
@@ -270,7 +324,6 @@ class AdminRepository {
   Future<Map<String, dynamic>> storeSetupLink(String slug) async => _map(await _api.post('/admin/stores/$slug/setup-link', {}));
 
   Future<Map<String, dynamic>> insights(int days) async => _map(await _api.get('/admin/insights', query: {'days': '$days'}));
-  Future<Map<String, dynamic>> commission(int days) async => _map(await _api.get('/admin/commission', query: {'days': '$days'}));
 
   Future<Map<String, dynamic>> growth() async => _map(await _api.get('/admin/growth'));
 
@@ -315,6 +368,11 @@ class AdminRepository {
 
   /// Creates a store and its owner account. Returns {slug, email, password, storeUrl, loginUrl, setup: {url}}.
   Future<Map<String, dynamic>> createStore(Map<String, dynamic> body) async => _map(await _api.post('/admin/stores', body));
+
+  Future<Map<String, dynamic>> inbox() async => _map(await _api.get('/admin/inbox'));
+  Future<void> inboxRead() async {
+    await _api.post('/admin/inbox/read', {});
+  }
 
   Future<void> registerPush(String token) => _api.post('/admin/push/fcm', {'token': token});
 

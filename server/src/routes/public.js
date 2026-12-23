@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import { Router } from 'express';
 import multer from 'multer';
 import sharp from 'sharp';
-import { listDepartments, customerDepartments, deptSubtree, deptAncestors, deptAttrDefs, deptProfile } from '../lib/departments.js';
+import { listDepartments, customerDepartments, isThinDept, MIN_SECTION_PRODUCTS, deptSubtree, deptAncestors, deptAttrDefs, deptProfile } from '../lib/departments.js';
 import { ageSizeFromText, ageGuessFromText } from '../lib/age-size.js';
 import { sizeFacets, sizeFilterSets, babySizes, newbornSizes, olderKidSizes, AGE_BUCKETS } from '../lib/size-normalize.js';
 import { z } from 'zod';
@@ -59,6 +59,7 @@ import { quote } from '../lib/cart.js';
 import { computeBasketDelivery, splitSharedDeliveryFee, platformFreeApplies, shippingCampaignOnly, getPlatformFreeShipping } from '../lib/deliveryRates.js';
 import { publicCampaigns as publicSaleCampaigns, onSaleSql } from '../lib/sale-campaigns.js';
 import { notifyStore, vapidPublicKey } from '../lib/push.js';
+import { notifyAdminFcm } from '../lib/fcm.js';
 import { sendNewOrderAlert, notifyPlatformAlert, notifyCustomerOrderPlaced, isWhatsAppConfigured, customerWaReady } from '../lib/whatsapp.js';
 import { config } from '../config.js';
 import { confirmDeadline, reserveRecord } from '../lib/reserve.js';
@@ -135,7 +136,7 @@ function loadStore(slug) {
 /** Customer-facing tree: hidden sections and sections with nothing in them (no products, no shops) stay out unless the admin set "show when empty". */
 const publicDept = ({ slug, name, sizes, image, images, parent, level, profile_effective: profile, attrs_effective: attrs, description, icon, product_count, stores_count, seo }) => ({ slug, name, sizes, image, images, parent, level, profile, attrs, description, icon, product_count, stores_count, seo });
 // ?all=1: every non-hidden section (store setup, product forms and labels need sections that have no products yet)
-r.get('/departments', h((req, res) => { cache(res, 60); const list = (req.query.all ? listDepartments().filter((d) => d.visibility !== 'hidden') : customerDepartments()).map(publicDept); res.json({ departments: req.query.attrs ? list : list.map(({ attrs, ...d }) => d) }); })); // attribute definitions are ~75% of the payload and only product pages / the product editor need them: ask with ?attrs=1
+r.get('/departments', h((req, res) => { cache(res, 60); const list = (req.query.all ? listDepartments().filter((d) => d.visibility !== 'hidden') : customerDepartments()).map((d) => ({ ...publicDept(d), thin: isThinDept(d) })); res.json({ min_products: MIN_SECTION_PRODUCTS, departments: req.query.attrs ? list : list.map(({ attrs, ...d }) => d) }); })); // attribute definitions are ~75% of the payload and only product pages / the product editor need them: ask with ?attrs=1
 /** One real product picture per section (rolled up to its parents) — the round section pictures on /categories show it until the platform uploads its own. Lingerie never fronts a parent section. */
 /** One real product photo per section (its best-selling, well-photographed, in-stock product), cached 5 min. Sections without a stored picture show it instead of a placeholder. */
 let coversMemo = { at: 0, v: null };
@@ -1923,6 +1924,7 @@ r.post('/stores/:slug/orders', h((req, res) => {
   }
   notifyCustomerOrderPlaced({ phone: body.phone, name: body.name, number: result.number, token: result.trackToken, orderId: result.orderId });
   notifyStore(s.id, { title: `طلب جديد 🛍️ ${result.number}`, body: `${body.name} · ${result.total} ج.م${result.hasTry ? ` · تجربة مقاسين (جهّز مقاس ${result.trySize} كمان)` : ''}`, url: `/dashboard/orders/${result.orderId}`, tag: `order-${result.orderId}` });
+  notifyAdminFcm({ title: `طلب جديد على ${s.name_ar || 'محل'} 🛍️`, body: `طلب رقم ${result.number} · العميل: ${body.name} · ${result.total} ج.م · مستني تأكيد المحل`, url: `/admin/orders/${result.orderId}`, tag: `a-order-${result.orderId}` });
   notifyPlatformAlert(`طلب جديد من ${s.name_ar} 🛍️ ${result.number} بقيمة ${result.total} ج.م للعميل ${body.name}`);
   result.waAuto = Boolean(s.auto_whatsapp && s.whatsapp) && isWhatsAppConfigured(); // the page then skips the manual «send to the store» step
   delete result.orderId;
@@ -1997,6 +1999,7 @@ r.post('/stores/:slug/reserve', h((req, res) => {
     return { number, total: qt.subtotal - (qt.promoDiscount || 0) - (qt.campaignDiscount || 0), trackToken, orderId, confirmBy: until, holdHours: hours };
   });
   notifyStore(s.id, { title: `طلب حجز للقياس 🛍️ ${result.number}`, body: `${body.name} عايز يقيس. أكّد إن القطعة موجودة خلال ساعتين`, url: `/dashboard/orders/${result.orderId}`, tag: `order-${result.orderId}` });
+  notifyAdminFcm({ title: `حجز للقياس في ${s.name_ar || 'محل'}`, body: `طلب رقم ${result.number} · العميل: ${body.name} · مستني تأكيد المحل إن القطعة موجودة`, url: `/admin/orders/${result.orderId}`, tag: `a-order-${result.orderId}` });
   notifyPlatformAlert(`حجز للقياس في ${s.name_ar} 🛍️ ${result.number} للعميل ${body.name}`);
   delete result.orderId;
   res.status(201).json({
@@ -2086,6 +2089,7 @@ r.post('/marketplace/orders', h((req, res) => {
     if (store.auto_whatsapp) sendNewOrderAlert(store, order.orderId).catch((e) => console.error(`[whatsapp] ${order.number} failed: ${e.message}`));
     notifyCustomerOrderPlaced({ phone: body.phone, name: body.name, number: order.number, token: order.trackToken, orderId: order.orderId });
     notifyStore(store.id, { title: `طلب جديد 🛍️ ${order.number}`, body: `${body.name} · ${order.total} ج.م${order.hasTry ? ` · تجربة مقاسين (جهّز مقاس ${order.trySize} كمان)` : ''}`, url: `/dashboard/orders/${order.orderId}`, tag: `order-${order.orderId}` });
+    notifyAdminFcm({ title: `طلب جديد على ${store.name_ar || 'محل'} 🛍️`, body: `طلب رقم ${order.number} · العميل: ${body.name} · ${order.total} ج.م · مستني تأكيد المحل`, url: `/admin/orders/${order.orderId}`, tag: `a-order-${order.orderId}` });
     notifyPlatformAlert(`طلب تويست جديد 🛍️ ${order.number} من ${store.name_ar} بقيمة ${order.total} ج.م للعميل ${body.name}${order.deliveryFeeStatus === 'pending' ? ` ⚠️ المنطقة (${body.city}) خارج جدول التوصيل: كلّموا العميل ${body.phone} بمصاريف الشحن` : ''}`);
     // Marketplace orders are always delivered by Twist, regardless of the
     // store's default delivery preference. Dispatch is notified when ready.
@@ -2168,7 +2172,7 @@ function trackPayload(o) {
     deliveryBy: o.delivery_by, reserveUntil: o.reserve_until || null, firstName: String(o.customer_name || '').split(' ')[0],
     city: o.city, governorate: o.governorate, phone: o.phone.replace(/^(\d{3})\d{5}/, '$1•••••'),
     subtotal: o.subtotal, discount: o.discount, promoDiscount: o.promo_discount || 0, promotions: orderPromotions(o.id), shipping: o.shipping, shippingFree: !!o.shipping_free, total: o.total, payment: o.payment_method,
-    deliveryGroup: o.delivery_group || null, deliveryBy: o.delivery_by, canCancel: ['pending', 'confirmed'].includes(o.status), canEdit: ['pending', 'confirmed', 'processing'].includes(o.status),
+    deliveryGroup: o.delivery_group || null, canCancel: ['pending', 'confirmed'].includes(o.status), canEdit: ['pending', 'confirmed', 'processing'].includes(o.status),
     ...etaFields(o),
     deliveryGroupCount: basket?.count ? basket.count : null, deliveryGroupShipping: basket?.count ? (feeState?.delivery_fee_status === 'rejected' ? 0 : basket.shipping) : null, deliveryGroupTotal: basket?.count ? (feeState?.delivery_fee_status === 'rejected' ? basket.items_total : basket.total) : null,
     deliveryFeeStatus: feeState?.delivery_fee_status || o.delivery_fee_status || 'confirmed', deliveryFeeQuote: feeState?.delivery_fee_quote ?? o.delivery_fee_quote ?? null,
@@ -2195,6 +2199,10 @@ r.post('/track/:token/delivery-fee', h((req, res) => {
   if (!basket.length || basket.some((item) => item.delivery_fee_status !== 'offered')) throw new AppError(409, 'fee_not_available', 'There is no pending delivery fee offer.');
   const status = accepted ? 'confirmed' : 'rejected';
   tx(() => { for (const item of basket) q.run('UPDATE orders SET delivery_fee_status=?,updated_at=? WHERE id=?', [status, nowIso(), item.id]); });
+  // The team hears the customer's answer to the delivery price right away
+  notifyAdminFcm(accepted
+    ? { title: 'العميل وافق على سعر الشحن ✅', body: `${o.customer_name || 'العميل'} · طلب ${o.number}${o.delivery_fee_quote ? ` · ${o.delivery_fee_quote} ج.م` : ''}. تقدر تكمّل الطلب.`, url: `/admin/orders/${o.id}`, tag: `a-fee-${o.id}` }
+    : { title: 'العميل رفض سعر الشحن ❌', body: `${o.customer_name || 'العميل'} · طلب ${o.number}. كلّمه أو اعرض سعر تاني.`, url: `/admin/orders/${o.id}`, tag: `a-fee-${o.id}` });
   res.json({ ok: true, deliveryFeeStatus: status });
 }));
 
@@ -2227,6 +2235,8 @@ r.post('/track/:token/cancel', h((req, res) => {
   if (!o) trackMiss(req, bucket);
   if (!['pending', 'confirmed'].includes(o.status)) throw new AppError(409, 'cannot_cancel', 'This order can no longer be cancelled here. Please contact us.');
   adminSetStatus(o.id, 'cancelled', 'العميل ألغى الطلب', 'customer');
+  notifyStore(o.store_id, { title: `العميل ألغى الطلب ${o.number} ❌`, body: `${o.customer_name || 'العميل'} ألغى الطلب قبل التجهيز. مفيش حاجة تعملها، والمخزون رجع.`, url: `/dashboard/orders/${o.id}`, tag: `cancel-${o.id}` });
+  notifyAdminFcm({ title: `العميل ألغى الطلب ${o.number} ❌`, body: `${o.customer_name || 'العميل'} · ${o.total} ج.م`, url: `/admin/orders/${o.id}`, tag: `a-cancel-${o.id}` });
   res.json({ order: trackPayload(q.get('SELECT * FROM orders WHERE id=?', [o.id])) });
 }));
 
@@ -2257,6 +2267,8 @@ r.patch('/track/:token/details', h((req, res) => {
       insert('order_events', { order_id: id, status: q.val('SELECT status FROM orders WHERE id=?', [id]), note: '@customer: عدّل بيانات التوصيل', created_at: now });
     }
   });
+  notifyStore(o.store_id, { title: `العميل عدّل بيانات الطلب ${o.number} ✏️`, body: 'راجع الاسم والعنوان والتليفون قبل ما تجهّز.', url: `/dashboard/orders/${o.id}`, tag: `edit-${o.id}` });
+  notifyAdminFcm({ title: `العميل عدّل بيانات الطلب ${o.number} ✏️`, body: 'اتغيّر الاسم أو العنوان أو التليفون.', url: `/admin/orders/${o.id}`, tag: `a-edit-${o.id}` });
   res.json({ order: trackPayload(q.get('SELECT * FROM orders WHERE id=?', [o.id])) });
 }));
 
@@ -2350,8 +2362,4 @@ r.post('/custom-requests', h((req, res) => {
   const number = `CD-${new Date().toISOString().slice(2, 10).replace(/-/g, '')}-${crypto.randomInt(1000, 9999)}`;
   const now = nowIso();
   insert('custom_requests', { number, name: b.name, phone, kind: b.kind, item: b.item || null, qty: b.qty ?? null, details: b.details, budget: b.budget ?? null, needed_by: b.needed_by || null, contact_pref: b.contact_pref, link: b.link || null, created_at: now, updated_at: now });
-  try { notifyPlatformAlert(`طلب تصميم مخصص جديد ${number} من ${b.name} (${phone})`); } catch { /* alert is best-effort */ }
-  res.status(201).json({ number });
-}));
-
-export default r;
+  try { notifyPlatformAlert(`طلب تصميم مخصص جديد ${number} من ${b.name} (${

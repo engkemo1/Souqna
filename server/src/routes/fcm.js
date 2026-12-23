@@ -4,7 +4,8 @@ import { z } from 'zod';
 import { h } from '../lib/errors.js';
 import { requireOwner } from '../lib/auth.js';
 import { checkRateLimit } from '../lib/rate-limit.js';
-import { registerOwnerDevice, registerShopperDevice } from '../lib/fcm.js';
+import { buyerFromReq } from '../lib/buyers.js';
+import { registerOwnerDevice, registerShopperDevice, inboxList, inboxMarkRead } from '../lib/fcm.js';
 
 const r = Router();
 const tokenField = z.string().trim().min(20).max(400);
@@ -23,7 +24,11 @@ r.post('/fcm/shopper', h((req, res) => {
     token: tokenField,
     trackTokens: z.array(z.string().regex(/^[A-Za-z0-9_-]{10,40}$/)).max(40).default([]),
   }).parse(req.body);
-  res.status(201).json({ ok: true, orders: registerShopperDevice(b.token, b.trackTokens) });
+  res.status(201).json({ ok: true, orders: registerShopperDevice(b.token, b.trackTokens, buyerFromReq(req)?.id ?? null) });
 }));
+
+/** The store owner's notification list inside the app. */
+r.get('/inbox', requireOwner, h((req, res) => res.json(inboxList('owner', req.store.id))));
+r.post('/inbox/read', requireOwner, h((req, res) => { inboxMarkRead('owner', req.store.id); res.json({ ok: true }); }));
 
 export default r;

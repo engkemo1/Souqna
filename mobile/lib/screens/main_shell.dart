@@ -1,7 +1,14 @@
+import 'dart:async';
+
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:provider/provider.dart';
+
+import '../push/push_service.dart';
 
 import '../theme.dart';
+import '../widgets/push_banner.dart';
 import 'account_screen.dart';
 import 'departments_screen.dart';
 import 'home_screen.dart';
@@ -19,6 +26,30 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   int _index = 0;
+  StreamSubscription<RemoteMessage>? _msgSub;
+  StreamSubscription<RemoteMessage>? _openSub;
+  bool _disposed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final push = context.read<PushService>();
+    push.listen((m) {
+      if (mounted) showPushBanner(context, m);
+    }).then((s) => _disposed ? s?.cancel() : _msgSub = s);
+    // Tapping an alert opens «حسابي», where the orders and the notifications are.
+    push.listenOpened((m) {
+      if (mounted) setState(() => _index = _pages.length - 1);
+    }).then((s) => _disposed ? s?.cancel() : _openSub = s);
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _msgSub?.cancel();
+    _openSub?.cancel();
+    super.dispose();
+  }
 
   static const _pages = <Widget>[
     HomeScreen(),

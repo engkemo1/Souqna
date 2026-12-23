@@ -8,6 +8,8 @@ import '../../util/format.dart';
 import '../../widgets/app_states.dart';
 import '../../widgets/order_item_photo.dart';
 import 'admin_order_controls.dart';
+import 'admin_order_extras.dart';
+import 'admin_order_notify.dart';
 import '../../models/media.dart';
 
 Color adminStatusColor(String s) {
@@ -282,6 +284,17 @@ class _OrderDetailState extends State<_OrderDetail> {
                   ],
                 ),
               ],
+              if (snap.connectionState == ConnectionState.done && !snap.hasError && data != null)
+                AdminOrderExtras(
+                  orderId: o.id,
+                  data: data,
+                  onChanged: () => setState(() {
+                    _status = null;
+                    _future = _load();
+                  }),
+                ),
+              if (snap.connectionState == ConnectionState.done && !snap.hasError)
+                Padding(padding: const EdgeInsets.only(top: 10), child: AdminOrderNotify(orderId: o.id, number: _txt(od['number']).isEmpty ? '${o.id}' : _txt(od['number']))),
               if (snap.connectionState == ConnectionState.done && !snap.hasError)
                 AdminOrderControls(
                   orderId: o.id,

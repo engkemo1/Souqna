@@ -24,7 +24,9 @@ void main() {
   final buyer = BuyerState(api, repo)..restore();
 
   // Link this phone to its orders whenever the list of orders changes (also after the first load).
-  saved.addListener(() => push.registerShopper(saved.tokens));
+  void syncPush() => push.registerShopper(saved.tokens, signedIn: buyer.signedIn);
+  saved.addListener(syncPush);
+  buyer.addListener(syncPush); // signing in or out changes whose alerts this phone gets
   saved.restore();
   push.init();
 
@@ -32,6 +34,7 @@ void main() {
     MultiProvider(
       providers: [
         Provider<Repository>.value(value: repo),
+        Provider<PushService>.value(value: push),
         ChangeNotifierProvider<CartState>.value(value: cart),
         ChangeNotifierProvider<SavedState>.value(value: saved),
         ChangeNotifierProvider<BuyerState>.value(value: buyer),

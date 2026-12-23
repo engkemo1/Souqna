@@ -7,6 +7,7 @@ import '../../widgets/app_chrome.dart';
 import '../../theme.dart';
 import '../../widgets/app_states.dart';
 import '../../widgets/net_image.dart';
+import '../../widgets/hours_editor.dart';
 import '../../models/media.dart';
 
 /// The shop's profile: name, contact numbers, shipping and return rules, and same-day delivery.
@@ -47,6 +48,7 @@ class _StoreSettingsScreenState extends State<StoreSettingsScreen> {
   final _logoColor = TextEditingController();
   final _contacts = <(TextEditingController, TextEditingController)>[]; // label, phone
   final _branches = <List<TextEditingController>>[]; // name, address, phone, map
+  Map<String, dynamic>? _hours; // weekly opening hours + holidays (null = not set)
   String _heroMode = 'auto';
   String _photoStyle = 'white';
   MediaImage? _logo;
@@ -159,6 +161,7 @@ class _StoreSettingsScreenState extends State<StoreSettingsScreen> {
     _lng.text = (s['lng'] ?? '').toString();
     _initials.text = (s['logoInitials'] ?? '').toString();
     _logoColor.text = (s['logoColor'] ?? '#1B1B1B').toString();
+    _hours = scheduleFromStore(s['hours']);
     _heroMode = const ['auto', 'cover', 'slider'].contains(s['heroMode']) ? s['heroMode'].toString() : 'auto';
     _photoStyle = const ['white', 'cream', 'original'].contains(s['photoStyle']) ? s['photoStyle'].toString() : 'white';
     _logo = MediaImage.fromJson(s['logo']);
@@ -174,7 +177,6 @@ class _StoreSettingsScreenState extends State<StoreSettingsScreen> {
   void _msg(String t) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
 
   Future<void> _save() async {
-    final s = _store!;
     if (_nameAr.text.trim().length < 2) {
       _msg('اكتب اسم المحل');
       return;
@@ -206,6 +208,7 @@ class _StoreSettingsScreenState extends State<StoreSettingsScreen> {
         'lat': double.tryParse(_lat.text.trim()),
         'lng': double.tryParse(_lng.text.trim()),
         'hero_mode': _heroMode,
+        'hours': _hours,
         'photo_style': _photoStyle,
         if (_initials.text.trim().isNotEmpty) 'logo_initials': _initials.text.trim(),
         if (hex.isNotEmpty) 'logo_color': hex,
@@ -362,6 +365,9 @@ class _StoreSettingsScreenState extends State<StoreSettingsScreen> {
                     IconButton(onPressed: () => setState(() => _contacts.removeAt(i)), icon: const Icon(Icons.delete_outline, color: kSale)),
                   ]),
                 if (_contacts.length < 6) TextButton.icon(onPressed: () => setState(() => _contacts.add((TextEditingController(), TextEditingController()))), icon: const Icon(Icons.add), label: const Text('ضيف رقم')),
+              ]),
+              _card('مواعيد العمل والإجازات', Icons.schedule_outlined, [
+                HoursEditor(value: _hours, onChanged: (h) => setState(() => _hours = h)),
               ]),
               _card('الشحن والإرجاع', Icons.local_shipping_outlined, [
                 _field(_fee, 'سعر الشحن ج.م', number: true),

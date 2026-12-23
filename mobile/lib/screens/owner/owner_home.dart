@@ -1,9 +1,16 @@
+import 'dart:async';
+
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../../state/session.dart';
+import '../../data/repository.dart';
+import '../../widgets/notification_bell.dart';
+import '../../push/push_service.dart';
 import '../../theme.dart';
+import '../../widgets/push_banner.dart';
 import '../../widgets/app_chrome.dart';
 import 'change_password_screen.dart';
 import 'store_settings_screen.dart';
@@ -16,6 +23,7 @@ import 'owner_discounts_screen.dart';
 import 'owner_categories_screen.dart';
 import 'owner_offers_screen.dart';
 import 'owner_stories_screen.dart';
+import 'owner_promotions_screen.dart';
 import 'products_tab.dart';
 import 'owner_services_screen.dart';
 import 'owner_theme_screen.dart';
@@ -31,6 +39,30 @@ class OwnerHome extends StatefulWidget {
 
 class _OwnerHomeState extends State<OwnerHome> {
   int _index = 0;
+  StreamSubscription<RemoteMessage>? _msgSub;
+  StreamSubscription<RemoteMessage>? _openSub;
+  bool _disposed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final push = context.read<PushService>();
+    push.listen((m) {
+      if (mounted) showPushBanner(context, m);
+    }).then((s) => _disposed ? s?.cancel() : _msgSub = s);
+    // Tapping an alert opens the orders tab (new order, order waiting, cancel request).
+    push.listenOpened((m) {
+      if (mounted) setState(() => _index = 1);
+    }).then((s) => _disposed ? s?.cancel() : _openSub = s);
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _msgSub?.cancel();
+    _openSub?.cancel();
+    super.dispose();
+  }
 
   static const _titles = ['نظرة عامة', 'الطلبات', 'المنتجات', 'المزيد'];
 
@@ -39,7 +71,16 @@ class _OwnerHomeState extends State<OwnerHome> {
     final session = context.watch<SessionState>();
     final storeName = session.store?.name.pick() ?? 'لوحة المحل';
     return Scaffold(
-      appBar: navyAppBar(title: _index == 0 ? storeName : _titles[_index], subtitle: _index == 0 ? 'لوحة المحل' : storeName),
+      appBar: navyAppBar(
+        title: _index == 0 ? storeName : _titles[_index],
+        subtitle: _index == 0 ? 'لوحة المحل' : storeName,
+        actions: [
+          NotificationBell(
+            load: () => context.read<Repository>().ownerInbox(),
+            markRead: () => context.read<Repository>().ownerInboxRead(),
+          ),
+        ],
+      ),
       body: IndexedStack(
         index: _index,
         children: [
@@ -111,6 +152,8 @@ class _MoreTab extends StatelessWidget {
               tile(Icons.percent_rounded, 'خصومات على المنتجات', 'اختار منتجات وحط عليها خصم', () => _open(context, const OwnerDiscountsScreen())),
               const Divider(height: 1),
               tile(Icons.local_offer_outlined, 'العروض والكوبونات', 'اعمل كوبون خصم أو شحن مجاني', () => _open(context, const OwnerOffersScreen())),
+              const Divider(height: 1),
+              tile(Icons.auto_awesome_outlined, 'العروض الذكية', 'اشتري ٢ والتالت ببلاش، سعر مجموعة، شرائح', () => _open(context, const OwnerPromotionsScreen())),
               const Divider(height: 1),
               tile(Icons.palette_outlined, 'شكل المتجر', 'قوالب جاهزة وألوان محلك', () => _open(context, const OwnerThemeScreen())),
               const Divider(height: 1),

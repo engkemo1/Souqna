@@ -27,7 +27,6 @@ import '../widgets/section_header.dart';
 import '../widgets/story_bar.dart';
 import '../widgets/street_strip.dart';
 import '../state/buyer.dart';
-import 'notifications_screen.dart';
 import '../widgets/personal_shelves.dart';
 import '../widgets/wheel_banner.dart';
 import 'search_screen.dart';

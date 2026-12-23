@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 
 import '../data/repository.dart';
 
@@ -18,12 +21,20 @@ class PushService {
 
   final Repository _repo;
   bool _ready = false;
+  String _role = ''; // 'owner' | 'shopper': what to re-register when Firebase rotates the token
+  List<String> _trackTokens = const [];
+  String _lastShopperSig = '';
 
   Future<bool> init() async {
     if (_ready) return true;
     try {
       await Firebase.initializeApp();
       FirebaseMessaging.onBackgroundMessage(_onBackgroundMessage);
+      FirebaseMessaging.instance.onTokenRefresh.listen((_) {
+        // The token changed: tell the server again, otherwise alerts silently stop.
+        if (_role == 'owner') registerOwner();
+        if (_role == 'shopper') registerShopper(_trackTokens, force: true);
+      });
       _ready = true;
     } catch (e) {
       debugPrint('[push] Firebase is not ready: $e');
@@ -39,6 +50,7 @@ class PushService {
 
   /// Store owner: this device gets new-order alerts for the owner's store.
   Future<void> registerOwner() async {
+    _role = 'owner';
     if (!await init()) return;
     try {
       final token = await _token();
@@ -49,15 +61,35 @@ class PushService {
     }
   }
 
-  /// Shopper: this device gets updates for the orders it placed ([trackTokens] are their private tokens).
-  Future<void> registerShopper(List<String> trackTokens) async {
+  /// Shopper: this device gets updates for the orders it placed ([trackTokens] are their private tokens),
+  /// and everything for the account when [signedIn] (price drops, back in stock, offers).
+  Future<void> registerShopper(List<String> trackTokens, {bool signedIn = false, bool force = false}) async {
+    _role = 'shopper';
+    _trackTokens = trackTokens;
+    final sig = '${trackTokens.join(',')}|$signedIn';
+    if (!force && sig == _lastShopperSig) return;
     if (!await init()) return;
     try {
       final token = await _token();
       if (token == null) return;
       await _repo.registerShopperPush(token, trackTokens);
+      _lastShopperSig = sig;
     } catch (e) {
       debugPrint('[push] shopper registration failed: $e');
     }
+  }
+
+  /// Alerts that arrive while the app is open (the system shows nothing by itself then).
+  Future<StreamSubscription<RemoteMessage>?> listen(void Function(RemoteMessage) onMessage) async {
+    if (!await init()) return null;
+    return FirebaseMessaging.onMessage.listen(onMessage);
+  }
+
+  /// The person tapped an alert (app in the background, or the tap that launched it).
+  Future<StreamSubscription<RemoteMessage>?> listenOpened(void Function(RemoteMessage) onOpen) async {
+    if (!await init()) return null;
+    final first = await FirebaseMessaging.instance.getInitialMessage();
+    if (first != null) WidgetsBinding.instance.addPostFrameCallback((_) => onOpen(first));
+    return FirebaseMessaging.onMessageOpenedApp.listen(onOpen);
   }
 }

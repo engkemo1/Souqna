@@ -29,6 +29,7 @@ void main() {
     MultiProvider(
       providers: [
         Provider<Repository>.value(value: repo),
+        Provider<PushService>.value(value: push),
         ChangeNotifierProvider<SessionState>.value(value: session),
       ],
       child: const SouqnaOwnerApp(),

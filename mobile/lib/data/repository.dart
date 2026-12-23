@@ -226,6 +226,12 @@ class Repository {
     return _list(j['orders']).map(TrackedOrder.fromJson).toList();
   }
 
+  /// Store owner's notification list (what the phone was told) and its read mark.
+  Future<Map<String, dynamic>> ownerInbox() async => _map(await _api.get('/push/inbox'));
+  Future<void> ownerInboxRead() async {
+    await _api.post('/push/inbox/read', {});
+  }
+
   /// Store owner's device token (signed in). New-order alerts go to this device.
   Future<void> registerOwnerPush(String token) async {
     await _api.post('/push/fcm/owner', {'token': token});
@@ -575,6 +581,23 @@ class Repository {
 
   /// Store analytics for the last [range] days (7, 30 or 90).
   Future<Map<String, dynamic>> ownerAnalytics({int range = 30}) async => _map(await _api.get('/owner/analytics', query: {'range': '$range'}));
+
+  /// Smart offers (promotions engine) - generic call under `/owner/promotions`.
+  Future<dynamic> ownerPromo(String method, String path, {Object? body, Map<String, String>? query}) {
+    final p = '/owner/promotions$path';
+    switch (method) {
+      case 'POST':
+        return _api.post(p, body);
+      case 'PUT':
+        return _api.put(p, body);
+      case 'PATCH':
+        return _api.patch(p, body);
+      case 'DELETE':
+        return _api.delete(p);
+      default:
+        return _api.get(p, query: query);
+    }
+  }
 
   Future<List<Map<String, dynamic>>> ownerOffers() async => _list(_map(await _api.get('/owner/offers'))['items']);
 

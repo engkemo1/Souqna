@@ -44,6 +44,9 @@ import adminProductsRoutes, { countProductsWithIssues } from './admin-products.j
 import lookReviewRoutes from './admin-looks.js';
 import adminOrdersRoutes from './admin-orders.js';
 import adminPushRoutes from './admin-push.js';
+import adminNotifyRoutes from './admin-notify.js';
+import { notifyOrderFcm } from '../lib/fcm.js';
+import { notifyOrderDevices } from '../lib/buyers.js';
 import adminWheelRoutes from './admin-wheel.js';
 import adminGrowthRoutes from './admin-growth.js';
 import { verifyTotp } from '../lib/totp.js';
@@ -154,6 +157,7 @@ r.use(adminProductsRoutes);
 r.use(lookReviewRoutes);
 r.use(adminOrdersRoutes);
 r.use(adminPushRoutes); // admin phone app: FCM device registration
+r.use(adminNotifyRoutes); // notification centre: broadcasts, templates, order alerts
 r.use(adminWheelRoutes);
 r.use(adminGrowthRoutes);
 
@@ -526,6 +530,10 @@ r.patch('/delivery-runs', h((req, res) => {
     for (const item of basket) if (item.buyer_id && !notified.has(item.buyer_id)) {
       notified.add(item.buyer_id);
       notifyBuyer(item.buyer_id, { kind: 'order', title: 'رسوم توصيل طلبك جاهزة', body: `رسوم توصيل سلة Twist: ${body.customerFee} ج.م. راجع رابط التتبع للموافقة.`, url: `/track/${item.track_token}` });
+    }
+    for (const item of basket) if (!item.buyer_id) { // a customer without an account: the phone app / browser that placed the order
+      const msg = { title: 'رسوم توصيل طلبك جاهزة', body: `رسوم توصيل سلة Twist: ${body.customerFee} ج.م. افتح الطلب ووافق عليها.`, url: `/track/${item.track_token}`, tag: `fee-${item.id}` };
+      notifyOrderFcm(item.track_token, msg); notifyOrderDevices(item.track_token, msg);
     }
   }
   if (body.deliveryMode && order.delivery_group) {

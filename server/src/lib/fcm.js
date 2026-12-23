@@ -18,11 +18,40 @@ q.run(`CREATE TABLE IF NOT EXISTS fcm_devices (
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 )`);
+try { q.run('ALTER TABLE fcm_devices ADD COLUMN buyer_id INTEGER'); } catch { /* already there */ }
 q.run(`CREATE TABLE IF NOT EXISTS fcm_order_links (
   track_token TEXT NOT NULL,
   token TEXT NOT NULL,
   PRIMARY KEY (track_token, token)
 )`);
+
+q.run(`CREATE TABLE IF NOT EXISTS app_inbox (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  audience TEXT NOT NULL,
+  store_id INTEGER,
+  title TEXT NOT NULL,
+  body TEXT NOT NULL DEFAULT '',
+  url TEXT NOT NULL DEFAULT '',
+  read INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+)`);
+q.run('CREATE INDEX IF NOT EXISTS idx_app_inbox ON app_inbox(audience, store_id, id)');
+
+/** The notification list inside the owner / admin app: kept even when the phone push never arrives. Never throws. */
+function inboxAdd(audience, storeId, { title, body = '', url = '' }) {
+  try {
+    q.run('INSERT INTO app_inbox (audience, store_id, title, body, url) VALUES (?,?,?,?,?)', [audience, storeId ?? null, String(title || '').slice(0, 160), String(body || '').slice(0, 500), String(url || '').slice(0, 300)]);
+    q.run('DELETE FROM app_inbox WHERE audience=? AND COALESCE(store_id,0)=COALESCE(?,0) AND id NOT IN (SELECT id FROM app_inbox WHERE audience=? AND COALESCE(store_id,0)=COALESCE(?,0) ORDER BY id DESC LIMIT 200)', [audience, storeId ?? null, audience, storeId ?? null]);
+  } catch (e) { console.error(`[inbox] ${e.message}`); }
+}
+export function inboxList(audience, storeId) {
+  const items = q.all('SELECT id, title, body, url, read, created_at AS createdAt FROM app_inbox WHERE audience=? AND COALESCE(store_id,0)=COALESCE(?,0) ORDER BY id DESC LIMIT 100', [audience, storeId ?? null]);
+  const unread = q.val('SELECT COUNT(*) FROM app_inbox WHERE audience=? AND COALESCE(store_id,0)=COALESCE(?,0) AND read=0', [audience, storeId ?? null]) || 0;
+  return { items, unread };
+}
+export function inboxMarkRead(audience, storeId) {
+  q.run('UPDATE app_inbox SET read=1 WHERE audience=? AND COALESCE(store_id,0)=COALESCE(?,0)', [audience, storeId ?? null]);
+}
 
 let messaging = null;
 let warned = false;
@@ -50,7 +79,14 @@ function fcm() {
 /** Tokens FCM says are dead (app uninstalled, token rotated): drop them so we stop sending to them. */
 const DEAD = new Set(['messaging/registration-token-not-registered', 'messaging/invalid-registration-token', 'messaging/invalid-argument']);
 
-async function sendTo(tokens, { title, body = '', url = '/', tag = '' }) {
+/** Two sounds: a calm one for shoppers, a clearer ding-dong for shops and the Twist team (files live in the apps: res/raw, ios). */
+const SOUND = {
+  customer: { channelId: 'twist_soft_v1', sound: 'twist_soft', file: 'twist_soft.wav', vibrate: [0, 120, 80, 120] },
+  team: { channelId: 'twist_team_v2', sound: 'twist_alert', file: 'twist_alert.wav', vibrate: [0, 160, 90, 160] },
+};
+
+async function sendTo(tokens, { title, body = '', url = '/', tag = '' }, kind = 'team') {
+  const snd = SOUND[kind] || SOUND.team;
   const m = fcm();
   if (!m || !tokens.length) return;
   for (let i = 0; i < tokens.length; i += 500) { // FCM takes up to 500 tokens per call
@@ -60,8 +96,8 @@ async function sendTo(tokens, { title, body = '', url = '/', tag = '' }) {
         tokens: chunk,
         notification: { title, body },
         data: { url: String(url), tag: String(tag) },
-        android: { priority: 'high' },
-        apns: { payload: { aps: { sound: 'default' } } },
+        android: { priority: 'high', notification: { channelId: snd.channelId, sound: snd.sound, defaultVibrateTimings: false, vibrateTimingsMillis: snd.vibrate } },
+        apns: { payload: { aps: { sound: snd.file } } }, // the file ships inside the iOS app; without it iOS plays its default
       });
       res.responses.forEach((r, idx) => {
         if (!r.success && DEAD.has(r.error?.code)) q.run('DELETE FROM fcm_devices WHERE token=?', [chunk[idx]]);
@@ -79,9 +115,9 @@ export function registerOwnerDevice(token, storeId) {
 }
 
 /** Shopper's device, linked to the orders placed on it. Returns how many orders were linked. */
-export function registerShopperDevice(token, trackTokens) {
-  q.run(`INSERT INTO fcm_devices (token, audience, store_id, updated_at) VALUES (?,?,NULL,datetime('now'))
-    ON CONFLICT(token) DO UPDATE SET audience=excluded.audience, store_id=NULL, updated_at=excluded.updated_at`, [token, 'shopper']);
+export function registerShopperDevice(token, trackTokens, buyerId = null) {
+  q.run(`INSERT INTO fcm_devices (token, audience, store_id, buyer_id, updated_at) VALUES (?,?,NULL,?,datetime('now'))
+    ON CONFLICT(token) DO UPDATE SET audience=excluded.audience, store_id=NULL, buyer_id=excluded.buyer_id, updated_at=excluded.updated_at`, [token, 'shopper', buyerId]);
   q.run('DELETE FROM fcm_order_links WHERE token=?', [token]);
   const known = trackTokens.length
     ? q.all(`SELECT track_token FROM orders WHERE track_token IN (${trackTokens.map(() => '?').join(',')})`, trackTokens).map((r) => r.track_token)
@@ -92,18 +128,22 @@ export function registerShopperDevice(token, trackTokens) {
 
 /** Every owner device of a store. Fire-and-forget: never throws into the caller. */
 export function notifyStoreFcm(storeId, payload) {
+  inboxAdd('owner', storeId, payload);
   try {
     const tokens = q.all("SELECT token FROM fcm_devices WHERE audience='owner' AND store_id=?", [storeId]).map((r) => r.token);
-    sendTo(tokens, payload).catch(() => {});
+    sendTo(tokens, payload, 'team').catch(() => {});
   } catch (e) { console.error(`[fcm] ${e.message}`); }
 }
 
 /** The devices that placed this order (guest or account). Fire-and-forget. */
-export function notifyOrderFcm(trackToken, payload) {
+export function notifyOrderFcm(trackToken, payload, buyerId = null) {
   try {
     if (!trackToken) return;
-    const tokens = q.all('SELECT token FROM fcm_order_links WHERE track_token=?', [trackToken]).map((r) => r.token);
-    sendTo(tokens, payload).catch(() => {});
+    const tokens = [...new Set([
+      ...q.all('SELECT token FROM fcm_order_links WHERE track_token=?', [trackToken]).map((r) => r.token),
+      ...(buyerId ? q.all("SELECT token FROM fcm_devices WHERE audience='shopper' AND buyer_id=?", [buyerId]).map((r) => r.token) : []),
+    ])];
+    sendTo(tokens, payload, 'customer').catch(() => {});
   } catch (e) { console.error(`[fcm] ${e.message}`); }
 }
 
@@ -120,8 +160,42 @@ export function removeAdminDevice(token) {
 
 /** Every admin device. Fire-and-forget: never throws into the caller. */
 export function notifyAdminFcm(payload) {
+  inboxAdd('admin', null, payload);
   try {
     const tokens = q.all("SELECT token FROM fcm_devices WHERE audience='admin'").map((r) => r.token);
-    sendTo(tokens, payload).catch(() => {});
+    sendTo(tokens, payload, 'team').catch(() => {});
   } catch (e) { console.error(`[fcm] ${e.message}`); }
 }
+
+/** A signed-in shopper's phones: the devices that placed any of the shopper's orders. Fire-and-forget. */
+export function notifyBuyerFcm(buyerId, payload) {
+  try {
+    const tokens = [...new Set([
+      ...q.all("SELECT token FROM fcm_devices WHERE audience='shopper' AND buyer_id=?", [buyerId]).map((r) => r.token), // phones signed in to the account
+      ...q.all('SELECT DISTINCT l.token FROM fcm_order_links l JOIN orders o ON o.track_token=l.track_token WHERE o.buyer_id=?', [buyerId]).map((r) => r.token), // phones that placed its orders
+    ])];
+    sendTo(tokens, payload, 'customer').catch(() => {});
+  } catch (e) { console.error(`[fcm] ${e.message}`); }
+}
+
+/** For the admin broadcast centre: send to an explicit list of phones. kind = 'customer' | 'team'. */
+export function fcmSend(tokens, payload, kind = 'customer') {
+  const list = [...new Set(tokens)].filter(Boolean);
+  if (list.length) sendTo(list, payload, kind).catch(() => {});
+  return list.length;
+}
+/** Every shopper phone that has the app (signed in or not). */
+export function fcmAllShopperTokens() {
+  return q.all("SELECT token FROM fcm_devices WHERE audience='shopper'").map((r) => r.token);
+}
+/** The phones of these accounts (signed in on them, or they placed the account's orders). */
+export function fcmTokensForBuyers(ids) {
+  const out = new Set();
+  for (const id of ids) {
+    for (const r of q.all("SELECT token FROM fcm_devices WHERE audience='shopper' AND buyer_id=?", [id])) out.add(r.token);
+    for (const r of q.all('SELECT DISTINCT l.token FROM fcm_order_links l JOIN orders o ON o.track_token=l.track_token WHERE o.buyer_id=?', [id])) out.add(r.token);
+  }
+  return [...out];
+}
+/** Phones of a store's owners (for the estimate only). */
+export const fcmStoreDeviceCount = (storeIds) => storeIds.length ? q.val(`SELECT COUNT(*) FROM fcm_devices WHERE audience='owner' AND store_id IN (${storeIds.map(() => '?').join(',')})`, storeIds) || 0 : 0;

@@ -19,12 +19,24 @@ const kGold = kOrange;
 
 const kFont = 'IBMPlexSansArabic';
 
+/// Shared look: generous radii and one soft shadow, so every card in both apps feels like the same family.
+const kRadius = 20.0;
+const kRadiusSm = 14.0;
+const kShadowSoft = [BoxShadow(color: Color(0x1403244D), blurRadius: 22, offset: Offset(0, 8))];
+const kShadowLift = [BoxShadow(color: Color(0x2403244D), blurRadius: 30, offset: Offset(0, 14))];
+
 ThemeData buildTheme() {
   final scheme = ColorScheme.fromSeed(
     seedColor: kNavy,
     primary: kNavy,
     secondary: kOrange,
     surface: Colors.white,
+    onSurface: const Color(0xFF0F1B33),
+    onSurfaceVariant: kMuted,
+    outline: kLine,
+    outlineVariant: kLine,
+    surfaceContainerHighest: kSurface,
+    error: kSale,
   );
   return ThemeData(
     useMaterial3: true,
@@ -32,6 +44,39 @@ ThemeData buildTheme() {
     colorScheme: scheme,
     scaffoldBackgroundColor: kBg,
     dividerColor: kLine,
+    visualDensity: VisualDensity.standard,
+    pageTransitionsTheme: const PageTransitionsTheme(builders: <TargetPlatform, PageTransitionsBuilder>{
+      TargetPlatform.android: ZoomPageTransitionsBuilder(),
+      TargetPlatform.iOS: FadeUpwardsPageTransitionsBuilder(),
+    }),
+    cardTheme: CardThemeData(
+      color: Colors.white,
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      surfaceTintColor: Colors.transparent,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadius), side: const BorderSide(color: kLine)),
+    ),
+    popupMenuTheme: PopupMenuThemeData(
+      color: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      elevation: 8,
+      shadowColor: const Color(0x3303244D),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadiusSm)),
+      textStyle: const TextStyle(fontFamily: kFont, fontWeight: FontWeight.w600, color: kNavy),
+    ),
+    tabBarTheme: const TabBarThemeData(
+      labelColor: kNavy,
+      unselectedLabelColor: kMuted,
+      indicatorColor: kOrange,
+      dividerColor: kLine,
+      labelStyle: TextStyle(fontFamily: kFont, fontWeight: FontWeight.w800, fontSize: 14),
+      unselectedLabelStyle: TextStyle(fontFamily: kFont, fontWeight: FontWeight.w600, fontSize: 14),
+    ),
+    tooltipTheme: TooltipThemeData(
+      decoration: BoxDecoration(color: kNavy, borderRadius: BorderRadius.circular(10)),
+      textStyle: const TextStyle(fontFamily: kFont, color: Colors.white, fontSize: 12),
+    ),
     appBarTheme: const AppBarTheme(
       backgroundColor: Colors.white,
       foregroundColor: kNavy,
@@ -52,18 +97,19 @@ ThemeData buildTheme() {
         backgroundColor: kNavy,
         foregroundColor: Colors.white,
         disabledBackgroundColor: const Color(0xFFCBD3DF),
-        minimumSize: const Size.fromHeight(50),
-        textStyle: const TextStyle(fontFamily: kFont, fontWeight: FontWeight.w700, fontSize: 16),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        minimumSize: const Size.fromHeight(52),
+        elevation: 0,
+        textStyle: const TextStyle(fontFamily: kFont, fontWeight: FontWeight.w800, fontSize: 16),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         foregroundColor: kNavy,
         side: const BorderSide(color: kLine),
-        minimumSize: const Size(0, 46),
-        textStyle: const TextStyle(fontFamily: kFont, fontWeight: FontWeight.w600),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        minimumSize: const Size(0, 48),
+        textStyle: const TextStyle(fontFamily: kFont, fontWeight: FontWeight.w700),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
     ),
     textButtonTheme: TextButtonThemeData(

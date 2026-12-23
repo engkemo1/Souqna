@@ -40,7 +40,7 @@ String _tintFor(String name, Set<String> taken) {
   }
   for (var i = 0; i < 360; i++) {
     final c = HSLColor.fromAHSL(1, ((h + i * 37) % 360).toDouble(), 0.38, 0.55).toColor();
-    final hex = '#${(c.value & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
+    final hex = '#${(c.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
     if (!taken.contains(hex)) return hex;
   }
   return '#888888';
@@ -562,7 +562,7 @@ class _OwnerProductEditorScreenState extends State<OwnerProductEditorScreen> {
         child: TextField(controller: c, minLines: lines, maxLines: lines == 1 ? 1 : lines + 3, maxLength: max, keyboardType: type, onChanged: onChanged, decoration: InputDecoration(labelText: label, counterText: '')),
       );
 
-  Widget _switch(String title, bool v, ValueChanged<bool> on, {String? sub}) => SwitchListTile(contentPadding: EdgeInsets.zero, dense: true, title: Text(title), subtitle: sub == null ? null : Text(sub, style: const TextStyle(fontSize: 12)), value: v, activeColor: kOrange, onChanged: on);
+  Widget _switch(String title, bool v, ValueChanged<bool> on, {String? sub}) => SwitchListTile(contentPadding: EdgeInsets.zero, dense: true, title: Text(title), subtitle: sub == null ? null : Text(sub, style: const TextStyle(fontSize: 12)), value: v, activeThumbColor: kOrange, onChanged: on);
 
   Widget _matrix() {
     final colors = _colors.isEmpty ? <Map<String, String>?>[null] : _colors;
@@ -655,7 +655,7 @@ class _OwnerProductEditorScreenState extends State<OwnerProductEditorScreen> {
               OutlinedButton.icon(onPressed: _audience.isEmpty ? null : _pickType, icon: const Icon(LucideIcons.tag), label: Text(_typeKey.isEmpty ? (_audience.isEmpty ? 'اختار الفئة الأول' : 'اختار نوع المنتج') : (_typeName().isEmpty ? _typeKey : _typeName()))),
               const SizedBox(height: 10),
             ],
-            if (_categories.isNotEmpty) DropdownButtonFormField<int?>(value: catValue, isExpanded: true, decoration: const InputDecoration(labelText: 'قسم في متجرك'), items: catItems, onChanged: (v) => setState(() => _categoryId = v)),
+            if (_categories.isNotEmpty) DropdownButtonFormField<int?>(key: ValueKey(catValue), initialValue: catValue, isExpanded: true, decoration: const InputDecoration(labelText: 'قسم في متجرك'), items: catItems, onChanged: (v) => setState(() => _categoryId = v)),
           ]),
           _card('السعر', [
             _field(_price, 'السعر (ج.م)', type: TextInputType.number, onChanged: (_) => setState(() {})),

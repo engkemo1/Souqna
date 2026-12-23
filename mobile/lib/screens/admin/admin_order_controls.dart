@@ -215,6 +215,100 @@ class _AdminOrderControlsState extends State<AdminOrderControls> {
     await _run(() => _repo.adminReturn(widget.orderId, qtys, reason: reason.text.trim(), restock: restock).then((_) {}), 'اتسجّل المرتجع');
   }
 
+  Future<void> _shipping() async {
+    final t = await _ask('سعر الشحن', 'المبلغ بالجنيه (٠ = مجاني)', body: 'بيتحط على السلة كلها مرة واحدة. مفيش رسالة بتتبعت للعميل تلقائي.', required: true);
+    if (t == null || !mounted) return;
+    final fee = int.tryParse(t.replaceAll(RegExp(r'[^0-9]'), ''));
+    if (fee == null || fee > 5000) return _toast('اكتب رقم صحيح (لحد 5000)');
+    await _run(() => _repo.setOrderShipping(widget.orderId, fee), 'اتحدد الشحن $fee ج.م');
+  }
+
+  Future<void> _eta() async {
+    final now = DateTime.now();
+    final d = await showDatePicker(context: context, initialDate: now.add(const Duration(days: 1)), firstDate: now, lastDate: now.add(const Duration(days: 60)), helpText: 'موعد التوصيل الجديد');
+    if (d == null || !mounted) return;
+    final note = await _ask('سبب التأخير', 'ملاحظة للعميل (اختياري)', body: 'العميل هيوصله إشعار بالموعد الجديد.');
+    if (note == null || !mounted) return;
+    final date = '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    await _run(() => _repo.setOrderEta(widget.orderId, date, note: note), 'اتغيّر موعد التوصيل');
+  }
+
+  Future<void> _etaClear() => _run(() => _repo.setOrderEta(widget.orderId, null), 'رجع الموعد العادي');
+
+  Future<void> _notifyPrice() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('ابعت السعر للعميل؟'),
+        content: const Text('هيوصله إشعار بمصاريف الشحن والمطلوب عند الاستلام.'),
+        actions: [TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('لا')), FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('ابعت'))],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    await _run(() => _repo.notifyOrderPrice(widget.orderId).then((_) {}), 'اتبعت الإشعار', refresh: false);
+  }
+
+  Future<void> _merge() async {
+    final phone = _t(widget.order['phone']);
+    if (phone.isEmpty) return;
+    setState(() => _busy = true);
+    List<AdminOrder> others;
+    try {
+      final page = await _repo.orders(term: phone);
+      others = page.items.where((o) => o.id != widget.orderId && o.platformDelivery && const ['pending', 'confirmed', 'processing'].contains(o.status)).toList();
+    } catch (e) {
+      if (mounted) {
+        setState(() => _busy = false);
+        _toast(errorText(e));
+      }
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (others.isEmpty) return _toast('مفيش طلبات تانية للعميل ده تنفع تتدمج');
+    final chosen = <int>{};
+    final ok = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (s) => StatefulBuilder(
+        builder: (s, setS) => SafeArea(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Text('ادمج مع طلبات العميل', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+            const Padding(padding: EdgeInsets.fromLTRB(16, 4, 16, 8), child: Text('هتبقى رحلة توصيل واحدة وشحن واحد، والشحن بيرجع «Twist هتأكده».', style: TextStyle(color: kMuted, fontSize: 12.5))),
+            Flexible(
+              child: ListView(shrinkWrap: true, children: [
+                for (final o in others)
+                  CheckboxListTile(
+                    value: chosen.contains(o.id),
+                    title: Text('${o.number} · ${formatEgp(o.total)}'),
+                    subtitle: Text('${o.store} · ${o.statusLabel}'),
+                    onChanged: (v) => setS(() => v == true ? chosen.add(o.id) : chosen.remove(o.id)),
+                  ),
+              ]),
+            ),
+            Padding(padding: const EdgeInsets.all(14), child: SizedBox(width: double.infinity, child: FilledButton(onPressed: chosen.isEmpty ? null : () => Navigator.pop(s, true), child: Text('ادمج (${chosen.length + 1} طلبات)')))),
+          ]),
+        ),
+      ),
+    );
+    if (ok != true || !mounted) return;
+    await _run(() => _repo.mergeOrders([widget.orderId, ...chosen]), 'اتدمجت الطلبات');
+  }
+
+  Future<void> _unmerge() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('فك الدمج؟'),
+        content: const Text('الطلب هيرجع لحالة الشحن اللي كانت قبل الدمج.'),
+        actions: [TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('لا')), FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('فك'))],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    await _run(() => _repo.unmergeOrder(widget.orderId), 'اتفك الدمج');
+  }
+
   Future<void> _note() async {
     final t = await _ask('ملاحظة للفريق', 'اكتب الملاحظة (مش بتظهر للعميل ولا للمحل)', required: true);
     if (t == null || t.isEmpty || !mounted) return;
@@ -273,6 +367,16 @@ class _AdminOrderControlsState extends State<AdminOrderControls> {
             FilledButton.icon(onPressed: _busy ? null : _changeStatus, icon: const Icon(Icons.swap_horiz, size: 18), label: const Text('غيّر الحالة')),
           if (!cancelled) OutlinedButton.icon(onPressed: _busy ? null : _editDetails, icon: const Icon(Icons.edit_outlined, size: 18), label: const Text('عدّل البيانات')),
           if (!cancelled && canReturn) OutlinedButton.icon(onPressed: _busy ? null : _return, icon: const Icon(Icons.assignment_return_outlined, size: 18), label: const Text('سجّل مرتجع')),
+          if (!cancelled && widget.status != 'delivered') ...[
+            OutlinedButton.icon(onPressed: _busy ? null : _shipping, icon: const Icon(Icons.local_shipping_outlined, size: 18), label: const Text('سعر الشحن')),
+            OutlinedButton.icon(onPressed: _busy ? null : _eta, icon: const Icon(Icons.event_outlined, size: 18), label: const Text('موعد التوصيل')),
+            if (_t(widget.order['expected_delivery']).isNotEmpty) OutlinedButton.icon(onPressed: _busy ? null : _etaClear, icon: const Icon(Icons.event_available_outlined, size: 18), label: const Text('رجّع الموعد العادي')),
+            OutlinedButton.icon(onPressed: _busy ? null : _notifyPrice, icon: const Icon(Icons.notifications_active_outlined, size: 18), label: const Text('ابعت السعر للعميل')),
+          ],
+          if (_t(widget.order['delivery_by']) == 'platform' && const ['pending', 'confirmed', 'processing'].contains(widget.status)) ...[
+            OutlinedButton.icon(onPressed: _busy ? null : _merge, icon: const Icon(Icons.call_merge, size: 18), label: const Text('ادمج طلبات')),
+            OutlinedButton.icon(onPressed: _busy ? null : _unmerge, icon: const Icon(Icons.call_split, size: 18), label: const Text('فك الدمج')),
+          ],
           OutlinedButton.icon(onPressed: _busy ? null : _note, icon: const Icon(Icons.sticky_note_2_outlined, size: 18), label: const Text('ملاحظة للفريق')),
           OutlinedButton.icon(style: OutlinedButton.styleFrom(foregroundColor: kSale), onPressed: _busy ? null : _block, icon: const Icon(Icons.block, size: 18), label: const Text('بلوك العميل')),
           if (widget.status != 'delivered') OutlinedButton.icon(style: OutlinedButton.styleFrom(foregroundColor: kSale), onPressed: _busy ? null : _delete, icon: const Icon(Icons.delete_outline, size: 18), label: const Text('حذف الأوردر')),

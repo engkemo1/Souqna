@@ -139,6 +139,7 @@ export async function sendPlatformDeliveryAlert(orderId) {
 
 /** Fire-and-forget wrapper: never blocks or breaks the request. */
 export function notifyPlatformDelivery(orderId, number) {
+  notifyAdminFcm({ title: 'طلب توصيل جديد من Twist 🚚', body: `طلب رقم ${number} خرج من المحل وجاهز يتوصّل. افتح الطلب وحدد المندوب.`, url: `/admin/orders/${orderId}`, tag: `a-delivery-${orderId}` });
   sendPlatformDeliveryAlert(orderId)
     .then((r) => console.log(r.sent ? `[whatsapp] delivery request ${number} → team` : `[whatsapp] delivery request ${number} skipped: ${r.skipped}`))
     .catch((e) => console.error(`[whatsapp] delivery request ${number} failed: ${e.message}`));
@@ -169,6 +170,7 @@ export async function sendPlatformServiceAlert(requestId) {
   return { sent: true, to: config.platformWa };
 }
 export function notifyPlatformService(requestId) {
+  notifyAdminFcm({ title: 'محل طلب خدمة من Twist 🛎️', body: 'فيه طلب خدمة جديد (تصوير أو تصميم) مستني ردك في قسم الخدمات.', url: '/admin/services', tag: `a-service-${requestId}` });
   sendPlatformServiceAlert(requestId)
     .then((r) => console.log(r.sent ? `[whatsapp] service request ${requestId} → team` : `[whatsapp] service request ${requestId} skipped: ${r.skipped}`))
     .catch((e) => console.error(`[whatsapp] service request ${requestId} failed: ${e.message}`));

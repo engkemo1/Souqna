@@ -1279,8 +1279,8 @@ class _ZoomPhotoState extends State<_ZoomPhoto> {
       final x = -_tap.dx * (scale - 1);
       final y = -_tap.dy * (scale - 1);
       _controller.value = Matrix4.identity()
-        ..translate(x, y)
-        ..scale(scale);
+        ..translateByDouble(x, y, 0, 1)
+        ..scaleByDouble(scale, scale, scale, 1);
     }
   }
 

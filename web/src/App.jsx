@@ -108,6 +108,7 @@ const AdminCampaigns = lazy(() => import('./pages/admin/Campaigns.jsx'));
 const AdminCoupons = lazy(() => import('./pages/admin/Coupons.jsx'));
 const AdminWheel = lazy(() => import('./pages/admin/Wheel.jsx'));
 const AdminGrowthTools = lazy(() => import('./pages/admin/GrowthTools.jsx'));
+const AdminNotifications = lazy(() => import('./pages/admin/Notifications.jsx'));
 const AdminSaleCampaigns = lazy(() => import('./pages/admin/SaleCampaigns.jsx'));
 const AdminStylistLog = lazy(() => import('./pages/admin/StylistLog.jsx'));
 const AdminLookReview = lazy(() => import('./pages/admin/LookReview.jsx'));
@@ -250,6 +251,7 @@ const router = createBrowserRouter([
           { path: 'coupons', element: <AdminCoupons /> },
           { path: 'wheel', element: <AdminWheel /> },
           { path: 'growth-tools', element: <AdminGrowthTools /> },
+          { path: 'notifications', element: <AdminNotifications /> },
           { path: 'sales', element: <AdminSaleCampaigns /> },
           { path: 'stylist-log', element: <AdminStylistLog /> },
           { path: 'look-review', element: <AdminLookReview /> },

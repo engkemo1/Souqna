@@ -7,6 +7,7 @@ import Button from '../../components/ui/Button.jsx';
 import Badge from '../../components/ui/Badge.jsx';
 import SmartImage from '../../components/ui/SmartImage.jsx';
 import ZoomImage from '../../components/admin/ZoomImage.jsx';
+import NotifyOrderBox from '../../components/admin/NotifyOrderBox.jsx';
 import ShippingEditor, { SendPriceButton, priceMessage } from '../../components/admin/ShippingEditor.jsx';
 import Sheet from '../../components/ui/Sheet.jsx';
 import { Select, Input, Textarea, Checkbox } from '../../components/ui/Field.jsx';
@@ -191,6 +192,7 @@ function OrderSheet({ id, onClose, onChanged }) {
             <div className="mt-2 flex gap-2"><Button size="xs" variant="outline" icon={Phone} href={`tel:${o.phone}`}><span dir="ltr">{o.phone}</span></Button><Button size="xs" variant="outline" icon={MessageCircle} href={waLink(o.phone, `أهلاً ${o.customer_name}، بخصوص طلبك ${o.number} من ${o.store_name}`)} target="_blank" rel="noreferrer">واتساب</Button></div>
             <BlockCustomer o={o} blocked={!!data.customerBlocked} reload={reload} onChanged={onChanged} onClose={onClose} />
           </div>
+          <NotifyOrderBox orderId={o.id} number={o.number} />
           <div className="rounded-2xl border border-line p-4">
             <p className="mb-2 text-sm font-semibold">المنتجات</p>
             <ul className="divide-y divide-line">{data.items.map((i, k) => <li key={k} className="flex items-start gap-3 py-3 text-sm">

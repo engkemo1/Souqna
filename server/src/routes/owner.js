@@ -24,6 +24,7 @@ import { computeReturn } from '../lib/promotions/returns.js';
 import { refreshAfterReturn } from '../lib/commission.js';
 import { ageSizeFromText } from '../lib/age-size.js';
 import { vapidPublicKey, sendTest } from '../lib/push.js';
+import { notifyAdminFcm } from '../lib/fcm.js';
 import { clampInt, nowIso, slugify } from '../lib/util.js';
 import { notifyBuyer, notifyOrderStatus, notifyPriceDrop, notifyBackInStock, notifyFollowers } from '../lib/buyers.js';
 import { reserveRecord } from '../lib/reserve.js';
@@ -1295,6 +1296,12 @@ r.patch('/orders/:id/status', h((req, res) => {
     }
     notifyOrderStatus(o.id, status);
   } else notifyOrderStatus(o.id, status);
+  if (['confirmed', 'processing', 'shipped', 'cancelled'].includes(status)) { // the Twist team sees what shops do with orders
+    const what = { confirmed: 'وافق على الطلب ✅', processing: 'جهّز الطلب 📦', shipped: 'سلّم الطلب للتوصيل 🚚', cancelled: 'لغى الطلب ❌' }[status];
+    const who = o.customer_name ? `العميل: ${o.customer_name}` : '';
+    const how = o.delivery_by === 'platform' ? 'توصيل Twist' : 'توصيل المحل';
+    notifyAdminFcm({ title: `${req.store.name_ar} ${what}`, body: [`طلب رقم ${o.number}`, who, o.total ? `${o.total} ج.م` : '', how].filter(Boolean).join(' · '), url: `/admin/orders/${o.id}`, tag: `a-status-${o.id}-${status}` });
+  }
   if (o.delivery_by === 'platform' && status === 'processing') {
     if (o.delivery_group) {
       const batch = q.all("SELECT id, number, status FROM orders WHERE delivery_group=? AND status<>'cancelled'", [o.delivery_group]);
