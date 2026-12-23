@@ -153,6 +153,26 @@ class AdminRepository {
   Future<Map<String, dynamic>> orderDetail(int id) async => _map(await _api.get('/admin/orders/$id'));
 
   /// Platform-delivered orders only: 'shipped' (out for delivery) or 'delivered'.
+  /// Admin override: any status, with a note. Cancelling gives the stock back.
+  Future<void> adminSetOrderStatus(int id, String status, {String? note}) => _api.patch('/admin/orders/$id/admin-status', {'status': status, if (note != null && note.isNotEmpty) 'note': note});
+
+  Future<void> reopenOrder(int id, String status, {bool force = false}) => _api.post('/admin/orders/$id/reopen', {'status': status, if (force) 'force': true});
+
+  Future<void> editOrderDetails(int id, Map<String, dynamic> body) => _api.patch('/admin/orders/$id/details', body);
+
+  Future<Map<String, dynamic>> adminReturn(int id, Map<int, int> qtys, {String reason = '', bool restock = true, bool dryRun = false}) async => _map(await _api.post('/admin/orders/$id/returns', {
+        'items': [for (final e in qtys.entries) if (e.value > 0) {'itemId': e.key, 'qty': e.value}],
+        if (reason.isNotEmpty) 'reason': reason,
+        'restock': restock,
+        'dryRun': dryRun,
+      }));
+
+  Future<void> addOrderNote(int id, String text) => _api.post('/admin/orders/$id/note', {'text': text});
+
+  Future<void> deleteOrder(int id) => _api.delete('/admin/orders/$id');
+
+  Future<void> blockCustomer(String phone, bool blocked, {String reason = ''}) => _api.put('/admin/customers/${Uri.encodeComponent(phone)}', {'blocked': blocked, if (blocked && reason.isNotEmpty) 'reason': reason});
+
   Future<void> setOrderStatus(int id, String status) => _api.patch('/admin/orders/$id/status', {'status': status});
 
   Future<List<Map<String, dynamic>>> adminStoreList() async => _list(_map(await _api.get('/admin/stores'))['stores']);
@@ -186,6 +206,18 @@ class AdminRepository {
   /// Admin product review: tab = issues | needs_review | unreviewed | approved | flagged | all.
   Future<Map<String, dynamic>> reviewProducts({String tab = 'issues', String term = '', int page = 1}) async =>
       _map(await _api.get('/admin/products', query: {'tab': tab, 'page': '$page', 'limit': '20', if (term.isNotEmpty) 'q': term}));
+
+  /// Full product record for the editor (`GET /admin/products/:id`).
+  Future<Map<String, dynamic>> adminProduct(int id) async => _map(_map(await _api.get('/admin/products/$id'))['product']);
+
+  Future<void> patchAdminProduct(int id, Map<String, dynamic> body) => _api.patch('/admin/products/$id', body);
+
+  Future<Map<String, dynamic>> enhanceProductPhotos(int id) async => _map(await _api.post('/admin/products/$id/enhance-photos'));
+
+  Future<void> smartFixProduct(int id) => _api.post('/admin/products/$id/smart-fix', {'enhance_photos': false, 'approve': false});
+
+  /// Removes the product from the shop (archived when it has past orders).
+  Future<void> deleteAdminProduct(int id) => _api.delete('/admin/products/$id');
 
   /// action: approve | set_status | apply_suggested_department | set_department.
   Future<void> bulkProducts(List<int> ids, String action, {String? status, String? department}) => _api.post('/admin/products/bulk', {

@@ -7,6 +7,7 @@ import '../../util/app_links.dart';
 import '../../util/format.dart';
 import '../../widgets/app_states.dart';
 import '../../widgets/order_item_photo.dart';
+import 'admin_order_controls.dart';
 import '../../models/media.dart';
 
 Color adminStatusColor(String s) {
@@ -281,6 +282,18 @@ class _OrderDetailState extends State<_OrderDetail> {
                   ],
                 ),
               ],
+              if (snap.connectionState == ConnectionState.done && !snap.hasError)
+                AdminOrderControls(
+                  orderId: o.id,
+                  order: od,
+                  items: items,
+                  status: _txt(od['status']).isEmpty ? status : _txt(od['status']),
+                  onChanged: () => setState(() {
+                    _status = null;
+                    _future = _load();
+                  }),
+                  onDeleted: () => Navigator.of(context).pop(),
+                ),
               if (_error != null) ...[
                 const SizedBox(height: 10),
                 Text(_error!, style: const TextStyle(color: kSale, fontWeight: FontWeight.w700)),

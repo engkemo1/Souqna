@@ -7,6 +7,7 @@ import '../../theme.dart';
 import '../../util/format.dart';
 import '../../widgets/app_chrome.dart';
 import '../../widgets/app_states.dart';
+import 'admin_product_edit_screen.dart';
 import 'admin_store_edit_screen.dart';
 
 String _t(Object? v) => v == null ? '' : v.toString();
@@ -120,13 +121,7 @@ class _AdminStoreProductsScreenState extends State<AdminStoreProductsScreen> {
   }
 
   Future<void> _edit(Map<String, dynamic> p) async {
-    final changed = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      backgroundColor: Colors.white,
-      builder: (_) => _ProductEditor(slug: widget.slug, product: p),
-    );
+    final changed = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => AdminProductEditScreen(productId: _i(p['id']))));
     if (changed == true) _refresh();
   }
 

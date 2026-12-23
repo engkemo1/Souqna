@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'admin_product_edit_screen.dart';
+
 import '../../data/admin_repository.dart';
 import '../../models/media.dart';
 import '../../theme.dart';
@@ -140,7 +142,10 @@ class _AdminProductReviewScreenState extends State<AdminProductReviewScreen> {
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
       itemCount: _items.length + 1,
       itemBuilder: (context, i) {
-        if (i < _items.length) return _ReviewCard(product: _items[i], onAct: (a, {status, done = 'تم'}) => _act(_items[i], a, status: status, done: done));
+        if (i < _items.length) return _ReviewCard(product: _items[i], onEdit: () async {
+          final changed = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => AdminProductEditScreen(productId: _i(_items[i]['id']))));
+          if (changed == true) _load(reset: true);
+        }, onAct: (a, {status, done = 'تم'}) => _act(_items[i], a, status: status, done: done));
         if (_loading) return const Padding(padding: EdgeInsets.all(16), child: LoadingView());
         if (_error != null) return ErrorView(message: errorText(_error), onRetry: _load);
         return _page < _pages ? Padding(padding: const EdgeInsets.all(8), child: OutlinedButton(onPressed: _load, child: const Text('عرض المزيد'))) : const SizedBox(height: 12);
@@ -150,8 +155,9 @@ class _AdminProductReviewScreenState extends State<AdminProductReviewScreen> {
 }
 
 class _ReviewCard extends StatelessWidget {
-  const _ReviewCard({required this.product, required this.onAct});
+  const _ReviewCard({required this.product, required this.onAct, required this.onEdit});
 
+  final VoidCallback onEdit;
   final Map<String, dynamic> product;
   final void Function(String action, {String? status, String done}) onAct;
 
@@ -221,6 +227,7 @@ class _ReviewCard extends StatelessWidget {
               ),
               if (sugg != null && _t(sugg['slug']).isNotEmpty)
                 FilledButton.tonalIcon(onPressed: () => onAct('apply_suggested_department', done: 'اتنقل للقسم المقترح'), icon: const Icon(Icons.swap_horiz_rounded, size: 18), label: const Text('طبّق القسم المقترح')),
+              OutlinedButton.icon(onPressed: onEdit, icon: const Icon(Icons.edit_outlined, size: 18), label: const Text('تعديل')),
               OutlinedButton(onPressed: () => onAct('set_status', status: 'draft', done: 'اتحوّل لمسودة'), child: const Text('إخفاء (مسودة)')),
             ],
           ),

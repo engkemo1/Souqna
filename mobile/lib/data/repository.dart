@@ -326,6 +326,32 @@ class Repository {
     return OwnerOrderDetail.fromJson(_map(j['order']));
   }
 
+  /// Records a return. With `dryRun` nothing is saved and the answer holds the refund estimate (`refund`).
+  Future<Map<String, dynamic>> returnOrderItems(int id, Map<int, int> qtys, {bool restock = true, bool dryRun = false}) async {
+    return _map(await _api.post('/owner/orders/$id/returns', {
+      'items': [for (final e in qtys.entries) if (e.value > 0) {'itemId': e.key, 'qty': e.value}],
+      'restock': restock,
+      'dryRun': dryRun,
+    }));
+  }
+
+  /// Lowers quantities (0 = remove the line) on an order that has not shipped. Answer holds the new `total`.
+  Future<Map<String, dynamic>> editOrderLines(int id, Map<int, int> qtys) async {
+    return _map(await _api.patch('/owner/orders/$id/items', {
+      'items': [for (final e in qtys.entries) {'id': e.key, 'qty': e.value}],
+    }));
+  }
+
+  /// Hands the delivery of the order to the platform's couriers.
+  Future<void> handOffOrder(int id) async {
+    await _api.post('/owner/orders/$id/handoff', {});
+  }
+
+  /// Which branch will prepare / hand over the order ('' = none).
+  Future<void> setOrderBranch(int id, String branch) async {
+    await _api.patch('/owner/orders/$id/branch', {'branch': branch});
+  }
+
   /// The PATCH answer is not needed by the UI, so callers reload the order afterwards.
   Future<void> setOrderStatus(int id, String status, {String? note}) async {
     await _api.patch('/owner/orders/$id/status', {
@@ -422,6 +448,14 @@ class Repository {
   /// Saves the whole product (`PUT /owner/products/:id`).
   Future<void> saveOwnerProductFull(int id, Map<String, dynamic> body) async {
     await _api.put('/owner/products/$id', body);
+  }
+
+  /// Audiences and product types the editor offers (`GET /owner/product-types`).
+  Future<Map<String, dynamic>> ownerProductTypes() async => _map(await _api.get('/owner/product-types'));
+
+  /// "Delete" in the owner's eyes: the server archives it (status archived), nothing is lost.
+  Future<void> archiveOwnerProduct(int id) async {
+    await _api.delete('/owner/products/$id');
   }
 
   Future<List<Map<String, dynamic>>> ownerServices() async => _list(_map(await _api.get('/owner/services'))['items']);

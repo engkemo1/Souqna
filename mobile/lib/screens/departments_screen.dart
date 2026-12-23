@@ -33,10 +33,72 @@ class _DepartmentsScreenState extends State<DepartmentsScreen> {
   late Future<_Data> _future = _load();
   String? _active;
   String? _sub; // the chosen sub-section: filters the products below without leaving the page
-  Future<ProductPage>? _products;
+  // the products under the sections: ALL of them, loaded page by page as the person scrolls (not just the first few)
+  List<ProductCard> _items = [];
+  int _page = 0;
+  int _total = 0;
+  bool _hasMore = true;
+  bool _loadingProducts = false;
+  bool _loadingMore = false;
+  Object? _prodError;
+  String? _prodDept; // the department the list on screen belongs to
+  int _gen = 0; // bumps on every new department so a late answer for an old one is ignored
   final _scroll = ScrollController();
   bool _railOpen = true;
   final _subScroll = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_onScroll);
+  }
+
+  void _onScroll() {
+    if (!_scroll.hasClients) return;
+    if (_scroll.position.pixels > _scroll.position.maxScrollExtent - 600) _loadProducts(_prodDept, more: true);
+  }
+
+  /// First page of a department (more: false) or the next page of the one on screen (more: true).
+  Future<void> _loadProducts(String? dept, {bool more = false}) async {
+    if (dept == null) return;
+    if (more && (!_hasMore || _loadingMore || _loadingProducts || _prodDept != dept)) return;
+    final gen = more ? _gen : ++_gen;
+    final next = more ? _page + 1 : 1;
+    if (!more) {
+      setState(() {
+        _prodDept = dept;
+        _items = [];
+        _page = 0;
+        _total = 0;
+        _hasMore = true;
+        _prodError = null;
+        _loadingProducts = true;
+        _loadingMore = false;
+      });
+    } else {
+      setState(() => _loadingMore = true);
+    }
+    try {
+      final r = await context.read<Repository>().search(department: dept, page: next);
+      if (!mounted || gen != _gen) return;
+      setState(() {
+        final seen = _items.map((e) => e.id).toSet();
+        _items = [..._items, ...r.items.where((e) => !seen.contains(e.id))];
+        _page = next;
+        _total = r.total;
+        _hasMore = next < r.pages;
+        _loadingProducts = false;
+        _loadingMore = false;
+      });
+    } catch (e) {
+      if (!mounted || gen != _gen) return;
+      setState(() {
+        _prodError = e;
+        _loadingProducts = false;
+        _loadingMore = false;
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -60,7 +122,7 @@ class _DepartmentsScreenState extends State<DepartmentsScreen> {
   Future<void> _reload() async {
     setState(() {
       _future = _load();
-      _products = null;
+      _prodDept = null;
     });
     await _future;
   }
@@ -70,8 +132,8 @@ class _DepartmentsScreenState extends State<DepartmentsScreen> {
     setState(() {
       _active = d.slug;
       _sub = null;
-      _products = context.read<Repository>().search(department: d.slug);
     });
+    _loadProducts(d.slug);
   }
 
   /// Tap a sub-section to filter the products on this page; tap it again (or "الكل") to go back to the whole section.
@@ -79,8 +141,8 @@ class _DepartmentsScreenState extends State<DepartmentsScreen> {
     setState(() {
       final same = d != null && d.slug == _sub;
       _sub = (d == null || same) ? null : d.slug;
-      _products = context.read<Repository>().search(department: _sub ?? parent);
     });
+    _loadProducts(_sub ?? parent);
   }
 
   void _openDept(Department d) => Navigator.of(context).push(
@@ -113,7 +175,12 @@ class _DepartmentsScreenState extends State<DepartmentsScreen> {
             return const EmptyView(message: 'مفيش أقسام دلوقتي', icon: Icons.grid_view_outlined);
           }
           final active = mains.firstWhere((d) => d.slug == _active, orElse: () => mains.first);
-          _products ??= context.read<Repository>().search(department: active.slug);
+          if (_prodDept == null) {
+            _prodDept = active.slug; // claimed now so the build does not schedule it twice
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) _loadProducts(active.slug);
+            });
+          }
           final subs = data.home.departments.where((d) => d.parent == active.slug && d.products > 0).toList();
           Department? chosen;
           for (final d in subs) {
@@ -328,13 +395,24 @@ class _DepartmentsScreenState extends State<DepartmentsScreen> {
                       const SizedBox(height: 22),
                       Text(chosen != null ? chosen.name.pick() : 'الأكثر طلباً في ${active.name.pick()}', style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: kNavy)),
                       const SizedBox(height: 12),
-                      FutureBuilder<ProductPage>(
-                        future: _products,
-                        builder: (context, ps) {
-                          if (ps.connectionState != ConnectionState.done) {
+                      Builder(
+                        builder: (context) {
+                          if (_loadingProducts || (_prodDept != null && _items.isEmpty && _prodError == null && _page == 0)) {
                             return const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()));
                           }
-                          final items = (ps.data?.items ?? const <ProductCard>[]).take(20).toList();
+                          if (_prodError != null && _items.isEmpty) {
+                            return Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 24),
+                              child: Column(
+                                children: [
+                                  Text(errorText(_prodError), textAlign: TextAlign.center, style: const TextStyle(color: kMuted, fontWeight: FontWeight.w600)),
+                                  const SizedBox(height: 10),
+                                  OutlinedButton(onPressed: () => _loadProducts(_prodDept), child: const Text('جرّب تاني')),
+                                ],
+                              ),
+                            );
+                          }
+                          final items = _items;
                           if (items.isEmpty) {
                             return const Padding(
                               padding: EdgeInsets.symmetric(vertical: 28),
@@ -342,27 +420,46 @@ class _DepartmentsScreenState extends State<DepartmentsScreen> {
                             );
                           }
                           // two cards across on a phone, three on a wide screen; the card height follows its width
-                          return LayoutBuilder(
-                            builder: (context, box) {
-                              const gap = 10.0;
-                              final cols = box.maxWidth >= 540 ? 3 : 2;
-                              final w = (box.maxWidth - gap * (cols - 1)) / cols;
-                              return GridView.builder(
-                                shrinkWrap: true,
-                                physics: const NeverScrollableScrollPhysics(),
-                                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: cols,
-                                  mainAxisSpacing: gap,
-                                  crossAxisSpacing: gap,
-                                  mainAxisExtent: productTileHeight(context, w),
+                          return Column(
+                            children: [
+                              if (_total > 0)
+                                Align(
+                                  alignment: AlignmentDirectional.centerStart,
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(bottom: 10),
+                                    child: Text('$_total منتج', style: const TextStyle(fontSize: 12.5, color: kMuted, fontWeight: FontWeight.w600)),
+                                  ),
                                 ),
-                                itemCount: items.length,
-                                itemBuilder: (context, i) => ProductTile(
-                                  product: items[i],
-                                  onTap: () => openProduct(context, items[i]),
+                              LayoutBuilder(
+                                builder: (context, box) {
+                                  const gap = 10.0;
+                                  final cols = box.maxWidth >= 540 ? 3 : 2;
+                                  final w = (box.maxWidth - gap * (cols - 1)) / cols;
+                                  return GridView.builder(
+                                    shrinkWrap: true,
+                                    physics: const NeverScrollableScrollPhysics(),
+                                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                                      crossAxisCount: cols,
+                                      mainAxisSpacing: gap,
+                                      crossAxisSpacing: gap,
+                                      mainAxisExtent: productTileHeight(context, w),
+                                    ),
+                                    itemCount: items.length,
+                                    itemBuilder: (context, i) => ProductTile(
+                                      product: items[i],
+                                      onTap: () => openProduct(context, items[i]),
+                                    ),
+                                  );
+                                },
+                              ),
+                              if (_loadingMore)
+                                const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator(strokeWidth: 2.5)))
+                              else if (_hasMore)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 14),
+                                  child: OutlinedButton(onPressed: () => _loadProducts(_prodDept, more: true), child: const Text('عرض المزيد')),
                                 ),
-                              );
-                            },
+                            ],
                           );
                         },
                       ),

@@ -128,7 +128,11 @@ class OwnerOrdersPage {
 }
 
 class OrderItemLine {
-  const OrderItemLine({required this.name, required this.qty, required this.price, this.color, this.size, this.image});
+  const OrderItemLine({required this.name, required this.qty, required this.price, this.color, this.size, this.image, this.id = 0, this.returnedQty = 0, this.isGift = false});
+
+  final int id;
+  final int returnedQty;
+  final bool isGift;
 
   final MediaImage? image;
   final Bilingual name;
@@ -144,6 +148,9 @@ class OrderItemLine {
         color: strOf(j['color']),
         size: strOf(j['size']),
         image: MediaImage.fromJson(j['image']),
+        id: intOf(j['id']),
+        returnedQty: intOf(j['returnedQty']),
+        isGift: j['isGift'] == true,
       );
 }
 
@@ -183,7 +190,22 @@ class OwnerOrderDetail {
     this.shipping,
     this.createdAt,
     this.deliveryBy,
+    this.coupon,
+    this.platformDiscount = 0,
+    this.hasDeliveryGroup = false,
+    this.pickupBranch = '',
+    this.refunded = 0,
+    this.payment,
+    this.storeNote,
   });
+
+  final String? coupon;
+  final num platformDiscount;
+  final bool hasDeliveryGroup;
+  final String pickupBranch;
+  final num refunded;
+  final String? payment;
+  final String? storeNote;
 
   final int id;
   final String number;
@@ -235,6 +257,13 @@ class OwnerOrderDetail {
           .toList(),
       createdAt: strOf(j['createdAt']),
       deliveryBy: strOf(j['deliveryBy']),
+      coupon: strOf(j['coupon']),
+      platformDiscount: numOf(j['platformDiscount']),
+      hasDeliveryGroup: j['deliveryGroup'] != null,
+      pickupBranch: (j['pickupBranch'] ?? '').toString(),
+      refunded: numOf(j['refunded']),
+      payment: strOf(j['payment']),
+      storeNote: strOf(j['storeNote']),
     );
   }
 }

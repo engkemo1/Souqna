@@ -69,12 +69,27 @@ const kidAgeWhere = (sizes) => {
 };
 // typed colours ("أسود، بيج، فوشيا"): known names reuse the preset swatch, unknown ones get a stable placeholder tint (the owner can fine-tune it with «لون تاني»)
 const splitList = (t) => String(t || '').split(/[,،;\n]/).map((x) => x.trim()).filter(Boolean);
-const EXTRA_COLORS = { 'فوشيا': '#C2185B', fuchsia: '#C2185B', 'تركواز': '#1AA6A6', turquoise: '#1AA6A6', 'سماوي': '#7EC8E3', 'سمائي': '#7EC8E3', 'لبني': '#7EC8E3', 'ذهبي': '#C9A227', gold: '#C9A227', 'فضي': '#B8BCC2', silver: '#B8BCC2', 'وردي': '#F2A6B8', 'لافندر': '#B39DDB', lavender: '#B39DDB', 'موف': '#8E5FB5', 'عنابي': '#7B1E3A', 'خمري': '#7B1E3A', 'كاكي': '#A39A6B', khaki: '#A39A6B', 'جملي': '#B5793D', camel: '#B5793D', 'رصاصي': '#5E636B', 'سمني': '#F1E6C8', cream: '#F1E6C8', 'كريمي': '#F1E6C8', 'ليموني': '#D6E34F', 'نيلي': '#2E3A8C', 'طوبي': '#A8512F', 'نبيذي': '#6E2433', 'أوف وايت': '#F2EFE6', 'اوف وايت': '#F2EFE6', mint: '#A8D8C0', 'نعناعي': '#A8D8C0', 'مشمشي': '#F4B183', 'سلموني': '#F29A8A', 'هافان': '#8B5A3C', havana: '#8B5A3C', 'هافانا': '#8B5A3C', 'كافيه': '#8B6B4A', 'قهوه': '#5C3A21', 'قهوة': '#5C3A21', coffee: '#5C3A21', 'شوكولاتة': '#4B2E1E', 'شوكولاته': '#4B2E1E', 'شيكولاتة': '#4B2E1E', 'شيكولاته': '#4B2E1E', chocolate: '#4B2E1E', 'عسلي': '#B0762E', 'رملي': '#C8B28A', 'ترابي': '#9A7B5B', 'تراب': '#9A7B5B', 'كراميل': '#B07A3E', caramel: '#B07A3E', 'تيت': '#7A5C3E', 'كشمير': '#C8B6A6', 'بترولي': '#1F5F6B', 'جينز': '#4A6FA5', 'ازرق جينز': '#4A6FA5', 'خردلي': '#C9A227', 'خوخي': '#F4B183', 'بيبي بلو': '#A7C7E7', 'بنفسجي فاتح': '#B39DDB', 'ماروني': '#6E1F2A', 'اخضر زيتي': '#4E5A3A', 'فيروزي': '#1AA6A6' };
+const EXTRA_COLORS = { 'فوشيا': '#C2185B', fuchsia: '#C2185B', 'تركواز': '#1AA6A6', turquoise: '#1AA6A6', 'سماوي': '#7EC8E3', 'سمائي': '#7EC8E3', 'لبني': '#7EC8E3', 'ذهبي': '#C9A227', gold: '#C9A227', 'فضي': '#B8BCC2', silver: '#B8BCC2', 'وردي': '#F2A6B8', 'لافندر': '#B39DDB', lavender: '#B39DDB', 'موف': '#9B68B0', 'موڤ': '#9B68B0', 'موفي': '#9B68B0', mauve: '#9B68B0', 'هافن': '#8B5A3C', 'هفان': '#8B5A3C', 'هافاني': '#8B5A3C', 'عنابي': '#7B1E3A', 'خمري': '#7B1E3A', 'كاكي': '#A39A6B', khaki: '#A39A6B', 'جملي': '#B5793D', camel: '#B5793D', 'رصاصي': '#5E636B', 'سمني': '#F1E6C8', cream: '#F1E6C8', 'كريمي': '#F1E6C8', 'ليموني': '#D6E34F', 'نيلي': '#2E3A8C', 'طوبي': '#A8512F', 'نبيذي': '#6E2433', 'أوف وايت': '#F2EFE6', 'اوف وايت': '#F2EFE6', mint: '#A8D8C0', 'نعناعي': '#A8D8C0', 'مشمشي': '#F4B183', 'سلموني': '#F29A8A', 'هافان': '#8B5A3C', havana: '#8B5A3C', 'هافانا': '#8B5A3C', 'كافيه': '#8B6B4A', 'قهوه': '#5C3A21', 'قهوة': '#5C3A21', coffee: '#5C3A21', 'شوكولاتة': '#4B2E1E', 'شوكولاته': '#4B2E1E', 'شيكولاتة': '#4B2E1E', 'شيكولاته': '#4B2E1E', chocolate: '#4B2E1E', 'عسلي': '#B0762E', 'رملي': '#C8B28A', 'ترابي': '#9A7B5B', 'تراب': '#9A7B5B', 'كراميل': '#B07A3E', caramel: '#B07A3E', 'تيت': '#7A5C3E', 'كشمير': '#C8B6A6', 'بترولي': '#1F5F6B', 'جينز': '#4A6FA5', 'ازرق جينز': '#4A6FA5', 'خردلي': '#C9A227', 'خوخي': '#F4B183', 'بيبي بلو': '#A7C7E7', 'بنفسجي فاتح': '#B39DDB', 'ماروني': '#6E1F2A', 'اخضر زيتي': '#4E5A3A', 'فيروزي': '#1AA6A6' };
+// mix a #RRGGBB colour toward white (amount > 0) or black (amount < 0)
+const shade = (hex, amount) => {
+  const n = parseInt(hex.slice(1), 16); const t = amount < 0 ? 0 : 255; const k = Math.abs(amount);
+  const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => Math.round(v + (t - v) * k));
+  return `#${c.map((v) => v.toString(16).padStart(2, '0')).join('')}`.toUpperCase();
+};
 function tintFor(name, taken) {
-  const nk = (v) => String(v || '').toLowerCase().replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim(); // هافان/هافانا, قهوة/قهوه… spell the same
-  const raw = String(name).trim().toLowerCase();
-  const known = EXTRA_COLORS[raw] || Object.entries(EXTRA_COLORS).find(([k]) => nk(k) === nk(raw))?.[1];
-  if (known && !taken.has(known)) return known;
+  const nk = (v) => String(v || '').toLowerCase().replace(/[ًٌٍَُِّْ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim(); // هافان/هافانا, قهوة/قهوه… spell the same
+  const lookup = (v) => EXTRA_COLORS[String(v).trim().toLowerCase()] || Object.entries(EXTRA_COLORS).find(([k]) => nk(k) === nk(v))?.[1];
+  const raw = String(name).trim();
+  // «موف غامق» / «هافان فاتح»: the base colour, a little darker or lighter
+  const mod = /\s+(فاتح|فاتحه|غامق|غامقه|light|dark)$/i.exec(raw);
+  const base = mod ? raw.slice(0, mod.index) : raw;
+  let known = lookup(raw) || (mod ? lookup(base) : null);
+  if (known && mod && !lookup(raw)) known = shade(known, /فاتح|light/i.test(mod[1]) ? 0.4 : -0.32);
+  if (known) {
+    // two names that share a colour (سماوي/لبني, هافان/هافانا) must stay in the same family: nudge it instead of picking a random hue
+    for (let i = 1; taken.has(known) && i <= 12; i++) known = shade(known, i % 2 ? 0.07 * Math.ceil(i / 2) : -0.07 * Math.ceil(i / 2));
+    if (!taken.has(known)) return known;
+  }
   let h = 0; for (const ch of name) h = (h * 31 + ch.codePointAt(0)) >>> 0;
   for (let i = 0; i < 360; i++) {
     const hue = (h + i * 37) % 360, sat = 0.38, lig = 0.55;

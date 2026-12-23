@@ -49,14 +49,23 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
 
   Future<void> _setStatus(OwnerOrderDetail order, String status) async {
     final isCancel = status == 'cancelled';
+    final noteCtl = TextEditingController();
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(_actionLabels[status] ?? 'تغيير الحالة'),
-        content: Text(
-          isCancel
-              ? 'متأكد إنك عايز تلغي الطلب ${order.number}؟ الكمية هترجع للمخزن.'
-              : 'تغيير حالة الطلب ${order.number} إلى "${statusLabel(status)}"؟',
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              isCancel
+                  ? 'متأكد إنك عايز تلغي الطلب ${order.number}؟ الكمية هترجع للمخزن.'
+                  : 'تغيير حالة الطلب ${order.number} إلى "${statusLabel(status)}"؟',
+            ),
+            const SizedBox(height: 12),
+            TextField(controller: noteCtl, maxLength: 300, minLines: 1, maxLines: 3, decoration: InputDecoration(labelText: isCancel ? 'سبب الإلغاء (اختياري)' : 'ملاحظة للعميل (اختياري)', counterText: '')),
+          ],
         ),
         actions: [
           TextButton(
@@ -75,7 +84,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
 
     setState(() => _acting = true);
     try {
-      await context.read<Repository>().setOrderStatus(order.id, status);
+      await context.read<Repository>().setOrderStatus(order.id, status, note: noteCtl.text.trim());
       if (!mounted) return;
       _changed = true;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -88,6 +97,166 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     } finally {
       if (mounted) setState(() => _acting = false);
     }
+  }
+
+  Future<void> _handoff(OwnerOrderDetail o) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('سلّم التوصيل لتويست'),
+        content: const Text('مندوب المنصة هيستلم الطلب منك ويوصّله للعميل. مش هتقدر ترجع تسلّمه بنفسك بعد كده.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('لا')),
+          FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('سلّم')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    await _run(() => context.read<Repository>().handOffOrder(o.id), 'الطلب اتسلّم لتويست');
+  }
+
+  Future<void> _run(Future<void> Function() job, String done) async {
+    setState(() => _acting = true);
+    try {
+      await job();
+      if (!mounted) return;
+      _changed = true;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(done)));
+      _reload();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errorText(e))));
+    } finally {
+      if (mounted) setState(() => _acting = false);
+    }
+  }
+
+  Future<void> _pickBranch(OwnerOrderDetail o) async {
+    final repo = context.read<Repository>();
+    List<String> names;
+    try {
+      final st = await repo.ownerStore();
+      names = (st['branches'] is List ? st['branches'] as List : const []).whereType<Map>().map((b) => (b['name'] ?? '').toString()).where((n) => n.isNotEmpty).toList();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errorText(e))));
+      return;
+    }
+    if (!mounted) return;
+    if (names.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('ضيف فروع لمتجرك الأول من إعدادات المتجر.')));
+      return;
+    }
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(title: const Text('من غير فرع'), trailing: o.pickupBranch.isEmpty ? const Icon(Icons.check, color: kOrange) : null, onTap: () => Navigator.pop(sheet, '')),
+          for (final n in names) ListTile(title: Text(n), trailing: o.pickupBranch == n ? const Icon(Icons.check, color: kOrange) : null, onTap: () => Navigator.pop(sheet, n)),
+        ]),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    await _run(() => repo.setOrderBranch(o.id, picked), 'اتحفظ الفرع');
+  }
+
+  Future<void> _editLines(OwnerOrderDetail o) async {
+    final qtys = {for (final i in o.items) i.id: i.qty};
+    final ok = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheet) => StatefulBuilder(
+        builder: (sheet, setS) => SafeArea(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.viewInsetsOf(sheet).bottom),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              const Text('تعديل الكميات', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+              const Text('قلّل الكمية لو قطعة مش متوفرة. صفر = شيل المنتج من الطلب.', style: TextStyle(color: kMuted, fontSize: 12.5)),
+              const SizedBox(height: 8),
+              for (final i in o.items)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: OrderItemPhoto(image: i.image, size: 44),
+                  title: Text(i.name.pick(), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  subtitle: OrderVariantLine(color: i.color, size: i.size),
+                  trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                    IconButton(onPressed: (qtys[i.id] ?? 0) <= 0 ? null : () => setS(() => qtys[i.id] = qtys[i.id]! - 1), icon: const Icon(Icons.remove_circle_outline)),
+                    Text('${qtys[i.id]}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                    IconButton(onPressed: (qtys[i.id] ?? 0) >= i.qty ? null : () => setS(() => qtys[i.id] = qtys[i.id]! + 1), icon: const Icon(Icons.add_circle_outline)),
+                  ]),
+                ),
+              const SizedBox(height: 8),
+              FilledButton(onPressed: () => Navigator.pop(sheet, true), child: const Text('احفظ')),
+            ]),
+          ),
+        ),
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final changed = {for (final i in o.items) if (qtys[i.id] != i.qty) i.id: qtys[i.id]!};
+    if (changed.isEmpty) return;
+    await _run(() async {
+      final r = await context.read<Repository>().editOrderLines(o.id, changed);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('اتعدّل الطلب · الإجمالي ${formatEgp(numOf(r['total']))}')));
+    }, 'اتعدّل الطلب');
+  }
+
+  Future<void> _returns(OwnerOrderDetail o) async {
+    final repo = context.read<Repository>();
+    final qtys = <int, int>{};
+    var restock = true;
+    num? refund;
+    var token = 0;
+    Future<void> estimate(void Function(void Function()) setS) async {
+      final mine = ++token;
+      if (qtys.values.every((v) => v <= 0)) return setS(() => refund = null);
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+      if (mine != token) return;
+      try {
+        final r = await repo.returnOrderItems(o.id, qtys, dryRun: true);
+        if (mine == token) setS(() => refund = numOf(r['refund']));
+      } catch (_) {
+        if (mine == token) setS(() => refund = null);
+      }
+    }
+
+    final ok = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheet) => StatefulBuilder(
+        builder: (sheet, setS) => SafeArea(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.viewInsetsOf(sheet).bottom),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              const Text('تسجيل مرتجع', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+              const Text('اختار القطع اللي رجعت. المبلغ بيتحسب زي ما الموقع بيحسبه.', style: TextStyle(color: kMuted, fontSize: 12.5)),
+              const SizedBox(height: 8),
+              for (final i in o.items.where((i) => i.qty - i.returnedQty > 0))
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: OrderItemPhoto(image: i.image, size: 44),
+                  title: Text(i.name.pick(), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  subtitle: OrderVariantLine(color: i.color, size: i.size),
+                  trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                    IconButton(onPressed: (qtys[i.id] ?? 0) <= 0 ? null : () { setS(() => qtys[i.id] = qtys[i.id]! - 1); estimate(setS); }, icon: const Icon(Icons.remove_circle_outline)),
+                    Text('${qtys[i.id] ?? 0}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                    IconButton(onPressed: (qtys[i.id] ?? 0) >= i.qty - i.returnedQty ? null : () { setS(() => qtys[i.id] = (qtys[i.id] ?? 0) + 1); estimate(setS); }, icon: const Icon(Icons.add_circle_outline)),
+                  ]),
+                ),
+              SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('رجّع القطع للمخزون'), value: restock, activeColor: kOrange, onChanged: (v) => setS(() => restock = v)),
+              if (refund != null) Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Text('المبلغ المرتجع للعميل: ${formatEgp(refund!)}', style: const TextStyle(fontWeight: FontWeight.w800, color: kNavy))),
+              FilledButton(onPressed: qtys.values.any((v) => v > 0) ? () => Navigator.pop(sheet, true) : null, child: const Text('سجّل المرتجع')),
+            ]),
+          ),
+        ),
+      ),
+    );
+    if (ok != true || !mounted) return;
+    await _run(() async {
+      final r = await repo.returnOrderItems(o.id, qtys, restock: restock);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تم تسجيل المرتجع · ${formatEgp(numOf(r['refund']))}')));
+    }, 'تم تسجيل المرتجع');
   }
 
   @override
@@ -209,13 +378,35 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                         ],
                       ),
                     ),
+                  if (_canEditLines(o)) Padding(padding: const EdgeInsets.only(top: 8), child: OutlinedButton(onPressed: _acting ? null : () => _editLines(o), child: const Text('تعديل الكميات (قطعة مش متوفرة؟)'))),
+                  if (const ['shipped', 'delivered'].contains(o.status) && o.items.any((i) => i.qty - i.returnedQty > 0)) Padding(padding: const EdgeInsets.only(top: 8), child: OutlinedButton(onPressed: _acting ? null : () => _returns(o), child: const Text('تسجيل مرتجع'))),
                   const Divider(height: 20),
                   if (o.subtotal != null) _row('المجموع الفرعي', formatEgp(o.subtotal!)),
                   if ((o.discount ?? 0) > 0) _row('الخصم', '- ${formatEgp(o.discount!)}'),
                   if (o.shipping != null) _row('التوصيل', formatEgp(o.shipping!)),
                   _row('الإجمالي', formatEgp(o.total), bold: true),
+                  if (o.refunded > 0) _row('اتردّ للعميل', formatEgp(o.refunded)),
+                  if (o.coupon != null && o.coupon!.isNotEmpty) _row('كوبون', o.coupon!),
+                  _row('الدفع', o.deliveryBy == 'pickup' ? 'في المحل' : 'عند الاستلام'),
                 ],
               ),
+              if (!['delivered', 'cancelled'].contains(o.status) && o.deliveryBy != 'pickup') ...[
+                const SizedBox(height: 12),
+                _card(
+                  title: 'التوصيل',
+                  children: [
+                    Text(o.deliveryBy == 'platform' ? 'بتوصيل تويست' : 'بتوصيل المحل'),
+                    const SizedBox(height: 8),
+                    Row(children: [
+                      Expanded(child: OutlinedButton.icon(onPressed: _acting ? null : () => _pickBranch(o), icon: const Icon(Icons.storefront_outlined, size: 18), label: Text(o.pickupBranch.isEmpty ? 'اختار الفرع' : o.pickupBranch))),
+                      if (o.deliveryBy != 'platform' && const ['pending', 'confirmed', 'processing'].contains(o.status)) ...[
+                        const SizedBox(width: 10),
+                        Expanded(child: OutlinedButton.icon(onPressed: _acting ? null : () => _handoff(o), icon: const Icon(Icons.local_shipping_outlined, size: 18), label: const Text('سلّم لتويست'))),
+                      ],
+                    ]),
+                  ],
+                ),
+              ],
               const SizedBox(height: 12),
               if (o.events.isNotEmpty)
                 _card(
@@ -266,6 +457,9 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       ],
     );
   }
+
+  bool _canEditLines(OwnerOrderDetail o) =>
+      const ['pending', 'confirmed'].contains(o.status) && !o.hasDeliveryGroup && !((o.discount ?? 0) > 0) && !(o.platformDiscount > 0) && (o.coupon == null || o.coupon!.isEmpty) && o.items.isNotEmpty;
 
   Widget _card({required String title, required List<Widget> children}) {
     return Container(
