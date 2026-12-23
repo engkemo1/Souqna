@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { api } from '../../lib/api.js';
 import { useToast } from '../../components/ui/Toast.jsx';
 import { Link, NavLink, Navigate, Outlet, useLocation } from 'react-router-dom';
@@ -166,6 +166,34 @@ function MobileNav({ pending }) {
   );
 }
 
+/** A new shop is hidden from shoppers until the platform approves it: say so clearly, and notice the moment it goes live. */
+function ReviewBanner() {
+  const { store, refreshSession } = useAuth();
+  const toast = useToast();
+  const status = store?.status;
+  const prev = useRef(status);
+  useEffect(() => {
+    if (status !== 'pending') return undefined;
+    const id = setInterval(() => { refreshSession(); }, 60000);
+    return () => clearInterval(id);
+  }, [status, refreshSession]);
+  useEffect(() => {
+    if (prev.current === 'pending' && status === 'active') toast({ title: 'محلك اتفعّل 🎉', description: 'دلوقتي الزباين يقدروا يشوفوا محلك ومنتجاتك.', duration: 8000 });
+    prev.current = status;
+  }, [status, toast]);
+  if (status !== 'pending' && status !== 'rejected') return null;
+  const wa = `https://wa.me/201206928670?text=${encodeURIComponent(`أهلاً Twist، بخصوص طلب محل «${store?.name?.ar || store?.name || ''}».`)}`;
+  return status === 'pending' ? (
+    <div role="status" className="bg-[#FFF1E6] px-4 py-3 text-center text-sm font-semibold text-[#9A3412]">
+      محلك قيد المراجعة ⏳ فريق Twist هيفعّله خلال ساعات. تقدر تضيف منتجاتك وتجهّز كل حاجة دلوقتي، والزباين هيشوفوه أول ما يتفعّل.
+    </div>
+  ) : (
+    <div role="alert" className="bg-sale px-4 py-3 text-center text-sm font-semibold text-on-sale">
+      طلب محلك محتاج تعديل{store?.reviewNote ? `: ${store.reviewNote}` : ''}. <a href={wa} target="_blank" rel="noreferrer" className="underline">كلّمنا على واتساب</a>
+    </div>
+  );
+}
+
 export default function DashboardLayout() {
   const { user, store, ready } = useAuth();
   const { pathname } = useLocation();
@@ -218,6 +246,7 @@ export default function DashboardLayout() {
       <Sidebar pending={pending} />
       <MobileTop />
       <div className="md:ps-[76px] lg:ps-[264px]">
+        <ReviewBanner />
         {user.role === 'demo' && (
           <div role="status" className="bg-btn px-4 py-2 text-center text-sm font-semibold text-on-btn">{t('dash.demoBanner')}</div>
         )}

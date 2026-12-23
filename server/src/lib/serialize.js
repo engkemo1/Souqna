@@ -21,6 +21,8 @@ export function serializeStore(s, { withTheme = true } = {}) {
   const out = {
     id: s.id,
     slug: s.slug,
+    status: s.status || 'active', // pending (waiting for the platform) / active / rejected / suspended
+    reviewNote: s.review_note || null,
     code: s.code,
     name: bi(s, 'name'),
     tagline: bi(s, 'tagline'),

@@ -41,11 +41,15 @@ class OwnerUser {
 
 /// Response of login, /auth/me and the token refresh.
 class OwnerSession {
-  const OwnerSession({this.token, this.user, this.store});
+  const OwnerSession({this.token, this.user, this.store, this.storeStatus = 'active', this.reviewNote});
 
   final String? token;
   final OwnerUser? user;
   final Store? store;
+
+  /// pending (waiting for Twist's approval) / active / rejected / suspended
+  final String storeStatus;
+  final String? reviewNote;
 
   factory OwnerSession.fromJson(Map<String, dynamic> j) {
     final userMap = j['user'];
@@ -54,6 +58,8 @@ class OwnerSession {
       token: strOf(j['token']),
       user: userMap is Map<String, dynamic> ? OwnerUser.tryFromJson(userMap) : null,
       store: storeMap is Map<String, dynamic> ? Store.tryFromJson(storeMap) : null,
+      storeStatus: storeMap is Map ? (strOf(storeMap['status']) ?? 'active') : 'active',
+      reviewNote: storeMap is Map ? strOf(storeMap['reviewNote']) : null,
     );
   }
 }

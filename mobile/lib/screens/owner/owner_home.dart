@@ -4,6 +4,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../state/session.dart';
 import '../../data/repository.dart';
@@ -81,13 +82,20 @@ class _OwnerHomeState extends State<OwnerHome> {
           ),
         ],
       ),
-      body: IndexedStack(
-        index: _index,
+      body: Column(
         children: [
-          const OverviewTab(),
-          const OrdersTab(),
-          const ProductsTab(),
-          _MoreTab(storeName: storeName),
+          const _ReviewBanner(),
+          Expanded(
+            child: IndexedStack(
+              index: _index,
+              children: [
+                const OverviewTab(),
+                const OrdersTab(),
+                const ProductsTab(),
+                _MoreTab(storeName: storeName),
+              ],
+            ),
+          ),
         ],
       ),
       bottomNavigationBar: FloatingNavBar(
@@ -176,6 +184,76 @@ class _MoreTab extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// A new shop is hidden from shoppers until Twist approves it: say so clearly, and notice the moment it goes live.
+class _ReviewBanner extends StatefulWidget {
+  const _ReviewBanner();
+
+  @override
+  State<_ReviewBanner> createState() => _ReviewBannerState();
+}
+
+class _ReviewBannerState extends State<_ReviewBanner> {
+  Timer? _timer;
+  String? _last;
+
+  @override
+  void initState() {
+    super.initState();
+    _last = context.read<SessionState>().storeStatus;
+    _timer = Timer.periodic(const Duration(seconds: 60), (_) {
+      if (!mounted) return;
+      final session = context.read<SessionState>();
+      if (session.storeStatus == 'pending') session.refreshStatus();
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final session = context.watch<SessionState>();
+    final status = session.storeStatus;
+    if (_last == 'pending' && status == 'active') {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('محلك اتفعّل 🎉 دلوقتي الزباين يشوفوه ويطلبوا منه')));
+      });
+    }
+    _last = status;
+    if (status != 'pending' && status != 'rejected') return const SizedBox.shrink();
+    final pending = status == 'pending';
+    final note = session.reviewNote;
+    return Container(
+      width: double.infinity,
+      color: pending ? const Color(0xFFFFF1E6) : kSale,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              pending
+                  ? 'محلك قيد المراجعة ⏳ فريق تويست هيفعّله خلال ساعات. جهّز منتجاتك دلوقتي، والزباين هيشوفوه أول ما يتفعّل.'
+                  : 'طلب محلك محتاج تعديل${note == null || note.isEmpty ? '' : ': $note'}',
+              style: TextStyle(color: pending ? const Color(0xFF9A3412) : Colors.white, fontWeight: FontWeight.w700, fontSize: 13, height: 1.5),
+            ),
+          ),
+          if (!pending)
+            TextButton(
+              onPressed: () => launchUrl(
+                Uri.parse('https://wa.me/201206928670?text=${Uri.encodeComponent('أهلاً Twist، بخصوص طلب انضمام محلي.')}'),
+                mode: LaunchMode.externalApplication,
+              ),
+              child: const Text('واتساب', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+            ),
+        ],
+      ),
     );
   }
 }

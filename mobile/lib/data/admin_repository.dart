@@ -323,6 +323,11 @@ class AdminRepository {
   /// A link (valid 7 days) the owner opens to set their own password. Returns {url, expires}.
   Future<Map<String, dynamic>> storeSetupLink(String slug) async => _map(await _api.post('/admin/stores/$slug/setup-link', {}));
 
+  // ---- shop sign-up requests
+  Future<Map<String, dynamic>> applications(String status) async => _map(await _api.get('/admin/applications', query: {'status': status}));
+  Future<void> approveApplication(int id) => _api.post('/admin/applications/$id/approve', <String, dynamic>{});
+  Future<void> rejectApplication(int id, String reason) => _api.post('/admin/applications/$id/reject', {'reason': reason});
+
   Future<Map<String, dynamic>> insights(int days) async => _map(await _api.get('/admin/insights', query: {'days': '$days'}));
 
   Future<Map<String, dynamic>> growth() async => _map(await _api.get('/admin/growth'));

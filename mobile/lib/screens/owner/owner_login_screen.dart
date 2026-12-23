@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../state/session.dart';
 import '../../widgets/app_states.dart';
 import '../../widgets/auth_shell.dart';
+import 'owner_register_screen.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// Store-owner sign in. On success the root screen switches to the owner area.
@@ -54,7 +55,7 @@ class _OwnerLoginScreenState extends State<OwnerLoginScreen> {
       title: 'أهلاً يا صاحب المحل',
       subtitle: 'سجّل دخولك عشان تتابع طلباتك ومنتجاتك ومبيعاتك',
       icon: LucideIcons.store,
-      footer: 'الدخول للمحلات المسجّلة في تويست بس',
+      footer: 'معندكش محل على تويست؟ افتح محلك مجاناً من تحت',
       child: Form(
         key: _form,
         child: Column(
@@ -104,6 +105,15 @@ class _OwnerLoginScreenState extends State<OwnerLoginScreen> {
                 child: _busy
                     ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                     : const Text('دخول', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+              ),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 52,
+              child: OutlinedButton.icon(
+                onPressed: _busy ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const OwnerRegisterScreen())),
+                icon: const Icon(LucideIcons.store, size: 18),
+                label: const Text('افتح محلك مجاناً', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
               ),
             ),
           ],

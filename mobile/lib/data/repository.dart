@@ -255,6 +255,11 @@ class Repository {
     return OwnerSession.fromJson(j);
   }
 
+  /// A new shop signs up (phone + password + shop name). Hidden from shoppers until Twist approves it.
+  Future<OwnerSession> registerStore(Map<String, dynamic> body) async {
+    return OwnerSession.fromJson(_map(await _api.post('/auth/register', body)));
+  }
+
   Future<OwnerSession> me() async {
     return OwnerSession.fromJson(_map(await _api.get('/auth/me')));
   }

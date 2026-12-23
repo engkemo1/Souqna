@@ -21,6 +21,7 @@ export const NAV_GROUPS = [
     { to: '/admin/services', icon: Wrench, label: 'خدمات المحلات', badge: 'services', desc: 'طلبات المحلات علينا: تصوير، تصميم بنر وغلاف. افتح الطلب ورد عليه.' },
   ] },
   { label: 'المحلات والمنتجات', items: [
+    { to: '/admin/applications', icon: UserCog, label: 'طلبات الانضمام', desc: 'المحلات اللي سجّلت بنفسها: راجع الطلب وفعّل المحل أو ارفضه بسبب.' },
     { to: '/admin/stores', icon: Store, label: 'المحلات', desc: 'كل المحلات المسجلة: فعّل المحل أو أوقفه وادخل على إدارته.' },
     { to: '/admin/subscriptions', icon: CreditCard, label: 'اشتراكات المحلات', desc: 'باقات الاشتراك: مين مشترك وإمتى بيخلص وتجديد الباقة.' },
     { to: '/admin/products', icon: Package, label: 'المنتجات والمعاينة', badge: 'products', desc: 'كل المنتجات ومراجعتها: فلتر بالمشكلة (قسم غلط، صورة ضعيفة، اسم مش واضح) وعدّل أو اعتمد.' },
@@ -76,7 +77,7 @@ export function navSection(to) {
   const map = {
     '': 'home', alerts: 'home', guide: '*', orders: 'orders', deliveries: 'deliveries',
     sourcing: 'requests', 'custom-requests': 'requests', services: 'requests',
-    stores: 'stores', manage: 'stores', subscriptions: 'stores',
+    stores: 'stores', manage: 'stores', subscriptions: 'stores', applications: 'stores',
     products: 'catalog', departments: 'catalog', 'image-library': 'catalog', photos: 'catalog', stories: 'catalog',
     buyers: 'customers',
     sales: 'marketing', coupons: 'marketing', wheel: 'marketing', 'growth-tools': 'marketing', notifications: 'marketing', featured: 'marketing', ads: 'marketing', advertisers: 'marketing', campaigns: 'marketing',

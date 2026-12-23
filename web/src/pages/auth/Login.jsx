@@ -84,6 +84,7 @@ export default function Login() {
         <button type="button" onClick={forgot} className="w-full text-center text-sm font-medium text-brand hover:underline">نسيت الباسورد؟ كلّم Twist على واتساب</button>
         {waUrl && <a href={waUrl} target="_blank" rel="noopener noreferrer" className="block w-full rounded-xl bg-secondary px-4 py-3 text-center text-sm font-semibold text-brand">لو واتساب مفتحش، اضغط هنا لفتحه</a>}
       </form>
+      <p className="mt-6 text-center text-sm text-muted">معندكش محل على Twist؟ <Link to="/register" className="font-semibold text-brand hover:underline">افتح محلك مجاناً</Link></p>
       <InstallStoreApp className="mt-8" />
       <p className="mt-8 text-center text-sm text-muted">{t('app.name')} · {t('app.tagline')}</p>
     </AuthShell>

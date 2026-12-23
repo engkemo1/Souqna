@@ -86,19 +86,28 @@ r.post('/setup/:token', h(async (req, res) => {
 }));
 
 r.post('/register', h(async (req, res) => {
-  if (!config.allowRegister) throw new AppError(403, 'registration_closed', 'Store accounts are created by the Twist team. Contact us to open your store.');
   const d = z.object({
     name: z.string().trim().min(2, 'required').max(60),
-    email: z.string().trim().toLowerCase().email('email_invalid'),
-    password: z.string().min(8, 'password_short').max(100),
     store_name: z.string().trim().min(2, 'required').max(60),
     phone: z.string().trim().regex(/^01[0125][0-9]{8}$/, 'phone_invalid'),
+    password: z.string().min(8, 'password_short').max(100),
+    email: z.string().trim().toLowerCase().email('email_invalid').optional().or(z.literal('')), // optional: the phone number works as the sign-in name (phone@twist.com)
+    city: z.string().trim().max(40).optional(),
+    kind: z.string().trim().max(60).optional(), // what the shop sells
+    instagram: z.string().trim().max(120).optional(),
+    address: z.string().trim().max(200).optional(),
   }).parse(req.body);
   checkRateLimit(`auth:register:${req.ip}`, { max: 8, windowMs: 10 * 60e3 });
-  if (q.get('SELECT id FROM users WHERE email=?', [d.email])) throw new AppError(422, 'validation_failed', 'Email already registered', { email: 'email_taken' });
+  const email = d.email || `${d.phone}@twist.com`;
+  const dup = {};
+  if (q.get('SELECT id FROM users WHERE lower(email)=?', [email])) dup[d.email ? 'email' : 'phone'] = d.email ? 'email_taken' : 'phone_taken';
+  if (q.get('SELECT 1 AS x FROM stores WHERE phone=? OR whatsapp=?', [d.phone, d.phone])) dup.phone = 'phone_taken';
+  if (q.get('SELECT 1 AS x FROM stores WHERE lower(name_ar)=lower(?) OR lower(name_en)=lower(?)', [d.store_name, d.store_name])) dup.store_name = 'name_taken';
+  if (Object.keys(dup).length) throw new AppError(422, 'validation_failed', 'This account or store already exists', dup);
   const passwordHash = await hashPassword(d.password);
+  const city = d.city || 'Banha';
   const out = tx(() => {
-    const uid = insert('users', { name: d.name, email: d.email, password_hash: passwordHash, token_version: 1, must_change_password: 0 });
+    const uid = insert('users', { name: d.name, email, password_hash: passwordHash, token_version: 1, must_change_password: 0 });
     const baseSlug = latinSlug(d.store_name).length >= 2 ? latinSlug(d.store_name) : `store-${uid}`;
     let slug = baseSlug;
     let i = 1;
@@ -107,14 +116,17 @@ r.post('/register', h(async (req, res) => {
     const sid = insert('stores', {
       show_when_empty: 1, free_shipping_over: 0,
       owner_id: uid, slug, code, name_ar: d.store_name, name_en: d.store_name, phone: d.phone, whatsapp: d.phone,
+      city, address_ar: d.address || null, instagram: d.instagram || null,
       tagline_ar: 'أحدث صيحات الموضة في بنها', tagline_en: 'The latest fashion in Banha',
       theme_json: JSON.stringify(THEME_PRESETS.noir),
+      status: 'pending', applied_at: new Date().toISOString(), // hidden from shoppers until the platform approves
+      application_json: JSON.stringify({ kind: d.kind || null, source: 'self-signup' }),
     });
     [['new-in', 'وصل حديثاً', 'New In'], ['tops', 'تيشيرتات وقمصان', 'Tops'], ['bottoms', 'بناطيل', 'Bottoms']].forEach(([catSlug, ar, en], idx) =>
       insert('categories', { store_id: sid, slug: catSlug, name_ar: ar, name_en: en, sort: idx }));
     return { uid, sid };
   });
-  notifyPlatformAlert(`محل جديد سجّل: ${d.store_name} - ${d.phone}`);
+  notifyPlatformAlert(`طلب انضمام جديد 🏪\n${d.store_name} · ${d.name} · ${d.phone} · ${city}${d.kind ? ' · ' + d.kind : ''}. افتح «طلبات الانضمام» وراجعه.`);
   const user = q.get('SELECT id, name, email, role, token_version FROM users WHERE id=?', [out.uid]);
   const token = signToken(user);
   setAuthCookie(res, token);

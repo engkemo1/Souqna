@@ -2362,4 +2362,8 @@ r.post('/custom-requests', h((req, res) => {
   const number = `CD-${new Date().toISOString().slice(2, 10).replace(/-/g, '')}-${crypto.randomInt(1000, 9999)}`;
   const now = nowIso();
   insert('custom_requests', { number, name: b.name, phone, kind: b.kind, item: b.item || null, qty: b.qty ?? null, details: b.details, budget: b.budget ?? null, needed_by: b.needed_by || null, contact_pref: b.contact_pref, link: b.link || null, created_at: now, updated_at: now });
-  try { notifyPlatformAlert(`طلب تصميم مخصص جديد ${number} من ${b.name} (${
+  try { notifyPlatformAlert(`طلب تصميم مخصص جديد ${number} من ${b.name} (${phone})`); } catch { /* alert is best-effort */ }
+  res.status(201).json({ number });
+}));
+
+export default r;

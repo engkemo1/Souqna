@@ -56,7 +56,7 @@ const RULES = [
   [/^\/(deliveries|delivery-runs)(\/|$)/, 'deliveries'],
   [/^\/orders(\/|$)/, 'orders'],
   [/^\/(sourcing|custom-requests|services)(\/|$)/, 'requests'],
-  [/^\/(stores|subscriptions)(\/|$)/, 'stores'],
+  [/^\/(stores|subscriptions|applications)(\/|$)/, 'stores'],
   [/^\/(products|departments|category-aliases|category-migrations|category-requests|category-review|image-library|photos|stories|look-of-day|visual|visual-tags|slug-redirects|broken-links)(\/|$)/, 'catalog'],
   [/^\/(buyers|customers)(\/|$)/, 'customers'],
   [/^\/(sale-campaigns|coupons|wheel|growth-tools|notify|featured|homepage-ads|campaigns|free-shipping)(\/|$)/, 'marketing'],

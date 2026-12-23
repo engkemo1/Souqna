@@ -25,6 +25,10 @@ class SessionState extends ChangeNotifier {
   OwnerUser? user;
   Store? store;
 
+  /// Self-service sign-up: a new shop is 'pending' (hidden from shoppers) until Twist approves it.
+  String storeStatus = 'active';
+  String? reviewNote;
+
   bool get isOwner => user != null && _api.token != null;
   bool get mustChangePassword => user?.mustChangePassword ?? false;
 
@@ -48,6 +52,21 @@ class SessionState extends ChangeNotifier {
   Future<void> login(String email, String password) async {
     final session = await _repo.login(email, password);
     await _apply(session);
+  }
+
+  /// New shop signs up by itself and is signed in right away.
+  Future<void> register(Map<String, dynamic> body) async {
+    final session = await _repo.registerStore(body);
+    await _apply(session);
+  }
+
+  /// Quietly re-reads the account (e.g. to notice that the shop was approved).
+  Future<void> refreshStatus() async {
+    try {
+      await _apply(await _repo.me());
+    } catch (_) {
+      // Keep the current state; the next tick tries again.
+    }
   }
 
   Future<void> changePassword(String current, String next) async {
@@ -74,6 +93,8 @@ class SessionState extends ChangeNotifier {
     _api.token = token;
     user = owner;
     store = session.store;
+    storeStatus = session.storeStatus;
+    reviewNote = session.reviewNote;
     await _storage.write(key: _tokenKey, value: token);
     notifyListeners();
   }

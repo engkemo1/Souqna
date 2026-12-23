@@ -45,6 +45,7 @@ import lookReviewRoutes from './admin-looks.js';
 import adminOrdersRoutes from './admin-orders.js';
 import adminPushRoutes from './admin-push.js';
 import adminNotifyRoutes from './admin-notify.js';
+import adminApplicationRoutes from './admin-applications.js';
 import { notifyOrderFcm } from '../lib/fcm.js';
 import { notifyOrderDevices } from '../lib/buyers.js';
 import adminWheelRoutes from './admin-wheel.js';
@@ -157,6 +158,7 @@ r.use(adminProductsRoutes);
 r.use(lookReviewRoutes);
 r.use(adminOrdersRoutes);
 r.use(adminPushRoutes); // admin phone app: FCM device registration
+r.use(adminApplicationRoutes); // shop sign-up requests: approve / reject
 r.use(adminNotifyRoutes); // notification centre: broadcasts, templates, order alerts
 r.use(adminWheelRoutes);
 r.use(adminGrowthRoutes);
@@ -1093,7 +1095,7 @@ r.get('/status', h((_req, res) => {
       { id: 'offsite', ok: offsiteEnabled && !!lastOffsite() && Date.now() - Date.parse(lastOffsite().at) < 36 * 3600e3, label: 'نسخة احتياطية خارج السيرفر (Cloudflare R2 خاص)', fix: 'اضبط R2_ACCOUNT_ID وBACKUP_R2_BUCKET وR2_ACCESS_KEY_ID وR2_SECRET_ACCESS_KEY (أو مفاتيح النسخ المخصصة)، وتأكد أن الـ bucket خاص والمفاتيح لها صلاحية الكتابة عليه. CF_AI_TOKEN ليس مفتاح R2.' },
       { id: 'media-r2', ok: r2Enabled, optional: true, label: 'تخزين صور المنتجات على Cloudflare R2', fix: 'لو رفع الصور بيفشل، راجع R2_ACCOUNT_ID وR2_BUCKET وR2_ACCESS_KEY_ID وR2_SECRET_ACCESS_KEY وR2_PUBLIC_URL. استخدم bucket الصور العام banha-media، وخلي BACKUP_R2_BUCKET خاصاً للنسخ فقط.' },
       { id: 'demo-pw', ok: !demoPasswordsUnchanged(), label: 'باسورد حساب تاون ستايل التجريبي اتغيّر', fix: 'npm run set-password -w server -- townstyle@banhalook.app' },
-      { id: 'register', ok: !config.allowRegister, label: 'التسجيل العام مقفول', fix: 'شيل ALLOW_REGISTER=1.' },
+      { id: 'register', ok: true, label: 'التسجيل الذاتي للمحلات شغال (المحل بيفضل «قيد المراجعة» لحد موافقتك)', fix: '' },
       { id: 'prod', ok: config.env === 'production', label: 'NODE_ENV=production', fix: 'اضبط NODE_ENV=production.' },
       { id: 'wa', ok: isWhatsAppConfigured(), label: 'واتساب API متوصل (اختياري)', optional: true, fix: 'اضبط WA_TOKEN و WA_PHONE_ID.' },
     ],

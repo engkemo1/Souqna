@@ -59,6 +59,10 @@ db.exec('CREATE TABLE IF NOT EXISTS store_slug_aliases (old_slug TEXT PRIMARY KE
   if (!cols.includes('hidden')) db.exec('ALTER TABLE stores ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0');
   // one store page: extra contact numbers of the store, and its extra branches (address only, no numbers per branch)
   if (!cols.includes('contacts_json')) db.exec('ALTER TABLE stores ADD COLUMN contacts_json TEXT');
+  // self-service sign-up: a new shop is 'pending' (hidden from shoppers) until the platform approves it; review_note = the reason shown to the owner on a rejection
+  if (!cols.includes('review_note')) db.exec('ALTER TABLE stores ADD COLUMN review_note TEXT');
+  if (!cols.includes('applied_at')) db.exec('ALTER TABLE stores ADD COLUMN applied_at TEXT');
+  if (!cols.includes('application_json')) db.exec('ALTER TABLE stores ADD COLUMN application_json TEXT');
   if (!cols.includes('branches_json')) db.exec('ALTER TABLE stores ADD COLUMN branches_json TEXT');
   if (!cols.includes('show_when_empty')) {
     db.exec('ALTER TABLE stores ADD COLUMN show_when_empty INTEGER NOT NULL DEFAULT 0');

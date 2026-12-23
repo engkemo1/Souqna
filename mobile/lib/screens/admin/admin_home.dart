@@ -40,6 +40,7 @@ import 'admin_reports_screen.dart';
 import 'admin_stylist_log_screen.dart';
 import 'admin_requests_screen.dart';
 import 'admin_notify_screen.dart';
+import 'admin_applications_screen.dart';
 import 'admin_zones_screen.dart';
 import 'admin_reviews_screen.dart';
 import 'admin_subscriptions_screen.dart';
@@ -133,6 +134,7 @@ class _AdminHomeState extends State<AdminHome> {
 const _tileSection = <String, String>{
   'أدوات النمو': 'marketing',
   'مركز الإشعارات': 'marketing',
+  'طلبات الانضمام': 'stores',
   'تويلا (المساعدة الذكية)': 'ai',
   'النمو وصحة الكتالوج': 'analytics',
   'الموظفين والصلاحيات': 'owner',
@@ -219,6 +221,7 @@ class _AdminMore extends StatelessWidget {
               tile(Icons.photo_library_outlined, 'مكتبة الصور', 'صور الأقسام والمكتبة وأحدث صور المنتجات', const AdminImageLibraryScreen()),
               tile(Icons.forum_outlined, 'أسئلة تويلا وسرعتها', 'اللي العملاء سألوه واللي ملقتش له رد', const AdminStylistLogScreen()),
               tile(Icons.ads_click_outlined, 'الإعلانات والعروض المميزة', 'حملات الصفحة الرئيسية والمحلات والمعلنين الخارجيين', const AdminFeaturedAdsScreen()),
+              tile(Icons.how_to_reg_outlined, 'طلبات الانضمام', 'محلات سجّلت بنفسها: راجع وفعّل أو ارفض', const AdminApplicationsScreen()),
               tile(Icons.campaign_rounded, 'مركز الإشعارات', 'ابعت إشعار للعملاء أو المحلات: الكل أو مجموعة أو واحد، بقوالب جاهزة', const AdminNotifyScreen()),
               tile(Icons.rate_review_outlined, 'مراجعة اللوك', 'اقبل أو ارفض تنسيقات تويلا عشان تتعلم', const AdminLookReviewScreen()),
               tile(Icons.bar_chart_rounded, 'تقارير المحلات', 'مين بيبيع أكتر ومين مش بيرد ووقت التجهيز', const AdminReportsScreen()),

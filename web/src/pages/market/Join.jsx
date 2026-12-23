@@ -27,9 +27,9 @@ const PERKS = [
   { icon: Truck, title: 'دفع عند الاستلام', body: 'الزبون يطلب ويدفع لما يستلم، وإنت تركّز على البيع.' },
 ];
 const STEPS = [
-  ['كلّمنا', 'ابعتلنا على الواتساب أو اتصل، وقولنا اسم المحل ونوع اللبس.'],
-  ['بنجهزلك متجرك', 'إحنا اللي بنعمل الحساب ونرفع منتجاتك ونظبط الألوان.'],
-  ['ابدأ تبيع', 'هيوصلك لينك تدخل بيه لوحة محلك، والطلبات تبدأ توصلك.'],
+  ['سجّل في دقيقتين', 'اكتب اسمك واسم محلك ورقم موبايلك. من الموبايل أو الكمبيوتر، ومن غير أي رسوم.'],
+  ['جهّز محلك واحنا بنراجعه', 'ضيف منتجاتك براحتك، وفريقنا بيراجع طلبك ويفعّله خلال ساعات. محتاج مساعدة؟ كلّمنا على الواتساب.'],
+  ['ابدأ تبيع', 'أول ما يتفعّل يوصلك إشعار، والزباين يشوفوا محلك والطلبات توصلك على موبايلك.'],
 ];
 
 function GoldButton({ href, icon: Icon, children, primary }) {
@@ -104,7 +104,8 @@ export default function Join() {
           إحنا بنجهزلك متجرك الأونلاين من الألف للياء، وإنت تركّز في اللي بتعرفه: البيع. كل طلب جديد بيوصلك لحظة بلحظة، ومبيعاتك قدامك على موبايلك.
         </motion.p>
         <motion.div {...up(0.3)} className="mt-10 flex flex-wrap items-center justify-center gap-4">
-          <GoldButton href={wa} icon={MessageCircle} primary>كلّمنا على الواتساب</GoldButton>
+          <GoldButton href="/register" icon={Store} primary>سجّل محلك دلوقتي — مجاناً</GoldButton>
+          <GoldButton href={wa} icon={MessageCircle}>كلّمنا على الواتساب</GoldButton>
           <GoldButton href={tel} icon={Phone}>اتصل بينا · <span dir="ltr">{SALES_PHONE}</span></GoldButton>
         </motion.div>
 
