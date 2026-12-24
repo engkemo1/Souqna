@@ -149,3 +149,19 @@ export function dailyLines(day) {
   if (topSearch) bits.push(`بحث بلا نتيجة: «${String(topSearch.term).slice(0, 18)}»`);
   return bits.length ? [l1, bits.join(' · ')] : [l1];
 }
+
+/** The left-cart list for the admin home (web + phone app): the newest carts first, what is in them, how to reach the visitor, what was already sent. */
+export function abandonedCarts({ range = '7d', limit = 8 } = {}) {
+  const { from, to } = rangeOf(range);
+  const W = 'day BETWEEN ? AND ?';
+  const P = [from, to];
+  const abandoned = q.all(`SELECT s.id, s.vid, s.cart_value, s.carts, s.checkouts, s.last_seen, s.declared_place, s.city, s.region, s.buyer_id, s.offer_code, s.offer_at, s.offer_channel,
+      COALESCE(s.contact_phone, b.phone) AS phone, COALESCE(NULLIF(s.contact_name,''), b.name) AS name,
+      ((SELECT COUNT(*) FROM buyer_push p WHERE p.buyer_id = s.buyer_id) + (SELECT COUNT(*) FROM visitor_push vp WHERE vp.vid = s.vid)) AS push_devices,
+      (SELECT COUNT(*) FROM orders o WHERE s.offer_code IS NOT NULL AND UPPER(o.coupon_code) = UPPER(s.offer_code) AND o.status <> 'cancelled') AS offer_used,
+      (SELECT json_group_array(json_object('label', label, 'price', COALESCE(n,0), 'path', path)) FROM (SELECT label, n, path FROM visit_events WHERE sid=s.id AND type='cart' ORDER BY id LIMIT 12)) AS items_json
+    FROM visit_sessions s LEFT JOIN buyers b ON b.id = s.buyer_id WHERE s.${W} AND s.orders=0 AND (s.carts>0 OR s.checkouts>0) AND s.cart_value>0 ORDER BY s.last_seen DESC LIMIT ${Math.max(1, Math.min(40, Number(limit) || 8))}`, P).map((r) => { let list = []; try { list = JSON.parse(r.items_json || '[]'); } catch { /* ignore */ } const { items_json, ...rest } = r; return { ...rest, cart: list.map((x) => ({ label: x.label || 'منتج', price: Number(x.price) || 0, path: x.path })), items: list.map((x) => x.label).filter(Boolean).slice(0, 4).join(' ، ') }; });
+  const abTotal = q.get(`SELECT COUNT(*) AS n, COALESCE(SUM(s.cart_value),0) AS value, SUM(CASE WHEN COALESCE(s.contact_phone, b.phone) IS NOT NULL OR EXISTS (SELECT 1 FROM visitor_push vp WHERE vp.vid = s.vid) THEN 1 ELSE 0 END) AS reachable
+    FROM visit_sessions s LEFT JOIN buyers b ON b.id = s.buyer_id WHERE s.${W} AND s.orders=0 AND (s.carts>0 OR s.checkouts>0) AND s.cart_value>0`, P);
+  return { range, items: abandoned, total: abTotal.n || 0, value: abTotal.value || 0, reachable: abTotal.reachable || 0 };
+}

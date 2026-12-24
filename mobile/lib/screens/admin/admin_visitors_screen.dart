@@ -232,28 +232,14 @@ class _VisitSheetState extends State<_VisitSheet> {
     }
   }
 
-  Future<void> _offer(Map<String, dynamic> session) async {
-    final sent = await showDialog<Map<String, dynamic>>(context: context, builder: (_) => _OfferDialog(sid: widget.sid));
-    if (sent == null || !mounted) return;
-    final phone = _t(sent['phone']);
-    final code = _t(sent['code']);
-    final text = _t(sent['text']);
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('اتبعت العرض ✅'),
-        content: Text('${sent['pushed'] == true ? 'وصله إشعار على جهازه.' : 'مفيش إشعار وصل (الزائر مش مفعّل الإشعارات).'}${code.isNotEmpty ? '\nالكود: $code' : ''}${phone.isNotEmpty ? '\nعندنا رقمه، تقدر تبعتله واتساب.' : ''}'),
-        actions: [
-          if (phone.isNotEmpty)
-            TextButton(
-              onPressed: () => openAppLink(context, 'https://wa.me/2$phone?text=${Uri.encodeComponent(text)}', external: true),
-              child: const Text('واتساب'),
-            ),
-          FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('تمام')),
-        ],
-      ),
-    );
-  }
+  Future<void> _offer(Map<String, dynamic> session) => startVisitorOffer(
+        context,
+        sid: widget.sid,
+        name: _t(session['name']),
+        items: _t(session['items']),
+        total: _n(session['cart_value']),
+        hasPhone: _t(session['phone']).isNotEmpty,
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -315,11 +301,48 @@ class _VisitSheetState extends State<_VisitSheet> {
   }
 }
 
-/// Compose and send a come-back offer: type, value, how long it lasts and the message.
+/// The whole «ابعت عرض» flow, shared by the visitor page and the home card: compose → send → show the result with a WhatsApp shortcut.
+Future<void> startVisitorOffer(BuildContext context, {required String sid, String name = '', String items = '', num total = 0, bool hasPhone = false}) async {
+  final sent = await showDialog<Map<String, dynamic>>(context: context, builder: (_) => _OfferDialog(sid: sid, name: name, items: items, total: total, hasPhone: hasPhone));
+  if (sent == null || !context.mounted) return;
+  final phone = _t(sent['phone']);
+  final code = _t(sent['code']);
+  final text = _t(sent['text']);
+  await showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('العرض جاهز ✅'),
+      content: SingleChildScrollView(
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(sent['pushed'] == true ? 'وصله إشعار على جهازه.' : 'مفيش إشعار وصل (الزائر مش مفعّل الإشعارات).', style: const TextStyle(fontWeight: FontWeight.w700)),
+          if (sent['wa_sent'] == true) const Padding(padding: EdgeInsets.only(top: 6), child: Text('اتبعتت واتساب من رقم الشركة ✅', style: TextStyle(fontWeight: FontWeight.w700, color: kOk))),
+          if (sent['wa_sent'] == false) Padding(padding: const EdgeInsets.only(top: 6), child: Text('مقدرناش نبعت من رقم الشركة: ${_t(sent['wa_error'])}. ابعتها يدوي بزرار واتساب.', style: const TextStyle(fontWeight: FontWeight.w700, color: kSale))),
+          if (code.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text('الكود: $code · لزائر واحد ولمرة واحدة', style: const TextStyle(color: kMuted))),
+          const SizedBox(height: 10),
+          Container(width: double.infinity, padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: kSurface, borderRadius: BorderRadius.circular(12)), child: Text(text, style: const TextStyle(height: 1.6, fontSize: 13))),
+        ]),
+      ),
+      actions: [
+        if (phone.isNotEmpty)
+          TextButton(
+            onPressed: () => openAppLink(context, 'https://wa.me/2$phone?text=${Uri.encodeComponent(text)}', external: true),
+            child: const Text('افتح واتساب'),
+          ),
+        FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('تمام')),
+      ],
+    ),
+  );
+}
+
+/// Compose and send a come-back offer: type, value, how long it lasts and the message (ready-made wording to pick from).
 class _OfferDialog extends StatefulWidget {
-  const _OfferDialog({required this.sid});
+  const _OfferDialog({required this.sid, this.name = '', this.items = '', this.total = 0, this.hasPhone = false});
 
   final String sid;
+  final bool hasPhone;
+  final String name;
+  final String items;
+  final num total;
 
   @override
   State<_OfferDialog> createState() => _OfferDialogState();
@@ -329,9 +352,54 @@ class _OfferDialogState extends State<_OfferDialog> {
   String _kind = 'percentage';
   final _value = TextEditingController(text: '10');
   final _days = TextEditingController(text: '3');
-  final _msg = TextEditingController(text: 'سلتك لسه مستنياك! استخدم كود {code} وخد {discount} لمدة {days} أيام.');
+  static const _link = 'https://twistegy.com/market-cart?src=whatsapp&camp=cart_recovery';
+  int _tpl = 0;
+  late final _msg = TextEditingController(text: _templates('percentage')[0].$2);
+
+  /// Ready wording per kind: (label, text). {code} {discount} {days} are filled by the server.
+  List<(String, String)> _templates(String kind) {
+    final first = widget.name.trim().split(' ').first;
+    final who = first.isEmpty ? 'يا فندم' : first;
+    final items = widget.items.isEmpty ? 'منتجاتك' : widget.items;
+    final tot = widget.total > 0 ? '\nإجمالي السلة ${widget.total.round()} ج.م.' : '';
+    if (kind == 'none') {
+      return [
+        ('تذكير لطيف', 'أهلاً $who 👋\nأنا من فريق Twist.\nلاحظنا إن سلتك لسه فيها:\n$items$tot\nلو واقفلك أي حاجة (مقاس، لون، توصيل أو دفع) ابعتلي هنا وأخلصهالك فورًا.\n\nكمّل طلبك في أقل من دقيقة 👇\n$_link'),
+        ('الكمية محدودة', 'أهلاً $who ✨\nاللي اخترته في سلتك عليه إقبال كبير:\n$items\nالكمية ممكن تخلص في أي وقت، وإحنا حجزناها لك لحد دلوقتي.\n\nأكّد طلبك قبل ما يخلص 👇\n$_link'),
+        ('عرض مساعدة', 'أهلاً $who،\nحصلتلك أي مشكلة وانت بتكمّل طلبك؟ 🙏\nسلتك ($items) لسه محفوظة، وفريق Twist جاهز يساعدك في أي خطوة.\n\nارجع لسلتك من هنا 👇\n$_link'),
+      ];
+    }
+    return [
+      ('هدية للعودة', 'أهلاً $who 🎁\nجهزنا لك هدية على سلتك:\n$items\n\n✅ {discount} بكود {code}\n⏳ صالح لمدة {days} أيام ولمرة واحدة ليك إنت بس.\n\nافتح سلتك واستلم هديتك 👇\n$_link'),
+      ('مستعجل', '$who، عرضك بيخلص قريب ⏳\n{discount} على طلبك:\n$items\nالكود: {code} (صالح {days} أيام بس).\nاستخدمه عند الدفع قبل ما يخلص 👇\n$_link'),
+      ('قصيرة ومباشرة', 'أهلاً $who 👋 {discount} على سلتك بكود {code}.\nكمّل طلبك من هنا 👇\n$_link'),
+    ];
+  }
+
+  void _pickKind(String k) => setState(() {
+        _kind = k;
+        _tpl = 0;
+        _msg.text = _templates(k)[0].$2;
+      });
   bool _busy = false;
   String? _error;
+  Map<String, dynamic> _waStyles = const {};
+  bool _useTpl = false;
+  bool _urgent = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.hasPhone) {
+      context.read<AdminRepository>().waReady().then((r) {
+        if (mounted && r['ready'] == true) setState(() => _waStyles = Map<String, dynamic>.from(r['styles'] as Map? ?? const {}));
+      }).catchError((_) {});
+    }
+  }
+
+  /// Template for this offer: calm for a message-only offer, gift (or urgent) when there is a discount.
+  String get _waStyle => _kind == 'none' ? 'calm' : (_urgent && _waStyles['urgent'] == true ? 'urgent' : (_waStyles['gift'] == true ? 'gift' : 'urgent'));
+  bool get _waOk => widget.hasPhone && _waStyles[_waStyle] == true;
 
   @override
   void dispose() {
@@ -358,6 +426,7 @@ class _OfferDialogState extends State<_OfferDialog> {
         'value': _kind == 'free_shipping' || _kind == 'none' ? 0 : value,
         'days': days,
         'message': _msg.text.trim(),
+        if (_useTpl && _waOk) 'wa_style': _waStyle,
       });
       if (mounted) Navigator.pop(context, r);
     } catch (e) {
@@ -378,7 +447,20 @@ class _OfferDialogState extends State<_OfferDialog> {
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Wrap(spacing: 6, children: [
             for (final k in const [('percentage', 'نسبة ٪'), ('fixed', 'مبلغ'), ('free_shipping', 'شحن مجاني'), ('none', 'رسالة بس')])
-              ChoiceChip(label: Text(k.$2), selected: _kind == k.$1, onSelected: (_) => setState(() => _kind = k.$1)),
+              ChoiceChip(label: Text(k.$2), selected: _kind == k.$1, onSelected: (_) => _pickKind(k.$1)),
+          ]),
+          const SizedBox(height: 8),
+          Wrap(spacing: 6, children: [
+            for (final e in _templates(_kind).indexed)
+              ActionChip(
+                avatar: Icon(Icons.chat_bubble_outline, size: 14, color: _tpl == e.$1 ? kOrange : kMuted),
+                label: Text(e.$2.$1),
+                side: BorderSide(color: _tpl == e.$1 ? kOrange : kLine),
+                onPressed: () => setState(() {
+                  _tpl = e.$1;
+                  _msg.text = e.$2.$2;
+                }),
+              ),
           ]),
           if (_kind == 'percentage' || _kind == 'fixed') ...[
             const SizedBox(height: 10),
@@ -389,7 +471,23 @@ class _OfferDialogState extends State<_OfferDialog> {
             TextField(controller: _days, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'صالح كام يوم')),
           ],
           const SizedBox(height: 10),
-          TextField(controller: _msg, maxLines: 4, decoration: const InputDecoration(labelText: 'الرسالة', helperText: 'استخدم {code} و{discount} و{days}')),
+          TextField(controller: _msg, maxLines: 8, decoration: const InputDecoration(labelText: 'الرسالة', helperText: 'استخدم {code} و{discount} و{days}')),
+          if (_waOk) ...[
+            const SizedBox(height: 6),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              value: _useTpl,
+              onChanged: (v) => setState(() => _useTpl = v ?? false),
+              title: const Text('ابعتها واتساب من رقم الشركة', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+              subtitle: const Text('بقالب Meta المعتمد، وكل رسالة بتتحاسب. بتتبعت بس لو علّمت هنا.', style: TextStyle(fontSize: 12)),
+            ),
+            if (_useTpl && _kind != 'none' && _waStyles['gift'] == true && _waStyles['urgent'] == true)
+              Wrap(spacing: 6, children: [
+                ChoiceChip(label: const Text('هدية'), selected: !_urgent, onSelected: (_) => setState(() => _urgent = false)),
+                ChoiceChip(label: const Text('مستعجل'), selected: _urgent, onSelected: (_) => setState(() => _urgent = true)),
+              ]),
+          ],
           if (_error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_error!, style: const TextStyle(color: kSale, fontWeight: FontWeight.w700))),
         ]),
       ),

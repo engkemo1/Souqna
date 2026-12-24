@@ -85,7 +85,7 @@ const SOUND = {
   team: { channelId: 'twist_team_v2', sound: 'twist_alert', file: 'twist_alert.wav', vibrate: [0, 160, 90, 160] },
 };
 
-async function sendTo(tokens, { title, body = '', url = '/', tag = '' }, kind = 'team') {
+async function sendTo(tokens, { title, body = '', url = '/', tag = '' }, kind = 'team', app = '') {
   const snd = SOUND[kind] || SOUND.team;
   const m = fcm();
   if (!m || !tokens.length) return;
@@ -95,7 +95,7 @@ async function sendTo(tokens, { title, body = '', url = '/', tag = '' }, kind = 
       const res = await m.sendEachForMulticast({
         tokens: chunk,
         notification: { title, body },
-        data: { url: String(url), tag: String(tag) },
+        data: { url: String(url), tag: String(tag), app: String(app) }, // `app` tells a phone which of our apps this alert is for
         android: { priority: 'high', notification: { channelId: snd.channelId, sound: snd.sound, defaultVibrateTimings: false, vibrateTimingsMillis: snd.vibrate } },
         apns: { payload: { aps: { sound: snd.file } } }, // the file ships inside the iOS app; without it iOS plays its default
       });
@@ -131,7 +131,7 @@ export function notifyStoreFcm(storeId, payload) {
   inboxAdd('owner', storeId, payload);
   try {
     const tokens = q.all("SELECT token FROM fcm_devices WHERE audience='owner' AND store_id=?", [storeId]).map((r) => r.token);
-    sendTo(tokens, payload, 'team').catch(() => {});
+    sendTo(tokens, { ...payload, title: `محلك · ${payload.title}` }, 'team', 'owner').catch(() => {}); // prefixed so it is never mistaken for the platform admin's copy of the same order
   } catch (e) { console.error(`[fcm] ${e.message}`); }
 }
 
@@ -163,7 +163,7 @@ export function notifyAdminFcm(payload) {
   inboxAdd('admin', null, payload);
   try {
     const tokens = q.all("SELECT token FROM fcm_devices WHERE audience='admin'").map((r) => r.token);
-    sendTo(tokens, payload, 'team').catch(() => {});
+    sendTo(tokens, { ...payload, title: `أدمن تويست · ${payload.title}` }, 'team', 'admin').catch(() => {});
   } catch (e) { console.error(`[fcm] ${e.message}`); }
 }
 

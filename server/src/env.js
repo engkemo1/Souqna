@@ -56,6 +56,10 @@ export const envSchema = z.object({
   WA_SERVICE_TEMPLATE: z.string().default('service_request'),
   WA_PLATFORM_TEMPLATE: z.string().default('delivery_request'),
   WA_ALERT_TEMPLATE: z.string().default(''),
+  WA_MUTE: z.string().default('review,processing,platform_new'), // رسايل واتساب القوالب اللي متتبعتش (بتوفر تكلفة؛ إشعار التطبيق شغال): review=طلب تقييم للضيوف، processing=«بيتجهز» للضيوف، platform_new=تنبيه طلب/حجز جديد لرقم الإدارة. شيل الكلمة عشان ترجّعها
+  WA_CART_CALM: z.string().default(''), // قوالب استرجاع السلة (Marketing): cart_reminder_calm / _gift / _urgent — سيبهم فاضيين لحد ما Meta توافق وتضيف طريقة دفع
+  WA_CART_GIFT: z.string().default(''),
+  WA_CART_URGENT: z.string().default(''),
   WA_SOURCING_TEMPLATE: z.string().default(''), // قالب «طلب من برّه» للمحلات: هيدر صورة + 3 متغيرات (اسم المحل، المنتج، التفاصيل)
   WA_TEMPLATE_LANG: z.string().default('ar'),
   WA_API_BASE: z.string().default('https://graph.facebook.com/v21.0'),

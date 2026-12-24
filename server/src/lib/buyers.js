@@ -105,7 +105,7 @@ export function notifyOrderStatus(orderId, status) {
   notifyOrderFcm(o.track_token, { title: t[0], body: t[1](o.number, o.sname), url: `/track/${o.track_token}`, tag: `order-${o.number}` }, o.buyer_id);
   if (!o.buyer_id) { // ordered without an account: WhatsApp (when a customer template is configured)
     notifyOrderDevices(o.track_token, { title: t[0], body: t[1](o.number, o.sname), url: `/track/${o.track_token}`, tag: `order-${o.number}` }); // free phone push for devices that enabled it
-    notifyGuestOrderWhatsApp({ phone: o.phone, name: o.customer_name, number: o.number, text: `${t[0].replace(/[\u{1F300}-\u{1FAFF}\u2705\u2714]/gu, '').trim()} — ${t[1](o.number, o.sname)}`, token: o.track_token });
+    notifyGuestOrderWhatsApp({ phone: o.phone, name: o.customer_name, number: o.number, text: `${t[0].replace(/[\u{1F300}-\u{1FAFF}\u2705\u2714]/gu, '').trim()} — ${t[1](o.number, o.sname)}`, token: o.track_token, kind: status === 'processing' ? 'processing' : undefined });
     return;
   }
   notifyBuyer(o.buyer_id, { kind: 'order', title: t[0], body: t[1](o.number, o.sname), url: `/track/${o.track_token}` }, { fcm: false }); // already sent to the phone app above

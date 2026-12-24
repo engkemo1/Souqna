@@ -11,7 +11,8 @@ import Skeleton from '../../components/ui/Skeleton.jsx';
 import { useToast } from '../../components/ui/Toast.jsx';
 import { cx } from '../../components/ui/cx.js';
 import { tokenStore } from '../../lib/api.js';
-import { adminApi, useAdminApi, fmtMoney, fmtNum, fmtDateTime, useAdminDepartments, waLink } from './adminApi.js';
+import { adminApi, adminUpload, useAdminApi, fmtMoney, fmtNum, fmtDateTime, useAdminDepartments, waLink } from './adminApi.js';
+import ZoomImage from '../../components/admin/ZoomImage.jsx';
 import { LocationPicker } from '../../components/ui/MapView.jsx';
 import PlaceAutocomplete from '../../components/ui/PlaceAutocomplete.jsx';
 
@@ -365,6 +366,41 @@ function CommissionBox({ slug }) {
   );
 }
 
+/** Logo and cover photos of a shop, uploaded by the admin through the shop's own API (no owner sign-in). */
+function StoreImages({ slug }) {
+  const toast = useToast();
+  const { data, reload } = useAdminApi(`/stores/${slug}/me`);
+  const [busy, setBusy] = useState('');
+  const st = data?.store;
+  const up = async (slot, file) => {
+    if (!file) return;
+    setBusy(slot);
+    try { await adminUpload(`/stores/${slug}/as/store/${slot}`, file); toast({ title: slot === 'logo' ? 'اللوجو اتحدّث' : 'الغلاف اتحدّث' }); reload(); } catch (x) { toast({ tone: 'error', title: x.message }); } finally { setBusy(''); }
+  };
+  const del = async (slot) => {
+    setBusy(slot);
+    try { await adminApi(`/stores/${slug}/as/store/${slot}`, { method: 'DELETE' }); reload(); } catch (x) { toast({ tone: 'error', title: x.message }); } finally { setBusy(''); }
+  };
+  const slot = (key, label, media, round) => (
+    <div className="flex-1 text-center">
+      <div className={cx('mx-auto grid place-items-center overflow-hidden border border-line bg-fg/[0.04]', round ? 'h-24 w-24 rounded-full' : 'h-24 w-full rounded-xl')}>
+        {media ? <ZoomImage media={media} alt={label} ratio={round ? '1 / 1' : '16 / 6'} sizes="200px" className="h-full w-full" /> : <span className="text-xs text-muted">مفيش</span>}
+      </div>
+      <p className="mt-2 text-sm font-medium">{label}</p>
+      <div className="mt-1 flex justify-center gap-2">
+        <label className="cursor-pointer text-sm font-semibold text-brand">{busy === key ? '...' : media ? 'غيّر' : 'ارفع'}<input type="file" accept="image/*" className="hidden" disabled={!!busy} onChange={(e) => { up(key, e.target.files?.[0]); e.target.value = ''; }} /></label>
+        {media && <button type="button" disabled={!!busy} onClick={() => del(key)} className="text-sm font-semibold text-sale">شيل</button>}
+      </div>
+    </div>
+  );
+  return (
+    <div className="rounded-2xl border border-line p-4">
+      <p className="mb-3 text-sm font-semibold">صور المحل</p>
+      <div className="flex gap-4">{slot('logo', 'اللوجو', st?.logo, true)}{slot('cover', 'الغلاف', st?.cover, false)}</div>
+    </div>
+  );
+}
+
 function EditSheet({ store, onClose, onChanged, depts }) {
   const toast = useToast();
   const [f, setF] = useState(null);
@@ -415,6 +451,7 @@ function EditSheet({ store, onClose, onChanged, depts }) {
             </div>
             <p className="mt-2 text-xs text-muted">يظهر لو مفيش صورة شعار مرفوعة للمحل.</p>
           </div>
+          <StoreImages slug={store.slug} />
           <div><p className="mb-2 text-sm font-medium">الأقسام</p><DeptPicker depts={depts} value={f.departments} onChange={(v) => setF({ ...f, departments: v })} /></div>
           <div><p className="mb-2 text-sm font-medium">موقع المحل على الخريطة</p><LocationPicker lat={f.lat} lng={f.lng} onChange={(la, ln) => setF({ ...f, lat: la, lng: ln })} height={220} /></div>
           <Field label="منطقة استلام الطلبات" hint="اكتب نفس المنطقة للمحلات القريبة التي يمكن للمندوب جمع طلباتها في جولة واحدة. اتركها فارغة لو المحل يحتاج مسارًا منفصلًا.">

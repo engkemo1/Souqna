@@ -104,6 +104,31 @@ class _OrdersTabState extends State<OrdersTab> {
     });
   }
 
+  Widget _filterChip(String key) {
+    final on = _status == key;
+    final st = orderStatusStyle(key);
+    final color = key == 'all' ? kNavy : st.ink;
+    return GestureDetector(
+      onTap: () => _setStatus(key),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(color: on ? color : Colors.white, borderRadius: BorderRadius.circular(22), border: Border.all(color: on ? color : kLine)),
+        child: Row(children: [
+          Icon(key == 'all' ? Icons.apps_rounded : st.icon, size: 16, color: on ? Colors.white : color),
+          const SizedBox(width: 6),
+          Text(_filterLabel(key), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: on ? Colors.white : kNavy)),
+          const SizedBox(width: 6),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+            decoration: BoxDecoration(color: on ? const Color(0x33FFFFFF) : (key == 'all' ? kSurface : st.tint), borderRadius: BorderRadius.circular(12)),
+            child: Text('${_counts[key] ?? 0}', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5, color: on ? Colors.white : color)),
+          ),
+        ]),
+      ),
+    );
+  }
+
   String _filterLabel(String key) {
     if (key == 'all') return 'الكل';
     return statusLabel(key);
@@ -129,15 +154,7 @@ class _OrdersTabState extends State<OrdersTab> {
               for (final key in _filters)
                 Padding(
                   padding: const EdgeInsets.only(left: 8),
-                  child: ChoiceChip(
-                    label: Text('${_filterLabel(key)} (${_counts[key] ?? 0})'),
-                    selected: _status == key,
-                    onSelected: (_) => _setStatus(key),
-                    selectedColor: kInk,
-                    labelStyle: TextStyle(color: _status == key ? Colors.white : kInk),
-                    backgroundColor: Colors.white,
-                    side: BorderSide.none,
-                  ),
+                  child: _filterChip(key),
                 ),
             ],
           ),

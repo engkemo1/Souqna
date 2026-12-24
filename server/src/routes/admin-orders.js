@@ -281,6 +281,48 @@ r.patch('/orders/:id/details', h((req, res) => {
   res.json({ id: o.id, changed });
 }));
 
+/** Admin edits the lines of a live order: change a quantity (up needs stock) or set it to 0 to remove the line. Stock, totals and the customer's lifetime spend follow; the customer is notified. */
+r.patch('/orders/:id/items', h((req, res) => {
+  const o = q.get('SELECT * FROM orders WHERE id=?', [Number(req.params.id)]); if (!o) throw notFound();
+  const body = z.object({ items: z.array(z.object({ id: z.number().int().positive(), qty: z.number().int().min(0).max(999) })).min(1).max(50) }).parse(req.body);
+  if (['cancelled', 'delivered', 'returned'].includes(o.status)) throw new AppError(409, 'order_locked', 'This order is closed. Use a return or reopen it first.');
+  if (o.delivery_group) throw new AppError(409, 'order_not_editable', 'This order is part of a multi-shop basket with a shared delivery fee. Cancel it and let the customer reorder.');
+  const lines = q.all('SELECT * FROM order_items WHERE order_id=? ORDER BY id', [o.id]);
+  const byId = new Map(lines.map((l) => [l.id, l]));
+  const want = new Map();
+  for (const it of body.items) {
+    const line = byId.get(it.id); if (!line) throw new AppError(404, 'unknown_line', 'One of the lines is not in this order.');
+    if (it.qty < (line.returned_qty || 0)) throw new AppError(422, 'below_returned', 'Quantity is lower than what was already returned.');
+    want.set(it.id, it.qty);
+  }
+  const next = lines.map((l) => ({ ...l, newQty: want.has(l.id) ? want.get(l.id) : l.qty }));
+  if (next.every((l) => l.newQty === l.qty)) return res.json({ ok: true, changed: false });
+  if (next.every((l) => l.newQty === 0)) throw new AppError(422, 'empty_order', 'Removing every line is a cancellation: cancel the order instead.');
+  for (const l of next) {
+    const up = l.newQty - l.qty; if (up <= 0) continue;
+    const have = l.variant_id ? q.get('SELECT stock FROM variants WHERE id=?', [l.variant_id])?.stock : l.product_id ? q.get('SELECT stock FROM products WHERE id=?', [l.product_id])?.stock : null;
+    if (have != null && have < up) throw new AppError(422, 'out_of_stock', `Only ${have} more of "${l.name_ar}" in stock.`);
+  }
+  const subtotal = next.reduce((sum, l) => sum + l.price * l.newQty, 0);
+  const total = Math.max(0, subtotal - (o.discount || 0) + (o.shipping || 0));
+  const notes = [];
+  tx(() => {
+    const now = nowIso();
+    for (const l of next) {
+      const diff = l.qty - l.newQty; if (!diff) continue;
+      if (l.variant_id) q.run('UPDATE variants SET stock=stock+? WHERE id=?', [diff, l.variant_id]);
+      if (l.product_id) q.run('UPDATE products SET stock=stock+?, sold_count=MAX(0,sold_count-?) WHERE id=?', [diff, diff, l.product_id]);
+      if (l.newQty === 0) q.run('DELETE FROM order_items WHERE id=?', [l.id]); else q.run('UPDATE order_items SET qty=? WHERE id=?', [l.newQty, l.id]);
+      notes.push(l.newQty === 0 ? `شال ${l.name_ar}` : `${l.name_ar}: ${l.qty} ← ${l.newQty}`);
+    }
+    q.run('UPDATE orders SET subtotal=?, total=?, updated_at=? WHERE id=?', [subtotal, total, now, o.id]);
+    if (o.customer_id) q.run('UPDATE customers SET total_spent=MAX(0,total_spent+?) WHERE id=?', [total - o.total, o.customer_id]);
+    insert('order_events', { order_id: o.id, status: o.status, note: `@admin تعديل — ${notes.join('، ')}. الإجمالي ${o.total} ← ${total}`.slice(0, 300), created_at: now });
+  });
+  if (o.buyer_id) { try { notifyBuyer(o.buyer_id, { kind: 'order', title: `اتعدّل طلبك ${o.number}`, body: `الطلب اتعدّل (${notes.join('، ')}). الإجمالي الجديد ${total} جنيه.` }); } catch { /* saved either way */ } }
+  res.json({ ok: true, changed: true, subtotal, total });
+}));
+
 /** Admin return on any order (shipped/delivered): same maths as the store owner's return, restocks by default. */
 r.post('/orders/:id/returns', h((req, res) => {
   const o = q.get('SELECT * FROM orders WHERE id=?', [Number(req.params.id)]); if (!o) throw notFound();

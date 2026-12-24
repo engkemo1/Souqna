@@ -8,6 +8,7 @@ import '../../theme.dart';
 import '../../util/format.dart';
 import '../../widgets/app_states.dart';
 import '../../widgets/empty_state.dart';
+import '../../widgets/net_image.dart';
 
 /// Customer reviews of the shop's products: answer them publicly or hide a review.
 class OwnerReviewsScreen extends StatefulWidget {
@@ -19,6 +20,9 @@ class OwnerReviewsScreen extends StatefulWidget {
 
 class _OwnerReviewsScreenState extends State<OwnerReviewsScreen> {
   late Future<List<OwnerReview>> _future = context.read<Repository>().ownerReviews();
+  String _filter = 'all';
+
+  static const _quick = ['شكرًا ليك على تقييمك، نورتنا!', 'نعتذر عن التجربة دي، ابعتلنا على الواتساب ونحلّها فورًا.', 'ميرسي على ثقتك، بنتمنى نشوفك تاني قريب.'];
 
   Future<void> _reload() async {
     final next = context.read<Repository>().ownerReviews();
@@ -34,7 +38,13 @@ class _OwnerReviewsScreenState extends State<OwnerReviewsScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('رد على التقييم'),
-        content: TextField(controller: c, maxLines: 4, maxLength: 500, decoration: const InputDecoration(hintText: 'اكتب ردك، هيظهر تحت التقييم للعملاء')),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            for (final t in _quick) ActionChip(label: Text(t.length > 22 ? '${t.substring(0, 22)}…' : t, style: const TextStyle(fontSize: 12)), onPressed: () => c.text = t),
+          ]),
+          const SizedBox(height: 10),
+          TextField(controller: c, maxLines: 4, maxLength: 500, decoration: const InputDecoration(hintText: 'اكتب ردك، هيظهر تحت التقييم للعملاء')),
+        ]),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
           FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('نشر الرد')),
@@ -68,19 +78,58 @@ class _OwnerReviewsScreenState extends State<OwnerReviewsScreen> {
         builder: (context, snap) {
           if (snap.connectionState != ConnectionState.done) return const LoadingView();
           if (snap.hasError) return ErrorView(message: errorText(snap.error), onRetry: _reload);
-          final items = snap.data ?? const <OwnerReview>[];
-          if (items.isEmpty) {
+          final all = snap.data ?? const <OwnerReview>[];
+          if (all.isEmpty) {
             return const EmptyState(icon: Icons.star_outline_rounded, title: 'مفيش تقييمات لسه', body: 'تقييمات العملاء هتظهر هنا بعد ما يستلموا طلباتهم.');
           }
+          final shown = all.where((r) => !r.hidden);
+          final avg = shown.isEmpty ? 0.0 : shown.fold<int>(0, (a, r) => a + r.rating) / shown.length;
+          final noReply = all.where((r) => r.reply == null && !r.hidden).length;
+          final low = all.where((r) => r.rating <= 3 && !r.hidden).length;
+          final hiddenN = all.where((r) => r.hidden).length;
+          final items = all.where((r) => switch (_filter) {
+                'noreply' => r.reply == null && !r.hidden,
+                'low' => r.rating <= 3 && !r.hidden,
+                'hidden' => r.hidden,
+                _ => true,
+              }).toList();
+          Widget chip(String k, String label) => Padding(
+                padding: const EdgeInsetsDirectional.only(end: 8),
+                child: ChoiceChip(label: Text(label), selected: _filter == k, onSelected: (_) => setState(() => _filter = k)),
+              );
           return RefreshIndicator(
             onRefresh: _reload,
             child: ListView.separated(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.all(12),
-              itemCount: items.length,
+              itemCount: items.length + 1,
               separatorBuilder: (_, __) => const SizedBox(height: 10),
               itemBuilder: (context, i) {
-                final r = items[i];
+                if (i == 0) {
+                  return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: kLine)),
+                      child: Row(children: [
+                        Text(avg.toStringAsFixed(1), style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w900, color: kNavy)),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Row(children: [for (var s = 1; s <= 5; s++) Icon(s <= avg.round() ? Icons.star_rounded : Icons.star_outline_rounded, size: 20, color: const Color(0xFFF5A623))]),
+                            Text('${shown.length} تقييم ظاهر${noReply > 0 ? ' · $noReply مستني ردك' : ''}', style: const TextStyle(color: kMuted, fontSize: 12.5)),
+                          ]),
+                        ),
+                      ]),
+                    ),
+                    const SizedBox(height: 10),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(children: [chip('all', 'الكل (${all.length})'), chip('noreply', 'من غير رد ($noReply)'), chip('low', '3 نجوم أو أقل ($low)'), if (hiddenN > 0) chip('hidden', 'مخفي ($hiddenN)')]),
+                    ),
+                    if (items.isEmpty) const Padding(padding: EdgeInsets.all(30), child: Center(child: Text('مفيش تقييمات في الفلتر ده', style: TextStyle(color: kMuted)))),
+                  ]);
+                }
+                final r = items[i - 1];
                 return Opacity(
                   opacity: r.hidden ? 0.55 : 1,
                   child: Container(
@@ -100,6 +149,17 @@ class _OwnerReviewsScreenState extends State<OwnerReviewsScreen> {
                         ),
                         if (r.productName.isNotEmpty) Text(r.productName, style: const TextStyle(color: kMuted, fontSize: 12.5)),
                         if (r.comment.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(r.comment, style: const TextStyle(height: 1.6))),
+                        if (r.photos.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Wrap(spacing: 8, runSpacing: 8, children: [
+                              for (final p in r.photos)
+                                GestureDetector(
+                                  onTap: () => showDialog<void>(context: context, builder: (_) => Dialog(child: InteractiveViewer(child: NetImage(url: p.url(preferred: 'lg'), fit: BoxFit.contain)))),
+                                  child: ClipRRect(borderRadius: BorderRadius.circular(12), child: SizedBox(width: 72, height: 72, child: NetImage(url: p.url(preferred: 'sm')))),
+                                ),
+                            ]),
+                          ),
                         if (r.reply != null)
                           Container(
                             width: double.infinity,

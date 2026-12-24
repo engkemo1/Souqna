@@ -51,6 +51,114 @@ class _AdminSubscriptionsScreenState extends State<AdminSubscriptionsScreen> {
     } catch (_) {}
   }
 
+  void _toast(String t) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
+
+  Future<void> _run(Future<void> Function() f, String done) async {
+    try {
+      await f();
+      if (!mounted) return;
+      _toast(done);
+      _refresh();
+    } catch (e) {
+      if (mounted) _toast(errorText(e));
+    }
+  }
+
+  Future<void> _settings() async {
+    final all = await _future;
+    if (!mounted) return;
+    final fee = TextEditingController(text: '${all.monthlyFee.round()}');
+    final days = TextEditingController(text: '${all.reminderDays}');
+    final tpl = TextEditingController(text: all.template);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('إعدادات الاشتراك'),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextField(controller: fee, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'سعر الاشتراك الشهري (ج.م)')),
+            TextField(controller: days, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'نفكّر قبل التجديد بكام يوم')),
+            TextField(controller: tpl, maxLines: 4, decoration: const InputDecoration(labelText: 'رسالة التذكير', helperText: '{store} {amount} {due_date}')),
+          ]),
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('إلغاء')), FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('احفظ'))],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    await _run(() => context.read<AdminRepository>().saveSubscriptionSettings(int.tryParse(fee.text.trim()) ?? 0, int.tryParse(days.text.trim()) ?? 0, tpl.text.trim()), 'اتحفظت الإعدادات');
+  }
+
+  Future<void> _actions(AdminSubscription s) async {
+    final pick = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (c) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(s.name, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: kNavy))),
+          ListTile(leading: const Icon(Icons.payments_outlined), title: const Text('سجّل دفعة'), onTap: () => Navigator.pop(c, 'pay')),
+          ListTile(leading: const Icon(Icons.card_giftcard), title: const Text('شهور هدية'), onTap: () => Navigator.pop(c, 'free')),
+          ListTile(leading: const Icon(Icons.sell_outlined), title: Text(s.feeOverride == null ? 'سعر خاص للمحل ده' : 'سعر خاص: ${s.feeOverride!.round()} ج.م (تغيير)'), onTap: () => Navigator.pop(c, 'fee')),
+        ]),
+      ),
+    );
+    if (pick == null || !mounted || s.slug.isEmpty) return;
+    final repo = context.read<AdminRepository>();
+    if (pick == 'pay') {
+      final months = TextEditingController(text: '1');
+      final amount = TextEditingController();
+      final note = TextEditingController();
+      var method = 'cash';
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (d) => StatefulBuilder(
+          builder: (d, setD) => AlertDialog(
+            title: Text('دفعة من ${s.name}'),
+            content: SingleChildScrollView(
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                TextField(controller: months, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'عدد الشهور')),
+                TextField(controller: amount, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: 'المبلغ (فاضي = ${s.fee.round()} × الشهور)')),
+                const SizedBox(height: 10),
+                Wrap(spacing: 6, children: [for (final m in const [('cash', 'كاش'), ('bank_transfer', 'تحويل بنكي'), ('wallet', 'محفظة'), ('instapay', 'إنستاباي'), ('other', 'تاني')]) ChoiceChip(label: Text(m.$2), selected: method == m.$1, onSelected: (_) => setD(() => method = m.$1))]),
+                TextField(controller: note, decoration: const InputDecoration(labelText: 'ملاحظة (اختياري)')),
+              ]),
+            ),
+            actions: [TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('إلغاء')), FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('سجّل'))],
+          ),
+        ),
+      );
+      if (ok != true || !mounted) return;
+      await _run(() => repo.recordSubscriptionPayment(s.slug, (int.tryParse(months.text.trim()) ?? 1).clamp(1, 24).toInt(), method, amount: int.tryParse(amount.text.trim()), note: note.text.trim()), 'اتسجّلت الدفعة');
+    } else if (pick == 'free') {
+      final months = TextEditingController(text: '1');
+      final note = TextEditingController();
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (d) => AlertDialog(
+          title: Text('شهور هدية لـ ${s.name}'),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextField(controller: months, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'عدد الشهور (1 لـ 24)')),
+            TextField(controller: note, decoration: const InputDecoration(labelText: 'السبب (اختياري)')),
+          ]),
+          actions: [TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('إلغاء')), FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('اديه'))],
+        ),
+      );
+      if (ok != true || !mounted) return;
+      await _run(() => repo.giveFreeMonths(s.slug, (int.tryParse(months.text.trim()) ?? 1).clamp(1, 24).toInt(), note.text.trim()), 'اتضافت الشهور');
+    } else {
+      final fee = TextEditingController(text: s.feeOverride == null ? '' : '${s.feeOverride!.round()}');
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (d) => AlertDialog(
+          title: Text('سعر ${s.name}'),
+          content: TextField(controller: fee, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'السعر الشهري (فاضي = سعر المنصة)')),
+          actions: [TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('إلغاء')), FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('احفظ'))],
+        ),
+      );
+      if (ok != true || !mounted) return;
+      await _run(() => repo.setSubscriptionFee(s.slug, int.tryParse(fee.text.trim())), 'اتحفظ السعر');
+    }
+  }
+
   String _message(AdminSubscriptions all, AdminSubscription s) {
     final base = all.template.isNotEmpty ? all.template : 'أهلاً {store}، اشتراك Twist مستحق بمبلغ {amount} ج.م. موعد التجديد {due_date}.';
     return base.replaceAll('{store}', s.name).replaceAll('{amount}', s.fee.round().toString()).replaceAll('{due_date}', s.dueDate ?? '');
@@ -59,7 +167,7 @@ class _AdminSubscriptionsScreenState extends State<AdminSubscriptionsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: navyAppBar(title: 'اشتراكات المحلات'),
+      appBar: navyAppBar(title: 'اشتراكات المحلات', actions: [IconButton(tooltip: 'إعدادات الاشتراك', onPressed: _settings, icon: const Icon(Icons.tune))]),
       body: FutureBuilder<AdminSubscriptions>(
         future: _future,
         builder: (context, snap) {
@@ -86,7 +194,10 @@ class _AdminSubscriptionsScreenState extends State<AdminSubscriptionsScreen> {
                 i -= 1;
                 final s = items[i];
                 final late = s.status == 'overdue' || s.status == 'due';
-                return Container(
+                return InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: () => _actions(s),
+                  child: Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: late ? _color(s.status) : kLine)),
                   child: Row(
@@ -116,6 +227,7 @@ class _AdminSubscriptionsScreenState extends State<AdminSubscriptionsScreen> {
                           label: const Text('فكّره'),
                         ),
                     ],
+                  ),
                   ),
                 );
               },

@@ -126,7 +126,7 @@ r.post('/register', h(async (req, res) => {
       insert('categories', { store_id: sid, slug: catSlug, name_ar: ar, name_en: en, sort: idx }));
     return { uid, sid };
   });
-  notifyPlatformAlert(`طلب انضمام جديد 🏪\n${d.store_name} · ${d.name} · ${d.phone} · ${city}${d.kind ? ' · ' + d.kind : ''}. افتح «طلبات الانضمام» وراجعه.`);
+  notifyPlatformAlert(`طلب انضمام جديد 🏪\n${d.store_name} · ${d.name} · ${d.phone} · ${city}${d.kind ? ' · ' + d.kind : ''}. افتح «طلبات الانضمام» وراجعه.`, { url: '/admin/applications' });
   const user = q.get('SELECT id, name, email, role, token_version FROM users WHERE id=?', [out.uid]);
   const token = signToken(user);
   setAuthCookie(res, token);

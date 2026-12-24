@@ -11,6 +11,7 @@ import '../../widgets/app_states.dart';
 import '../../widgets/order_tile.dart';
 import 'order_detail_screen.dart';
 import 'add_product_screen.dart';
+import 'overview_extras.dart';
 import 'owner_offers_screen.dart';
 import 'owner_stories_screen.dart';
 import '../../state/session.dart';
@@ -26,17 +27,18 @@ class OverviewTab extends StatefulWidget {
 }
 
 class _OverviewTabState extends State<OverviewTab> {
-  late Future<OwnerOverview> _future;
+  late Future<Map<String, dynamic>> _future;
+  int _range = 7;
 
   @override
   void initState() {
     super.initState();
-    _future = context.read<Repository>().overview();
+    _future = context.read<Repository>().overviewRaw(range: _range);
   }
 
   Future<void> _refresh() async {
     setState(() {
-      _future = context.read<Repository>().overview();
+      _future = context.read<Repository>().overviewRaw(range: _range);
     });
     await _future;
   }
@@ -45,7 +47,7 @@ class _OverviewTabState extends State<OverviewTab> {
   Widget build(BuildContext context) {
     return RefreshIndicator(
       onRefresh: _refresh,
-      child: FutureBuilder<OwnerOverview>(
+      child: FutureBuilder<Map<String, dynamic>>(
         future: _future,
         builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) {
@@ -57,13 +59,13 @@ class _OverviewTabState extends State<OverviewTab> {
               ErrorView(message: errorText(snapshot.error), onRetry: _refresh),
             );
           }
-          return _content(context, snapshot.requireData);
+          return _content(context, OwnerOverview.fromJson(snapshot.requireData), snapshot.requireData);
         },
       ),
     );
   }
 
-  Widget _content(BuildContext context, OwnerOverview o) {
+  Widget _content(BuildContext context, OwnerOverview o, Map<String, dynamic> raw) {
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
@@ -110,13 +112,18 @@ class _OverviewTabState extends State<OverviewTab> {
           ],
         ),
         const SizedBox(height: 18),
-        const DashHeading('آخر 7 أيام'),
-        Row(
-          children: [
-            Expanded(child: KpiCard(label: 'المبيعات', value: formatEgp(o.salesValue), icon: Icons.payments_outlined, tint: const Color(0xFFE6F6EC), ink: kOk, delta: o.salesDelta)),
-            const SizedBox(width: 10),
-            Expanded(child: KpiCard(label: 'الطلبات', value: '${o.ordersValue}', icon: Icons.receipt_long_outlined, tint: const Color(0xFFFFF0E4), ink: const Color(0xFFB03A00), delta: o.ordersDelta)),
-          ],
+        DashHeading('آخر $_range يوم'),
+        RangeBar(value: _range, onChanged: (v) {
+          if (v == _range) return;
+          _range = v;
+          _refresh();
+        }),
+        const SizedBox(height: 10),
+        KpiGrid(kpis: raw['kpis'] is Map ? Map<String, dynamic>.from(raw['kpis'] as Map) : <String, dynamic>{}),
+        const SizedBox(height: 12),
+        SalesChart(
+          series: (raw['series'] is List ? raw['series'] as List : const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList(),
+          previous: (raw['previousSeries'] is List ? raw['previousSeries'] as List : const []).map((e) => e is num ? e : 0).toList(),
         ),
         if (o.statusCounts.isNotEmpty) ...[
           const SizedBox(height: 16),
@@ -148,6 +155,11 @@ class _OverviewTabState extends State<OverviewTab> {
             OrderTile(order: order, onTap: () => _openOrder(context, order)),
             const SizedBox(height: 10),
           ],
+        if ((raw['topProducts'] is List ? raw['topProducts'] as List : const []).isNotEmpty) ...[
+          const SizedBox(height: 8),
+          DashHeading('الأكتر مبيعًا (آخر $_range يوم)'),
+          TopProducts(items: (raw['topProducts'] as List).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()),
+        ],
         if (o.lowStock.isNotEmpty) ...[
           const SizedBox(height: 8),
           const DashHeading('مخزون قليل'),
@@ -166,6 +178,11 @@ class _OverviewTabState extends State<OverviewTab> {
               ),
             ),
         ],
+        DataGapsCard(gaps: raw['dataGaps'] is Map ? Map<String, dynamic>.from(raw['dataGaps'] as Map) : <String, dynamic>{}),
+        const BenchmarkCard(),
+        const StoreHealthCard(),
+        const WeeklyReportCard(),
+        const DemandCard(),
       ],
     );
   }

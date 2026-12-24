@@ -111,6 +111,10 @@ class _OwnerProductEditorScreenState extends State<OwnerProductEditorScreen> {
   final _material = TextEditingController();
   final _care = TextEditingController();
   final _badge = TextEditingController();
+  String _styleLevel = '';
+  int _step = 0;
+  final _scroll = ScrollController();
+  String _badgeTone = 'brand';
   final _stock = TextEditingController(text: '10');
   final _lowStock = TextEditingController(text: '5');
   final _seoTitle = TextEditingController();
@@ -123,6 +127,13 @@ class _OwnerProductEditorScreenState extends State<OwnerProductEditorScreen> {
   Object? _loadError;
   bool _loading = true;
   bool _busy = false;
+  // offers linked to the product (applied right after it is saved)
+  List<Map<String, dynamic>> _offers = [];
+  final Set<int> _offerIds = {};
+  int? _quickPct;
+  int _quickDays = 7;
+  bool _aiBusy = false;
+  Map<String, dynamic>? _aiSug;
   String? _error;
 
   final _photos = <_Photo>[];
@@ -134,6 +145,10 @@ class _OwnerProductEditorScreenState extends State<OwnerProductEditorScreen> {
   int? _categoryId;
   String _audience = '';
   String _typeKey = '';
+  String _department = '';
+  bool _deptTouched = false;
+  Map<String, dynamic> _attrs = {};
+  List<Map<String, dynamic>> _deptDefs = [];
   String _status = 'active';
   String _sizeFit = '';
   bool _trackStock = true;
@@ -151,6 +166,7 @@ class _OwnerProductEditorScreenState extends State<OwnerProductEditorScreen> {
   void initState() {
     super.initState();
     _init();
+    _loadOffers();
   }
 
   @override
@@ -158,6 +174,7 @@ class _OwnerProductEditorScreenState extends State<OwnerProductEditorScreen> {
     for (final c in [_nameAr, _nameEn, _descAr, _descEn, _price, _compare, _cost, _sku, _barcode, _material, _care, _badge, _stock, _lowStock, _seoTitle, _seoDesc, _customSize, _typedColor, ..._cells.values]) {
       c.dispose();
     }
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -169,12 +186,14 @@ class _OwnerProductEditorScreenState extends State<OwnerProductEditorScreen> {
       final results = await Future.wait<Object?>([
         repo.ownerCategories().catchError((_) => <Map<String, dynamic>>[]),
         repo.ownerProductTypes().catchError((_) => <String, dynamic>{}),
+        repo.departmentsWithAttrs().catchError((_) => <Map<String, dynamic>>[]),
         if (_editing) repo.ownerProductFull(widget.productId!),
       ]);
       _categories = (results[0] as List).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
       final tree = results[1] as Map<String, dynamic>;
       _tree = tree.isEmpty ? null : tree;
-      if (_editing) _fill(results[2] as Map<String, dynamic>);
+      _deptDefs = (results[2] as List).whereType<Map>().map((x) => Map<String, dynamic>.from(x)).toList();
+      if (_editing) _fill(results[3] as Map<String, dynamic>);
       if (mounted) setState(() => _loading = false);
     } catch (e) {
       if (mounted) {
@@ -188,6 +207,9 @@ class _OwnerProductEditorScreenState extends State<OwnerProductEditorScreen> {
 
   void _fill(Map<String, dynamic> p) {
     _loaded = p;
+    _department = _s(p['department']);
+    final a = _m(p['attrs']);
+    _attrs = a == null ? <String, dynamic>{} : Map<String, dynamic>.from(a);
     _nameAr.text = _s(_m(p['name'])?['ar']);
     final en = _s(_m(p['name'])?['en']);
     _nameEn.text = en == _nameAr.text ? '' : en;
@@ -203,6 +225,8 @@ class _OwnerProductEditorScreenState extends State<OwnerProductEditorScreen> {
     _material.text = _s(p['material']);
     _care.text = _s(p['care']);
     _badge.text = _s(p['badgeText']);
+    _styleLevel = _s(p['styleLevel']);
+    _badgeTone = _s(p['badgeTone']).isEmpty ? 'brand' : _s(p['badgeTone']);
     _categoryId = _n(p['categoryId']) > 0 ? _n(p['categoryId']).toInt() : null;
     _audience = _s(p['audience']).isEmpty ? _s(p['suggestedAudience']) : _s(p['audience']);
     _typeKey = _s(p['modaKey']).isEmpty ? _s(p['suggestedModaKey']) : _s(p['modaKey']);
@@ -427,13 +451,13 @@ class _OwnerProductEditorScreenState extends State<OwnerProductEditorScreen> {
       'sku': _sku.text.trim().isEmpty ? null : _sku.text.trim(),
       'barcode': _barcode.text.trim().isEmpty ? null : _barcode.text.trim(),
       'category_id': _categoryId,
-      if (_s(p['department']).isNotEmpty && _editing) 'department': p['department'],
-      'attrs': p['attrs'] ?? <String, dynamic>{},
+      if (_department.isNotEmpty && (_deptTouched || _editing)) 'department': _department,
+      'attrs': _attrs,
       'audience': _audience.isEmpty ? null : _audience,
       'moda_key': _typeKey.isEmpty ? null : _typeKey,
-      'style_level': p['styleLevel'],
+      'style_level': _styleLevel.isEmpty ? null : _styleLevel,
       'badge_text': _badge.text.trim().isEmpty ? null : _badge.text.trim(),
-      'badge_tone': _s(p['badgeTone']).isEmpty ? 'brand' : p['badgeTone'],
+      'badge_tone': _badgeTone,
       'status': _status,
       'featured': _featured,
       'is_new': _isNew,
@@ -488,17 +512,158 @@ class _OwnerProductEditorScreenState extends State<OwnerProductEditorScreen> {
       }
       final mediaIds = [for (final p in _photos) p.id!];
       final body = _payload(mediaIds)!;
+      int? savedId = widget.productId;
       if (_editing) {
         await repo.saveOwnerProductFull(widget.productId!, body);
       } else {
-        await repo.createOwnerProduct(body);
+        savedId = await repo.createOwnerProduct(body);
       }
+      final warn = await _applyOffers(repo, savedId);
+      if (warn != null && mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(warn)));
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
       if (mounted) setState(() => _error = e is StateError ? 'الصور ماترفعتش. حاول تاني.' : errorText(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<void> _loadOffers() async {
+    try {
+      final list = await context.read<Repository>().ownerPromotionList();
+      if (!mounted) return;
+      setState(() => _offers = list.where((o) => !const ['expired', 'ended'].contains(_s(o['state']))).toList());
+    } catch (_) {/* offers are optional */}
+  }
+
+  String _offerName(Map<String, dynamic> o) {
+    final n = o['name'];
+    if (n is Map) return _s(n['ar']).isNotEmpty ? _s(n['ar']) : _s(n['en']);
+    return _s(n);
+  }
+
+  /// Links the chosen offers and the quick percent-off offer to the saved product. Never blocks the save.
+  Future<String?> _applyOffers(Repository repo, int? productId) async {
+    if (productId == null) return (_offerIds.isNotEmpty || _quickPct != null) ? 'المنتج اتحفظ لكن ماقدرناش نربط العروض. اربطها من صفحة العروض.' : null;
+    var failed = false;
+    if (_offerIds.isNotEmpty) {
+      try {
+        await repo.addProductToOffers(productId, _offerIds.toList());
+      } catch (_) {
+        failed = true;
+      }
+    }
+    if (_quickPct != null) {
+      try {
+        await repo.createQuickOffer(productId, _quickPct!, _quickDays == 0 ? null : _quickDays, _nameAr.text.trim());
+      } catch (_) {
+        failed = true;
+      }
+    }
+    return failed ? 'المنتج اتحفظ لكن في عرض ماتربطش. راجعه من صفحة العروض.' : null;
+  }
+
+  Future<void> _aiFill() async {
+    final id = _photos.where((p) => p.id != null).map((p) => p.id).firstOrNull;
+    final fresh = _photos.where((p) => p.file != null && p.id == null).toList();
+    setState(() {
+      _aiBusy = true;
+      _error = null;
+    });
+    final repo = context.read<Repository>();
+    try {
+      var mediaId = id;
+      if (mediaId == null && fresh.isNotEmpty) {
+        final f = fresh.first;
+        final ids = await repo.uploadOwnerPhotos([MapEntry(f.file!.name.isEmpty ? 'photo.jpg' : f.file!.name, await f.file!.readAsBytes())]);
+        if (ids.isNotEmpty) {
+          f.id = ids.first;
+          mediaId = ids.first;
+        }
+      }
+      if (mediaId == null) throw StateError('no photo');
+      final sug = await repo.aiProductSuggest(mediaId, hint: _nameAr.text.trim());
+      if (mounted) setState(() => _aiSug = sug);
+    } catch (e) {
+      if (mounted) setState(() => _error = e is StateError ? 'ضيف صورة الأول.' : errorText(e));
+    } finally {
+      if (mounted) setState(() => _aiBusy = false);
+    }
+  }
+
+  void _applyAi() {
+    final a = _aiSug;
+    if (a == null) return;
+    setState(() {
+      if (_s(a['name_ar']).isNotEmpty) _nameAr.text = _s(a['name_ar']);
+      if (_s(a['name_en']).isNotEmpty) _nameEn.text = _s(a['name_en']);
+      if (_descAr.text.trim().isEmpty && _s(a['description_ar']).isNotEmpty) _descAr.text = _s(a['description_ar']);
+      if (_descEn.text.trim().isEmpty && _s(a['description_en']).isNotEmpty) _descEn.text = _s(a['description_en']);
+      _aiSug = null;
+    });
+  }
+
+  Widget _aiBox() {
+    final a = _aiSug;
+    return Container(
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: const Color(0xFFFFF7F0), borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFFFD9BD))),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Icon(LucideIcons.sparkles, size: 18, color: Color(0xFFE8590C)),
+          const SizedBox(width: 8),
+          const Expanded(child: Text('اقتراح تلقائي من الصورة', style: TextStyle(fontWeight: FontWeight.w800))),
+          if (_aiBusy) const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+        ]),
+        const SizedBox(height: 4),
+        const Text('هنقترح اسم ووصف من الصورة. راجعهم قبل ما تنشر.', style: TextStyle(fontSize: 12, color: kMuted)),
+        if (a != null) ...[
+          const SizedBox(height: 8),
+          if (_s(a['name_ar']).isNotEmpty) Text(_s(a['name_ar']), style: const TextStyle(fontWeight: FontWeight.w700)),
+          if (_s(a['name_en']).isNotEmpty) Text(_s(a['name_en']), style: const TextStyle(fontSize: 12, color: kMuted)),
+          const SizedBox(height: 8),
+          Row(children: [
+            FilledButton(onPressed: _applyAi, child: const Text('استخدمه')),
+            const SizedBox(width: 8),
+            TextButton(onPressed: () => setState(() => _aiSug = null), child: const Text('تجاهل')),
+          ]),
+        ] else
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: OutlinedButton.icon(onPressed: _aiBusy || _photos.isEmpty ? null : _aiFill, icon: const Icon(LucideIcons.sparkles, size: 16), label: Text(_photos.isEmpty ? 'ضيف صورة الأول' : 'اقترح من الصورة')),
+          ),
+      ]),
+    );
+  }
+
+  Widget _offersCard() {
+    return _card('عروض على المنتج (اختياري)', hint: 'اربط المنتج بعروض موجودة، أو اعمل خصم سريع بنسبة.', [
+      const Text('خصم سريع', style: TextStyle(fontWeight: FontWeight.w700)),
+      const SizedBox(height: 6),
+      Wrap(spacing: 8, runSpacing: 4, children: [
+        for (final pc in const [10, 20, 30, 50]) ChoiceChip(label: Text('$pc%'), selected: _quickPct == pc, onSelected: (v) => setState(() => _quickPct = v ? pc : null)),
+      ]),
+      if (_quickPct != null) ...[
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, runSpacing: 4, children: [
+          for (final d in const [(3, '٣ أيام'), (7, '٧ أيام'), (30, '٣٠ يوم'), (0, 'من غير نهاية')]) ChoiceChip(label: Text(d.$2), selected: _quickDays == d.$1, onSelected: (_) => setState(() => _quickDays = d.$1)),
+        ]),
+      ],
+      if (_offers.isNotEmpty) ...[
+        const SizedBox(height: 12),
+        const Text('عروضك الحالية', style: TextStyle(fontWeight: FontWeight.w700)),
+        const SizedBox(height: 6),
+        Wrap(spacing: 8, runSpacing: 4, children: [
+          for (final o in _offers)
+            FilterChip(
+              label: Text(_offerName(o), overflow: TextOverflow.ellipsis),
+              selected: _offerIds.contains((o['id'] as num).toInt()),
+              onSelected: (v) => setState(() => v ? _offerIds.add((o['id'] as num).toInt()) : _offerIds.remove((o['id'] as num).toInt())),
+            ),
+        ]),
+      ],
+    ]);
   }
 
   Future<void> _archive() async {
@@ -526,6 +691,142 @@ class _OwnerProductEditorScreenState extends State<OwnerProductEditorScreen> {
   }
 
   // ------------------------------------------------------------ type picker
+
+  List<Map<String, dynamic>> get _currentAttrDefs {
+    for (final d in _deptDefs) {
+      if (_s(d['slug']) == _department) return _l(d['attrs']).whereType<Map>().map((x) => Map<String, dynamic>.from(x)).where((x) => _s(x['key']).isNotEmpty).toList();
+    }
+    return const [];
+  }
+
+  String _deptLabel() {
+    if (_department.isEmpty) return '';
+    for (final d in _deptDefs) {
+      if (_s(d['slug']) == _department) return _s(_m(d['name'])?['ar']).isEmpty ? _s(d['name_ar']) : _s(_m(d['name'])?['ar']);
+    }
+    return _department;
+  }
+
+  /// Search the shop's sections (with suggestions from the product name) and pick the one this product belongs to.
+  Future<void> _pickDepartment() async {
+    Map<String, dynamic> data = {};
+    try {
+      data = await context.read<Repository>().ownerCategoryPicker(name: _nameAr.text);
+    } catch (_) {}
+    if (!mounted) return;
+    final all = _l(data['departments']).whereType<Map>().where((d) => d['leaf'] == true).map((d) => Map<String, dynamic>.from(d)).toList();
+    final suggestions = _l(data['suggestions']).whereType<Map>().map((d) => Map<String, dynamic>.from(d)).toList();
+    final recent = _l(data['recent']).whereType<Map>().map((d) => Map<String, dynamic>.from(d)).toList();
+    String crumb(Map d) => _l(d['breadcrumb']).whereType<Map>().map((x) => _s(x['ar'])).where((x) => x.isNotEmpty).join(' › ');
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) {
+        var q = '';
+        return StatefulBuilder(
+          builder: (ctx, setS) {
+            Widget row(Map<String, dynamic> d) => ListTile(
+                  dense: true,
+                  title: Text(_s(_m(d['name'])?['ar'])),
+                  subtitle: crumb(d).isEmpty ? null : Text(crumb(d), style: const TextStyle(fontSize: 11.5)),
+                  trailing: _s(d['slug']) == _department ? const Icon(Icons.check, color: kOrange) : null,
+                  onTap: () => Navigator.pop(ctx, _s(d['slug'])),
+                );
+            final needle = q.trim();
+            final shown = needle.isEmpty ? all : all.where((d) => (_s(_m(d['name'])?['ar']) + crumb(d) + _s(_m(d['name'])?['en'])).toLowerCase().contains(needle.toLowerCase())).toList();
+            return SizedBox(
+              height: MediaQuery.sizeOf(ctx).height * 0.8,
+              child: Column(children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: TextField(autofocus: false, decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'ابحث: فستان، شنطة، عطر…'), onChanged: (v) => setS(() => q = v)),
+                ),
+                Expanded(
+                  child: ListView(children: [
+                    if (needle.isEmpty && suggestions.isNotEmpty) ...[
+                      const Padding(padding: EdgeInsets.fromLTRB(16, 4, 16, 2), child: Text('مقترح من اسم المنتج', style: TextStyle(fontWeight: FontWeight.w800, color: kOrange))),
+                      for (final d in suggestions) row(d),
+                    ],
+                    if (needle.isEmpty && recent.isNotEmpty) ...[
+                      const Padding(padding: EdgeInsets.fromLTRB(16, 8, 16, 2), child: Text('استخدمتها قبل كده', style: TextStyle(fontWeight: FontWeight.w800, color: kMuted))),
+                      for (final d in recent) row(d),
+                    ],
+                    const Padding(padding: EdgeInsets.fromLTRB(16, 8, 16, 2), child: Text('كل الأقسام', style: TextStyle(fontWeight: FontWeight.w800, color: kMuted))),
+                    for (final d in shown) row(d),
+                  ]),
+                ),
+              ]),
+            );
+          },
+        );
+      },
+    );
+    if (picked != null && picked != _department) {
+      setState(() {
+        _department = picked;
+        _deptTouched = true;
+        _attrs = <String, dynamic>{};
+      });
+    }
+  }
+
+  /// Extra fields the chosen section asks for (material, fit, season...).
+  List<Widget> _attrFields() {
+    final defs = _currentAttrDefs.where((d) => _s(d['type']) != 'select' && _s(d['type']) != 'multi' || _l(d['options']).isNotEmpty).toList();
+    if (_department.isEmpty || defs.isEmpty) return const [];
+    return [
+      const SizedBox(height: 4),
+      for (final d in defs)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('${_s(d['ar'])}${d['required'] == true ? ' *' : ''}', style: const TextStyle(color: kMuted, fontSize: 12.5, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 6),
+            if (_s(d['type']) == 'select')
+              Wrap(spacing: 8, runSpacing: 6, children: [
+                for (final o in _l(d['options']).whereType<Map>())
+                  ChoiceChip(
+                    label: Text(_s(o['ar']).isEmpty ? _s(o['v']) : _s(o['ar'])),
+                    selected: _attrs[_s(d['key'])] == _s(o['v']),
+                    onSelected: (on) => setState(() => on ? _attrs[_s(d['key'])] = _s(o['v']) : _attrs.remove(_s(d['key']))),
+                  ),
+              ])
+            else if (_s(d['type']) == 'multi')
+              Wrap(spacing: 8, runSpacing: 6, children: [
+                for (final o in _l(d['options']).whereType<Map>())
+                  FilterChip(
+                    label: Text(_s(o['ar']).isEmpty ? _s(o['v']) : _s(o['ar'])),
+                    selected: _l(_attrs[_s(d['key'])]).contains(_s(o['v'])),
+                    onSelected: (on) => setState(() {
+                      final cur = _l(_attrs[_s(d['key'])]).map((x) => x.toString()).toList();
+                      on ? cur.add(_s(o['v'])) : cur.remove(_s(o['v']));
+                      if (cur.isEmpty) {
+                        _attrs.remove(_s(d['key']));
+                      } else {
+                        _attrs[_s(d['key'])] = cur;
+                      }
+                    }),
+                  ),
+              ])
+            else if (_s(d['type']) == 'boolean')
+              Wrap(spacing: 8, children: [
+                ChoiceChip(label: const Text('نعم'), selected: _attrs[_s(d['key'])] == true, onSelected: (_) => setState(() => _attrs[_s(d['key'])] = true)),
+                ChoiceChip(label: const Text('لا'), selected: _attrs[_s(d['key'])] == false, onSelected: (_) => setState(() => _attrs[_s(d['key'])] = false)),
+              ])
+            else
+              TextFormField(
+                key: ValueKey('attr_${_department}_${_s(d['key'])}'),
+                initialValue: _s(_attrs[_s(d['key'])]),
+                keyboardType: _s(d['type']) == 'number' ? TextInputType.number : null,
+                maxLength: 60,
+                decoration: const InputDecoration(counterText: ''),
+                onChanged: (v) => v.trim().isEmpty ? _attrs.remove(_s(d['key'])) : _attrs[_s(d['key'])] = v.trim(),
+              ),
+          ]),
+        ),
+    ];
+  }
 
   List<Map<String, dynamic>> get _audiences => _l(_tree?['audiences']).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
 
@@ -574,7 +875,62 @@ class _OwnerProductEditorScreenState extends State<OwnerProductEditorScreen> {
 
   // ------------------------------------------------------------ ui
 
-  Widget _card(String title, List<Widget> children, {String? hint}) => Container(
+  static const _stepTitles = ['الصور', 'القسم', 'الاسم', 'السعر والمخزون', 'نشر'];
+
+  int _stepOf(String title) {
+    switch (title) {
+      case 'الصور':
+        return 0;
+      case 'النوع والقسم':
+        return 1;
+      case 'الاسم والوصف':
+        return 2;
+      case 'السعر':
+      case 'المقاسات':
+      case 'الألوان':
+      case 'المخزون':
+        return 3;
+      default:
+        return 4;
+    }
+  }
+
+  void _go(int step) {
+    setState(() => _step = step);
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+  }
+
+  /// New product only: each step checks the one thing it needs before moving on.
+  void _next() {
+    String? problem;
+    if (_step == 0 && _photos.isEmpty) problem = 'ضيف صورة واحدة على الأقل';
+    if (_step == 1 && _department.isEmpty && _typeKey.isEmpty) problem = 'اختار المنتج في أنهي قسم';
+    if (_step == 2 && _nameAr.text.trim().length < 2) problem = 'اكتب اسم المنتج';
+    if (_step == 3 && (int.tryParse(_price.text.trim()) ?? 0) <= 0) problem = 'اكتب سعر صحيح';
+    if (problem != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(problem)));
+      return;
+    }
+    _go(_step + 1);
+  }
+
+  Widget _stepHeader() => Container(
+        margin: const EdgeInsets.only(bottom: 14),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: kLine)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            for (var i = 0; i < _stepTitles.length; i++) ...[
+              Expanded(child: Container(height: 5, decoration: BoxDecoration(color: i <= _step ? kOrange : kLine, borderRadius: BorderRadius.circular(5)))),
+              if (i < _stepTitles.length - 1) const SizedBox(width: 5),
+            ],
+          ]),
+          const SizedBox(height: 10),
+          Text('خطوة ${_step + 1} من ${_stepTitles.length}: ${_stepTitles[_step]}', style: const TextStyle(fontWeight: FontWeight.w900, color: kNavy)),
+        ]),
+      );
+
+  Widget _card(String title, List<Widget> children, {String? hint}) => !_editing && _stepOf(title) != _step ? const SizedBox.shrink() : Container(
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: kLine)),
@@ -653,8 +1009,10 @@ class _OwnerProductEditorScreenState extends State<OwnerProductEditorScreen> {
       backgroundColor: kBg,
       appBar: navyAppBar(title: _editing ? 'تعديل المنتج' : 'منتج جديد'),
       body: ListView(
+        controller: _scroll,
         padding: const EdgeInsets.fromLTRB(14, 14, 14, 40),
         children: [
+          if (!_editing) _stepHeader(),
           _card('الصور', hint: 'أول صورة هي الأساسية. لو عندك أكتر من لون اربط كل صورة بلونها.', [
             SizedBox(
               height: _colors.length >= 2 ? 200 : 170,
@@ -668,6 +1026,7 @@ class _OwnerProductEditorScreenState extends State<OwnerProductEditorScreen> {
                   ]),
               ]),
             ),
+            _aiBox(),
           ]),
           _card('الاسم والوصف', [
             _field(_nameAr, 'اسم المنتج بالعربي', max: 120),
@@ -676,6 +1035,9 @@ class _OwnerProductEditorScreenState extends State<OwnerProductEditorScreen> {
             _field(_descEn, 'الوصف بالإنجليزي (اختياري)', lines: 3, max: 4000),
           ]),
           _card('النوع والقسم', [
+            OutlinedButton.icon(onPressed: _pickDepartment, icon: const Icon(Icons.category_outlined), label: Text(_department.isEmpty ? 'المنتج في أنهي قسم؟ (ابحث واختار)' : 'القسم: ${_deptLabel()}')),
+            const SizedBox(height: 10),
+            ..._attrFields(),
             if (_tree != null) ...[
               const Text('المنتج لمين؟', style: TextStyle(color: kMuted, fontSize: 12.5)),
               const SizedBox(height: 6),
@@ -769,7 +1131,24 @@ class _OwnerProductEditorScreenState extends State<OwnerProductEditorScreen> {
           _card('تفاصيل', [
             _field(_material, 'الخامة', max: 80),
             _field(_care, 'تعليمات الغسيل والعناية', lines: 2, max: 300),
-            _field(_badge, 'شارة على المنتج (مثال: جديد، الأكثر مبيعاً)', max: 24),
+            _field(_badge, 'شارة على المنتج (مثال: جديد، الأكثر مبيعاً)', max: 24, onChanged: (_) => setState(() {})),
+            if (_badge.text.trim().isNotEmpty)
+              Wrap(spacing: 8, children: [
+                for (final t in const [('brand', 'لون المحل', kNavy), ('sale', 'أحمر', kSale), ('dark', 'أسود', Color(0xFF111111)), ('gold', 'ذهبي', Color(0xFFB7791F)), ('green', 'أخضر', kOk)])
+                  ChoiceChip(
+                    avatar: CircleAvatar(radius: 6, backgroundColor: t.$3),
+                    label: Text(t.$2),
+                    selected: _badgeTone == t.$1,
+                    onSelected: (_) => setState(() => _badgeTone = t.$1),
+                  ),
+              ]),
+            const SizedBox(height: 12),
+            const Text('مناسب لإيه؟ (بيساعد تويلا ترشّحه للمناسبة الصح)', style: TextStyle(color: kMuted, fontSize: 12.5)),
+            const SizedBox(height: 6),
+            Wrap(spacing: 8, runSpacing: 6, children: [
+              for (final t in const [('', 'تلقائي'), ('1', 'بيتي'), ('2', 'كاجوال'), ('3', 'شيك'), ('4', 'رسمي'), ('5', 'سواريه')])
+                ChoiceChip(label: Text(t.$2), selected: _styleLevel == t.$1, onSelected: (_) => setState(() => _styleLevel = t.$1)),
+            ]),
             const Text('المقاس بيطلع إزاي؟', style: TextStyle(color: kMuted, fontSize: 12.5)),
             const SizedBox(height: 6),
             Wrap(spacing: 8, children: [
@@ -780,6 +1159,7 @@ class _OwnerProductEditorScreenState extends State<OwnerProductEditorScreen> {
             _switch('العميل يقدر يطلب مقاسين يجرّب', _trySizes, (v) => setState(() => _trySizes = v)),
             _switch('مفيش استرجاع للمنتج ده', _noReturn, (v) => setState(() => _noReturn = v)),
           ]),
+          _offersCard(),
           _card('الظهور', [
             Wrap(spacing: 8, children: [
               ChoiceChip(label: const Text('ظاهر'), selected: _status == 'active', onSelected: (_) => setState(() => _status = 'active')),
@@ -800,11 +1180,16 @@ class _OwnerProductEditorScreenState extends State<OwnerProductEditorScreen> {
               decoration: BoxDecoration(color: const Color(0xFFFDECEC), borderRadius: BorderRadius.circular(12)),
               child: Text(_error!, style: const TextStyle(color: kSale, fontWeight: FontWeight.w700)),
             ),
+          if (!_editing && _step < 4)
+            Row(children: [if (_step > 0) ...[Expanded(child: OutlinedButton(onPressed: () => _go(_step - 1), child: const Text('رجوع'))), const SizedBox(width: 10)], Expanded(flex: 2, child: FilledButton(style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)), onPressed: _next, child: const Text('التالي')))])
+          else ...[
+          if (!_editing && _step > 0) Padding(padding: const EdgeInsets.only(bottom: 10), child: OutlinedButton(onPressed: () => _go(_step - 1), child: const Text('رجوع'))),
           FilledButton(
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
             onPressed: _busy ? null : _save,
             child: _busy ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white)) : Text(_editing ? 'احفظ التعديل' : 'انشر المنتج'),
           ),
+          ],
           if (_editing) ...[
             const SizedBox(height: 10),
             OutlinedButton.icon(style: OutlinedButton.styleFrom(foregroundColor: kSale, minimumSize: const Size.fromHeight(48)), onPressed: _busy ? null : _archive, icon: const Icon(LucideIcons.trash2, size: 18), label: const Text('احذف المنتج')),

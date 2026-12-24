@@ -14,6 +14,7 @@ import { notifyGuestOrderWhatsApp, customerWaReady } from './whatsapp.js';
 import { notifyStore } from './push.js';
 import { sweepAbandoned } from './abandoned.js';
 import { sweepPlatformDaily } from './platform-daily.js';
+import { notifyAdminFcm } from './fcm.js';
 
 db.exec(`CREATE TABLE IF NOT EXISTS engage_log (k TEXT PRIMARY KEY, at TEXT NOT NULL DEFAULT (datetime('now')));`);
 
@@ -97,7 +98,7 @@ export function sweepReviews(now = cairoNow(), nowMs = Date.now(), cap = 30) {
       buyerId = accounts.get(last10(o.phone)) || null;
     }
     if (buyerId) notifyBuyer(buyerId, { kind: 'review', title: 'قيّم مشترياتك ⭐', body: text, url: `/track/${o.track_token}` });
-    else notifyGuestOrderWhatsApp({ phone: o.phone, name: o.customer_name, number: o.number, text: `قيّم مشترياتك — ${text}`, token: o.track_token });
+    else notifyGuestOrderWhatsApp({ phone: o.phone, name: o.customer_name, number: o.number, text: `قيّم مشترياتك — ${text}`, token: o.track_token, kind: 'review' });
     sent++;
   }
   return sent;
@@ -135,10 +136,39 @@ export function requestProductReviews(productId, { dryRun = false, cap = 40, now
     if (out.sent >= cap) { out.left++; continue; }
     mark(k);
     if (buyerId) notifyBuyer(buyerId, { kind: 'review', title: 'قيّم مشترياتك ⭐', body: text, url: `/track/${o.track_token}` });
-    else notifyGuestOrderWhatsApp({ phone: o.phone, name: o.customer_name, number: o.number, text: `قيّم مشترياتك — ${text}`, token: o.track_token });
+    else notifyGuestOrderWhatsApp({ phone: o.phone, name: o.customer_name, number: o.number, text: `قيّم مشترياتك — ${text}`, token: o.track_token, kind: 'review' });
     out.sent++;
   }
   return out;
+}
+
+/**
+ * Ops alerts for the platform admin's phone:
+ *  - Twist-delivery orders that still have no courier an hour after they were placed (one summary push per sweep, only when the set changes).
+ *  - Once a week (Sunday): shops live for 14+ days with no order in the last 14 days.
+ * Quiet 23:00–09:00 Cairo.
+ */
+export function sweepOps(now = cairoNow(), nowMs = Date.now()) {
+  if (now.hm < '09:00' || now.hm >= '23:00') return 0;
+  let sent = 0;
+  const stuck = q.all(`SELECT id FROM orders WHERE delivery_by='platform' AND delivery_person_id IS NULL AND status NOT IN ('delivered','cancelled','pending')
+    AND created_at <= ? AND created_at >= ? ORDER BY id`, [sqlTime(nowMs - 60 * 60e3), sqlTime(nowMs - 48 * 3600e3)]);
+  const fresh = stuck.filter((o) => !done(`nocourier-${o.id}`));
+  if (fresh.length) {
+    for (const o of fresh) mark(`nocourier-${o.id}`);
+    notifyAdminFcm({ title: `${stuck.length} طلب توصيل من غير مندوب 🚚`, body: 'عدّى أكتر من ساعة على طلبات التوصيل دي ومفيش مندوب متعيّن لها. افتح التوصيل وعيّن مندوب.', url: '/admin/deliveries', tag: 'ops-nocourier' });
+    sent++;
+  }
+  if (weekday(now.date) === 0) {
+    const key = `inactive-${now.date}`;
+    if (!done(key)) {
+      mark(key);
+      const idle = q.val(`SELECT COUNT(*) FROM stores s WHERE s.status='active' AND s.created_at <= datetime('now','-14 days')
+        AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.store_id=s.id AND o.created_at >= datetime('now','-14 days'))`) || 0;
+      if (idle > 0) { notifyAdminFcm({ title: `${idle} محل من غير أي طلب بقالهم أسبوعين 📉`, body: 'افتح «تقارير المحلات» وكلّمهم: غالبًا محتاجين مساعدة في المنتجات أو الصور أو الأسعار.', url: '/admin/reports', tag: 'ops-idle' }); sent++; }
+    }
+  }
+  return sent;
 }
 
 export function startEngageJobs() {
@@ -149,6 +179,7 @@ export function startEngageJobs() {
     try { if (process.env.ABANDONED_CART !== '0') sweepAbandoned(); } catch (e) { console.error(`[engage cart] ${e.message}`); }
     try { if (process.env.PLATFORM_DAILY !== '0') sweepPlatformDaily(); } catch (e) { console.error(`[engage daily] ${e.message}`); }
     try { sweepWeekly(); } catch (e) { console.error(`[engage weekly] ${e.message}`); }
+    try { sweepOps(); } catch (e) { console.error(`[engage ops] ${e.message}`); }
     try { if (Math.random() < 0.01) db.prepare("DELETE FROM engage_log WHERE at < datetime('now','-60 days')").run(); } catch { /* ignore */ }
   };
   setTimeout(run, 90e3).unref?.();

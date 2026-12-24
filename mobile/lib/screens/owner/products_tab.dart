@@ -5,6 +5,7 @@ import '../../data/repository.dart';
 import '../../models/owner_catalog.dart';
 import '../../theme.dart';
 import '../../util/format.dart';
+import '../../widgets/qr_share_sheet.dart';
 import '../../widgets/app_states.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/net_image.dart';
@@ -17,6 +18,8 @@ const _filters = <(String, String, String?)>[
   ('draft', 'مخفي', null),
   ('low', 'مخزون قليل', 'low'),
   ('out', 'خلصان', 'out'),
+  ('weak', 'صور ضعيفة', null),
+  ('flagged', 'ملاحظات الأدمن', null),
 ];
 
 /// The shop's products: search, filter, and quick edit of price, stock and visibility.
@@ -97,6 +100,7 @@ class _ProductsTabState extends State<ProductsTab> {
                 child: Row(children: [
                   for (final a in <(String, IconData, VoidCallback)>[
                     ('خصم', Icons.percent, _discount),
+                    ('عروض', Icons.local_offer_outlined, _offers),
                     ('شيل الخصم', Icons.money_off, () => _bulk('clear_discount', 'اتشال الخصم')),
                     ('إظهار', Icons.visibility_outlined, () => _bulk('status', 'اتظهروا', status: 'active')),
                     ('إخفاء', Icons.visibility_off_outlined, () => _bulk('status', 'اتخفّوا', status: 'draft')),
@@ -115,6 +119,13 @@ class _ProductsTabState extends State<ProductsTab> {
   Map<String, int> _counts = {};
   String _filter = 'all';
   String _term = '';
+  String _sort = 'newest';
+  bool _grid = false;
+  String _slug = '';
+  String _storeName = '';
+  int? _category;
+  List<Map<String, dynamic>> _cats = [];
+  static const _sorts = [('newest', 'الأحدث'), ('best', 'الأكتر مبيعًا'), ('price_asc', 'السعر: الأقل'), ('price_desc', 'السعر: الأعلى'), ('stock', 'المخزون: الأقل')];
   int _page = 0;
   int _pages = 1;
   bool _loading = true;
@@ -128,6 +139,137 @@ class _ProductsTabState extends State<ProductsTab> {
       if (_scroll.hasClients && _scroll.position.pixels > _scroll.position.maxScrollExtent - 300) _fetch(reset: false);
     });
     _fetch(reset: true);
+    context.read<Repository>().ownerStore().then((st) {
+      if (!mounted) return;
+      final n = st['name'];
+      setState(() {
+        _slug = '${st['slug'] ?? ''}';
+        _storeName = n is Map ? '${n['ar'] ?? n['en'] ?? ''}' : '${n ?? ''}';
+      });
+    }).catchError((_) {});
+    context.read<Repository>().ownerCategories().then((c) {
+      if (mounted) setState(() => _cats = c);
+    }).catchError((_) {});
+  }
+
+  void _qr(OwnerProduct p) {
+    if (_slug.isEmpty || p.slug.isEmpty) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('استنى ثانية وحاول تاني.'))); return; }
+    showQrShare(context, kind: 'product', url: 'https://twistegy.com/s/$_slug/p/${p.slug}', name: p.name.pick(), price: p.price, storeName: _storeName);
+  }
+
+  Future<void> _delete(OwnerProduct p) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('حذف المنتج؟'),
+        content: Text('«${p.name.pick()}» هيتشال من المتجر وبيتحفظ في الأرشيف.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('لا')),
+          FilledButton(style: FilledButton.styleFrom(backgroundColor: kSale), onPressed: () => Navigator.pop(d, true), child: const Text('احذف')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await context.read<Repository>().archiveOwnerProduct(p.id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اتحذف المنتج')));
+      _fetch(reset: true);
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errorText(e))));
+    }
+  }
+
+  void _note(OwnerProduct p) => showDialog<void>(
+        context: context,
+        builder: (d) => AlertDialog(title: const Text('ملاحظة من فريق Twist'), content: Text(p.adminNote), actions: [FilledButton(onPressed: () => Navigator.pop(d), child: const Text('تمام'))]),
+      );
+
+  Future<void> _offers() async {
+    List<Map<String, dynamic>> list = [];
+    try {
+      list = (await context.read<Repository>().ownerPromotionList()).where((o) => !const ['expired', 'ended'].contains('${o['state']}')).toList();
+    } catch (_) {}
+    if (!mounted) return;
+    final pick = <int>{};
+    final pct = TextEditingController();
+    final res = await showDialog<bool>(
+      context: context,
+      builder: (d) => StatefulBuilder(
+        builder: (d, setD) => AlertDialog(
+          title: Text('عروض لـ ${_sel.length} منتج'),
+          content: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('عرض جديد بنسبة خصم', style: TextStyle(fontWeight: FontWeight.w700)),
+              TextField(controller: pct, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'نسبة الخصم % (اختياري)')),
+              if (list.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                const Text('أو ضيفهم لعروض موجودة', style: TextStyle(fontWeight: FontWeight.w700)),
+                const SizedBox(height: 6),
+                Wrap(spacing: 8, runSpacing: 4, children: [
+                  for (final o in list)
+                    FilterChip(
+                      label: Text(o['name'] is Map ? '${(o['name'] as Map)['ar'] ?? ''}' : '${o['name']}'),
+                      selected: pick.contains((o['id'] as num).toInt()),
+                      onSelected: (v) => setD(() => v ? pick.add((o['id'] as num).toInt()) : pick.remove((o['id'] as num).toInt())),
+                    ),
+                ]),
+              ],
+            ]),
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('إلغاء')), FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('طبّق'))],
+        ),
+      ),
+    );
+    if (res != true || !mounted) return;
+    final p = int.tryParse(pct.text.trim());
+    if ((p == null || p < 1 || p > 90) && pick.isEmpty) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اكتب نسبة من 1 لـ 90 أو اختار عرض.'))); return; }
+    setState(() => _bulkBusy = true);
+    try {
+      await context.read<Repository>().bulkAddToOffers(_sel.toList(), pick.toList(), newPercent: (p != null && p >= 1 && p <= 90) ? p : null);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اتضافوا للعرض')));
+      setState(_sel.clear);
+      _fetch(reset: true);
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errorText(e))));
+    } finally {
+      if (mounted) setState(() => _bulkBusy = false);
+    }
+  }
+
+  Widget _menu(OwnerProduct p) => PopupMenuButton<String>(
+        padding: EdgeInsets.zero,
+        icon: const Icon(Icons.more_vert, size: 20, color: kMuted),
+        onSelected: (v) {
+          switch (v) {
+            case 'qr':
+              _qr(p);
+            case 'sell':
+              _sell(p);
+            case 'note':
+              _note(p);
+            case 'delete':
+              _delete(p);
+          }
+        },
+        itemBuilder: (_) => [
+          const PopupMenuItem(value: 'qr', child: ListTile(dense: true, contentPadding: EdgeInsets.zero, leading: Icon(Icons.qr_code_2), title: Text('QR ومشاركة وطباعة'))),
+          if (p.trackStock && p.variantCount == 0 && p.stock > 0) const PopupMenuItem(value: 'sell', child: ListTile(dense: true, contentPadding: EdgeInsets.zero, leading: Icon(Icons.sell_outlined), title: Text('بعت قطعة من المحل'))),
+          if (p.adminNote.isNotEmpty) const PopupMenuItem(value: 'note', child: ListTile(dense: true, contentPadding: EdgeInsets.zero, leading: Icon(Icons.flag_outlined, color: kSale), title: Text('ملاحظة من Twist'))),
+          const PopupMenuItem(value: 'delete', child: ListTile(dense: true, contentPadding: EdgeInsets.zero, leading: Icon(Icons.delete_outline, color: kSale), title: Text('حذف المنتج', style: TextStyle(color: kSale)))),
+        ],
+      );
+
+  Future<void> _sell(OwnerProduct p) async {
+    try {
+      await context.read<Repository>().sellOwnerProduct(p.id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(p.stock - 1 <= 0 ? 'اتباعت. المنتج خلص.' : 'اتسجّل بيع قطعة. باقي ${p.stock - 1}')));
+      _fetch(reset: true);
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errorText(e))));
+    }
   }
 
   @override
@@ -154,6 +296,9 @@ class _ProductsTabState extends State<ProductsTab> {
             term: _term,
             status: (_filter == 'active' || _filter == 'draft') ? _filter : null,
             stock: f.$3,
+            sort: _sort,
+            category: _category,
+            special: (_filter == 'weak' || _filter == 'flagged') ? _filter : null,
             page: next,
           );
       if (!mounted) return;
@@ -182,6 +327,8 @@ class _ProductsTabState extends State<ProductsTab> {
         'draft' => _counts['draft'],
         'low' => _counts['low'],
         'out' => _counts['out'],
+        'weak' => _counts['weak'],
+        'flagged' => _counts['adminFlagged'],
         _ => null,
       };
 
@@ -237,6 +384,36 @@ class _ProductsTabState extends State<ProductsTab> {
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             children: [
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: 8),
+                child: ActionChip(avatar: Icon(_grid ? Icons.view_list_rounded : Icons.grid_view_rounded, size: 18), label: Text(_grid ? 'قايمة' : 'شبكة'), onPressed: () => setState(() => _grid = !_grid)),
+              ),
+              PopupMenuButton<String>(
+                onSelected: (v) {
+                  setState(() => _sort = v);
+                  _fetch(reset: true);
+                },
+                itemBuilder: (_) => [for (final o in _sorts) CheckedPopupMenuItem(value: o.$1, checked: _sort == o.$1, child: Text(o.$2))],
+                child: Padding(padding: const EdgeInsetsDirectional.only(end: 8), child: Chip(avatar: const Icon(Icons.swap_vert, size: 18), label: Text(_sorts.firstWhere((o) => o.$1 == _sort).$2))),
+              ),
+              if (_cats.isNotEmpty)
+                PopupMenuButton<int>(
+                  onSelected: (v) {
+                    setState(() => _category = v == 0 ? null : v);
+                    _fetch(reset: true);
+                  },
+                  itemBuilder: (_) => [
+                    CheckedPopupMenuItem(value: 0, checked: _category == null, child: const Text('كل الأقسام')),
+                    for (final c in _cats) CheckedPopupMenuItem(value: (c['id'] as num).toInt(), checked: _category == (c['id'] as num).toInt(), child: Text('${(c['name'] as Map?)?['ar'] ?? ''}')),
+                  ],
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 8),
+                    child: Chip(
+                      avatar: const Icon(Icons.category_outlined, size: 18),
+                      label: Text(_category == null ? 'القسم' : '${(_cats.firstWhere((c) => (c['id'] as num).toInt() == _category, orElse: () => {'name': {'ar': 'القسم'}})['name'] as Map?)?['ar'] ?? 'القسم'}'),
+                    ),
+                  ),
+                ),
               for (final f in _filters)
                 Padding(
                   padding: const EdgeInsets.only(left: 8),
@@ -263,6 +440,55 @@ class _ProductsTabState extends State<ProductsTab> {
     if (_items.isEmpty) {
       return const EmptyState(icon: Icons.inventory_2_outlined, title: 'مفيش منتجات هنا', body: 'دوس على "منتج جديد" وضيف أول منتج بصوره.');
     }
+    if (_grid) {
+      return RefreshIndicator(
+        onRefresh: () => _fetch(reset: true),
+        child: GridView.builder(
+          controller: _scroll,
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(12, 4, 12, 90),
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, crossAxisSpacing: 10, mainAxisSpacing: 10, childAspectRatio: 0.68),
+          itemCount: _items.length,
+          itemBuilder: (context, i) {
+            final p = _items[i];
+            final picked = _sel.contains(p.id);
+            return InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: _sel.isEmpty ? () => _edit(p) : () => _toggle(p),
+              onLongPress: () => _toggle(p),
+              child: Container(
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: picked ? kOrange : kLine, width: picked ? 2 : 1)),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(
+                    child: Stack(children: [
+                      Positioned.fill(child: ClipRRect(borderRadius: const BorderRadius.vertical(top: Radius.circular(15)), child: NetImage(url: p.image?.url(preferred: 'md')))),
+                      PositionedDirectional(
+                        top: 4,
+                        end: 4,
+                        child: CircleAvatar(radius: 16, backgroundColor: Colors.white, child: _menu(p)),
+                      ),
+                      if (!p.active) const PositionedDirectional(top: 8, start: 8, child: _Tag('مخفي', kMuted)),
+                    ]),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(p.name.pick(), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, color: kNavy, fontSize: 13)),
+                      const SizedBox(height: 2),
+                      Row(children: [
+                        Text(formatEgp(p.price), style: const TextStyle(fontWeight: FontWeight.w900, color: kNavy)),
+                        const Spacer(),
+                        if (p.trackStock) Text(p.stock <= 0 ? 'خلصان' : 'باقي ${p.stock}', style: TextStyle(fontSize: 11.5, color: p.stock <= 0 ? kSale : kMuted)),
+                      ]),
+                    ]),
+                  ),
+                ]),
+              ),
+            );
+          },
+        ),
+      );
+    }
     return RefreshIndicator(
       onRefresh: () => _fetch(reset: true),
       child: ListView.separated(
@@ -274,7 +500,7 @@ class _ProductsTabState extends State<ProductsTab> {
         itemBuilder: (context, i) {
           if (i >= _items.length) return const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator()));
           final p = _items[i];
-          return _ProductRow(product: p, selected: _sel.contains(p.id), onLongPress: () => _toggle(p), onTap: _sel.isEmpty ? () => _edit(p) : () => _toggle(p));
+          return _ProductRow(product: p, menu: _menu(p), selected: _sel.contains(p.id), onLongPress: () => _toggle(p), onTap: _sel.isEmpty ? () => _edit(p) : () => _toggle(p));
         },
       ),
     );
@@ -282,10 +508,11 @@ class _ProductsTabState extends State<ProductsTab> {
 }
 
 class _ProductRow extends StatelessWidget {
-  const _ProductRow({required this.product, required this.onTap, this.onLongPress, this.selected = false});
+  const _ProductRow({required this.product, required this.onTap, required this.menu, this.onLongPress, this.selected = false});
 
   final OwnerProduct product;
   final VoidCallback onTap;
+  final Widget menu;
   final VoidCallback? onLongPress;
   final bool selected;
 
@@ -331,11 +558,13 @@ class _ProductRow extends StatelessWidget {
                         _Tag(p.active ? 'ظاهر' : 'مخفي', p.active ? kOk : kMuted),
                         if (out) const _Tag('خلصان', kSale) else if (low) _Tag('باقي ${p.stock}', kOrangeInk) else if (p.trackStock) _Tag('مخزون ${p.stock}', kNavy),
                         if (p.sold > 0) _Tag('اتباع ${p.sold}', kNavy),
+                        if (p.adminNote.isNotEmpty) const _Tag('ملاحظة من Twist', kSale),
                       ],
                     ),
                   ],
                 ),
               ),
+              if (!selected) menu,
               Icon(selected ? Icons.check_circle : Icons.edit_outlined, color: selected ? kOrange : kMuted, size: 20),
             ],
           ),

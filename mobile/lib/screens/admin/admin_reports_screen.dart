@@ -1,5 +1,9 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../data/admin_repository.dart';
 import '../../theme.dart';
@@ -43,6 +47,22 @@ class _AdminReportsScreenState extends State<AdminReportsScreen> {
 
   void _reload() => setState(() => _future = _load());
 
+  Map<String, dynamic>? _last;
+
+  /// One CSV for all shops (Excel-friendly) to share or keep for collecting commission and subscriptions.
+  Future<void> _export() async {
+    final d = _last;
+    if (d == null) return;
+    final items = (d['items'] is List ? d['items'] as List : const []).whereType<Map>().toList();
+    String q(Object? v) => '"${'$v'.replaceAll('"', '""')}"';
+    final rows = <List<Object?>>[
+      ['المحل', 'صاحب المحل', 'الموبايل', 'الطلبات', 'المبيعات', 'نسبة الإلغاء %', 'طلبات متأخرة', 'مستحق للمحل (خصم Twist)', 'متوسط التأكيد (دقيقة)', 'ملاحظات'],
+      for (final s in items) [s['name'], s['owner'], s['phone'], s['orders'], s['revenue'], s['cancelRate'], s['overdue'], s['owed'], s['confirmMinutes'] ?? '', (s['flags'] is List ? (s['flags'] as List).map((f) => _flagText['$f'] ?? '$f').join(' | ') : '')],
+    ];
+    final csv = rows.map((r) => r.map(q).join(',')).join('\n');
+    await Share.shareXFiles([XFile.fromData(Uint8List.fromList([0xEF, 0xBB, 0xBF, ...utf8.encode(csv)]), mimeType: 'text/csv', name: 'twist-stores-report-$_days-days.csv')], text: 'تقرير المحلات آخر $_days يوم');
+  }
+
   String _wa(String phone) {
     var d = phone.replaceAll(RegExp(r'[^0-9]'), '');
     if (d.startsWith('0')) d = '20${d.substring(1)}';
@@ -65,7 +85,7 @@ class _AdminReportsScreenState extends State<AdminReportsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: kBg,
-      appBar: navyAppBar(title: 'تقارير المحلات'),
+      appBar: navyAppBar(title: 'تقارير المحلات', actions: [IconButton(tooltip: 'تصدير CSV', onPressed: _export, icon: const Icon(Icons.ios_share_rounded))]),
       body: Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
@@ -89,6 +109,7 @@ class _AdminReportsScreenState extends State<AdminReportsScreen> {
               if (snap.connectionState != ConnectionState.done) return const LoadingView();
               if (snap.hasError) return ErrorView(message: errorText(snap.error), onRetry: _reload);
               final d = snap.requireData;
+              _last = d;
               final t = d['totals'] is Map ? Map<String, dynamic>.from(d['totals'] as Map) : <String, dynamic>{};
               final items = (d['items'] is List ? d['items'] as List : []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
               if (items.isEmpty) return const EmptyState(icon: Icons.bar_chart_rounded, title: 'مفيش محلات');

@@ -120,6 +120,18 @@ class _AdminStoreProductsScreenState extends State<AdminStoreProductsScreen> {
     } catch (_) {}
   }
 
+  Future<void> _pin(Map<String, dynamic> p) async {
+    final on = p['featured'] != true;
+    try {
+      await context.read<AdminRepository>().pinStoreProduct(widget.slug, _i(p['id']), on);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(on ? 'اتثبّت في أول صفحة المحل' : 'اتشال التثبيت')));
+      _refresh();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errorText(e))));
+    }
+  }
+
   Future<void> _edit(Map<String, dynamic> p) async {
     final changed = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => AdminProductEditScreen(productId: _i(p['id']))));
     if (changed == true) _refresh();
@@ -184,7 +196,7 @@ class _AdminStoreProductsScreenState extends State<AdminStoreProductsScreen> {
                           physics: const AlwaysScrollableScrollPhysics(),
                           padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
                           itemCount: items.length,
-                          itemBuilder: (context, i) => _ProductRow(product: items[i], onTap: () => _edit(items[i])),
+                          itemBuilder: (context, i) => _ProductRow(product: items[i], onTap: () => _edit(items[i]), onPin: () => _pin(items[i])),
                         ),
                 ),
               ),
@@ -197,10 +209,11 @@ class _AdminStoreProductsScreenState extends State<AdminStoreProductsScreen> {
 }
 
 class _ProductRow extends StatelessWidget {
-  const _ProductRow({required this.product, required this.onTap});
+  const _ProductRow({required this.product, required this.onTap, required this.onPin});
 
   final Map<String, dynamic> product;
   final VoidCallback onTap;
+  final VoidCallback onPin;
 
   @override
   Widget build(BuildContext context) {
@@ -243,6 +256,7 @@ class _ProductRow extends StatelessWidget {
               ),
               const SizedBox(width: 10),
               Text(formatEgp(_i(p['price'])), style: const TextStyle(fontWeight: FontWeight.w900, color: kNavy)),
+              IconButton(visualDensity: VisualDensity.compact, tooltip: p['featured'] == true ? 'شيل التثبيت' : 'ثبّت في أول المحل', onPressed: onPin, icon: Icon(p['featured'] == true ? Icons.push_pin : Icons.push_pin_outlined, size: 20, color: p['featured'] == true ? kOrange : kMuted)),
               const Icon(Icons.edit_outlined, size: 18, color: kMuted),
             ],
           ),

@@ -30,7 +30,7 @@ import { notifyBuyer, notifyOrderStatus, adminBuyersList, adminBuyerDetail, admi
 import { serializeStore } from '../lib/serialize.js';
 import { trafficStats } from '../lib/traffic.js';
 import { visitorsList, visitorsStats, visitorDetail } from '../lib/journeys.js';
-import { insights as journeyInsights, liveFeed, visitByOrder } from '../lib/journey-insights.js';
+import { insights as journeyInsights, liveFeed, visitByOrder, abandonedCarts } from '../lib/journey-insights.js';
 import { alertsView, markAlertsSeen } from '../lib/journey-alerts.js';
 import { sendOffer } from '../lib/journey-offers.js';
 import { extras as journeyExtras, autoSettings, saveAutoSettings, sweepAuto } from '../lib/journey-extras.js';
@@ -61,7 +61,7 @@ import path from 'node:path';
 import { waUsage, saveWaRates } from '../lib/wa-cost.js';
 import { quotaView, setQuota } from '../lib/wa-quota.js';
 import { listCampaigns, getCampaign, saveCampaign, setCampaignStatus, deleteCampaign, estimate as estimateCampaign, campaignReport, THEMES as CAMPAIGN_THEMES } from '../lib/sale-campaigns.js';
-import { isWhatsAppConfigured, sourcingAskReady, sendSourcingAsk, notifyPlatformDelivery, saveWaSettings, waSettingsView, sendWaTest, sendNewOrderAlert, sendCustomerOrderTest } from '../lib/whatsapp.js';
+import { isWhatsAppConfigured, sourcingAskReady, sendSourcingAsk, notifyPlatformDelivery, saveWaSettings, waSettingsView, sendWaTest, sendNewOrderAlert, sendCustomerOrderTest, cartWaReady, cartWaStyles, sendCartTemplate } from '../lib/whatsapp.js';
 import { mountCashierAdmin } from './admin-cashier.js';
 import { adminStoryStores, setStoriesAllowed, setAllStoriesAllowed, adminActiveStories, adminRemoveStory, addPlatformStory, searchStoryProducts, PLATFORM_MAX_ACTIVE, PLATFORM_HOURS } from '../lib/stories.js';
 import { saveStoryImage, saveStoryVideo, looksLikeVideo, deleteStoryVideo, HQ_VIDEO_MAX_SECONDS, HQ_VIDEO_MAX_BYTES } from '../lib/story-video.js';
@@ -937,6 +937,7 @@ r.get('/visitors', h((req, res) => {
 }));
 r.get('/visitors/insights', h((req, res) => { res.json(journeyInsights({ range: ['today', 'yesterday', '7d', '30d'].includes(String(req.query.range)) ? String(req.query.range) : '7d' })); }));
 r.get('/visitors/extras', h((req, res) => { res.json(journeyExtras({ range: ['today', 'yesterday', '7d', '30d'].includes(String(req.query.range)) ? String(req.query.range) : '7d' })); }));
+r.get('/visitors/abandoned', h((req, res) => { res.json(abandonedCarts({ range: ['today', 'yesterday', '7d', '30d'].includes(String(req.query.range)) ? String(req.query.range) : '7d', limit: Number(req.query.limit) || 8 })); }));
 r.get('/visitors/auto', h((_req, res) => { res.json(autoSettings()); }));
 r.put('/visitors/auto', h((req, res) => {
   const d = z.object({ auto_on: z.boolean().optional(), auto1_min: z.coerce.number().optional(), auto2_on: z.boolean().optional(), auto2_hours: z.coerce.number().optional(), auto2_kind: z.enum(['percentage', 'fixed', 'free_shipping']).optional(), auto2_value: z.coerce.number().optional(), auto2_days: z.coerce.number().optional() }).parse(req.body);
@@ -948,9 +949,23 @@ r.get('/visitors/feed', h((_req, res) => { res.json(liveFeed()); }));
 r.get('/visitors/alerts', h((_req, res) => { res.json(alertsView()); }));
 r.post('/visitors/alerts/seen', h((_req, res) => { markAlertsSeen(); res.json({ ok: true }); }));
 r.get('/visitors/by-order/:number', h((req, res) => { res.json({ visit: visitByOrder(req.params.number) }); }));
-r.post('/visitors/:sid/offer', h((req, res) => {
-  const d = z.object({ kind: z.enum(['none', 'percentage', 'fixed', 'free_shipping']).default('none'), value: z.coerce.number().int().min(0).max(5000).default(0), days: z.coerce.number().int().min(1).max(30).default(3), min_subtotal: z.coerce.number().int().min(0).max(100000).default(0), message: z.string().trim().min(3).max(600), push: z.boolean().default(true) }).parse(req.body);
-  res.json(sendOffer(req.params.sid, d));
+r.get('/visitors/wa-ready', h((req, res) => { res.json({ ready: cartWaReady(), styles: cartWaStyles() }); }));
+r.post('/visitors/:sid/offer', h(async (req, res) => {
+  const d = z.object({ kind: z.enum(['none', 'percentage', 'fixed', 'free_shipping']).default('none'), value: z.coerce.number().int().min(0).max(5000).default(0), days: z.coerce.number().int().min(1).max(30).default(3), min_subtotal: z.coerce.number().int().min(0).max(100000).default(0), message: z.string().trim().min(3).max(600), push: z.boolean().default(true), wa_style: z.enum(['calm', 'gift', 'urgent']).optional() }).parse(req.body);
+  const { wa_style: waStyle, ...offer } = d;
+  if (waStyle) {
+    if (!cartWaStyles()[waStyle]) throw new AppError(409, 'wa_not_configured', 'قالب الواتساب ده مش متفعّل لسه.');
+    if ((waStyle === 'calm') !== (offer.kind === 'none')) throw new AppError(422, 'validation_failed', 'القالب الهادي للعرض من غير خصم، وقالب الهدية/الاستعجال للعرض بخصم.');
+  }
+  const r0 = sendOffer(req.params.sid, offer);
+  if (!waStyle) return res.json(r0);
+  const { wa, ...out } = r0;
+  try {
+    if (!out.phone) throw new Error('مفيش رقم للزائر ده');
+    await sendCartTemplate({ phone: out.phone, style: waStyle, ...wa, code: out.code });
+    q.run("UPDATE visit_sessions SET offer_channel = COALESCE(offer_channel,'') || '+wa_template' WHERE id=?", [req.params.sid]);
+    res.json({ ...out, wa_sent: true });
+  } catch (e) { res.json({ ...out, wa_sent: false, wa_error: String(e.message || e).slice(0, 220) }); }
 }));
 r.get('/visitors/:sid', h((req, res) => {
   const d = visitorDetail(req.params.sid);
@@ -961,7 +976,7 @@ r.get('/visitors/:sid', h((req, res) => {
 r.get('/reports/stores', h((req, res) => {
   const days = [7, 30, 90].includes(Number(req.query.days)) ? Number(req.query.days) : 30;
   const since = new Date(Date.now() - days * 864e5).toISOString().slice(0, 19).replace('T', ' ');
-  const stores = q.all("SELECT s.id, s.slug, s.name_ar, s.phone, s.created_at, s.status, u.name AS owner_name FROM stores s LEFT JOIN users u ON u.id=s.owner_id");
+  const stores = q.all("SELECT s.id, s.slug, s.name_ar, s.phone, s.created_at, s.status, s.hidden, s.featured, s.commission_rate_override AS own_rate, u.name AS owner_name FROM stores s LEFT JOIN users u ON u.id=s.owner_id");
   const orders = q.all(`SELECT o.store_id, o.status, o.total, o.platform_discount, o.delivery_by, o.created_at,
       (SELECT MIN(e.created_at) FROM order_events e WHERE e.order_id=o.id AND e.status='confirmed') AS confirmed_at,
       (SELECT MIN(e.created_at) FROM order_events e WHERE e.order_id=o.id AND e.status='delivered') AS delivered_at
@@ -978,7 +993,7 @@ r.get('/reports/stores', h((req, res) => {
     const overdue = os.filter((o) => o.status === 'pending' && now - ts(o.created_at) > 2 * 3600e3).length;
     const revenue = live.reduce((a, o) => a + o.total, 0);
     const out = {
-      id: s.id, slug: s.slug, name: s.name_ar, owner: s.owner_name, phone: s.phone, status: s.status,
+      id: s.id, slug: s.slug, name: s.name_ar, owner: s.owner_name, phone: s.phone, status: s.status, hidden: !!s.hidden, featured: !!s.featured, commissionRate: s.own_rate == null ? null : Number(s.own_rate),
       orders: os.length, revenue, avgOrder: live.length ? Math.round(revenue / live.length) : 0,
       cancelled, cancelRate: os.length ? Math.round((cancelled / os.length) * 100) : 0,
       confirmMinutes: confirmMin == null ? null : Math.round(confirmMin), deliverHours: deliverHrs == null ? null : Math.round(deliverHrs * 10) / 10,

@@ -78,17 +78,17 @@ const KINDS = [
 const TEMPLATES = (kind) => {
   const link = `${SITE}/market-cart?src=whatsapp&camp=cart_recovery`;
   if (kind === 'none') return [
-    { id: 'soft', label: 'تذكير لطيف', text: `أهلاً {name} 👋\nلاحظنا إنك سيبت {items} في السلة على Twist. لو محتاج مساعدة في أي حاجة (مقاس، توصيل، دفع) إحنا هنا.\nكمّل طلبك من هنا: ${link}` },
-    { id: 'stock', label: 'الكمية محدودة', text: `أهلاً {name}،\n{items} لسه في سلتك والكمية ممكن تخلص. كمّل طلبك قبل ما يخلص: ${link}` },
-    { id: 'help', label: 'عرض مساعدة', text: `أهلاً {name}،\nحصلتلك مشكلة وانت بتكمّل طلبك؟ ابعتلنا هنا وهنخلصه معاك فورًا. السلة مستنياك: ${link}` },
+    { id: 'soft', label: 'تذكير لطيف', text: `أهلاً {name} 👋\nأنا من فريق Twist.\nلاحظنا إن سلتك لسه فيها:\n{items}\nإجمالي السلة {total} ج.م.\nلو واقفلك أي حاجة (مقاس، لون، توصيل أو دفع) ابعتلي هنا وأخلصهالك فورًا.\n\nكمّل طلبك في أقل من دقيقة من هنا 👇\n${link}` },
+    { id: 'stock', label: 'الكمية محدودة', text: `أهلاً {name} ✨\nاللي اخترته في سلتك عليه إقبال كبير:\n{items}\nالكمية ممكن تخلص في أي وقت، وإحنا حجزناها لك لحد دلوقتي.\n\nأكّد طلبك قبل ما يخلص 👇\n${link}` },
+    { id: 'help', label: 'عرض مساعدة', text: `أهلاً {name}،\nحصلتلك أي مشكلة وانت بتكمّل طلبك؟ 🙏\nسلتك ({items}) لسه محفوظة، وفريق Twist جاهز يساعدك في أي خطوة: المقاس، التوصيل أو الدفع.\n\nارجع لسلتك من هنا 👇\n${link}` },
   ];
   return [
-    { id: 'gift', label: 'هدية للعودة', text: `أهلاً {name} 🎁\nسلتك ({items}) لسه مستنياك. خدلك {discount} بكود {code} صالح {days} أيام.\nكمّل طلبك: ${link}` },
-    { id: 'urgent', label: 'مستعجل', text: `{name}، عرض لحد {days} أيام بس: {discount} على طلبك ({items}).\nاستخدم كود {code} عند الدفع: ${link}` },
-    { id: 'short', label: 'قصيرة ومباشرة', text: `أهلاً {name}، {discount} على سلتك بكود {code}. كمّل من هنا: ${link}` },
+    { id: 'gift', label: 'هدية للعودة', text: `أهلاً {name} 🎁\nجهزنا لك هدية على سلتك:\n{items}\n\n✅ {discount} بكود {code}\n⏳ صالح لمدة {days} أيام ولمرة واحدة ليك إنت بس.\n\nافتح سلتك واستلم هديتك 👇\n${link}` },
+    { id: 'urgent', label: 'مستعجل', text: `{name}، عرضك بيخلص قريب ⏳\n{discount} على طلبك:\n{items}\nالكود: {code} (صالح {days} أيام بس).\nاستخدمه عند الدفع قبل ما يخلص 👇\n${link}` },
+    { id: 'short', label: 'قصيرة ومباشرة', text: `أهلاً {name} 👋 {discount} على سلتك بكود {code}.\nكمّل طلبك من هنا 👇\n${link}` },
   ];
 };
-const fill = (text, v) => text.replaceAll('{name}', (v.name || '').split(' ')[0] || 'يا فندم').replaceAll('{items}', v.items || 'منتجاتك');
+const fill = (text, v) => text.replaceAll('{name}', (v.name || '').split(' ')[0] || 'يا فندم').replaceAll('{items}', v.items || 'منتجاتك').replaceAll('{total}', String(v.cart_value || ''));
 
 function OfferSheet({ v, onClose, onSent }) {
   const toast = useToast();
@@ -101,6 +101,12 @@ function OfferSheet({ v, onClose, onSent }) {
   const [push, setPush] = useState(true);
   const [busy, setBusy] = useState(false);
   const [res, setRes] = useState(null);
+  const [waCfg, setWaCfg] = useState(null);
+  const [useTpl, setUseTpl] = useState(false);
+  const [urgent, setUrgent] = useState(false);
+  useEffect(() => { let on = true; if (v.phone) adminApi('/visitors/wa-ready').then((r) => on && setWaCfg(r)).catch(() => {}); return () => { on = false; }; }, [v.phone]);
+  const waStyle = kind === 'none' ? 'calm' : (urgent && waCfg?.styles?.urgent) || !waCfg?.styles?.gift ? (kind === 'none' ? 'calm' : 'urgent') : 'gift';
+  const waOk = !!(waCfg?.ready && v.phone && waCfg.styles?.[waStyle]);
   const [copied, setCopied] = useState(false);
   const pick = (k) => { setKind(k.id); setValue(k.value); setTpl(0); setMessage(fill(TEMPLATES(k.id)[0].text, v)); };
   const total = v.cart_value || 0;
@@ -108,7 +114,7 @@ function OfferSheet({ v, onClose, onSent }) {
   const send = async () => {
     setBusy(true);
     try {
-      const r = await adminApi(`/visitors/${v.id}/offer`, { method: 'POST', body: { kind, value: Number(value) || 0, days: Number(days) || 3, message, push: push && v.push_devices > 0 } });
+      const r = await adminApi(`/visitors/${v.id}/offer`, { method: 'POST', body: { kind, value: Number(value) || 0, days: Number(days) || 3, message, push: push && v.push_devices > 0, ...(useTpl && waOk ? { wa_style: waStyle } : {}) } });
       setRes(r); onSent?.();
     } catch (e) { toast({ tone: 'error', title: e.message }); } finally { setBusy(false); }
   };
@@ -119,6 +125,8 @@ function OfferSheet({ v, onClose, onSent }) {
         <div className="space-y-3">
           {res.code && <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900">اتعمل كود <b dir="ltr" className="tabular">{res.code}</b> — لزائر واحد ولمرة واحدة، صالح لحد {res.expires}.</p>}
           {res.pushed && <p className="rounded-xl bg-sky-50 p-3 text-sm text-sky-900">✅ وصله إشعار على موبايله.</p>}
+          {res.wa_sent === true && <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900">✅ اتبعتت على واتساب من رقم الشركة.</p>}
+          {res.wa_sent === false && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-900">مقدرناش نبعت من رقم الشركة: {res.wa_error}. تقدر تبعتها يدوي من الزرار اللي تحت.</p>}
           <pre className="whitespace-pre-wrap break-words rounded-xl bg-fg/[0.05] p-3 text-[13px] leading-6" style={{ fontFamily: 'inherit' }}>{res.text}</pre>
           <div className="flex flex-wrap gap-2">
             {res.phone ? <a href={waLink(res.phone, res.text)} target="_blank" rel="noreferrer" className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-[#25D366] px-5 text-sm font-bold text-white"><MessageCircle className="h-4 w-4" />افتح واتساب وابعتها</a> : <p className="w-full rounded-xl bg-amber-50 p-3 text-sm text-amber-900">مفيش رقم للزائر ده. انسخ الرسالة وابعتها بأي وسيلة (أو اعتمد على الإشعار لو اتبعت).</p>}
@@ -152,6 +160,12 @@ function OfferSheet({ v, onClose, onSent }) {
             <textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={6} maxLength={600} className="w-full rounded-xl border border-line bg-elevated p-3 text-[13px] leading-6" />
             <p className="text-[11px] text-muted">{'{code} {discount} {days}'} بتتبدل لوحدها لما تبعت. تقدر تعدّل الرسالة زي ما تحب.</p>
           </div>
+          {waOk && (
+            <div className="space-y-2 rounded-xl border border-line p-3">
+              <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={useTpl} onChange={(e) => setUseTpl(e.target.checked)} className="mt-0.5 h-4 w-4" /><span><b>ابعتها واتساب من رقم الشركة تلقائي</b><span className="block text-xs text-muted">بقالب Meta المعتمد (مش بنص الرسالة اللي فوق). كل رسالة Meta بتحاسب عليها، فبتتبعت بس لو علّمت هنا.</span></span></label>
+              {useTpl && kind !== 'none' && waCfg.styles.gift && waCfg.styles.urgent && <div className="flex gap-2 text-xs"><button type="button" onClick={() => setUrgent(false)} className={`rounded-full border px-3 py-1 ${!urgent ? 'border-brand bg-secondary/60 font-semibold' : 'border-line'}`}>هدية</button><button type="button" onClick={() => setUrgent(true)} className={`rounded-full border px-3 py-1 ${urgent ? 'border-brand bg-secondary/60 font-semibold' : 'border-line'}`}>مستعجل</button></div>}
+            </div>
+          )}
           {v.push_devices > 0
             ? <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={push} onChange={(e) => setPush(e.target.checked)} className="h-4 w-4" /><Smartphone className="h-4 w-4 text-muted" />ابعتله إشعار على موبايله كمان (هو مفعّل الإشعارات)</label>
             : <p className="text-xs text-muted">مفيش إشعار: الزائر مفعّلش الإشعارات ومش مسجل دخول، فالإرسال هيبقى واتساب أو نسخ.</p>}
@@ -163,7 +177,7 @@ function OfferSheet({ v, onClose, onSent }) {
 }
 
 /* ───────── abandoned carts ───────── */
-function Abandoned({ ab, reload, onOpen }) {
+export function Abandoned({ ab, reload, onOpen }) {
   const [offer, setOffer] = useState(null);
   if (!ab.total) return <p className="py-4 text-center text-sm text-emerald-700">مفيش حد سايب سلة بقيمة في الفترة دي 👌</p>;
   return (
@@ -193,7 +207,8 @@ function Abandoned({ ab, reload, onOpen }) {
             ) : null}
             <div className="mt-2.5 flex flex-wrap gap-2">
               <button type="button" onClick={() => setOffer(v)} className="inline-flex h-10 items-center gap-2 rounded-full bg-brand px-4 text-sm font-bold text-white"><Gift className="h-4 w-4" />{v.offer_at ? 'ابعت عرض تاني' : 'ابعت عرض'}</button>
-              <button type="button" onClick={() => onOpen(v.id)} className="inline-flex h-10 items-center rounded-full border border-line px-4 text-sm font-medium">شوف رحلته</button>
+              {v.phone && <a href={waLink(v.phone, `أهلاً ${(v.name || '').split(' ')[0] || 'يا فندم'} 👋 سلتك على Twist لسه فيها: ${v.items || 'منتجاتك'} (إجمالي ${fmtNum(v.cart_value)} ج.م). محتاج مساعدة تكمّل طلبك؟`)} target="_blank" rel="noreferrer" className="inline-flex h-10 items-center gap-2 rounded-full bg-[#25D366] px-4 text-sm font-bold text-white"><MessageCircle className="h-4 w-4" />واتساب</a>}
+              {onOpen && <button type="button" onClick={() => onOpen(v.id)} className="inline-flex h-10 items-center rounded-full border border-line px-4 text-sm font-medium">شوف رحلته</button>}
             </div>
           </li>
         ))}

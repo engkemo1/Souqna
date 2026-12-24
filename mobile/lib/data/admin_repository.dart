@@ -223,6 +223,8 @@ class AdminRepository {
 
   Future<void> addOrderNote(int id, String text) => _api.post('/admin/orders/$id/note', {'text': text});
 
+  Future<Map<String, dynamic>> editOrderItems(int id, Map<int, int> qtys) async => _map(await _api.patch('/admin/orders/$id/items', {'items': [for (final e in qtys.entries) {'id': e.key, 'qty': e.value}]}));
+
   Future<void> deleteOrder(int id) => _api.delete('/admin/orders/$id');
 
   Future<void> blockCustomer(String phone, bool blocked, {String reason = ''}) => _api.put('/admin/customers/${Uri.encodeComponent(phone)}', {'blocked': blocked, if (blocked && reason.isNotEmpty) 'reason': reason});
@@ -258,8 +260,8 @@ class AdminRepository {
   Future<Map<String, dynamic>> alerts() async => _map(await _api.get('/admin/notifications'));
 
   /// Admin product review: tab = issues | needs_review | unreviewed | approved | flagged | all.
-  Future<Map<String, dynamic>> reviewProducts({String tab = 'issues', String term = '', int page = 1}) async =>
-      _map(await _api.get('/admin/products', query: {'tab': tab, 'page': '$page', 'limit': '20', if (term.isNotEmpty) 'q': term}));
+  Future<Map<String, dynamic>> reviewProducts({String tab = 'issues', String term = '', int page = 1, String store = '', String issue = '', String sort = ''}) async =>
+      _map(await _api.get('/admin/products', query: {'tab': tab, 'page': '$page', 'limit': '20', if (term.isNotEmpty) 'q': term, if (store.isNotEmpty) 'store': store, if (issue.isNotEmpty) 'issue': issue, if (sort.isNotEmpty) 'sort': sort}));
 
   /// Full product record for the editor (`GET /admin/products/:id`).
   Future<Map<String, dynamic>> adminProduct(int id) async => _map(_map(await _api.get('/admin/products/$id'))['product']);
@@ -290,6 +292,21 @@ class AdminRepository {
   Future<void> saveCommissionSettings({required num defaultRate, num? subscribedRate}) => _api.put('/admin/commission/settings', {'defaultRate': defaultRate, 'subscribedRate': subscribedRate});
 
   /// Permanent: removes the store, its products, orders, photos and the owner's account. `confirm` must be the store's slug.
+  /// The shop as its own page shows it (logo and cover included) without any owner sign-in.
+  Future<Map<String, dynamic>> storeMe(String slug) async => _map(_map(await _api.get('/admin/stores/$slug/me'))['store']);
+
+  Future<Map<String, dynamic>> uploadStoreImage(String slug, String slot, String filename, List<int> bytes) async =>
+      _map(await _api.postFile('/admin/stores/$slug/as/store/$slot', field: 'file', bytes: bytes, filename: filename));
+
+  Future<void> deleteStoreImage(String slug, String slot) async {
+    await _api.delete('/admin/stores/$slug/as/store/$slot');
+  }
+
+  Future<void> pinStoreProduct(String slug, int id, bool pinned) => _api.patch('/admin/stores/$slug/products/$id', {'featured': pinned});
+
+  /// A sign-in token for the shop owner, so the admin can open the shop's own panel without a password.
+  Future<String> loginAsStore(String slug) async => (_map(await _api.post('/admin/stores/$slug/login-as', {}))['token'] ?? '').toString();
+
   Future<void> deleteStore(String slug, String confirm) => _api.deleteWithBody('/admin/stores/$slug', {'confirm': confirm});
 
   /// action: hide | show | suspend | activate | feature | unfeature | commission (with rate) | whatsapp_on | whatsapp_off | hide_empty.
@@ -337,7 +354,13 @@ class AdminRepository {
       _map(await _api.get('/admin/visitors', query: {'range': range, 'filter': filter, 'page': '$page', if (q.isNotEmpty) 'q': q}));
 
   /// Sends a come-back offer to a visitor (push if possible). Returns {code, text, pushed, phone, expires}.
+  /// Which company-number WhatsApp templates are switched on (calm / gift / urgent).
+  Future<Map<String, dynamic>> waReady() async => _map(await _api.get('/admin/visitors/wa-ready'));
+
   Future<Map<String, dynamic>> sendVisitorOffer(String sid, Map<String, dynamic> body) async => _map(await _api.post('/admin/visitors/$sid/offer', body));
+
+  /// Left carts for the admin home: newest first with items, contact and what was already sent.
+  Future<Map<String, dynamic>> abandonedCarts({int limit = 5}) async => _map(await _api.get('/admin/visitors/abandoned?range=7d&limit=$limit'));
 
   Future<Map<String, dynamic>> visitorDetail(String sid) async => _map(await _api.get('/admin/visitors/$sid'));
 
@@ -386,11 +409,36 @@ class AdminRepository {
   Future<AdminStoresReport> storesReport({int days = 30}) async =>
       AdminStoresReport.fromJson(_map(await _api.get('/admin/reports/stores', query: {'days': '$days'})));
 
-  Future<AdminReviewsPage> reviews({String status = '', int page = 1}) async =>
+  Future<AdminReviewsPage> reviews({String status = '', String flag = '', int stars = 0, String term = '', int page = 1}) async =>
       AdminReviewsPage.fromJson(_map(await _api.get('/admin/reviews', query: {
         if (status.isNotEmpty) 'status': status,
+        if (flag.isNotEmpty) 'flag': flag,
+        if (stars > 0) 'stars': '$stars',
+        if (term.isNotEmpty) 'q': term,
         'page': '$page',
       })));
+
+  /// Products to pick for «add a review» / «ask for reviews» (those without reviews come first).
+  Future<List<Map<String, dynamic>>> reviewProducts(String term) async => _list(_map(await _api.get('/admin/reviews/products', query: {'q': term}))['items']);
+
+  Future<void> addRealReview({required int productId, required String name, required int rating, required String comment, required String source, String fit = ''}) async {
+    await _api.post('/admin/reviews', {'productId': productId, 'name': name, 'rating': rating, 'comment': comment, 'source': source, if (fit.isNotEmpty) 'fit': fit, 'consent': true});
+  }
+
+  /// `{eligible, app, whatsapp, already, skipped}`
+  Future<Map<String, dynamic>> reviewRequestPreview(int productId) async => _map(await _api.get('/admin/reviews/request-preview', query: {'productId': '$productId'}));
+
+  /// `{sent, left}`
+  Future<Map<String, dynamic>> sendReviewRequest(int productId) async => _map(await _api.post('/admin/reviews/request', {'productId': productId}));
+
+  Future<void> patchReview(int id, Map<String, dynamic> body) => _api.patch('/admin/reviews/$id', body);
+
+  Future<void> deleteReview(int id) => _api.delete('/admin/reviews/$id');
+
+  /// `show`, `hide`, `delete` or `clear_reply` on many reviews at once.
+  Future<void> bulkReviews(List<int> ids, String action) async {
+    await _api.post('/admin/reviews/bulk', {'ids': ids, 'action': action});
+  }
 
   Future<void> setReviewStatus(int id, String status) => _api.patch('/admin/reviews/$id', {'status': status});
 
@@ -440,6 +488,23 @@ class AdminRepository {
     await _api.patch(r.sourcing ? '/admin/sourcing/${r.id}' : '/admin/custom-requests/${r.id}', body);
   }
 
+  Future<void> recordSubscriptionPayment(String slug, int months, String method, {int? amount, String note = ''}) async {
+    await _api.post('/admin/subscriptions/$slug/payment', {'months': months, 'method': method, if (amount != null) 'amount': amount, if (note.isNotEmpty) 'note': note});
+  }
+
+  Future<void> giveFreeMonths(String slug, int months, String note) async {
+    await _api.post('/admin/subscriptions/$slug/free-months', {'months': months, if (note.isNotEmpty) 'note': note});
+  }
+
+  /// null = back to the platform price.
+  Future<void> setSubscriptionFee(String slug, int? fee) async {
+    await _api.put('/admin/subscriptions/$slug/fee', {'monthlyFeeOverride': fee});
+  }
+
+  Future<void> saveSubscriptionSettings(int monthlyFee, int reminderDays, String template) async {
+    await _api.put('/admin/subscriptions/settings', {'monthlyFee': monthlyFee, 'reminderDays': reminderDays, 'reminderTemplate': template});
+  }
+
   Future<AdminSubscriptions> subscriptions() async =>
       AdminSubscriptions.fromJson(_map(await _api.get('/admin/subscriptions')));
 
@@ -468,8 +533,26 @@ class AdminRepository {
   }
 
   // ---- customers (everyone who ordered, with or without an account)
-  Future<Map<String, dynamic>> customers({String term = '', String filter = '', int page = 1}) async =>
-      _map(await _api.get('/admin/customers', query: {if (term.isNotEmpty) 'q': term, if (filter.isNotEmpty) 'filter': filter, 'page': '$page'}));
+  Future<Map<String, dynamic>> customers({String term = '', String filter = '', String sort = '', int page = 1}) async =>
+      _map(await _api.get('/admin/customers', query: {if (term.isNotEmpty) 'q': term, if (filter.isNotEmpty) 'filter': filter, if (sort.isNotEmpty) 'sort': sort, 'page': '$page'}));
+
+  Future<Map<String, dynamic>> customerDetail(String phone) async => _map(await _api.get('/admin/customers/${Uri.encodeComponent(phone)}'));
+
+  /// Team note and / or block with a reason, for a mobile number.
+  Future<void> saveCustomerFlag(String phone, {bool? blocked, String? reason, String? note}) async {
+    await _api.put('/admin/customers/${Uri.encodeComponent(phone)}', {if (blocked != null) 'blocked': blocked, if (reason != null && reason.isNotEmpty) 'reason': reason, if (note != null) 'note': note});
+  }
+
+  /// Shopper accounts (Google / WhatsApp / password sign-ups).
+  Future<Map<String, dynamic>> buyers({String term = '', String via = '', String sort = '', int page = 1}) async =>
+      _map(await _api.get('/admin/buyers', query: {if (term.isNotEmpty) 'q': term, if (via.isNotEmpty) 'via': via, if (sort.isNotEmpty) 'sort': sort, 'page': '$page'}));
+
+  Future<void> blockBuyer(int id, bool blocked, {String reason = ''}) async {
+    await _api.put('/admin/buyers/$id/block', {'blocked': blocked, if (blocked && reason.isNotEmpty) 'reason': reason});
+  }
+
+  /// A one-time temporary password (shown once).
+  Future<String> resetBuyerPassword(int id) async => '${_map(await _api.post('/admin/buyers/$id/reset-password', {}))['password'] ?? ''}';
 
   Future<void> setCustomerBlocked(String phone, bool blocked) async {
     await _api.put('/admin/customers/$phone', {'blocked': blocked});
@@ -478,14 +561,27 @@ class AdminRepository {
   // ---- delivery fees by area
   Future<Map<String, dynamic>> deliveryRates() async => _map(await _api.get('/admin/delivery-rates'));
 
-  Future<void> saveDeliveryRate({int? id, required String governorate, required String city, required int fee}) async {
-    final body = {'governorate': governorate, 'city': city, 'fee': fee};
+  Future<void> saveDeliveryRate({int? id, required String governorate, required String city, int? fee, num? distanceKm}) async {
+    final body = {'governorate': governorate, 'city': city, if (fee != null) 'fee': fee, 'distanceKm': distanceKm};
     if (id == null) {
       await _api.post('/admin/delivery-rates', body);
     } else {
       await _api.patch('/admin/delivery-rates/$id', body);
     }
   }
+
+  Future<Map<String, dynamic>> platformFreeShipping() async => _map(await _api.get('/admin/free-shipping'));
+
+  Future<void> savePlatformFreeShipping({required bool enabled, required int over}) => _api.put('/admin/free-shipping', {'enabled': enabled, 'over': over});
+
+  /// Switches store-level free shipping off for every shop; returns how many were closed.
+  Future<int> closeAllFreeShipping() async => (_map(await _api.post('/admin/free-shipping/close-all'))['closed'] as num?)?.toInt() ?? 0;
+
+  Future<void> saveDeliveryPricing({required int baseFee, required num includedKm, required int perKm, required int extraPickupStopFee, required int extraPickupZoneFee}) =>
+      _api.put('/admin/delivery-rates/pricing', {'baseFee': baseFee, 'includedKm': includedKm, 'perKm': perKm, 'extraPickupStopFee': extraPickupStopFee, 'extraPickupZoneFee': extraPickupZoneFee});
+
+  Future<void> saveMultiStoreRule({required int extraFee, required int farExtraFee, required num sameZoneKm, required num farKm}) =>
+      _api.put('/admin/delivery-rates/multi-store', {'extraFee': extraFee, 'farExtraFee': farExtraFee, 'sameZoneKm': sameZoneKm, 'farKm': farKm});
 
   Future<void> deleteDeliveryRate(int id) async {
     await _api.delete('/admin/delivery-rates/$id');
@@ -496,6 +592,44 @@ class AdminRepository {
 
   Future<void> setDepartmentActive(int id, bool on) async {
     await _api.patch('/admin/departments/$id', {'active': on});
+  }
+
+  /// Create (`id == null`) or update a section. Returns the fresh full list.
+  Future<List<Map<String, dynamic>>> saveDepartment(int? id, Map<String, dynamic> body) async {
+    final r = id == null ? await _api.post('/admin/departments', body) : await _api.patch('/admin/departments/$id', body);
+    return _list(_map(r)['departments']);
+  }
+
+  /// Uploads (or replaces) a section's picture. Returns the fresh full list.
+  Future<List<Map<String, dynamic>>> uploadDepartmentImage(int id, List<int> bytes, String filename) async {
+    final r = await _api.postFile('/admin/departments/$id/image', field: 'file', bytes: bytes, filename: filename, timeout: const Duration(seconds: 90));
+    return _list(_map(r)['departments']);
+  }
+
+  Future<List<Map<String, dynamic>>> deleteDepartmentImage(int id) async => _list(_map(await _api.delete('/admin/departments/$id/image'))['departments']);
+
+  Future<List<Map<String, dynamic>>> reorderDepartments(List<int> ids) async => _list(_map(await _api.post('/admin/departments/reorder', {'order': ids}))['departments']);
+
+  /// Pending shop-owner section requests.
+  Future<List<Map<String, dynamic>>> categoryRequests() async => _list(_map(await _api.get('/admin/category-requests?status=pending'))['requests']);
+
+  Future<void> approveCategoryRequest(int id, String? parent) async {
+    await _api.post('/admin/category-requests/$id/approve', {'parent': parent});
+  }
+
+  Future<void> rejectCategoryRequest(int id, String reason) async {
+    await _api.post('/admin/category-requests/$id/reject', {'reason': reason});
+  }
+
+  Future<void> decideDepartment(int id, bool approve) async {
+    await _api.post('/admin/departments/$id/${approve ? 'approve' : 'reject'}', {});
+  }
+
+  /// Delete a section; when it holds products they move to [reassignTo]. Returns how many moved.
+  Future<int> deleteDepartment(int id, {String? reassignTo}) async {
+    final r = await _api.delete('/admin/departments/$id${reassignTo == null ? '' : '?reassign_to=$reassignTo'}');
+    final m = r is Map ? r['moved'] : null;
+    return m is num ? m.toInt() : 0;
   }
 
   Future<Map<String, dynamic>> traffic() async => _map(await _api.get('/admin/traffic'));
@@ -567,6 +701,38 @@ class AdminRepository {
   // ---- stories of all shops
   Future<List<Map<String, dynamic>>> allStories() async => _list(_map(await _api.get('/admin/stories'))['items']);
 
+  /// `{stores:[{slug,name:{ar},enabled,active}], items:[...live stories], platform:{...}}`
+  Future<Map<String, dynamic>> storiesOverview() async => _map(await _api.get('/admin/stories'));
+
+  Future<List<Map<String, dynamic>>> searchStoryProducts(String q) async => _list(_map(await _api.get('/admin/stories/products', query: {'q': q}))['items']);
+
+  /// Twist's own official story: photo / video / text, up to 4 products, optional button.
+  Future<void> addPlatformStory({String caption = '', MapEntry<String, List<int>>? file, String? bg, List<int> productIds = const [], String? ctaHref, String? ctaLabel, int hours = 24, bool video = false}) async {
+    await _api.postFiles(
+      '/admin/stories/platform',
+      field: 'file',
+      files: file == null ? const [] : [file],
+      timeout: Duration(seconds: video ? 300 : 120),
+      fields: {
+        'caption': caption,
+        if (bg != null) 'bg': bg,
+        'hours': '$hours',
+        'productIds': '[${productIds.join(',')}]',
+        if (ctaHref != null && ctaHref.isNotEmpty) 'ctaHref': ctaHref,
+        if (ctaHref != null && ctaHref.isNotEmpty && ctaLabel != null) 'ctaLabel': ctaLabel,
+      },
+    );
+  }
+
+  /// Let one shop post stories (or stop it).
+  Future<void> setStoryStore(String slug, bool enabled) async {
+    await _api.put('/admin/stories/stores/$slug', {'enabled': enabled});
+  }
+
+  Future<void> setAllStoryStores(bool enabled) async {
+    await _api.put('/admin/stories/stores', {'enabled': enabled});
+  }
+
   Future<void> deleteStory(int id) async {
     await _api.delete('/admin/stories/$id');
   }
@@ -636,9 +802,60 @@ class AdminRepository {
     await _api.post(on ? '/admin/growth-tools/hour-deal/start' : '/admin/growth-tools/hour-deal/stop');
   }
 
+  /// Save one tool's numbers / switch (`referral`, `cashback`, `hourDeal`, `dormant`, `rooms`). Returns the fresh view.
+  Future<Map<String, dynamic>> saveGrowthSection(String section, Map<String, dynamic> body) async => _map(await _api.put('/admin/growth-tools/$section', body));
+
+  Future<Map<String, dynamic>> startHourDeal() async => _map(await _api.post('/admin/growth-tools/hour-deal/start', {}));
+
+  Future<Map<String, dynamic>> stopHourDeal() async => _map(await _api.post('/admin/growth-tools/hour-deal/stop', {}));
+
+  Future<int> runDormantNow() async {
+    final r = _map(await _api.post('/admin/growth-tools/dormant/run', {}));
+    final v = r['sent'];
+    return v is num ? v.toInt() : 0;
+  }
+
+  Future<List<Map<String, dynamic>>> growthInvites() async => _list(_map(await _api.get('/admin/growth-tools/invites'))['items']);
+
+  Future<void> voidGrowthInvite(int id) async {
+    await _api.post('/admin/growth-tools/invites/$id/void', {});
+  }
+
+  // ---- cashier link (per shop)
+  Future<Map<String, dynamic>> cashierOverview() async => _map(await _api.get('/admin/cashier-sync'));
+
+  Future<Map<String, dynamic>> setCashierRollout(bool on) async => _map(await _api.put('/admin/cashier-sync', {'enabled': on}));
+
+  Future<Map<String, dynamic>> saveCashierLink(String slug, Map<String, dynamic> body) async => _map(await _api.put('/admin/cashier-sync/stores/$slug', body));
+
+  Future<Map<String, dynamic>> cashierTools(String slug) async => _map(await _api.get('/admin/cashier-sync/stores/$slug/tools'));
+
+  Future<Map<String, dynamic>> cashierLogDetails(String slug, int id) async => _map(await _api.get('/admin/cashier-sync/stores/$slug/log/$id'));
+
+  /// A new API key (shown once). Replaces the old one.
+  Future<String> createCashierKey(String slug) async => '${_map(await _api.post('/admin/cashier-sync/stores/$slug/key', {}))['key'] ?? ''}';
+
+  Future<void> revokeCashierKey(String slug) async {
+    await _api.delete('/admin/cashier-sync/stores/$slug/key');
+  }
+
+  Future<void> extendCashier(String slug, {required int months, int amount = 0, String note = ''}) async {
+    await _api.post('/admin/cashier-sync/stores/$slug/extend', {'months': months, 'amount': amount, 'note': note});
+  }
+
   Future<Map<String, dynamic>> visualSearchStatus() async => _map(await _api.get('/admin/visual'));
 
   Future<void> setVisualSearch(bool on) async {
     await _api.put('/admin/visual', {'enabled': on});
   }
+
+  // ---- WhatsApp
+  Future<Map<String, dynamic>> waSettingsMap() async => _map(await _api.get('/admin/whatsapp'));
+
+  /// Settings (index 0) and usage (index 1) as maps, for the WhatsApp screen.
+  Future<Map<String, dynamic>> waSettings() => waSettingsMap();
+
+  Future<Map<String, dynamic>> waUsage(int days) async => _map(await _api.get('/admin/whatsapp/usage', query: {'days': '$days'}));
+
+  Future<void> waTest(String to) => _api.post('/admin/whatsapp/test', {'to': to});
 }

@@ -218,10 +218,14 @@ export async function sendSourcingAsk({ phone, storeName, title, details, imageU
   if (!res.ok) throw new Error(`whatsapp ${res.status}: ${(await res.text().catch(() => '')).slice(0, 300)}`);
   return { sent: true };
 }
-export function notifyPlatformAlert(text) {
+/** True when this kind of template message is switched off (WA_MUTE) to save Meta's per-message cost. */
+export const waMuted = (kind) => Boolean(kind) && String(config.wa.mute || '').split(',').map((x) => x.trim()).includes(kind);
+export function notifyPlatformAlert(text, { push = true, url = '/admin', wa = true } = {}) {
   // The admin phone app gets every team alert too (first line = title, the rest = body)
+  // push:false = the caller already sent its own (deep-linked) phone push for the same event, so the admin phone is not told twice
   const [first, ...rest] = String(text || '').split('\n');
-  notifyAdminFcm({ title: first.slice(0, 80) || 'تنبيه Twist', body: (rest.join(' ') || first).slice(0, 300), url: '/admin', tag: 'admin-alert' });
+  if (push) notifyAdminFcm({ title: first.slice(0, 80) || 'تنبيه Twist', body: (rest.join(' ') || first).slice(0, 300), url, tag: 'admin-alert' });
+  if (!wa) return;
   sendPlatformAlert(text).catch((e) => console.error(`[whatsapp] team alert failed: ${e.message}`));
 }
 
@@ -229,8 +233,9 @@ export function notifyPlatformAlert(text) {
  * Order update to a customer who ordered without an account (signed-in shoppers get an in-app/push notice instead).
  * Needs an approved template named in WA_CUSTOMER_TEMPLATE; does nothing until it is set. Never throws.
  */
-export function notifyGuestOrderWhatsApp({ phone, name, number, text, token, orderId }) {
+export function notifyGuestOrderWhatsApp({ phone, name, number, text, token, orderId, kind }) {
   try {
+    if (waMuted(kind)) return;
     if (!isWhatsAppConfigured() || !config.wa.customerTemplate) return;
     const to = toWaNumber(phone);
     if (!to) return;
@@ -278,4 +283,34 @@ export async function sendCustomerOrderTest(orderId, rawTo) {
   );
   if (!res.ok) throw new Error(`Meta ${res.status}: ${(await res.text().catch(() => '')).slice(0, 300)}`);
   return { sent: true, to, order: o.number };
+}
+
+/** Cart-recovery templates the admin can send from the company number (each message is billed by Meta, so it only goes out on an explicit tap). */
+const cartName = (style) => ({ calm: config.wa.cartCalm, gift: config.wa.cartGift, urgent: config.wa.cartUrgent })[style] || '';
+export const cartWaStyles = () => ({ calm: Boolean(cartName('calm')), gift: Boolean(cartName('gift')), urgent: Boolean(cartName('urgent')) });
+export const cartWaReady = () => isWhatsAppConfigured() && Object.values(cartWaStyles()).some(Boolean);
+/**
+ * calm: {{1}} name, {{2}} items, {{3}} total. gift/urgent: {{1}} name, {{2}} items, {{3}} discount, {{4}} code, {{5}} days. Throws on failure.
+ */
+export async function sendCartTemplate({ phone, style, name, items, total, discount, code, days }) {
+  const to = toWaNumber(phone);
+  if (!to) throw new Error('مفيش رقم صالح للزائر');
+  const tpl = cartName(style);
+  if (!isWhatsAppConfigured() || !tpl) throw new Error('قالب الواتساب ده مش متفعّل (WA_CART_CALM / WA_CART_GIFT / WA_CART_URGENT)');
+  const t = (v, n, d = '-') => String(v ?? '').replace(/[\r\n\t]+/g, ' ').replace(/ {2,}/g, ' ').trim().slice(0, n) || d;
+  const first = t(name, 30, 'يا فندم').split(' ')[0];
+  const vars = style === 'calm'
+    ? [first, t(items, 160, 'منتجاتك'), `${Math.round(Number(total) || 0)} ج.م`]
+    : [first, t(items, 160, 'منتجاتك'), t(discount, 40), t(code, 20), String(days || 3)];
+  const res = await fetchWithRetry(
+    `${config.wa.apiBase}/${config.wa.phoneId}/messages`,
+    {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${config.wa.token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messaging_product: 'whatsapp', to, type: 'template', template: { name: tpl, language: { code: config.wa.lang }, components: [{ type: 'body', parameters: vars.map((text) => ({ type: 'text', text })) }] } }),
+    },
+    { timeoutMs: 10_000, retries: 0, circuitKey: 'meta-whatsapp' },
+  );
+  if (!res.ok) throw new Error(`whatsapp ${res.status}: ${(await res.text().catch(() => '')).slice(0, 200)}`);
+  return { sent: true };
 }

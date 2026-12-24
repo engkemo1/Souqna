@@ -10,6 +10,12 @@ import '../../widgets/app_states.dart';
 import 'admin_products_screen.dart';
 import 'admin_store_edit_screen.dart';
 
+Widget _statusTag(String text, Color c) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(color: c.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(8)),
+      child: Text(text, style: TextStyle(color: c, fontSize: 11.5, fontWeight: FontWeight.w800)),
+    );
+
 const _flagLabels = <String, (String, Color)>{
   'overdue': ('طلبات متأخرة', kSale),
   'slow': ('بطيء في التأكيد', kOrangeInk),
@@ -216,69 +222,92 @@ class _StoreCard extends StatelessWidget {
       onLongPress: onLongPress,
       onTap: onTap,
       child: Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: selected ? const Color(0xFFFFF1E8) : Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: selected ? kOrange : kLine, width: selected ? 2 : 1)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(child: Text(s.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5, color: kNavy))),
-              if (s.phone.isNotEmpty)
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  tooltip: 'اتصل',
-                  onPressed: () => openAppLink(context, 'tel:${s.phone}', external: true),
-                  icon: const Icon(Icons.phone_outlined, size: 20, color: kNavy),
-                ),
-            ],
-          ),
-          if (s.owner.isNotEmpty) Text(s.owner, style: const TextStyle(color: kMuted, fontSize: 12.5)),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              _Stat('${s.orders}', 'طلب'),
-              _Stat(formatEgp(s.revenue), 'مبيعات'),
-              _Stat('${s.cancelRate}%', 'إلغاء'),
-              _Stat(s.confirmMinutes == null ? '-' : '${s.confirmMinutes} د', 'تأكيد'),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Row(
-            children: [
-              TextButton.icon(
-                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AdminStoreProductsScreen(slug: s.slug, name: s.name))),
-                icon: const Icon(Icons.inventory_2_outlined, size: 18),
-                label: const Text('المنتجات'),
-              ),
-              TextButton.icon(
-                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AdminStoreEditScreen(slug: s.slug))),
-                icon: const Icon(Icons.edit_outlined, size: 18),
-                label: const Text('تعديل المحل'),
-              ),
-            ],
-          ),
-          if (s.flags.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 6,
-              children: [
-                for (final f in s.flags)
-                  if (_flagLabels[f] != null)
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                      decoration: BoxDecoration(color: _flagLabels[f]!.$2.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(8)),
-                      child: Text(
-                        f == 'overdue' ? '${_flagLabels[f]!.$1} (${s.overdue})' : _flagLabels[f]!.$1,
-                        style: TextStyle(color: _flagLabels[f]!.$2, fontSize: 11.5, fontWeight: FontWeight.w700),
-                      ),
+        margin: const EdgeInsets.only(bottom: 12),
+        decoration: BoxDecoration(color: selected ? const Color(0xFFFFF1E8) : Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: selected ? kOrange : kLine, width: selected ? 2 : 1)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 14, 10, 10),
+              child: Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: kNavy, borderRadius: BorderRadius.circular(14)),
+                    child: Text(s.name.replaceAll(RegExp(r'\s+'), '').characters.take(2).toString(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16)),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: kNavy)),
+                        const SizedBox(height: 2),
+                        Text([if (s.owner.isNotEmpty) s.owner, if (s.phone.isNotEmpty) s.phone].join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kMuted, fontSize: 12.5)),
+                      ],
                     ),
-              ],
+                  ),
+                  if (s.phone.isNotEmpty) IconButton(visualDensity: VisualDensity.compact, tooltip: 'اتصل', onPressed: () => openAppLink(context, 'tel:${s.phone}', external: true), icon: const Icon(Icons.phone_outlined, size: 21, color: kNavy)),
+                  if (s.phone.isNotEmpty) IconButton(visualDensity: VisualDensity.compact, tooltip: 'واتساب', onPressed: () => openAppLink(context, 'https://wa.me/2${s.phone}', external: true), icon: const Icon(Icons.chat_outlined, size: 21, color: kOk)),
+                ],
+              ),
+            ),
+            if (s.status != 'active' || s.hidden || s.featured || s.commissionRate != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+                child: Wrap(spacing: 6, runSpacing: 4, children: [
+                  if (s.status == 'pending') _statusTag('مستني الموافقة', const Color(0xFFE8590C)),
+                  if (s.status == 'suspended') _statusTag('موقوف', const Color(0xFFD63031)),
+                  if (s.status == 'rejected') _statusTag('مرفوض', const Color(0xFFD63031)),
+                  if (s.hidden) _statusTag('مخفي عن الزباين', kMuted),
+                  if (s.featured) _statusTag('مميز', const Color(0xFF2F9E44)),
+                  if (s.commissionRate != null) _statusTag('عمولة خاصة ${s.commissionRate}%', kNavy),
+                ]),
+              ),
+            Container(
+              margin: const EdgeInsets.symmetric(horizontal: 12),
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              decoration: BoxDecoration(color: kSurface, borderRadius: BorderRadius.circular(14)),
+              child: Row(
+                children: [
+                  _Stat('${s.orders}', 'طلب'),
+                  _Stat(formatEgp(s.revenue), 'مبيعات'),
+                  _Stat('${s.cancelRate}%', 'إلغاء'),
+                  _Stat(s.confirmMinutes == null ? '-' : '${s.confirmMinutes} د', 'تأكيد'),
+                ],
+              ),
+            ),
+            if (s.flags.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: [
+                    for (final f in s.flags)
+                      if (_flagLabels[f] != null)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                          decoration: BoxDecoration(color: _flagLabels[f]!.$2.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(8)),
+                          child: Text(f == 'overdue' ? '${_flagLabels[f]!.$1} (${s.overdue})' : _flagLabels[f]!.$1, style: TextStyle(color: _flagLabels[f]!.$2, fontSize: 11.5, fontWeight: FontWeight.w800)),
+                        ),
+                  ],
+                ),
+              ),
+            Padding(
+              padding: const EdgeInsets.all(10),
+              child: Row(
+                children: [
+                  Expanded(child: OutlinedButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AdminStoreProductsScreen(slug: s.slug, name: s.name))), icon: const Icon(Icons.inventory_2_outlined, size: 18), label: const Text('المنتجات'))),
+                  const SizedBox(width: 8),
+                  Expanded(child: FilledButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AdminStoreEditScreen(slug: s.slug))), icon: const Icon(Icons.edit_outlined, size: 18), label: const Text('تعديل المحل'))),
+                ],
+              ),
             ),
           ],
-        ],
-      ),
+        ),
       ),
     );
   }

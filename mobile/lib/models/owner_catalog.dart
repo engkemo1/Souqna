@@ -17,6 +17,8 @@ class OwnerProduct {
     this.sold = 0,
     this.variantCount = 0,
     this.image,
+    this.slug = '',
+    this.adminNote = '',
   });
 
   final int id;
@@ -30,6 +32,10 @@ class OwnerProduct {
   final int sold;
   final int variantCount;
   final MediaImage? image;
+  final String slug;
+
+  /// What the platform team wrote about this product (empty when nothing).
+  final String adminNote;
 
   bool get active => status == 'active';
 
@@ -45,6 +51,11 @@ class OwnerProduct {
         sold: _n(j['sold']).toInt(),
         variantCount: _n(j['variantCount']).toInt(),
         image: MediaImage.fromJson(j['image']),
+        slug: (j['slug'] ?? '').toString(),
+        adminNote: [
+          (j['adminReviewNote'] ?? '').toString().trim(),
+          if (j['adminFlags'] is List) (j['adminFlags'] as List).map((e) => e.toString()).join('، '),
+        ].where((x) => x.isNotEmpty).join('\n'),
       );
 }
 
@@ -80,8 +91,10 @@ class OwnerReview {
     required this.productName,
     this.reply,
     this.createdAt,
+    this.photos = const [],
   });
 
+  final List<MediaImage> photos;
   final int id;
   final String name;
   final int rating;
@@ -102,6 +115,7 @@ class OwnerReview {
         productName: j['product'] is Map ? Bilingual.fromJson((j['product'] as Map)['name']).pick() : '',
         reply: j['reply'] is String && (j['reply'] as String).isNotEmpty ? j['reply'] as String : null,
         createdAt: j['createdAt']?.toString(),
+        photos: (j['photos'] is List ? j['photos'] as List : const []).map(MediaImage.fromJson).whereType<MediaImage>().toList(),
       );
 }
 
@@ -128,11 +142,12 @@ class OwnerCustomer {
 }
 
 class OwnerCustomersPage {
-  const OwnerCustomersPage({required this.items, required this.total, required this.repeat});
+  const OwnerCustomersPage({required this.items, required this.total, required this.repeat, this.avg = 0});
 
   final List<OwnerCustomer> items;
   final int total;
   final int repeat;
+  final num avg;
 
   factory OwnerCustomersPage.fromJson(Map<String, dynamic> j) {
     final s = j['summary'] is Map ? Map<String, dynamic>.from(j['summary'] as Map) : <String, dynamic>{};
@@ -140,6 +155,7 @@ class OwnerCustomersPage {
       items: ((j['items'] as List?) ?? const []).whereType<Map>().map((e) => OwnerCustomer.fromJson(Map<String, dynamic>.from(e))).toList(),
       total: _n(s['total'] ?? j['total']).toInt(),
       repeat: _n(s['repeat']).toInt(),
+      avg: _n(s['avg']),
     );
   }
 }

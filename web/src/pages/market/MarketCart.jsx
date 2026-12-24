@@ -79,6 +79,7 @@ export default function MarketCart() {
   const ar = lang === 'ar';
   const { data: market } = useApi('/marketplace?q=&category=all&sort=featured');
   const { data: pfs } = useApi('/marketplace/free-shipping');
+  useEffect(() => { try { const c = new URLSearchParams(window.location.search).get('coupon'); if (c && /^[A-Za-z0-9_-]{3,24}$/.test(c)) localStorage.setItem('twist.pending.coupon', c.toUpperCase()); } catch { /* ok */ } }, []); // a come-back link (?coupon=CODE) keeps the code for checkout
   const storeBySlug = new Map((market?.stores || []).map((s) => [s.slug, s]));
   // Read-only: useLocalState would WRITE the default {city} into «souqna.customer», and checkout then read a customer with no name/phone/address and crashed.
   const savedCustomer = (() => { try { const v = JSON.parse(localStorage.getItem('souqna.customer') || 'null'); return v && typeof v === 'object' ? v : null; } catch { return null; } })();

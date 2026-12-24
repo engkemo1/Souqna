@@ -7,6 +7,7 @@
 import { q, db } from '../db/index.js';
 import { cairoNow } from './sameDay.js';
 import { notifyBuyer } from './buyers.js';
+import { recoveryPush } from './journey-offers.js';
 
 db.exec(`CREATE TABLE IF NOT EXISTS cart_snapshots (
   buyer_id INTEGER PRIMARY KEY REFERENCES buyers(id) ON DELETE CASCADE,
@@ -45,8 +46,8 @@ export function sweepAbandoned(now = cairoNow(), nowMs = Date.now(), cap = 40) {
     const ordered = q.get('SELECT 1 AS x FROM orders WHERE id > ? AND (buyer_id=? OR substr(phone, -10)=?) LIMIT 1', [c.max_order_id, c.buyer_id, last10(c.phone)]);
     if (ordered) continue;
     const names = JSON.parse(c.names || '[]');
-    const what = names.length ? `${names[0]}${c.n > 1 ? ` و${c.n - 1} حاجة تانية` : ''}` : `${c.n} منتج`;
-    notifyBuyer(c.buyer_id, { kind: 'cart', title: 'سلتك مستنياك 🛍️', body: `${what} لسه في سلتك. كمّل طلبك قبل ما الكمية تخلص.`, url: '/cart' });
+    const copy = recoveryPush({ items: names, count: c.n, total: c.subtotal });
+    notifyBuyer(c.buyer_id, { kind: 'cart', title: copy.title, body: copy.body, url: '/market-cart?src=push&camp=cart_reminder' });
     sent++;
   }
   return sent;

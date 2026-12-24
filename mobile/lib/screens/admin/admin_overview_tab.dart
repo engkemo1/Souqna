@@ -6,6 +6,7 @@ import '../../theme.dart';
 import '../../util/format.dart';
 import '../../widgets/app_chrome.dart';
 import '../../widgets/app_states.dart';
+import 'admin_abandoned_card.dart';
 import 'admin_order_sheet.dart';
 
 /// Platform numbers: today, what needs attention, top stores, latest orders.
@@ -86,6 +87,7 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
             ],
           ),
         ),
+        const AdminAbandonedCard(),
         const SizedBox(height: 14),
         Wrap(
           spacing: 10,

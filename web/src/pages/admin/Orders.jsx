@@ -31,12 +31,14 @@ function AdminControls({ o, items, reload, onChanged, onClose }) {
   const [sure, setSure] = useState(false);
   const [edit, setEdit] = useState(null);
   const [ret, setRet] = useState(null);
+  const [qtyEdit, setQtyEdit] = useState(null);
   const [preview, setPreview] = useState(null);
   const cancelled = o.status === 'cancelled';
   const done = (title) => { toast({ title }); setSure(false); setStatus(''); setNote(''); reload(); onChanged(); };
   const fail = (x) => toast({ tone: 'error', title: x.message });
   const run = async (fn) => { setBusy(true); try { await fn(); } catch (x) { fail(x); } setBusy(false); };
   const changeStatus = () => run(async () => { await adminApi(`/orders/${o.id}/admin-status`, { method: 'PATCH', body: { status, note: note || undefined } }); done(`الحالة بقت: ${ORDER_STATUS_AR[status]}`); });
+  const saveItems = () => run(async () => { const chg = items.filter((i) => qtyEdit[i.id] !== i.qty).map((i) => ({ id: i.id, qty: qtyEdit[i.id] })); if (chg.length) await adminApi(`/orders/${o.id}/items`, { method: 'PATCH', body: { items: chg } }); setQtyEdit(null); done('اتعدّلت المنتجات'); });
   const saveEdit = () => run(async () => {
     const body = {}; EDIT_FIELDS.forEach(([k]) => { if ((edit[k] ?? '') !== (o[k] ?? '')) body[k] = edit[k]; });
     if (!Object.keys(body).length) { setEdit(null); return; }
@@ -77,6 +79,17 @@ function AdminControls({ o, items, reload, onChanged, onClose }) {
           <p className="text-xs text-muted">تعديل بيانات العميل والتوصيل بس. المنتجات والمبالغ مش بتتغيّر من هنا.</p>
         </div>
       ) : <Button size="sm" variant="outline" icon={Pencil} onClick={() => setEdit(Object.fromEntries(EDIT_FIELDS.map(([k]) => [k, o[k] ?? ''])))}>عدّل بيانات الطلب</Button>)}
+      {!cancelled && o.status !== 'delivered' && !o.delivery_group && (qtyEdit ? (
+        <div className="space-y-2 border-t border-line pt-3">
+          <p className="text-sm font-semibold">عدّل المنتجات</p>
+          {items.map((i) => (
+            <div key={i.id} className="flex items-center justify-between gap-3 text-sm"><span>{i.name_ar}{i.color_name || i.color ? ` · ${i.color_name || i.color}` : ''}{i.size ? ` · ${i.size}` : ''}</span>
+              <Input type="number" min={0} value={qtyEdit[i.id]} onChange={(e) => setQtyEdit({ ...qtyEdit, [i.id]: Math.max(0, Number(e.target.value) || 0) })} className="w-20" aria-label="الكمية" /></div>
+          ))}
+          <div className="flex gap-2"><Button loading={busy} onClick={saveItems}>حفظ</Button><Button variant="outline" onClick={() => setQtyEdit(null)}>إلغاء</Button></div>
+          <p className="text-xs text-muted">صفّر الكمية عشان تشيل المنتج. المخزون والإجمالي بيتظبطوا والعميل بيوصله إشعار.</p>
+        </div>
+      ) : <Button size="sm" variant="outline" icon={Pencil} onClick={() => setQtyEdit(Object.fromEntries(items.map((i) => [i.id, i.qty])))}>عدّل المنتجات والكميات</Button>)}
       {canReturn && (ret ? (
         <div className="space-y-2 border-t border-line pt-3">
           <p className="text-sm font-semibold">مرتجع</p>

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../theme.dart';
 import 'brand.dart';
@@ -29,24 +30,48 @@ AppBar tabAppBar({List<Widget> extra = const []}) {
   );
 }
 
-/// The deep-blue header used by the shop and admin apps (same navy as the website's dashboards).
+/// The deep-blue header used by the shop and admin apps: soft gradient, rounded bottom, the Twist mark on the far side.
 AppBar navyAppBar({required String title, String? subtitle, List<Widget> actions = const []}) {
   return AppBar(
-    backgroundColor: kNavy,
+    backgroundColor: Colors.transparent,
     foregroundColor: Colors.white,
     surfaceTintColor: Colors.transparent,
-    toolbarHeight: 74,
+    elevation: 0,
+    scrolledUnderElevation: 0,
+    toolbarHeight: 70,
     centerTitle: false,
-    titleSpacing: 20,
-    actions: [...actions, const SizedBox(width: 8)],
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(bottom: Radius.circular(26))),
-    title: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (subtitle != null) Text(subtitle, style: const TextStyle(color: Color(0xFFC2CAD6), fontSize: 12, fontWeight: FontWeight.w500)),
-        Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
-      ],
+    titleSpacing: 6,
+    iconTheme: const IconThemeData(color: Colors.white),
+    actionsIconTheme: const IconThemeData(color: Colors.white),
+    systemOverlayStyle: SystemUiOverlayStyle.light,
+    flexibleSpace: Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(colors: [Color(0xFF03244D), Color(0xFF0B3C78)], begin: Alignment.topRight, end: Alignment.bottomLeft),
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
+        boxShadow: [BoxShadow(color: Color(0x3303244D), blurRadius: 14, offset: Offset(0, 5))],
+      ),
+    ),
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(bottom: Radius.circular(24))),
+    actions: [
+      ...actions,
+      const Padding(
+        padding: EdgeInsetsDirectional.only(start: 4, end: 14),
+        child: DecoratedBox(
+          decoration: BoxDecoration(boxShadow: [BoxShadow(color: Color(0x40000000), blurRadius: 8, offset: Offset(0, 2))], borderRadius: BorderRadius.all(Radius.circular(10))),
+          child: BrandMark(size: 36),
+        ),
+      ),
+    ],
+    title: Padding(
+      padding: const EdgeInsetsDirectional.only(start: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (subtitle != null && subtitle.isNotEmpty) Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFB9C6DA), fontSize: 11.5, fontWeight: FontWeight.w600)),
+          Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800, height: 1.2)),
+        ],
+      ),
     ),
   );
 }
@@ -150,16 +175,24 @@ class KpiCard extends StatelessWidget {
     final d = delta;
     return Container(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: kLine)),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: kLine), boxShadow: const [BoxShadow(color: Color(0x0A03244D), blurRadius: 14, offset: Offset(0, 5))]),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Container(width: 34, height: 34, decoration: BoxDecoration(color: tint, borderRadius: BorderRadius.circular(11)), child: Icon(icon, size: 18, color: ink)),
+              Container(width: 38, height: 38, decoration: BoxDecoration(color: tint, borderRadius: BorderRadius.circular(13)), child: Icon(icon, size: 20, color: ink)),
               const Spacer(),
               if (d != null)
-                Text('${d >= 0 ? '+' : ''}${d.toStringAsFixed(d == d.roundToDouble() ? 0 : 1)}%', style: TextStyle(color: d >= 0 ? kOk : kSale, fontWeight: FontWeight.w800, fontSize: 12)),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                  decoration: BoxDecoration(color: d >= 0 ? const Color(0xFFE2F6EC) : const Color(0xFFFDE8E8), borderRadius: BorderRadius.circular(20)),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(d >= 0 ? Icons.trending_up_rounded : Icons.trending_down_rounded, size: 13, color: d >= 0 ? kOk : kSale),
+                    const SizedBox(width: 3),
+                    Text('${d.abs().toStringAsFixed(d == d.roundToDouble() ? 0 : 1)}%', style: TextStyle(color: d >= 0 ? kOk : kSale, fontWeight: FontWeight.w800, fontSize: 11.5)),
+                  ]),
+                ),
             ],
           ),
           const SizedBox(height: 10),

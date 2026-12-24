@@ -583,6 +583,37 @@ r.get('/overview', h((req, res) => {
 /** "What are people looking for?" — pieces customers photographed and visual search could not match (market-wide), with how many the store already has. */
 r.get('/visual-demand', h((req, res) => { if (!demandForOwnersEnabled()) return res.json({ enabled: false, items: [], totals: null }); res.json({ enabled: true, items: unmetDemand({ days: 30, limit: 8, storeId: req.store.id }), totals: demandTotals({ days: 30 }) }); }));
 
+/** "How am I doing vs the market?" Anonymous: only this store's own numbers next to market averages and its rank, never another shop's data. */
+r.get('/benchmark', h((req, res) => {
+  const sid = req.store.id;
+  const rows = q.all(`SELECT o.store_id AS id, COUNT(*) AS orders, SUM(CASE WHEN o.status='cancelled' THEN 1 ELSE 0 END) AS cancelled,
+      COALESCE(SUM(CASE WHEN o.status<>'cancelled' THEN o.total END),0) AS sales,
+      AVG(CASE WHEN o.confirmed_at IS NOT NULL THEN (julianday(o.confirmed_at)-julianday(o.created_at))*1440 END) AS confirm
+    FROM orders o JOIN stores s ON s.id=o.store_id WHERE s.status='active' AND o.created_at >= datetime('now','-30 days') GROUP BY o.store_id`);
+  const mine = rows.find((x) => x.id === sid);
+  if (rows.length < 5) return res.json({ enough: false });
+  const live = (x) => x.orders - x.cancelled;
+  const totalLive = rows.reduce((a, x) => a + live(x), 0);
+  const market = {
+    avgSales: Math.round(rows.reduce((a, x) => a + x.sales, 0) / rows.length),
+    avgOrder: totalLive ? Math.round(rows.reduce((a, x) => a + x.sales, 0) / totalLive) : 0,
+    cancelRate: Math.round((rows.reduce((a, x) => a + x.cancelled, 0) / Math.max(1, rows.reduce((a, x) => a + x.orders, 0))) * 100),
+    confirmMinutes: (() => { const c = rows.map((x) => x.confirm).filter((v) => v != null); return c.length ? Math.round(c.reduce((a, b) => a + b, 0) / c.length) : null; })(),
+  };
+  if (!mine) return res.json({ enough: true, mine: null, market, stores: rows.length });
+  const lower = (key) => Math.round((rows.filter((x) => x.id !== sid && key(x) < key(mine)).length / Math.max(1, rows.length - 1)) * 100);
+  res.json({
+    enough: true, stores: rows.length, market,
+    mine: {
+      sales: Math.round(mine.sales), orders: mine.orders,
+      avgOrder: live(mine) ? Math.round(mine.sales / live(mine)) : 0,
+      cancelRate: Math.round((mine.cancelled / Math.max(1, mine.orders)) * 100),
+      confirmMinutes: mine.confirm == null ? null : Math.round(mine.confirm),
+      salesPercentile: lower((x) => x.sales),
+    },
+  });
+}));
+
 r.get('/report/weekly', h(async (req, res) => { res.json(await weeklyReport(req.store.id, { refresh: req.query.refresh === '1' })); }));
 
 r.get('/analytics', h((req, res) => {
@@ -1532,7 +1563,7 @@ r.post('/category-requests', h((req, res) => {
   if (dup) throw new AppError(409, 'section_exists', 'This section already exists.', { existing: dup.slug });
   if (q.get("SELECT 1 FROM category_requests WHERE store_id=? AND status='pending' AND COALESCE(parent_slug,'')=? AND name_ar=?", [req.store.id, d.parent || '', d.name_ar])) throw badRequest('request_exists', 'You already asked for this section.');
   const id = insert('category_requests', { store_id: req.store.id, requested_by: req.user?.id ?? null, name_ar: d.name_ar, name_en: d.name_en || null, parent_slug: d.parent || null, note: d.note || null });
-  notifyPlatformAlert(`طلب قسم جديد «${d.name_ar}» من محل ${req.store.name_ar || req.store.slug}`);
+  notifyPlatformAlert(`طلب قسم جديد «${d.name_ar}» من محل ${req.store.name_ar || req.store.slug}`, { url: '/admin/departments' });
   res.status(201).json({ request: q.get('SELECT * FROM category_requests WHERE id=?', [id]) });
 }));
 r.post('/categories', h((req, res) => {
@@ -1587,7 +1618,7 @@ r.post('/categories', h((req, res) => {
     const sort = (q.val('SELECT MAX(sort) FROM categories WHERE store_id=?', [req.store.id]) || 0) + 1;
     return insert('categories', { store_id: req.store.id, slug, name_ar: d.name_ar, name_en: d.name_en, media_id: d.media_id ?? null, parent_id: parentId, sort });
   });
-  if (!official) notifyPlatformAlert(`طلب قسم جديد «${d.name_ar}» من محل ${req.store.name_ar || req.store.slug}`);
+  if (!official) notifyPlatformAlert(`طلب قسم جديد «${d.name_ar}» من محل ${req.store.name_ar || req.store.slug}`, { url: '/admin/departments' });
   invalidateModaCatalogue();
   res.status(201).json({ category: serializeCategory({ ...q.get('SELECT * FROM categories WHERE id=?', [created]), count: 0 }), pending: !official });
 }));

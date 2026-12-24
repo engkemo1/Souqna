@@ -64,16 +64,16 @@ export default function ServiceBanners() {
       <div className="relative overflow-hidden rounded-3xl shadow-[0_14px_30px_-18px_rgba(11,31,66,.75)] ring-1 ring-black/5" role="group" aria-roledescription="carousel"
         onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}
         onPointerDown={onDown} onPointerUp={onUp} onPointerCancel={() => { sx.current = null; }}>
-        <div className="relative aspect-[16/9] md:aspect-[12/5]">
+        <div className="relative aspect-[2/1]">
           {slides.map((s, idx) => (
             <div key={s.k} aria-hidden={idx !== i} style={{ background: s.tone }}
               className={`absolute inset-0 text-white transition-all duration-700 ease-out ${idx === i ? 'z-10 translate-x-0 opacity-100' : 'pointer-events-none z-0 opacity-0 ' + (idx < i ? '-translate-x-6' : 'translate-x-6')}`}>
               {s.img && s.full ? (
                 <>
                   <img src={s.img} alt="" aria-hidden="true" decoding="async" loading="lazy" className="absolute inset-0 h-full w-full scale-125 object-cover opacity-80 blur-2xl" />
-                  <img src={s.img} alt={s.title} width="1200" height="600" decoding="async" fetchpriority={idx === 0 ? 'high' : undefined} className="absolute inset-0 h-full w-full object-contain" />
+                  <img src={s.img} alt={s.title} width="1200" height="600" decoding="async" fetchpriority={idx === 0 ? 'high' : undefined} className="absolute inset-0 h-full w-full object-cover" />
                   <Link to={s.to} tabIndex={idx === i ? 0 : -1} aria-label={s.title} className="absolute inset-0 z-10">
-                    {!s.noBtn && <span className="absolute bottom-[9%] end-[5%] inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-[#F8620A] px-5 py-2 text-[13px] font-bold text-white shadow-[0_10px_22px_-10px_rgba(248,98,10,.95)] sm:px-9 sm:py-3.5 sm:text-lg">{s.cta}<ArrowLeft className="h-4 w-4 sm:h-5 sm:w-5 ltr:rotate-180" /></span>}
+                    {!s.noBtn && <span className="absolute bottom-[9%] start-[5.5%] inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-[#F8620A] px-5 py-2 text-[13px] font-bold text-white shadow-[0_10px_22px_-10px_rgba(248,98,10,.95)] sm:px-9 sm:py-3.5 sm:text-lg">{s.cta}<ArrowLeft className="h-4 w-4 sm:h-5 sm:w-5 ltr:rotate-180" /></span>}
                   </Link>
                 </>
               ) : s.img ? (

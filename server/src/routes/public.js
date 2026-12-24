@@ -60,7 +60,7 @@ import { computeBasketDelivery, splitSharedDeliveryFee, platformFreeApplies, shi
 import { publicCampaigns as publicSaleCampaigns, onSaleSql } from '../lib/sale-campaigns.js';
 import { notifyStore, vapidPublicKey } from '../lib/push.js';
 import { notifyAdminFcm } from '../lib/fcm.js';
-import { sendNewOrderAlert, notifyPlatformAlert, notifyCustomerOrderPlaced, isWhatsAppConfigured, customerWaReady } from '../lib/whatsapp.js';
+import { waMuted, sendNewOrderAlert, notifyPlatformAlert, notifyCustomerOrderPlaced, isWhatsAppConfigured, customerWaReady } from '../lib/whatsapp.js';
 import { config } from '../config.js';
 import { confirmDeadline, reserveRecord } from '../lib/reserve.js';
 import { prepareTry, attachTry, tryAlternatives, tryRecord } from '../lib/try-sizes.js';
@@ -1610,7 +1610,9 @@ r.post('/track/:token/review', reviewPhotos.array('photos', 3), h(async (req, re
     insert('reviews', { store_id: o.store_id, product_id: b.productId, order_id: o.id, name, rating: b.rating, comment: b.comment || null, fit: b.fit || null, media_ids: JSON.stringify(ids), status: 'published', created_at: nowIso() });
     recomputeRatings(b.productId, o.store_id);
   });
-  notifyStore(o.store_id, { title: `تقييم جديد ${'★'.repeat(b.rating)}`, body: b.comment || 'عميل قيّم منتجك', url: '/dashboard/reviews' });
+  notifyStore(o.store_id, b.rating <= 2
+    ? { title: `تقييم ${b.rating} نجمة محتاج ردّك ⚠️`, body: `${b.comment ? `«${String(b.comment).slice(0, 120)}»` : 'عميل مش راضي عن منتجك'}. ردّك السريع بيغيّر رأيه ويحمي سمعة محلك.`, url: '/dashboard/reviews', tag: `review-${o.id}` }
+    : { title: `تقييم جديد ${'★'.repeat(b.rating)}`, body: b.comment || 'عميل قيّم منتجك', url: '/dashboard/reviews' });
   res.status(201).json({ ok: true });
 }));
 
@@ -1925,7 +1927,7 @@ r.post('/stores/:slug/orders', h((req, res) => {
   notifyCustomerOrderPlaced({ phone: body.phone, name: body.name, number: result.number, token: result.trackToken, orderId: result.orderId });
   notifyStore(s.id, { title: `طلب جديد 🛍️ ${result.number}`, body: `${body.name} · ${result.total} ج.م${result.hasTry ? ` · تجربة مقاسين (جهّز مقاس ${result.trySize} كمان)` : ''}`, url: `/dashboard/orders/${result.orderId}`, tag: `order-${result.orderId}` });
   notifyAdminFcm({ title: `طلب جديد على ${s.name_ar || 'محل'} 🛍️`, body: `طلب رقم ${result.number} · العميل: ${body.name} · ${result.total} ج.م · مستني تأكيد المحل`, url: `/admin/orders/${result.orderId}`, tag: `a-order-${result.orderId}` });
-  notifyPlatformAlert(`طلب جديد من ${s.name_ar} 🛍️ ${result.number} بقيمة ${result.total} ج.م للعميل ${body.name}`);
+  notifyPlatformAlert(`طلب جديد من ${s.name_ar} 🛍️ ${result.number} بقيمة ${result.total} ج.م للعميل ${body.name}`, { push: false, wa: !waMuted('platform_new') });
   result.waAuto = Boolean(s.auto_whatsapp && s.whatsapp) && isWhatsAppConfigured(); // the page then skips the manual «send to the store» step
   delete result.orderId;
   res.status(201).json({ order: result });
@@ -2000,7 +2002,7 @@ r.post('/stores/:slug/reserve', h((req, res) => {
   });
   notifyStore(s.id, { title: `طلب حجز للقياس 🛍️ ${result.number}`, body: `${body.name} عايز يقيس. أكّد إن القطعة موجودة خلال ساعتين`, url: `/dashboard/orders/${result.orderId}`, tag: `order-${result.orderId}` });
   notifyAdminFcm({ title: `حجز للقياس في ${s.name_ar || 'محل'}`, body: `طلب رقم ${result.number} · العميل: ${body.name} · مستني تأكيد المحل إن القطعة موجودة`, url: `/admin/orders/${result.orderId}`, tag: `a-order-${result.orderId}` });
-  notifyPlatformAlert(`حجز للقياس في ${s.name_ar} 🛍️ ${result.number} للعميل ${body.name}`);
+  notifyPlatformAlert(`حجز للقياس في ${s.name_ar} 🛍️ ${result.number} للعميل ${body.name}`, { push: false, wa: !waMuted('platform_new') });
   delete result.orderId;
   res.status(201).json({
     reservation: result,
@@ -2090,7 +2092,7 @@ r.post('/marketplace/orders', h((req, res) => {
     notifyCustomerOrderPlaced({ phone: body.phone, name: body.name, number: order.number, token: order.trackToken, orderId: order.orderId });
     notifyStore(store.id, { title: `طلب جديد 🛍️ ${order.number}`, body: `${body.name} · ${order.total} ج.م${order.hasTry ? ` · تجربة مقاسين (جهّز مقاس ${order.trySize} كمان)` : ''}`, url: `/dashboard/orders/${order.orderId}`, tag: `order-${order.orderId}` });
     notifyAdminFcm({ title: `طلب جديد على ${store.name_ar || 'محل'} 🛍️`, body: `طلب رقم ${order.number} · العميل: ${body.name} · ${order.total} ج.م · مستني تأكيد المحل`, url: `/admin/orders/${order.orderId}`, tag: `a-order-${order.orderId}` });
-    notifyPlatformAlert(`طلب تويست جديد 🛍️ ${order.number} من ${store.name_ar} بقيمة ${order.total} ج.م للعميل ${body.name}${order.deliveryFeeStatus === 'pending' ? ` ⚠️ المنطقة (${body.city}) خارج جدول التوصيل: كلّموا العميل ${body.phone} بمصاريف الشحن` : ''}`);
+    notifyPlatformAlert(`طلب تويست جديد 🛍️ ${order.number} من ${store.name_ar} بقيمة ${order.total} ج.م للعميل ${body.name}${order.deliveryFeeStatus === 'pending' ? ` ⚠️ المنطقة (${body.city}) خارج جدول التوصيل: كلّموا العميل ${body.phone} بمصاريف الشحن` : ''}`, { push: false, wa: !waMuted('platform_new') });
     // Marketplace orders are always delivered by Twist, regardless of the
     // store's default delivery preference. Dispatch is notified when ready.
   }

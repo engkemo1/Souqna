@@ -159,6 +159,46 @@ class _AdminOrderControlsState extends State<AdminOrderControls> {
     await _run(() => _repo.editOrderDetails(widget.orderId, body), 'اتحفظت بيانات الطلب');
   }
 
+  Future<void> _editItems() async {
+    final qtys = <int, int>{for (final i in widget.items) _n(i['id']).toInt(): _n(i['qty']).toInt()};
+    final ok = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (s) => StatefulBuilder(
+        builder: (s, setS) => SafeArea(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.viewInsetsOf(s).bottom),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              const Text('عدّل المنتجات', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+              const Text('الكمية بتتغيّر والمخزون والإجمالي بيتظبطوا لوحدهم، والعميل بيوصله إشعار. صفّر الكمية عشان تشيل المنتج.', style: TextStyle(color: kMuted, fontSize: 12.5)),
+              const SizedBox(height: 8),
+              for (final i in widget.items)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(_t(i['name_ar'])),
+                  subtitle: Text([_t(i['color_name']).isNotEmpty ? _t(i['color_name']) : _t(i['color']), _t(i['size'])].where((e) => e.isNotEmpty).join(' · ')),
+                  trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                    IconButton(onPressed: (qtys[_n(i['id']).toInt()] ?? 0) > 0 ? () => setS(() => qtys[_n(i['id']).toInt()] = qtys[_n(i['id']).toInt()]! - 1) : null, icon: const Icon(Icons.remove_circle_outline)),
+                    Text('${qtys[_n(i['id']).toInt()]}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                    IconButton(onPressed: () => setS(() => qtys[_n(i['id']).toInt()] = qtys[_n(i['id']).toInt()]! + 1), icon: const Icon(Icons.add_circle_outline)),
+                  ]),
+                ),
+              const SizedBox(height: 8),
+              FilledButton(onPressed: () => Navigator.pop(s, true), child: const Text('احفظ التعديل')),
+            ]),
+          ),
+        ),
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final changed = <int, int>{for (final i in widget.items) if (qtys[_n(i['id']).toInt()] != _n(i['qty']).toInt()) _n(i['id']).toInt(): qtys[_n(i['id']).toInt()]!};
+    if (changed.isEmpty) return;
+    await _run(() async {
+      await _repo.editOrderItems(widget.orderId, changed);
+    }, 'اتعدّلت المنتجات');
+  }
+
   Future<void> _return() async {
     final qtys = <int, int>{};
     var restock = true;
@@ -365,6 +405,7 @@ class _AdminOrderControlsState extends State<AdminOrderControls> {
             FilledButton.icon(onPressed: _busy ? null : _reopen, icon: const Icon(Icons.undo, size: 18), label: const Text('رجّع الطلب شغّال'))
           else
             FilledButton.icon(onPressed: _busy ? null : _changeStatus, icon: const Icon(Icons.swap_horiz, size: 18), label: const Text('غيّر الحالة')),
+          if (!cancelled && _t(widget.order['status']) != 'delivered') OutlinedButton.icon(onPressed: _busy ? null : _editItems, icon: const Icon(Icons.shopping_bag_outlined, size: 18), label: const Text('عدّل المنتجات والكميات')),
           if (!cancelled) OutlinedButton.icon(onPressed: _busy ? null : _editDetails, icon: const Icon(Icons.edit_outlined, size: 18), label: const Text('عدّل البيانات')),
           if (!cancelled && canReturn) OutlinedButton.icon(onPressed: _busy ? null : _return, icon: const Icon(Icons.assignment_return_outlined, size: 18), label: const Text('سجّل مرتجع')),
           if (!cancelled && widget.status != 'delivered') ...[

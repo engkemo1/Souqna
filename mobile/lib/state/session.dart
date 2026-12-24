@@ -8,7 +8,7 @@ import '../models/store.dart';
 
 /// Owner session. The token is kept in secure storage, never in plain preferences.
 class SessionState extends ChangeNotifier {
-  SessionState(this._api, this._repo) {
+  SessionState(this._api, this._repo, {this.persist = true}) {
     // An expired or revoked owner session signs out, so the owner returns to the login screen.
     _api.onUnauthorized = () {
       if (user != null) logout();
@@ -17,6 +17,9 @@ class SessionState extends ChangeNotifier {
 
   final ApiClient _api;
   final Repository _repo;
+
+  /// False for an admin looking into a shop: nothing is saved to this phone's secure storage.
+  final bool persist;
   static const _storage = FlutterSecureStorage();
   static const _tokenKey = 'owner_token';
 
@@ -54,6 +57,14 @@ class SessionState extends ChangeNotifier {
     await _apply(session);
   }
 
+  /// Admin "open this shop's panel": signs in with a token the server minted for the shop owner.
+  Future<void> openWithToken(String token) async {
+    _api.token = token;
+    await _apply(await _repo.me());
+    ready = true;
+    notifyListeners();
+  }
+
   /// New shop signs up by itself and is signed in right away.
   Future<void> register(Map<String, dynamic> body) async {
     final session = await _repo.registerStore(body);
@@ -73,7 +84,7 @@ class SessionState extends ChangeNotifier {
     final token = await _repo.changePassword(current, next);
     if (token.isEmpty) throw ApiException(500, 'no_token', 'تعذّر تحديث الجلسة. سجّل دخول تاني.');
     _api.token = token;
-    await _storage.write(key: _tokenKey, value: token);
+    if (persist) await _storage.write(key: _tokenKey, value: token);
     final u = user;
     if (u != null) user = u.copyWith(mustChangePassword: false);
     notifyListeners();
@@ -95,7 +106,7 @@ class SessionState extends ChangeNotifier {
     store = session.store;
     storeStatus = session.storeStatus;
     reviewNote = session.reviewNote;
-    await _storage.write(key: _tokenKey, value: token);
+    if (persist) await _storage.write(key: _tokenKey, value: token);
     notifyListeners();
   }
 
@@ -104,7 +115,7 @@ class SessionState extends ChangeNotifier {
     user = null;
     store = null;
     try {
-      await _storage.delete(key: _tokenKey);
+      if (persist) await _storage.delete(key: _tokenKey);
     } catch (_) {
       // Nothing more to do: the in-memory session is already cleared.
     }

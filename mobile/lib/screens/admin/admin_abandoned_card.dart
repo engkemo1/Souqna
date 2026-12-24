@@ -1,0 +1,123 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../data/admin_repository.dart';
+import '../../theme.dart';
+import '../../util/app_links.dart';
+import '../../util/format.dart';
+import 'admin_visitors_screen.dart';
+
+num _n(Object? v) => v is num ? v : (num.tryParse('${v ?? ''}') ?? 0);
+String _t(Object? v) => v == null ? '' : v.toString();
+
+/// Home card: the visitors who left a cart, newest first, each with a one-tap offer or WhatsApp follow-up.
+class AdminAbandonedCard extends StatefulWidget {
+  const AdminAbandonedCard({super.key});
+
+  @override
+  State<AdminAbandonedCard> createState() => _AdminAbandonedCardState();
+}
+
+class _AdminAbandonedCardState extends State<AdminAbandonedCard> {
+  late Future<Map<String, dynamic>> _future = _load();
+
+  Future<Map<String, dynamic>> _load() => context.read<AdminRepository>().abandonedCarts(limit: 5);
+
+  void _reload() => setState(() => _future = _load());
+
+  String _ago(String iso) {
+    final d = DateTime.tryParse(iso.contains('T') ? iso : '${iso.replaceFirst(' ', 'T')}Z');
+    if (d == null) return '';
+    final m = DateTime.now().toUtc().difference(d.toUtc()).inMinutes;
+    if (m < 1) return 'دلوقتي';
+    if (m < 60) return 'من $m دقيقة';
+    if (m < 1440) return 'من ${m ~/ 60} ساعة';
+    return 'من ${m ~/ 1440} يوم';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<Map<String, dynamic>>(
+      future: _future,
+      builder: (context, snap) {
+        final d = snap.data;
+        if (d == null || _n(d['total']) == 0) return const SizedBox.shrink();
+        final items = (d['items'] as List? ?? const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+        final reach = _n(d['reachable']).toInt();
+        final total = _n(d['total']).toInt();
+        return Container(
+          margin: const EdgeInsets.only(top: 14),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(color: const Color(0xFFFFF8EC), borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFFF3D9A6))),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              const Icon(Icons.shopping_cart_outlined, color: Color(0xFFB03A00)),
+              const SizedBox(width: 8),
+              const Expanded(child: Text('سلات متروكة محتاجة متابعة', style: TextStyle(fontWeight: FontWeight.w900, color: kNavy, fontSize: 15.5))),
+              TextButton(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AdminVisitorsScreen())),
+                child: const Text('كل الزوار'),
+              ),
+            ]),
+            Text('$total زائر سابوا سلات بقيمة ${formatEgp(_n(d['value']))} آخر 7 أيام · $reach منهم نقدر نكلمهم', style: const TextStyle(color: kMuted, fontSize: 12.5, height: 1.5)),
+            const SizedBox(height: 10),
+            for (final v in items) _row(v),
+          ]),
+        );
+      },
+    );
+  }
+
+  Widget _row(Map<String, dynamic> v) {
+    final phone = _t(v['phone']);
+    final name = _t(v['name']);
+    final itemsText = _t(v['items']);
+    final value = _n(v['cart_value']);
+    final sent = _t(v['offer_at']).isNotEmpty;
+    final used = _n(v['offer_used']) > 0;
+    final first = name.trim().split(' ').first;
+    final wa = 'أهلاً ${first.isEmpty ? 'يا فندم' : first} 👋 سلتك على Twist لسه فيها: ${itemsText.isEmpty ? 'منتجاتك' : itemsText} (إجمالي ${value.round()} ج.م). محتاج مساعدة تكمّل طلبك؟';
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: kLine)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(child: Text(name.isEmpty ? 'زائر مجهول' : name, style: const TextStyle(fontWeight: FontWeight.w800, color: kNavy))),
+          Text(formatEgp(value), style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFFB03A00))),
+        ]),
+        const SizedBox(height: 2),
+        Text([if (phone.isNotEmpty) phone else 'مفيش رقم', _ago(_t(v['last_seen']))].where((e) => e.isNotEmpty).join(' · '), style: const TextStyle(color: kMuted, fontSize: 12)),
+        if (itemsText.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(itemsText, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, height: 1.4))),
+        if (sent)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(used ? '🎉 استخدم العرض واشترى' : 'اتبعتله عرض ${_ago(_t(v['offer_at']))}${_t(v['offer_code']).isEmpty ? '' : ' (كود ${_t(v['offer_code'])})'} — لسه مكملش', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: used ? kOk : const Color(0xFF1A56C4))),
+          ),
+        const SizedBox(height: 8),
+        Row(children: [
+          Expanded(
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(backgroundColor: kOrange, minimumSize: const Size.fromHeight(40)),
+              onPressed: () async {
+                await startVisitorOffer(context, sid: _t(v['id']), name: name, items: itemsText, total: value, hasPhone: phone.isNotEmpty);
+                if (mounted) _reload();
+              },
+              icon: const Icon(Icons.card_giftcard, size: 18),
+              label: Text(sent ? 'ابعت عرض تاني' : 'ابعت عرض'),
+            ),
+          ),
+          if (phone.isNotEmpty) ...[
+            const SizedBox(width: 8),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40), foregroundColor: const Color(0xFF128C4A)),
+              onPressed: () => openAppLink(context, 'https://wa.me/2$phone?text=${Uri.encodeComponent(wa)}', external: true),
+              icon: const Icon(Icons.chat_outlined, size: 18),
+              label: const Text('واتساب'),
+            ),
+          ],
+        ]),
+      ]),
+    );
+  }
+}

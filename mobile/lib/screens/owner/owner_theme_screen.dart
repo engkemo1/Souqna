@@ -45,6 +45,7 @@ class _OwnerThemeScreenState extends State<OwnerThemeScreen> {
   final Map<String, String> _c = Map<String, String>.from(_presets.first.$3);
   final Map<String, TextEditingController> _ctl = {};
   bool _busy = false;
+  Map<String, dynamic> _brand = {};
   String? _error;
 
   Future<void> _load() async {
@@ -55,7 +56,66 @@ class _OwnerThemeScreenState extends State<OwnerThemeScreen> {
       final v = '${input[f] ?? ''}';
       if (_hex(v) != null) _c[f] = v.startsWith('#') ? v.toUpperCase() : '#${v.toUpperCase()}';
     }
+    try {
+      _brand = await context.read<Repository>().brandPalette();
+    } catch (_) {
+      _brand = {};
+    }
     _sync();
+  }
+
+  Future<void> _applyBrand(String variant) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await context.read<Repository>().applyBrandPalette(variant);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اتطبّقت ألوان اللوجو على المحل')));
+      await _reload();
+    } catch (e) {
+      if (mounted) setState(() => _error = errorText(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _dismissBrand() async {
+    try {
+      await context.read<Repository>().dismissBrandPalette();
+      if (mounted) setState(() => _brand = {..._brand, 'status': 'dismissed'});
+    } catch (_) {}
+  }
+
+  Widget _brandCard() {
+    final status = '${_brand['status'] ?? 'none'}';
+    if (status == 'none' || status == 'dismissed' || _brand['variants'] is! List || (_brand['variants'] as List).isEmpty) return const SizedBox.shrink();
+    final swatches = [
+      for (final w in (_brand['swatches'] is List ? _brand['swatches'] as List : const []))
+        if (_hex(w is Map ? '${w['hex'] ?? ''}' : '$w') != null) _hex(w is Map ? '${w['hex'] ?? ''}' : '$w')!
+    ];
+    final ids = [for (final v in _brand['variants'] as List) if (v is Map) '${v['id']}'];
+    return Container(
+      margin: const EdgeInsets.only(top: 16),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: const Color(0xFFFFF7F0), borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFFFD9BD))),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('ألوان من لوجو محلك', style: TextStyle(fontWeight: FontWeight.w900, color: kNavy)),
+        const SizedBox(height: 4),
+        Text(status == 'applied' ? 'مطبّقة دلوقتي. تقدر تجرّب النسخة التانية.' : 'طلّعنا من اللوجو ألوان للمحل، فاتحة وداكنة، وكلها بتبان بوضوح.', style: const TextStyle(fontSize: 12.5, color: kMuted)),
+        if (swatches.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, children: [for (final c in swatches.take(6)) Container(width: 26, height: 26, decoration: BoxDecoration(color: c, shape: BoxShape.circle, border: Border.all(color: kLine)))]),
+        ],
+        const SizedBox(height: 10),
+        Wrap(spacing: 8, children: [
+          if (ids.contains('light')) FilledButton(onPressed: _busy ? null : () => _applyBrand('light'), child: const Text('طبّق الفاتح')),
+          if (ids.contains('dark')) OutlinedButton(onPressed: _busy ? null : () => _applyBrand('dark'), child: const Text('طبّق الداكن')),
+          if (status != 'applied') TextButton(onPressed: _dismissBrand, child: const Text('مش عايز')),
+        ]),
+      ]),
+    );
   }
 
   void _sync() {
@@ -202,6 +262,7 @@ class _OwnerThemeScreenState extends State<OwnerThemeScreen> {
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
             children: [
               _preview(),
+              _brandCard(),
               const SizedBox(height: 18),
               const Text('قوالب جاهزة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15.5, color: kNavy)),
               const SizedBox(height: 8),

@@ -1,3 +1,5 @@
+import 'media.dart';
+
 num _n(Object? v) => v is num ? v : (num.tryParse('${v ?? ''}') ?? 0);
 String _s(Object? v) => v == null ? '' : v.toString();
 
@@ -15,6 +17,10 @@ class AdminStoreRow {
     required this.owed,
     required this.flags,
     this.confirmMinutes,
+    this.status = 'active',
+    this.hidden = false,
+    this.featured = false,
+    this.commissionRate,
   });
 
   final String slug;
@@ -28,6 +34,12 @@ class AdminStoreRow {
   final num owed;
   final int? confirmMinutes;
   final List<String> flags;
+  final String status;
+  final bool hidden;
+  final bool featured;
+
+  /// The shop's own commission %, or null when it follows the general rate.
+  final num? commissionRate;
 
   factory AdminStoreRow.fromJson(Map<String, dynamic> j) => AdminStoreRow(
         slug: _s(j['slug']),
@@ -40,6 +52,10 @@ class AdminStoreRow {
         overdue: _n(j['overdue']).toInt(),
         owed: _n(j['owed']),
         confirmMinutes: j['confirmMinutes'] is num ? (j['confirmMinutes'] as num).toInt() : null,
+        status: _s(j['status']).isEmpty ? 'active' : _s(j['status']),
+        hidden: j['hidden'] == true,
+        featured: j['featured'] == true,
+        commissionRate: j['commissionRate'] is num ? j['commissionRate'] as num : null,
         flags: ((j['flags'] as List?) ?? const []).map((e) => e.toString()).toList(),
       );
 }
@@ -69,8 +85,9 @@ class AdminStoresReport {
 
 /// A review from any shop, for moderation.
 class AdminReview {
-  const AdminReview({required this.id, required this.name, required this.rating, required this.comment, required this.status, required this.store, required this.product, this.reply, this.createdAt});
+  const AdminReview({required this.id, required this.name, required this.rating, required this.comment, required this.status, required this.store, required this.product, this.reply, this.createdAt, this.photos = const []});
 
+  final List<MediaImage> photos;
   final int id;
   final String name;
   final int rating;
@@ -93,6 +110,7 @@ class AdminReview {
         product: j['product'] is Map ? _s((j['product'] as Map)['name']) : '',
         reply: j['reply'] is String && (j['reply'] as String).isNotEmpty ? j['reply'] as String : null,
         createdAt: j['createdAt']?.toString(),
+        photos: (j['photos'] is List ? j['photos'] as List : const []).map(MediaImage.fromJson).whereType<MediaImage>().toList(),
       );
 }
 
@@ -188,8 +206,12 @@ const sourcingStatusLabels = <String, String>{
 
 /// A shop's subscription to the platform.
 class AdminSubscription {
-  const AdminSubscription({required this.name, required this.status, required this.fee, this.dueDate, this.coveredThrough, this.phone});
+  const AdminSubscription({required this.name, required this.status, required this.fee, this.dueDate, this.coveredThrough, this.phone, this.slug = '', this.feeOverride});
 
+  final String slug;
+
+  /// The shop's own monthly price, or null when it follows the platform price.
+  final num? feeOverride;
   final String name;
   final String status; // paid | free | due | overdue | unregistered
   final num fee;
@@ -213,6 +235,8 @@ class AdminSubscription {
   }
 
   factory AdminSubscription.fromJson(Map<String, dynamic> j) => AdminSubscription(
+        slug: _s(j['slug']),
+        feeOverride: j['monthly_fee_override'] is num ? j['monthly_fee_override'] as num : null,
         name: _s(j['name_ar']),
         status: _s(j['status']),
         fee: _n(j['monthlyFee']),
@@ -223,16 +247,20 @@ class AdminSubscription {
 }
 
 class AdminSubscriptions {
-  const AdminSubscriptions({required this.items, required this.template});
+  const AdminSubscriptions({required this.items, required this.template, this.monthlyFee = 0, this.reminderDays = 5});
 
   final List<AdminSubscription> items;
   final String template;
+  final num monthlyFee;
+  final int reminderDays;
 
   factory AdminSubscriptions.fromJson(Map<String, dynamic> j) {
     final st = j['settings'] is Map ? Map<String, dynamic>.from(j['settings'] as Map) : <String, dynamic>{};
     return AdminSubscriptions(
       items: ((j['items'] as List?) ?? const []).whereType<Map>().map((e) => AdminSubscription.fromJson(Map<String, dynamic>.from(e))).toList(),
       template: _s(st['reminderTemplate']),
+      monthlyFee: _n(st['monthlyFee']),
+      reminderDays: _n(st['reminderDays']).toInt(),
     );
   }
 }

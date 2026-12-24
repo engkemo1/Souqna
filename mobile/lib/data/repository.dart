@@ -270,6 +270,16 @@ class Repository {
     return (j['token'] ?? '').toString();
   }
 
+  Future<Map<String, dynamic>> overviewRaw({int range = 7}) async => _map(await _api.get('/owner/overview', query: {'range': '$range'}));
+
+  Future<Map<String, dynamic>> ownerWeeklyReport({bool refresh = false}) async => _map(await _api.get('/owner/report/weekly', query: {if (refresh) 'refresh': '1'}));
+
+  Future<Map<String, dynamic>> ownerVisualDemand() async => _map(await _api.get('/owner/visual-demand'));
+
+  Future<Map<String, dynamic>> ownerBenchmark() async => _map(await _api.get('/owner/benchmark'));
+
+  Future<Map<String, dynamic>> ownerStoreHealth() async => _map(await _api.get('/owner/store-health'));
+
   Future<OwnerOverview> overview({int range = 7}) async {
     final j = _map(await _api.get('/owner/overview', query: {'range': '$range'}));
     return OwnerOverview.fromJson(j);
@@ -308,6 +318,43 @@ class Repository {
   Future<Map<String, dynamic>> ownerStore() async {
     final j = _map(await _api.get('/owner/store'));
     return _map(j['store']);
+  }
+
+  /// Cashier (same API as the web register).
+  Future<Map<String, dynamic>> posBootstrap() async => _map(await _api.get('/pos/bootstrap'));
+
+  Future<Map<String, dynamic>> posResolveRegister(String deviceKey) async => _map(await _api.post('/pos/registers/resolve', {'deviceKey': deviceKey, 'name': 'كاشير الموبايل'}));
+
+  Future<Map<String, dynamic>> posOpenShift(int registerId, int openingCash) async => _map(await _api.post('/pos/shifts/open', {'registerId': registerId, 'openingCash': openingCash}));
+
+  Future<void> posCloseShift(int shiftId, int countedCash, String note) async {
+    await _api.post('/pos/shifts/$shiftId/close', {'countedCash': countedCash, 'note': note});
+  }
+
+  Future<Map<String, dynamic>> posMovement(int shiftId, String kind, int amount, String reason) async =>
+      _map(await _api.post('/pos/shifts/$shiftId/movements', {'kind': kind, 'amount': amount, 'reason': reason}));
+
+  Future<Map<String, dynamic>> posSale(Map<String, dynamic> body) async => _map(await _api.post('/pos/sales', body));
+
+  /// Store designer: template, season, look overrides, offer countdown and smart WhatsApp (`PUT /owner/store/design`).
+  Future<void> saveOwnerDesign({required Map<String, dynamic> design, required Map<String, dynamic> flash, required Map<String, dynamic> whatsapp}) async {
+    await _api.put('/owner/store/design', {'design': design, 'flash': flash, 'whatsapp': whatsapp});
+  }
+
+  /// Order and visibility of the home sections (`PUT /owner/store/customization`).
+  Future<void> saveOwnerLayout(List<String> order, List<String> hidden) async {
+    await _api.put('/owner/store/customization', {'sectionsOrder': order, 'hiddenSections': hidden});
+  }
+
+  /// Colour suggestions made from the logo (`/owner/store/brand-palette`).
+  Future<Map<String, dynamic>> brandPalette() async => _map(_map(await _api.get('/owner/store/brand-palette'))['brand']);
+
+  Future<void> applyBrandPalette(String variant) async {
+    await _api.post('/owner/store/brand-palette/apply', {'variant': variant});
+  }
+
+  Future<void> dismissBrandPalette() async {
+    await _api.post('/owner/store/brand-palette/dismiss');
   }
 
   /// Saves the storefront colours. Returns the server's report (contrast fixes it applied).
@@ -381,12 +428,38 @@ class Repository {
 
   // ---------- owner: products, reviews, customers ----------
 
-  Future<OwnerProductsPage> ownerProducts({String? term, String? status, String? stock, int page = 1}) async {
+  Future<OwnerProductsPage> ownerProducts({String? term, String? status, String? stock, String? sort, int? category, String? special, int page = 1}) async {
     final query = <String, String>{'page': '$page', 'limit': '24'};
     if (term != null && term.isNotEmpty) query['q'] = term;
     if (status != null && status != 'all') query['status'] = status;
     if (stock != null && stock.isNotEmpty) query['stock'] = stock;
+    if (sort != null && sort.isNotEmpty && sort != 'newest') query['sort'] = sort;
+    if (category != null) query['category'] = '$category';
+    if (special == 'weak') query['photo'] = 'weak';
+    if (special == 'flagged') query['admin'] = 'flagged';
     return OwnerProductsPage.fromJson(_map(await _api.get('/owner/products', query: query)));
+  }
+
+  /// Adds [productIds] to the chosen offers, and optionally makes a new "% off" offer for them (`/owner/promotions/bulk-assign`).
+  Future<void> bulkAddToOffers(List<int> productIds, List<int> offerIds, {int? newPercent, String newName = ''}) async {
+    if (newPercent != null) {
+      await _api.post('/owner/promotions', {
+        'name_ar': newName.trim().isEmpty ? 'خصم $newPercent%' : newName.trim(),
+        'type': 'percentage',
+        'status': 'active',
+        'def': {
+          'v': 1,
+          'qualify': {'all': false, 'products': productIds, 'categories': <int>[]},
+          'effect': {'kind': 'percent_off', 'percent': newPercent, 'apply_to': 'all'},
+        },
+      });
+    }
+    if (offerIds.isNotEmpty) await _api.post('/owner/promotions/bulk-assign', {'promotionIds': offerIds, 'productIds': productIds, 'mode': 'add'});
+  }
+
+  /// Records one piece sold in the shop (takes it off the stock).
+  Future<void> sellOwnerProduct(int id, {int? variantId}) async {
+    await _api.post('/owner/products/$id/sell', {if (variantId != null) 'variantId': variantId});
   }
 
   /// Products from the signed-in shopper's delivered orders that can still be bought.
@@ -453,8 +526,68 @@ class Repository {
       _map(await _api.post('/owner/products/bulk', {'ids': ids, 'action': action, if (percent != null) 'percent': percent, if (endsAt != null) 'endsAt': endsAt, if (status != null) 'status': status}));
 
   /// Creates a product (`POST /owner/products`).
-  Future<void> createOwnerProduct(Map<String, dynamic> body) async {
-    await _api.post('/owner/products', body);
+  Future<int?> createOwnerProduct(Map<String, dynamic> body) async {
+    final j = _map(await _api.post('/owner/products', body));
+    final id = _map(j['product'])['id'];
+    return id is num ? id.toInt() : null;
+  }
+
+  /// Name and colour suggestions from the first photo (`POST /owner/ai/product`).
+  Future<Map<String, dynamic>> aiProductSuggest(int mediaId, {String hint = ''}) async =>
+      _map(_map(await _api.post('/owner/ai/product', {'mediaId': mediaId, if (hint.isNotEmpty) 'hint': hint}))['suggestion']);
+
+  /// The shop's offers that can take a product (`GET /owner/promotions`).
+  Future<List<Map<String, dynamic>>> ownerPromotionList() async => _list(_map(await _api.get('/owner/promotions'))['items']);
+
+  Future<void> addProductToOffers(int productId, List<int> offerIds) async {
+    await _api.put('/owner/promotions/for-product/$productId', {'add': offerIds});
+  }
+
+  /// One-product "percent off" offer, live at once (ends after [days], or never when null).
+  Future<void> createQuickOffer(int productId, int percent, int? days, String nameHint) async {
+    String? endsAt;
+    if (days != null) {
+      final t = DateTime.now().toUtc().add(Duration(days: days, hours: 2)); // Cairo wall-clock (UTC+2)
+      String p2(int v) => v.toString().padLeft(2, '0');
+      endsAt = '${t.year}-${p2(t.month)}-${p2(t.day)}T${p2(t.hour)}:${p2(t.minute)}';
+    }
+    final base = 'خصم $percent%';
+    final name = (nameHint.isEmpty ? base : '$base — $nameHint');
+    await _api.post('/owner/promotions', {
+      'name_ar': name.length > 80 ? name.substring(0, 80) : name,
+      'name_en': null,
+      'description_ar': null,
+      'description_en': null,
+      'type': 'percentage',
+      'status': 'active',
+      'priority': 0,
+      'stacking': 'per_product',
+      'stack_with_coupons': true,
+      'image_media_id': null,
+      'template_key': 'percentage',
+      'image_mode': 'auto',
+      'image_category': null,
+      'display': {'fit': 'cover', 'focus': 'center', 'ratio': 'default', 'text_position': 'bottom-start', 'banner_url': '', 'text_color': '', 'font': ''},
+      'starts_at': null,
+      'ends_at': endsAt,
+      'daily_from': null,
+      'daily_to': null,
+      'days_mask': 127,
+      'usage_limit': null,
+      'per_customer_limit': null,
+      'audience': 'all',
+      'audience_phones': <String>[],
+      'def': {
+        'v': 1,
+        'qualify': {'all': false, 'products': [productId], 'categories': <int>[]},
+        'reward': null,
+        'exclude': {'all': false, 'products': <int>[], 'categories': <int>[]},
+        'when': null,
+        'effect': {'kind': 'percent_off', 'percent': percent, 'apply_to': 'all'},
+        'max_applications': null,
+        'max_discount': null,
+      },
+    });
   }
 
   /// Quick edit: any of price, stock, status ('active' | 'draft').
@@ -472,6 +605,14 @@ class Repository {
   Future<void> saveOwnerProductFull(int id, Map<String, dynamic> body) async {
     await _api.put('/owner/products/$id', body);
   }
+
+  /// Store sections the product can be filed in, with suggestions for [name] (`GET /owner/category-picker`).
+  Future<Map<String, dynamic>> ownerCategoryPicker({String name = ''}) async =>
+      _map(await _api.get('/owner/category-picker', query: name.trim().isEmpty ? null : {'name': name.trim()}));
+
+  /// Every department with its extra product fields (material, fit...) (`GET /departments?all=1&attrs=1`).
+  Future<List<Map<String, dynamic>>> departmentsWithAttrs() async =>
+      _list(_map(await _api.get('/departments', query: {'all': '1', 'attrs': '1'}))['departments']);
 
   /// Audiences and product types the editor offers (`GET /owner/product-types`).
   Future<Map<String, dynamic>> ownerProductTypes() async => _map(await _api.get('/owner/product-types'));
@@ -500,13 +641,30 @@ class Repository {
 
   Future<List<Map<String, dynamic>>> ownerCategories() async => _list(_map(await _api.get('/owner/categories'))['items']);
 
-  Future<void> saveOwnerCategory({int? id, required String name, int? parentId}) async {
-    final body = {'name_ar': name, 'name_en': name, if (parentId != null) 'parent_id': parentId};
+  /// [mediaId]: a media id to set, -1 to remove the picture, null to leave it as it is.
+  Future<void> saveOwnerCategory({int? id, required String name, String? nameEn, int? parentId, int? mediaId}) async {
+    final body = {
+      'name_ar': name,
+      'name_en': (nameEn == null || nameEn.trim().isEmpty) ? name : nameEn.trim(),
+      if (parentId != null) 'parent_id': parentId,
+      if (mediaId != null) 'media_id': mediaId < 0 ? null : mediaId,
+    };
     if (id == null) {
       await _api.post('/owner/categories', body);
     } else {
       await _api.put('/owner/categories/$id', body);
     }
+  }
+
+  /// Requests for new platform sections made by this shop (`/owner/category-requests`).
+  Future<List<Map<String, dynamic>>> categoryRequests() async => _list(_map(await _api.get('/owner/category-requests'))['requests']);
+
+  Future<void> requestCategory(String nameAr, String nameEn, String note) async {
+    await _api.post('/owner/category-requests', {'name_ar': nameAr, if (nameEn.trim().isNotEmpty) 'name_en': nameEn.trim(), if (note.trim().isNotEmpty) 'note': note.trim()});
+  }
+
+  Future<void> reorderOwnerCategories(List<int> ids) async {
+    await _api.put('/owner/categories-order', {'ids': ids});
   }
 
   Future<void> deleteOwnerCategory(int id) async {
@@ -516,8 +674,22 @@ class Repository {
   Future<Map<String, dynamic>> ownerStories() async => _map(await _api.get('/owner/stories'));
 
   /// A new story: caption and/or one photo (`POST /owner/stories`).
-  Future<void> addOwnerStory({String caption = '', MapEntry<String, List<int>>? photo}) async {
-    await _api.postFiles('/owner/stories', field: 'file', files: photo == null ? const [] : [photo], fields: {'caption': caption, 'productIds': '[]'});
+  /// [file] is a photo or a short video (the server tells them apart); with no file it is a text-only story using [bg].
+  Future<void> addOwnerStory({String caption = '', MapEntry<String, List<int>>? file, String? bg, List<int> productIds = const [], String? ctaKind, String? ctaCategory, String? ctaLabel, bool slow = false}) async {
+    await _api.postFiles(
+      '/owner/stories',
+      field: 'file',
+      files: file == null ? const [] : [file],
+      timeout: Duration(seconds: slow ? 300 : 120),
+      fields: {
+        if (caption.isNotEmpty) 'caption': caption,
+        if (bg != null) 'bg': bg,
+        'productIds': '[${productIds.join(',')}]',
+        if (ctaKind != null) 'ctaKind': ctaKind,
+        if (ctaCategory != null && ctaCategory.isNotEmpty) 'ctaCategory': ctaCategory,
+        if (ctaLabel != null && ctaLabel.isNotEmpty) 'ctaLabel': ctaLabel,
+      },
+    );
   }
 
   Future<void> deleteOwnerStory(int id) async {

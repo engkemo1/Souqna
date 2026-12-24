@@ -114,6 +114,24 @@ class _StoreSettingsScreenState extends State<StoreSettingsScreen> {
     }
   }
 
+  /// A few ready choices instead of a bare number box (the website does the same).
+  Widget _choice(String title, String hint, TextEditingController c, List<(String, String)> options) {
+    final current = c.text.trim();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(title, style: const TextStyle(fontWeight: FontWeight.w800, color: kNavy)),
+        const SizedBox(height: 4),
+        Text(hint, style: const TextStyle(color: kMuted, fontSize: 12.5, height: 1.4)),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, runSpacing: 6, children: [
+          for (final o in options)
+            ChoiceChip(label: Text(o.$2), selected: current == o.$1, onSelected: (_) => setState(() => c.text = o.$1)),
+        ]),
+      ]),
+    );
+  }
+
   Widget _imageSlot(String slot, String label, MediaImage? m, {required bool round}) => Expanded(
         child: Column(children: [
           Container(
@@ -372,9 +390,9 @@ class _StoreSettingsScreenState extends State<StoreSettingsScreen> {
               _card('الشحن والإرجاع', Icons.local_shipping_outlined, [
                 _field(_fee, 'سعر الشحن ج.م', number: true),
                 _field(_freeOver, 'شحن مجاني لما الطلب يعدّي ج.م (0 = مفيش)', number: true),
-                _field(_days, 'أيام التجهيز والتوصيل (1 لـ 7)', number: true),
+                _choice('مدة التوصيل', 'العميل بيشوفها في صفحة المنتج وفي تتبّع الطلب. اختار المدة اللي تقدر تلتزم بيها.', _days, const [('1', 'خلال يوم'), ('2', 'يومين'), ('3', '3 أيام'), ('5', '5 أيام'), ('7', 'أسبوع')]),
                 _field(_returns, 'أيام الإرجاع (0 = مفيش إرجاع)', number: true),
-                _field(_reserve, 'مدة حجز القطعة للقياس بالساعات (0 = مقفول، لحد 72)', number: true),
+                _choice('احجزها وجرّبها في المحل', 'العميل يحجز القطعة من الموقع وتشيلها له، ييجي يقيسها ويدفع عندك. لو ماجاش الحجز بيتلغي لوحده. لازم يكون عنوان المحل أو مكانه على الخريطة مكتوب.', _reserve, const [('0', 'مقفول'), ('6', '6 ساعات'), ('12', '12 ساعة'), ('24', 'يوم'), ('48', 'يومين')]),
               ]),
               FilledButton(onPressed: _busy ? null : _save, child: Text(_busy ? 'بيتحفظ...' : 'حفظ')),
               const SizedBox(height: 24),

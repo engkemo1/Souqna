@@ -62,7 +62,7 @@ export function sweepAuto(nowMs = Date.now(), { ignoreHours = false } = {}) {
     q.run("UPDATE visit_sessions SET alerted = COALESCE(alerted,'') || 'auto1,' WHERE id=?", [r.id]);
     try {
       const it = itemsOf(r.id);
-      sendOffer(r.id, { kind: 'none', message: `سلتك لسه مستنياك${it ? `: ${it}` : ''}. كمّل طلبك لما يناسبك.`, push: true, channel: 'auto' }); sent++; room--;
+      sendOffer(r.id, { kind: 'none', message: `سلتك لسه مستنياك${it ? `: ${it}` : ''}. كمّل طلبك من تويست في أقل من دقيقة.`, push: true, channel: 'auto' }); sent++; room--;
     } catch (e) { console.error(`[journey-auto] ${e.message}`); }
   }
   // step 2 (optional): a discount code for those who still did not buy
@@ -71,7 +71,7 @@ export function sweepAuto(nowMs = Date.now(), { ignoreHours = false } = {}) {
         AND s.last_seen <= ? AND s.last_seen >= ? AND ${HAS_PUSH} AND ${NOT_BOUGHT} LIMIT ?`, [iso(nowMs - st.auto2_hours * 3600e3), iso(nowMs - 96 * 3600e3), Math.min(10, room)]);
     for (const r of second) {
       q.run("UPDATE visit_sessions SET alerted = COALESCE(alerted,'') || 'auto2,' WHERE id=?", [r.id]);
-      try { sendOffer(r.id, { kind: st.auto2_kind, value: st.auto2_value, days: st.auto2_days, message: 'خدلك {discount} على سلتك بكود {code}، صالح {days} أيام.', push: true, channel: 'auto' }); sent++; } catch (e) { console.error(`[journey-auto] ${e.message}`); }
+      try { sendOffer(r.id, { kind: st.auto2_kind, value: st.auto2_value, days: st.auto2_days, message: 'هدية رجوعك: {discount} على سلتك بكود {code}، صالح {days} أيام. كمّل طلبك دلوقتي.', push: true, channel: 'auto' }); sent++; } catch (e) { console.error(`[journey-auto] ${e.message}`); }
     }
   }
   return { sent };

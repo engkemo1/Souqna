@@ -50,6 +50,27 @@ export function discountText(kind, value) {
   return '';
 }
 
+const fmtN = (v) => Number(v || 0).toLocaleString('en-US');
+/** The phone notification for a left cart: a clear headline, what is in the cart, the total, the code (if any) and one call to action. */
+export function recoveryPush({ items = [], count = 0, total = 0, kind = 'none', value = 0, code = null, days = 3, expires = null }) {
+  const label = discountText(kind, value);
+  const shown = items.slice(0, 3).map((x) => `• ${x}`).join('\n');
+  const more = count > items.length && items.length ? `\nو${count - items.length} منتج تاني` : '';
+  const lines = [];
+  if (shown) lines.push(shown + more);
+  if (total > 0) {
+    let l = `إجمالي سلتك ${fmtN(total)} ج.م`;
+    if (kind === 'percentage') l += ` ← ${fmtN(Math.round(total * (1 - value / 100)))} ج.م بعد الخصم`;
+    else if (kind === 'fixed') l += ` ← ${fmtN(Math.max(0, total - value))} ج.م بعد الخصم`;
+    else if (kind === 'free_shipping') l += ' + توصيل مجاني';
+    lines.push(l);
+  }
+  if (code) lines.push(`🎁 كودك: ${code} · صالح لحد ${expires || `${days} أيام`}`);
+  lines.push(code ? 'افتح السلة والكود هيتطبق في الدفع 👈' : 'كمّل طلبك في أقل من دقيقة وهيوصلك لحد باب البيت 👈');
+  const title = code && label ? `${label} مستنيك على سلتك 🎁` : items[0] ? `سلتك لسه محجوزة: ${items[0]}`.slice(0, 60) : 'سلتك لسه مستنياك على Twist 🛍️';
+  return { title, body: lines.join('\n').slice(0, 300) };
+}
+
 export function sendOffer(sid, { kind = 'none', value = 0, days = 3, message = '', min_subtotal = 0, push = true, channel = 'manual' } = {}) {
   const s = q.get('SELECT id, vid, buyer_id, contact_phone, orders FROM visit_sessions WHERE id=?', [String(sid || '')]);
   if (!s) throw new AppError(404, 'not_found', 'visit not found');
@@ -71,14 +92,19 @@ export function sendOffer(sid, { kind = 'none', value = 0, days = 3, message = '
   }
   const text = text0.replaceAll('{code}', code || '').replaceAll('{discount}', discountText(kind, value)).replaceAll('{days}', String(days));
   let pushed = false;
-  const url = '/market-cart?src=push&camp=cart_recovery';
+  const url = `/market-cart?src=push&camp=cart_recovery${code ? `&coupon=${code}` : ''}`;
+  const cartItems = q.all("SELECT DISTINCT label FROM visit_events WHERE sid=? AND type='cart' AND label IS NOT NULL ORDER BY id LIMIT 8", [s.id]).map((x) => String(x.label).slice(0, 50));
+  const cartMeta = q.get('SELECT cart_value FROM visit_sessions WHERE id=?', [s.id]);
+  const copy = recoveryPush({ items: cartItems.slice(0, 3), count: cartItems.length, total: cartMeta?.cart_value || 0, kind, value, code, days, expires: code ? dayStr(days) : null });
   if (push) {
     if (s.buyer_id && q.val('SELECT COUNT(*) FROM buyer_push WHERE buyer_id=?', [s.buyer_id]) > 0) {
-      try { notifyBuyer(s.buyer_id, { kind: 'offer', title: 'سلتك لسه مستنياك على Twist', body: text.slice(0, 180), url }); pushed = true; } catch { /* push is best effort */ }
+      try { notifyBuyer(s.buyer_id, { kind: 'offer', title: copy.title, body: copy.body, url }); pushed = true; } catch { /* push is best effort */ }
     }
-    try { if (pushVisitor(s.vid, { title: 'سلتك لسه مستنياك على Twist', body: text.replace(/https?:\/\/\S+/g, '').trim().slice(0, 180), url, tag: `offer-${s.vid}` })) pushed = true; } catch { /* best effort */ }
+    try { if (pushVisitor(s.vid, { title: copy.title, body: copy.body, url, tag: `offer-${s.vid}` })) pushed = true; } catch { /* best effort */ }
   }
   const chan = [pushed ? 'push' : null, channel].filter(Boolean).join('+');
   q.run('UPDATE visit_sessions SET offer_code=?, offer_at=?, offer_channel=? WHERE id=?', [code, new Date().toISOString(), chan, s.id]);
-  return { ok: true, code, text, pushed, phone: s.contact_phone || null, expires: code ? dayStr(days) : null };
+  const phone = s.contact_phone || (s.buyer_id ? q.val('SELECT phone FROM buyers WHERE id=?', [s.buyer_id]) : null) || null;
+  const who = q.get("SELECT COALESCE(NULLIF(s.contact_name,''), b.name) AS name FROM visit_sessions s LEFT JOIN buyers b ON b.id = s.buyer_id WHERE s.id=?", [s.id])?.name || '';
+  return { ok: true, code, text, pushed, phone, expires: code ? dayStr(days) : null, wa: { name: who, items: cartItems.slice(0, 3).join('، '), total: cartMeta?.cart_value || 0, discount: discountText(kind, value), days } };
 }

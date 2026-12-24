@@ -25,6 +25,11 @@ class _OwnerDiscountsScreenState extends State<OwnerDiscountsScreen> {
   Object? _error;
   int _percent = 20;
   int? _days = 7;
+  String _q = '';
+  bool _onlyDiscounted = false;
+
+  bool _hasSale(OwnerProduct p) => p.compareAt != null && p.compareAt! > p.price;
+  List<OwnerProduct> get _shown => _items.where((p) => (!_onlyDiscounted || _hasSale(p)) && (_q.isEmpty || p.name.pick().contains(_q))).toList();
 
   @override
   void initState() {
@@ -75,7 +80,8 @@ class _OwnerDiscountsScreenState extends State<OwnerDiscountsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final allPicked = _items.isNotEmpty && _picked.length == _items.length;
+    final list = _shown;
+    final allPicked = list.isNotEmpty && list.every((e) => _picked.contains(e.id));
     return Scaffold(
       backgroundColor: kBg,
       appBar: navyAppBar(title: 'خصومات على المنتجات'),
@@ -104,28 +110,45 @@ class _OwnerDiscountsScreenState extends State<OwnerDiscountsScreen> {
                       ]),
                     ]),
                   ),
+                  Container(
+                    color: Colors.white,
+                    padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+                    child: Row(children: [
+                      Expanded(
+                        child: TextField(
+                          onChanged: (v) => setState(() => _q = v.trim()),
+                          decoration: InputDecoration(isDense: true, hintText: 'دوّر على منتج', prefixIcon: const Icon(Icons.search_rounded), border: OutlineInputBorder(borderRadius: BorderRadius.circular(14))),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      FilterChip(label: const Text('عليها خصم'), selected: _onlyDiscounted, onSelected: (v) => setState(() => _onlyDiscounted = v)),
+                    ]),
+                  ),
                   CheckboxListTile(
                     value: allPicked,
                     activeColor: kOrange,
-                    title: Text('اختار كل المنتجات (${_items.length})', style: const TextStyle(fontWeight: FontWeight.w700)),
+                    title: Text('اختار الكل (${list.length})', style: const TextStyle(fontWeight: FontWeight.w700)),
                     onChanged: (v) => setState(() {
-                      _picked.clear();
-                      if (v == true) _picked.addAll(_items.map((e) => e.id));
+                      if (v == true) {
+                        _picked.addAll(list.map((e) => e.id));
+                      } else {
+                        _picked.removeAll(list.map((e) => e.id));
+                      }
                     }),
                   ),
                   const Divider(height: 1),
                   Expanded(
                     child: ListView.builder(
                       padding: const EdgeInsets.only(bottom: 130),
-                      itemCount: _items.length,
+                      itemCount: list.length,
                       itemBuilder: (context, i) {
-                        final p = _items[i];
+                        final p = list[i];
                         return CheckboxListTile(
                           value: _picked.contains(p.id),
                           activeColor: kOrange,
                           secondary: ClipRRect(borderRadius: BorderRadius.circular(10), child: SizedBox(width: 46, height: 56, child: NetImage(url: p.image?.url(preferred: 'thumb')))),
                           title: Text(p.name.pick(), maxLines: 1, overflow: TextOverflow.ellipsis),
-                          subtitle: Text(p.compareAt != null && p.compareAt! > p.price ? '${formatEgp(p.price)} (بدل ${formatEgp(p.compareAt!)})' : formatEgp(p.price)),
+                          subtitle: Text(_hasSale(p) ? '${formatEgp(p.price)} (بدل ${formatEgp(p.compareAt!)}) · عليه خصم' : '${formatEgp(p.price)}  ←  ${formatEgp((p.price * (100 - _percent) / 100).roundToDouble())} بعد خصم $_percent٪'),
                           onChanged: (v) => setState(() => v == true ? _picked.add(p.id) : _picked.remove(p.id)),
                         );
                       },
