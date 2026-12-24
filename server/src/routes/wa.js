@@ -8,6 +8,7 @@ import { config } from '../config.js';
 import { q } from '../db/index.js';
 import { validSignature } from '../lib/wa.js';
 import { recordWaStatus } from '../lib/wa-cost.js';
+import { setOptOut, isStopText } from '../lib/optout.js';
 
 const r = Router();
 const handlers = [];
@@ -15,6 +16,8 @@ const handlers = [];
 r.use((_req, res, next) => (config.wa.enabled ? next() : res.sendStatus(404)));
 /** Features plug in here: fn(message, contact) — runs once per new inbound message. */
 export const onWhatsAppMessage = (fn) => handlers.push(fn);
+// A reply that is only «إيقاف» / STOP: no more marketing messages to that number (order updates keep coming).
+handlers.push((m) => { if (m.type === 'text' && isStopText(m.text?.body)) setOptOut({ phone: m.from }); });
 
 r.get('/webhook', (req, res) => {
   const mode = req.query['hub.mode'];

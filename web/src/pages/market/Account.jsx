@@ -186,6 +186,8 @@ function Alerts() {
   const push = useBuyerPush();
   const { data, reload } = useApi('/buyer/notifications');
   const { data: fol, reload: reloadFol } = useApi('/buyer/follows');
+  const { data: prefs, reload: reloadPrefs } = useApi('/buyer/prefs');
+  const toggleMarketing = async () => { try { await api('/buyer/prefs', { method: 'PUT', body: { marketing: !prefs.marketing } }); invalidate('/buyer/prefs'); reloadPrefs(); } catch { toast({ tone: 'error', title: t('error.body') }); } };
   useEffect(() => { if (data?.unread > 0) api('/buyer/notifications/read', { method: 'POST' }).then(() => { setUnread(0); }).catch(() => {}); }, [data, setUnread]);
   const toggle = async () => { try { if (push.enabled) await push.disable(); else if (!(await push.enable())) toast({ tone: 'error', title: t('acc.pushDenied') }); } catch { toast({ tone: 'error', title: t('error.body') }); } };
   const unfollow = async (slug) => { await api(`/buyer/follows/${slug}`, { method: 'DELETE' }).catch(() => {}); invalidate('/buyer/follows'); reloadFol(); };
@@ -198,6 +200,14 @@ function Alerts() {
           {push.supported && push.permission !== 'denied' && <Button size="sm" variant={push.enabled ? 'outline' : 'primary'} icon={push.enabled ? BellOff : BellRing} onClick={toggle}>{push.enabled ? t('acc.pushOff') : t('acc.pushOn')}</Button>}
         </div>
       </section>
+      {prefs && (
+        <section className="rounded-2xl border border-line bg-elevated p-4">
+          <div className="flex items-start gap-3">
+            <div className="min-w-0 flex-1"><p className="font-semibold">{lang === 'ar' ? 'العروض والرسايل التسويقية' : 'Offers & marketing messages'}</p><p className="mt-0.5 text-sm text-muted">{lang === 'ar' ? 'خصومات وتذكير بسلتك. تحديثات طلباتك بتوصلك دايمًا.' : 'Discounts and cart reminders. Your order updates always reach you.'}</p></div>
+            <Button size="sm" variant={prefs.marketing ? 'outline' : 'primary'} onClick={toggleMarketing}>{prefs.marketing ? (lang === 'ar' ? 'إيقاف' : 'Stop') : (lang === 'ar' ? 'تشغيل' : 'Turn on')}</Button>
+          </div>
+        </section>
+      )}
       {fol?.stores?.length > 0 && (
         <section><h2 className="mb-2 text-sm font-semibold text-muted">{t('acc.following')}</h2>
           <ul className="flex flex-wrap gap-2">{fol.stores.map((s) => <li key={s.slug} className="inline-flex items-center gap-2 rounded-full border border-line bg-elevated py-1.5 ps-3.5 pe-1.5 text-sm"><Link to={`/s/${s.slug}`} className="font-semibold">{tr(s.name)}</Link><button type="button" onClick={() => unfollow(s.slug)} className="rounded-full bg-secondary px-2.5 py-0.5 text-xs">{t('acc.unfollow')}</button></li>)}</ul></section>

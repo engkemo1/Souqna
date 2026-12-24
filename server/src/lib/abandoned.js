@@ -23,6 +23,8 @@ const maxOrderId = (buyer) => q.val('SELECT COALESCE(MAX(id),0) FROM orders WHER
 export function saveSnapshot(buyer, lines, nowMs = Date.now()) {
   const ok = (Array.isArray(lines) ? lines : []).slice(0, 40).filter((l) => l && Number.isInteger(l.productId) && Number.isInteger(l.qty) && l.qty > 0 && l.qty <= 20 && Number.isFinite(l.price) && l.price >= 0);
   if (!ok.length) { q.run('DELETE FROM cart_snapshots WHERE buyer_id=?', [buyer.id]); return null; }
+  // Anything in the cart is also «watched»: a price drop or a restock reaches the shopper (best effort)
+  for (const l of ok.slice(0, 12)) { try { q.run('INSERT OR IGNORE INTO buyer_watches (buyer_id, product_id) SELECT ?, id FROM products WHERE id=? AND status=\'active\'', [buyer.id, l.productId]); } catch { /* ignore */ } }
   const n = ok.reduce((s, l) => s + l.qty, 0);
   const subtotal = Math.min(1e8, Math.round(ok.reduce((s, l) => s + l.qty * l.price, 0)));
   const names = ok.map((l) => clean(typeof l.name === 'object' ? l.name?.ar || l.name?.en : l.name)).filter(Boolean).slice(0, 2);

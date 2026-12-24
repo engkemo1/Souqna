@@ -10,6 +10,7 @@ import { checkRateLimit, recordRateLimitHit, clearRateLimit } from '../lib/rate-
 import { slugify, latinSlug } from '../lib/util.js';
 import { config } from '../config.js';
 import { h, AppError, badRequest } from '../lib/errors.js';
+import { isOptedOut } from '../lib/optout.js';
 import { listDepartments, assertDepartments, ensureDeptCategories, deptAncestors, PENDING_RE } from '../lib/departments.js';
 import { notifyStore } from '../lib/push.js';
 import ownerRoutes from './owner.js';
@@ -30,7 +31,7 @@ import { notifyBuyer, notifyOrderStatus, adminBuyersList, adminBuyerDetail, admi
 import { serializeStore } from '../lib/serialize.js';
 import { trafficStats } from '../lib/traffic.js';
 import { visitorsList, visitorsStats, visitorDetail } from '../lib/journeys.js';
-import { insights as journeyInsights, liveFeed, visitByOrder, abandonedCarts } from '../lib/journey-insights.js';
+import { insights as journeyInsights, liveFeed, visitByOrder, abandonedCarts, recoveryStats } from '../lib/journey-insights.js';
 import { alertsView, markAlertsSeen } from '../lib/journey-alerts.js';
 import { sendOffer } from '../lib/journey-offers.js';
 import { extras as journeyExtras, autoSettings, saveAutoSettings, sweepAuto } from '../lib/journey-extras.js';
@@ -949,6 +950,7 @@ r.get('/visitors/feed', h((_req, res) => { res.json(liveFeed()); }));
 r.get('/visitors/alerts', h((_req, res) => { res.json(alertsView()); }));
 r.post('/visitors/alerts/seen', h((_req, res) => { markAlertsSeen(); res.json({ ok: true }); }));
 r.get('/visitors/by-order/:number', h((req, res) => { res.json({ visit: visitByOrder(req.params.number) }); }));
+r.get('/visitors/recovery-stats', h((req, res) => { res.json(recoveryStats({ days: Number(req.query.days) || 30 })); }));
 r.get('/visitors/wa-ready', h((req, res) => { res.json({ ready: cartWaReady(), styles: cartWaStyles() }); }));
 r.post('/visitors/:sid/offer', h(async (req, res) => {
   const d = z.object({ kind: z.enum(['none', 'percentage', 'fixed', 'free_shipping']).default('none'), value: z.coerce.number().int().min(0).max(5000).default(0), days: z.coerce.number().int().min(1).max(30).default(3), min_subtotal: z.coerce.number().int().min(0).max(100000).default(0), message: z.string().trim().min(3).max(600), push: z.boolean().default(true), wa_style: z.enum(['calm', 'gift', 'urgent']).optional() }).parse(req.body);
@@ -962,6 +964,7 @@ r.post('/visitors/:sid/offer', h(async (req, res) => {
   const { wa, ...out } = r0;
   try {
     if (!out.phone) throw new Error('مفيش رقم للزائر ده');
+    if (isOptedOut({ phone: out.phone })) throw new Error('العميل طلب إيقاف الرسايل التسويقية');
     await sendCartTemplate({ phone: out.phone, style: waStyle, ...wa, code: out.code });
     q.run("UPDATE visit_sessions SET offer_channel = COALESCE(offer_channel,'') || '+wa_template' WHERE id=?", [req.params.sid]);
     res.json({ ...out, wa_sent: true });

@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
+import '../util/pending_coupon.dart';
 import '../api/api_client.dart';
 import '../data/repository.dart';
 import '../models/order.dart';
@@ -129,7 +130,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   void initState() {
     super.initState();
     _prefill();
-    _requote();
+    final linked = pendingCoupon.value; // the cart link carried a coupon
+    pendingCoupon.value = null;
+    _requote().then((_) {
+      if (linked != null && mounted) {
+        _coupon.text = linked;
+        _applyCoupon();
+      }
+    });
     _loadAreas();
     _city.addListener(_scheduleFee);
   }

@@ -205,9 +205,10 @@ export function Abandoned({ ab, reload, onOpen }) {
                 {v.offer_used ? '🎉 استخدم العرض واشترى' : `اتبعتله عرض ${ago(v.offer_at)}${v.offer_code ? ` (كود ${v.offer_code})` : ''} — لسه مكملش`}
               </p>
             ) : null}
+            {v.opted_out && <p className="mt-2 rounded-xl bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-800">طلب إيقاف الرسايل التسويقية — متبعتلوش عروض.</p>}
             <div className="mt-2.5 flex flex-wrap gap-2">
-              <button type="button" onClick={() => setOffer(v)} className="inline-flex h-10 items-center gap-2 rounded-full bg-brand px-4 text-sm font-bold text-white"><Gift className="h-4 w-4" />{v.offer_at ? 'ابعت عرض تاني' : 'ابعت عرض'}</button>
-              {v.phone && <a href={waLink(v.phone, `أهلاً ${(v.name || '').split(' ')[0] || 'يا فندم'} 👋 سلتك على Twist لسه فيها: ${v.items || 'منتجاتك'} (إجمالي ${fmtNum(v.cart_value)} ج.م). محتاج مساعدة تكمّل طلبك؟`)} target="_blank" rel="noreferrer" className="inline-flex h-10 items-center gap-2 rounded-full bg-[#25D366] px-4 text-sm font-bold text-white"><MessageCircle className="h-4 w-4" />واتساب</a>}
+              {!v.opted_out && <button type="button" onClick={() => setOffer(v)} className="inline-flex h-10 items-center gap-2 rounded-full bg-brand px-4 text-sm font-bold text-white"><Gift className="h-4 w-4" />{v.offer_at ? 'ابعت عرض تاني' : 'ابعت عرض'}</button>}
+              {v.phone && !v.opted_out && <a href={waLink(v.phone, `أهلاً ${(v.name || '').split(' ')[0] || 'يا فندم'} 👋 سلتك على Twist لسه فيها: ${v.items || 'منتجاتك'} (إجمالي ${fmtNum(v.cart_value)} ج.م). محتاج مساعدة تكمّل طلبك؟`)} target="_blank" rel="noreferrer" className="inline-flex h-10 items-center gap-2 rounded-full bg-[#25D366] px-4 text-sm font-bold text-white"><MessageCircle className="h-4 w-4" />واتساب</a>}
               {onOpen && <button type="button" onClick={() => onOpen(v.id)} className="inline-flex h-10 items-center rounded-full border border-line px-4 text-sm font-medium">شوف رحلته</button>}
             </div>
           </li>

@@ -13,6 +13,7 @@ import crypto from 'node:crypto';
 import { config } from '../config.js';
 import { waAuthReady, sendAuthCode } from '../lib/wa.js';
 import { saveSnapshot, clearSnapshot } from '../lib/abandoned.js';
+import { isOptedOut, setOptOut } from '../lib/optout.js';
 
 const r = Router();
 const normPhone = (v) => { const d = String(v || '').replace(/\D/g, ''); return d.startsWith('20') && d.length === 12 ? `0${d.slice(2)}` : d; };
@@ -389,6 +390,14 @@ r.get('/notifications', h((req, res) => {
   res.json({ items: q.all('SELECT id, kind, title, body, url, read, created_at AS createdAt FROM buyer_notifications WHERE buyer_id=? ORDER BY id DESC LIMIT 60', [req.buyer.id]).map((n) => ({ ...n, read: !!n.read })), unread: unread(req.buyer.id) });
 }));
 r.post('/notifications/read', h((req, res) => { q.run('UPDATE buyer_notifications SET read=1 WHERE buyer_id=?', [req.buyer.id]); res.json({ unread: 0 }); }));
+
+/** «استلم عروض ورسايل تسويقية»: off = no offers / cart reminders (order updates always continue). */
+r.get('/prefs', h((req, res) => res.json({ marketing: !isOptedOut({ buyerId: req.buyer.id, phone: req.buyer.phone }) })));
+r.put('/prefs', h((req, res) => {
+  const { marketing } = z.object({ marketing: z.boolean() }).parse(req.body);
+  setOptOut({ buyerId: req.buyer.id, phone: req.buyer.phone }, !marketing);
+  res.json({ marketing });
+}));
 
 r.get('/watches', h((req, res) => res.json({ productIds: q.all('SELECT product_id FROM buyer_watches WHERE buyer_id=?', [req.buyer.id]).map((x) => x.product_id) })));
 r.post('/watches', h((req, res) => {

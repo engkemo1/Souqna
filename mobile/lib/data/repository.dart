@@ -508,6 +508,13 @@ class Repository {
     return [for (final n in list) if (n is Map) Map<String, dynamic>.from(n)];
   }
 
+  /// «استلم العروض»: false = the shopper asked to stop offers and cart reminders.
+  Future<bool> buyerMarketing() async => _map(await _api.get('/buyer/prefs'))['marketing'] != false;
+
+  Future<void> setBuyerMarketing(bool on) async {
+    await _api.put('/buyer/prefs', {'marketing': on});
+  }
+
   Future<void> buyerNotificationsRead() async {
     await _api.post('/buyer/notifications/read');
   }

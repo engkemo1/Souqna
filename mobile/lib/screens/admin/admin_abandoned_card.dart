@@ -60,9 +60,30 @@ class _AdminAbandonedCardState extends State<AdminAbandonedCard> {
               ),
             ]),
             Text('$total زائر سابوا سلات بقيمة ${formatEgp(_n(d['value']))} آخر 7 أيام · $reach منهم نقدر نكلمهم', style: const TextStyle(color: kMuted, fontSize: 12.5, height: 1.5)),
-            const SizedBox(height: 10),
+            const SizedBox(height: 6),
+            _stats(),
+            const SizedBox(height: 4),
             for (final v in items) _row(v),
           ]),
+        );
+      },
+    );
+  }
+
+  /// «آخر 30 يوم»: offers sent, who came back and bought, and the money.
+  Widget _stats() {
+    return FutureBuilder<Map<String, dynamic>>(
+      future: context.read<AdminRepository>().recoveryStats(),
+      builder: (context, snap) {
+        final d = snap.data;
+        if (d == null || _n(d['sent']) == 0) return const SizedBox.shrink();
+        final rate = d['rate'] == null ? '' : ' (${_n(d['rate'])}٪)';
+        return Container(
+          width: double.infinity,
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(color: const Color(0xFFE6F6EC), borderRadius: BorderRadius.circular(12)),
+          child: Text('آخر 30 يوم: بعتنا ${_n(d['sent']).toInt()} عرض · ${_n(d['used']).toInt()} رجعوا واشتروا$rate · إيراد راجع ${formatEgp(_n(d['revenue']))}', style: const TextStyle(fontSize: 12.5, height: 1.5, color: Color(0xFF14532D), fontWeight: FontWeight.w700)),
         );
       },
     );
@@ -75,6 +96,7 @@ class _AdminAbandonedCardState extends State<AdminAbandonedCard> {
     final value = _n(v['cart_value']);
     final sent = _t(v['offer_at']).isNotEmpty;
     final used = _n(v['offer_used']) > 0;
+    final stopped = v['opted_out'] == true;
     final first = name.trim().split(' ').first;
     final wa = 'أهلاً ${first.isEmpty ? 'يا فندم' : first} 👋 سلتك على Twist لسه فيها: ${itemsText.isEmpty ? 'منتجاتك' : itemsText} (إجمالي ${value.round()} ج.م). محتاج مساعدة تكمّل طلبك؟';
     return Container(
@@ -94,8 +116,9 @@ class _AdminAbandonedCardState extends State<AdminAbandonedCard> {
             padding: const EdgeInsets.only(top: 6),
             child: Text(used ? '🎉 استخدم العرض واشترى' : 'اتبعتله عرض ${_ago(_t(v['offer_at']))}${_t(v['offer_code']).isEmpty ? '' : ' (كود ${_t(v['offer_code'])})'} — لسه مكملش', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: used ? kOk : const Color(0xFF1A56C4))),
           ),
+        if (stopped) const Padding(padding: EdgeInsets.only(top: 6), child: Text('طلب إيقاف الرسايل التسويقية، متبعتلوش عروض.', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: kSale))),
         const SizedBox(height: 8),
-        Row(children: [
+        if (!stopped) Row(children: [
           Expanded(
             child: FilledButton.icon(
               style: FilledButton.styleFrom(backgroundColor: kOrange, minimumSize: const Size.fromHeight(40)),

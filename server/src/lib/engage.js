@@ -9,12 +9,13 @@ import { q, db } from '../db/index.js';
 import { cairoNow } from './sameDay.js';
 import { shiftDay } from './traffic.js';
 import { segments } from './insights.js';
-import { notifyBuyer } from './buyers.js';
+import { notifyBuyer, notifyOrderDevices } from './buyers.js';
 import { notifyGuestOrderWhatsApp, customerWaReady } from './whatsapp.js';
 import { notifyStore } from './push.js';
 import { sweepAbandoned } from './abandoned.js';
+import { followUpOffers } from './journey-offers.js';
 import { sweepPlatformDaily } from './platform-daily.js';
-import { notifyAdminFcm } from './fcm.js';
+import { notifyAdminFcm, notifyOrderFcm } from './fcm.js';
 
 db.exec(`CREATE TABLE IF NOT EXISTS engage_log (k TEXT PRIMARY KEY, at TEXT NOT NULL DEFAULT (datetime('now')));`);
 
@@ -68,6 +69,35 @@ export function sweepWeekly(now = cairoNow()) {
   return sent;
 }
 
+/** Guest (no account): the free phone push (app / browser) first; WhatsApp only if «review» is not muted in WA_MUTE. */
+function guestReview(o, text) {
+  const pl = { title: 'قيّم مشترياتك ⭐', body: text, url: `/track/${o.track_token}`, tag: `review-${o.number}` };
+  notifyOrderFcm(o.track_token, pl, null);
+  notifyOrderDevices(o.track_token, pl);
+  notifyGuestOrderWhatsApp({ phone: o.phone, name: o.customer_name, number: o.number, text: `قيّم مشترياتك — ${text}`, token: o.track_token, kind: 'review' });
+}
+
+/** Evening summary for each store that had orders today (21:00–23:00 Cairo, once a day): orders, sales, what still waits for a reply, what ran out. */
+export function sweepStoreDaily(now = cairoNow()) {
+  if (now.hm < '21:00' || now.hm >= '23:00') return 0;
+  let sent = 0;
+  for (const s of q.all("SELECT id FROM stores WHERE status='active'")) {
+    const k = `sdaily:${s.id}:${now.date}`;
+    if (done(k)) continue;
+    const t = q.get("SELECT COUNT(*) AS n, COALESCE(SUM(CASE WHEN status!='cancelled' THEN total ELSE 0 END),0) AS rev, COALESCE(SUM(CASE WHEN status='pending' THEN 1 ELSE 0 END),0) AS waiting FROM orders WHERE store_id=? AND date(created_at,'+2 hours')=?", [s.id, now.date]);
+    const waiting = q.val("SELECT COUNT(*) FROM orders WHERE store_id=? AND status='pending'", [s.id]) || 0;
+    if (!t.n && !waiting) continue;
+    mark(k);
+    const out = q.val("SELECT COUNT(*) FROM products WHERE store_id=? AND status='active' AND track_stock=1 AND stock<=0", [s.id]) || 0;
+    const parts = [`${t.n} طلب`, `${Math.round(t.rev)} ج.م مبيعات`];
+    if (waiting) parts.push(`${waiting} لسه مستني ردك`);
+    if (out) parts.push(`${out} منتج خلص`);
+    notifyStore(s.id, { title: 'ملخص يومك على Twist 🧾', body: parts.join(' · '), url: waiting ? '/dashboard/orders' : '/dashboard', tag: 'daily' });
+    sent++;
+  }
+  return sent;
+}
+
 const last10 = (p) => String(p || '').replace(/\D/g, '').slice(-10);
 const ts = (s) => Date.parse(String(s).replace(' ', 'T') + 'Z');
 
@@ -98,7 +128,7 @@ export function sweepReviews(now = cairoNow(), nowMs = Date.now(), cap = 30) {
       buyerId = accounts.get(last10(o.phone)) || null;
     }
     if (buyerId) notifyBuyer(buyerId, { kind: 'review', title: 'قيّم مشترياتك ⭐', body: text, url: `/track/${o.track_token}` });
-    else notifyGuestOrderWhatsApp({ phone: o.phone, name: o.customer_name, number: o.number, text: `قيّم مشترياتك — ${text}`, token: o.track_token, kind: 'review' });
+    else guestReview(o, text);
     sent++;
   }
   return sent;
@@ -136,7 +166,7 @@ export function requestProductReviews(productId, { dryRun = false, cap = 40, now
     if (out.sent >= cap) { out.left++; continue; }
     mark(k);
     if (buyerId) notifyBuyer(buyerId, { kind: 'review', title: 'قيّم مشترياتك ⭐', body: text, url: `/track/${o.track_token}` });
-    else notifyGuestOrderWhatsApp({ phone: o.phone, name: o.customer_name, number: o.number, text: `قيّم مشترياتك — ${text}`, token: o.track_token, kind: 'review' });
+    else guestReview(o, text);
     out.sent++;
   }
   return out;
@@ -178,6 +208,8 @@ export function startEngageJobs() {
     try { sweepReviews(); } catch (e) { console.error(`[engage reviews] ${e.message}`); }
     try { if (process.env.ABANDONED_CART !== '0') sweepAbandoned(); } catch (e) { console.error(`[engage cart] ${e.message}`); }
     try { if (process.env.PLATFORM_DAILY !== '0') sweepPlatformDaily(); } catch (e) { console.error(`[engage daily] ${e.message}`); }
+    try { sweepStoreDaily(); } catch (e) { console.error(`[engage store daily] ${e.message}`); }
+    try { if (process.env.OFFER_FOLLOWUP !== '0') followUpOffers(); } catch (e) { console.error(`[engage followup] ${e.message}`); }
     try { sweepWeekly(); } catch (e) { console.error(`[engage weekly] ${e.message}`); }
     try { sweepOps(); } catch (e) { console.error(`[engage ops] ${e.message}`); }
     try { if (Math.random() < 0.01) db.prepare("DELETE FROM engage_log WHERE at < datetime('now','-60 days')").run(); } catch { /* ignore */ }

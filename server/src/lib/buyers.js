@@ -6,6 +6,7 @@ import { q } from '../db/index.js';
 import { AppError } from './errors.js';
 import { vapidPublicKey } from './push.js';
 import { notifyGuestOrderWhatsApp } from './whatsapp.js';
+import { isOptedOut } from './optout.js';
 import { notifyOrderFcm, notifyBuyerFcm } from './fcm.js';
 
 const SECRET = `${config.jwtSecret}:buyer`;
@@ -57,6 +58,7 @@ export function requireBuyer(req, _res, next) {
 /** In-app notification + a phone push if the shopper enabled it. Never throws. */
 export function notifyBuyer(buyerId, { kind, title, body = '', url = '/account' }, { fcm = true } = {}) {
   try {
+    if ((kind === 'offer' || kind === 'cart') && isOptedOut({ buyerId })) return; // asked to stop marketing messages
     q.run('INSERT INTO buyer_notifications (buyer_id, kind, title, body, url) VALUES (?,?,?,?,?)', [buyerId, kind, title, body, url]);
     if (fcm) notifyBuyerFcm(buyerId, { title, body, url, tag: `${kind}-${buyerId}` }); // the shopper's phone app
     const subs = q.all('SELECT * FROM buyer_push WHERE buyer_id=?', [buyerId]);

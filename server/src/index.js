@@ -284,6 +284,12 @@ app.use((req, res, next) => {
 // Media renditions are content-addressed → cache forever (CDN friendly).
 app.use('/media', express.static(config.mediaDir, { immutable: true, maxAge: '365d', fallthrough: false }));
 
+// Lets the shopper app open twistegy.com cart / tracking links (Android App Links). ANDROID_CERT_SHA256 = the signing key's SHA-256 (comma separated for several).
+app.get('/.well-known/assetlinks.json', (_req, res) => {
+  const DEBUG_KEY = 'A7:2F:21:8D:CA:A0:3F:44:0A:1D:21:C1:70:F2:6F:6D:F0:5C:1B:1E:4C:79:54:67:3A:DF:03:F3:2B:25:FE:55'; // the key the app is signed with today (debug); add the Play App Signing key in ANDROID_CERT_SHA256 when you publish
+  const fp = `${DEBUG_KEY},${process.env.ANDROID_CERT_SHA256 || ''}`.split(',').map((x) => x.trim().toUpperCase()).filter((x) => /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/.test(x));
+  res.type('application/json').set('Cache-Control', 'public, max-age=3600').send(JSON.stringify(fp.length ? [{ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: 'com.twist.souqna', sha256_cert_fingerprints: fp } }] : []));
+});
 app.get('/api/health', (_req, res) => res.json({ ok: true, status: 'alive', uptimeSec: Math.round(process.uptime()) }));
 app.get('/api/ready', (req, res) => {
   try {

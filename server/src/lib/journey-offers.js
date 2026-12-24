@@ -8,6 +8,8 @@ import { q, insert } from '../db/index.js';
 import { hashVid } from './journeys.js';
 import { AppError } from './errors.js';
 import { notifyBuyer } from './buyers.js';
+import { cairoNow } from './sameDay.js';
+import { isOptedOut } from './optout.js';
 
 const dayStr = (d) => new Date(Date.now() + d * 864e5 + 2 * 3600e3).toISOString().slice(0, 10); // Cairo-ish date, valid through that day
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -107,4 +109,37 @@ export function sendOffer(sid, { kind = 'none', value = 0, days = 3, message = '
   const phone = s.contact_phone || (s.buyer_id ? q.val('SELECT phone FROM buyers WHERE id=?', [s.buyer_id]) : null) || null;
   const who = q.get("SELECT COALESCE(NULLIF(s.contact_name,''), b.name) AS name FROM visit_sessions s LEFT JOIN buyers b ON b.id = s.buyer_id WHERE s.id=?", [s.id])?.name || '';
   return { ok: true, code, text, pushed, phone, expires: code ? dayStr(days) : null, wa: { name: who, items: cartItems.slice(0, 3).join('، '), total: cartMeta?.cart_value || 0, discount: discountText(kind, value), days } };
+}
+
+/**
+ * One gentle second push, 24–72 h after an offer went out, to a visitor who still has not ordered (never WhatsApp: it is free).
+ * Only after ENGAGE «OFFER_FOLLOWUP=1»; 10:00–21:00 Cairo; once per offer; skipped if they asked to stop marketing or already used the code.
+ */
+export function followUpOffers(now = cairoNow(), nowMs = Date.now(), cap = 30) {
+  if (now.hm < '10:00' || now.hm >= '21:00') return 0;
+  const rows = q.all(`SELECT s.id, s.vid, s.buyer_id, s.contact_phone, s.offer_code, s.cart_value FROM visit_sessions s
+    WHERE s.offer_at BETWEEN ? AND ? AND s.orders = 0 AND s.cart_value > 0 AND COALESCE(s.offer_channel,'') NOT LIKE '%followup%'
+    ORDER BY s.offer_at LIMIT ?`, [new Date(nowMs - 72 * 36e5).toISOString(), new Date(nowMs - 24 * 36e5).toISOString(), cap]);
+  let sent = 0;
+  for (const s of rows) {
+    q.run("UPDATE visit_sessions SET offer_channel = COALESCE(offer_channel,'') || '+followup' WHERE id=?", [s.id]);
+    const phone = s.contact_phone || (s.buyer_id ? q.val('SELECT phone FROM buyers WHERE id=?', [s.buyer_id]) : null);
+    if (isOptedOut({ phone, buyerId: s.buyer_id })) continue;
+    let coupon = null;
+    if (s.offer_code) {
+      const c = q.get('SELECT type, value, ends_at FROM platform_coupons WHERE UPPER(code)=? AND active=1', [String(s.offer_code).toUpperCase()]);
+      const used = q.val("SELECT COUNT(*) FROM orders WHERE UPPER(coupon_code)=? AND status <> 'cancelled'", [String(s.offer_code).toUpperCase()]) > 0;
+      if (used) continue; // they already came back
+      if (c && (!c.ends_at || c.ends_at >= now.date)) coupon = c;
+    }
+    const cartItems = q.all("SELECT DISTINCT label FROM visit_events WHERE sid=? AND type='cart' AND label IS NOT NULL ORDER BY id LIMIT 8", [s.id]).map((x) => String(x.label).slice(0, 50));
+    const copy = recoveryPush({ items: cartItems.slice(0, 3), count: cartItems.length, total: s.cart_value || 0, kind: coupon ? coupon.type : 'none', value: coupon ? coupon.value : 0, code: coupon ? s.offer_code : null, days: 1, expires: coupon ? coupon.ends_at : null });
+    const title = coupon ? `كودك ${s.offer_code} لسه شغال ⏳` : copy.title;
+    const url = `/market-cart?src=push&camp=cart_followup${coupon ? `&coupon=${s.offer_code}` : ''}`;
+    let pushed = false;
+    if (s.buyer_id && q.val('SELECT COUNT(*) FROM buyer_push WHERE buyer_id=?', [s.buyer_id]) > 0) { try { notifyBuyer(s.buyer_id, { kind: 'offer', title, body: copy.body, url }); pushed = true; } catch { /* best effort */ } }
+    try { if (pushVisitor(s.vid, { title, body: copy.body, url, tag: `offer-${s.vid}` })) pushed = true; } catch { /* best effort */ }
+    if (pushed) sent++;
+  }
+  return sent;
 }

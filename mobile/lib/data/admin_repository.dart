@@ -857,5 +857,11 @@ class AdminRepository {
 
   Future<Map<String, dynamic>> waUsage(int days) async => _map(await _api.get('/admin/whatsapp/usage', query: {'days': '$days'}));
 
+  /// Come-back offers: sent, used, revenue (last [days] days).
+  Future<Map<String, dynamic>> recoveryStats({int days = 30}) async => _map(await _api.get('/admin/visitors/recovery-stats?days=$days'));
+
+  /// Save the per-message prices typed from Meta's invoice (USD) + the dollar rate, and return the fresh usage.
+  Future<Map<String, dynamic>> waSaveRates(Map<String, dynamic> body, {int days = 30}) async => _map(await _api.put('/admin/whatsapp/rates?days=$days', body));
+
   Future<void> waTest(String to) => _api.post('/admin/whatsapp/test', {'to': to});
 }

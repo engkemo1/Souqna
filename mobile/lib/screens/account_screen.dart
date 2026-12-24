@@ -3,6 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../config/contact.dart';
+import '../data/repository.dart';
 import '../state/buyer.dart';
 import '../state/cart.dart';
 import '../state/favorites.dart';
@@ -166,6 +167,10 @@ class AccountScreen extends StatelessWidget {
               onTap: () => openAppLink(context, '/custom-design'),
             ),
           ]),
+          if (buyer.signedIn) ...[
+            const _Group('الإشعارات'),
+            const _Card(children: [_MarketingSwitch()]),
+          ],
           const _Group('مساعدة'),
           _Card(children: [
             _Row(
@@ -373,5 +378,47 @@ class _Social extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return IconButton(onPressed: onTap, icon: Icon(icon, color: kNavy));
+  }
+}
+
+/// Offers and cart reminders on/off. Order updates always continue.
+class _MarketingSwitch extends StatefulWidget {
+  const _MarketingSwitch();
+
+  @override
+  State<_MarketingSwitch> createState() => _MarketingSwitchState();
+}
+
+class _MarketingSwitchState extends State<_MarketingSwitch> {
+  bool? _on;
+
+  @override
+  void initState() {
+    super.initState();
+    context.read<Repository>().buyerMarketing().then((v) {
+      if (mounted) setState(() => _on = v);
+    }).catchError((_) {});
+  }
+
+  Future<void> _set(bool v) async {
+    final before = _on;
+    setState(() => _on = v);
+    try {
+      await context.read<Repository>().setBuyerMarketing(v);
+    } catch (_) {
+      if (mounted) setState(() => _on = before);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SwitchListTile(
+      value: _on ?? true,
+      onChanged: _on == null ? null : _set,
+      activeColor: kOrange,
+      secondary: const Icon(LucideIcons.bell, color: kNavy),
+      title: const Text('العروض وتذكير السلة', style: TextStyle(fontWeight: FontWeight.w700, color: kNavy)),
+      subtitle: const Text('تحديثات طلباتك بتوصلك دايمًا.', style: TextStyle(color: kMuted, fontSize: 12.5)),
+    );
   }
 }

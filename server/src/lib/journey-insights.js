@@ -6,6 +6,9 @@
  */
 import { q } from '../db/index.js';
 import { cairoNow } from './sameDay.js';
+import { isOptedOut } from './optout.js';
+
+const flagOptOut = (rows) => rows.map((a) => ({ ...a, opted_out: isOptedOut({ phone: a.phone, buyerId: a.buyer_id }) }));
 
 const RANGES = { today: 0, yesterday: 1, '7d': 6, '30d': 29 };
 const shift = (day, n) => { const d = new Date(`${day}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
@@ -93,7 +96,7 @@ export function insights({ range = '7d' } = {}) {
   }
   const govs = [...gm.values()].sort((a, b) => b.n - a.n);
 
-  return { range, from, to, funnel: { steps, worst, bySource }, abandoned: { items: abandoned, total: abTotal.n || 0, value: abTotal.value || 0, reachable: abTotal.reachable || 0 }, products, paths, bounced, govs, heat: heat() };
+  return { range, from, to, funnel: { steps, worst, bySource }, abandoned: { items: flagOptOut(abandoned), total: abTotal.n || 0, value: abTotal.value || 0, reachable: abTotal.reachable || 0 }, products, paths, bounced, govs, heat: heat() };
 }
 
 /** visits per weekday × hour in Cairo time for the last 30 days (weekday 0 = Saturday, as in the Egyptian week) */
@@ -163,5 +166,31 @@ export function abandonedCarts({ range = '7d', limit = 8 } = {}) {
     FROM visit_sessions s LEFT JOIN buyers b ON b.id = s.buyer_id WHERE s.${W} AND s.orders=0 AND (s.carts>0 OR s.checkouts>0) AND s.cart_value>0 ORDER BY s.last_seen DESC LIMIT ${Math.max(1, Math.min(40, Number(limit) || 8))}`, P).map((r) => { let list = []; try { list = JSON.parse(r.items_json || '[]'); } catch { /* ignore */ } const { items_json, ...rest } = r; return { ...rest, cart: list.map((x) => ({ label: x.label || 'منتج', price: Number(x.price) || 0, path: x.path })), items: list.map((x) => x.label).filter(Boolean).slice(0, 4).join(' ، ') }; });
   const abTotal = q.get(`SELECT COUNT(*) AS n, COALESCE(SUM(s.cart_value),0) AS value, SUM(CASE WHEN COALESCE(s.contact_phone, b.phone) IS NOT NULL OR EXISTS (SELECT 1 FROM visitor_push vp WHERE vp.vid = s.vid) THEN 1 ELSE 0 END) AS reachable
     FROM visit_sessions s LEFT JOIN buyers b ON b.id = s.buyer_id WHERE s.${W} AND s.orders=0 AND (s.carts>0 OR s.checkouts>0) AND s.cart_value>0`, P);
-  return { range, items: abandoned, total: abTotal.n || 0, value: abTotal.value || 0, reachable: abTotal.reachable || 0 };
+  return { range, items: flagOptOut(abandoned), total: abTotal.n || 0, value: abTotal.value || 0, reachable: abTotal.reachable || 0 };
+}
+
+/** How the come-back offers performed: sent, used (a coupon order), revenue, and by kind / channel. */
+export function recoveryStats({ days = 30 } = {}) {
+  const d = Math.min(365, Math.max(1, Number(days) || 30));
+  const since = new Date(Date.now() - d * 864e5).toISOString();
+  const rows = q.all(`SELECT s.offer_code AS code, s.offer_channel AS channel,
+      (SELECT type FROM platform_coupons c WHERE UPPER(c.code) = UPPER(s.offer_code)) AS ctype,
+      (SELECT COUNT(*) FROM orders o WHERE s.offer_code IS NOT NULL AND UPPER(o.coupon_code) = UPPER(s.offer_code) AND o.status <> 'cancelled') AS used,
+      (SELECT COALESCE(SUM(o.total),0) FROM orders o WHERE s.offer_code IS NOT NULL AND UPPER(o.coupon_code) = UPPER(s.offer_code) AND o.status <> 'cancelled') AS revenue
+    FROM visit_sessions s WHERE s.offer_at IS NOT NULL AND s.offer_at >= ?`, [since]);
+  const out = { days: d, sent: rows.length, with_code: 0, used: 0, revenue: 0, followups: 0, by_kind: {}, by_channel: {} };
+  const bump = (m, k, used) => { const e = m[k] || (m[k] = { sent: 0, used: 0 }); e.sent++; if (used) e.used++; };
+  for (const r of rows) {
+    const used = r.used > 0;
+    if (r.code) out.with_code++;
+    if (used) { out.used++; out.revenue += Number(r.revenue) || 0; }
+    bump(out.by_kind, r.ctype || 'none', used);
+    for (const ch of String(r.channel || 'manual').split('+')) {
+      if (ch === 'followup') { out.followups++; continue; }
+      bump(out.by_channel, ch, used);
+    }
+  }
+  out.rate = out.with_code ? Math.round((out.used / out.with_code) * 1000) / 10 : null;
+  out.revenue = Math.round(out.revenue);
+  return out;
 }

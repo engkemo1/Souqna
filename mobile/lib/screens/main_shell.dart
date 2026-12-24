@@ -1,11 +1,13 @@
 import 'dart:async';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../push/push_service.dart';
+import '../util/app_links.dart';
 
 import '../theme.dart';
 import '../widgets/push_banner.dart';
@@ -28,6 +30,7 @@ class _MainShellState extends State<MainShell> {
   int _index = 0;
   StreamSubscription<RemoteMessage>? _msgSub;
   StreamSubscription<RemoteMessage>? _openSub;
+  StreamSubscription<Uri>? _linkSub;
   bool _disposed = false;
 
   @override
@@ -37,15 +40,44 @@ class _MainShellState extends State<MainShell> {
     push.listen((m) {
       if (mounted) showPushBanner(context, m);
     }).then((s) => _disposed ? s?.cancel() : _msgSub = s);
-    // Tapping an alert opens «حسابي», where the orders and the notifications are.
+    // Tapping an alert opens what it is about (the order, the product, the cart with its coupon); without a link: «حسابي».
     push.listenOpened((m) {
-      if (mounted) setState(() => _index = _pages.length - 1);
+      if (!mounted) return;
+      final url = '${m.data['url'] ?? ''}';
+      if (url.startsWith('/')) {
+        openAppLink(context, url);
+      } else {
+        setState(() => _index = _pages.length - 1);
+      }
     }).then((s) => _disposed ? s?.cancel() : _openSub = s);
+    _listenLinks();
+  }
+
+  /// Website links (a WhatsApp / push cart link) open in the app when it is installed.
+  Future<void> _listenLinks() async {
+    try {
+      final links = AppLinks();
+      final first = await links.getInitialLink();
+      if (first != null) WidgetsBinding.instance.addPostFrameCallback((_) => _openLink(first));
+      final sub = links.uriLinkStream.listen(_openLink);
+      if (_disposed) {
+        sub.cancel();
+      } else {
+        _linkSub = sub;
+      }
+    } catch (_) {
+      // Links are a bonus: never stop the app from opening.
+    }
+  }
+
+  void _openLink(Uri uri) {
+    if (mounted) openAppLink(context, uri.toString());
   }
 
   @override
   void dispose() {
     _disposed = true;
+    _linkSub?.cancel();
     _msgSub?.cancel();
     _openSub?.cancel();
     super.dispose();
