@@ -115,3 +115,14 @@ test('at most 10 active, also when switching one back on; duplicate email refuse
   assert.equal((await req('POST', '/owner/staff', O, { name: 'Extra', email: 'extra@ss.test', password: 'temp-pass-1', perm: 'orders' })).status, 201);
   assert.equal((await req('PUT', `/owner/staff/${ids[0]}`, O, { active: true })).status, 422);
 });
+
+test('deleting a store closes its staff accounts and frees their emails', async () => {
+  const uid = insert('users', { name: 'Gone', email: 'gone@ss.test', password_hash: 'x', role: 'owner', token_version: 1 });
+  insert('stores', { owner_id: uid, slug: 'ss-gone', code: 'SG', name_ar: 'محل هيتحذف', name_en: 'Gone', departments: ',women,' });
+  const who = { name: 'Left', email: 'left@ss.test', password: 'temp-pass-1', perm: 'orders' };
+  assert.equal((await req('POST', '/owner/staff', signToken({ id: uid, token_version: 1 }), who)).status, 201);
+  const del = await fetch(`http://127.0.0.1:${server.address().port}/api/admin/stores/ss-gone`, { method: 'DELETE', headers: { 'Content-Type': 'application/json', 'x-admin-key': process.env.ADMIN_KEY }, body: JSON.stringify({ confirm: 'ss-gone' }) });
+  assert.equal(del.status, 200);
+  assert.notEqual((await req('POST', '/auth/login', null, { email: who.email, password: who.password })).status, 200);
+  assert.equal((await req('POST', '/owner/staff', X, who)).status, 201, 'another shop can hire them');
+});

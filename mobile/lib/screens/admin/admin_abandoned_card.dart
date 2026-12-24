@@ -26,7 +26,6 @@ class AdminAbandonedCard extends StatefulWidget {
 class _AdminAbandonedCardState extends State<AdminAbandonedCard> {
   static const _ranges = {'today': 'النهاردة', '7d': '7 أيام', '30d': '30 يوم'};
   String _range = '7d';
-  bool _all = false;
   bool _busy = true;
   int _req = 0;
   Map<String, dynamic>? _data;
@@ -51,7 +50,7 @@ class _AdminAbandonedCardState extends State<AdminAbandonedCard> {
     final my = ++_req;
     final repo = context.read<AdminRepository>();
     try {
-      final d = await repo.abandonedCarts(limit: _all ? 40 : 5, range: _range);
+      final d = await repo.abandonedCarts(limit: 20, range: _range);
       if (!mounted || my != _req) return;
       setState(() {
         _data = d;
@@ -74,10 +73,9 @@ class _AdminAbandonedCardState extends State<AdminAbandonedCard> {
     }
   }
 
-  void _show({String? range, bool all = false}) {
+  void _show({String? range}) {
     setState(() {
       if (range != null) _range = range;
-      _all = all;
       _busy = true;
     });
     _load();
@@ -123,18 +121,22 @@ class _AdminAbandonedCardState extends State<AdminAbandonedCard> {
         if (err != null)
           Row(children: [
             Expanded(child: Text(err is ApiException && err.statusCode == 404 ? 'السيرفر لسه على نسخة قديمة. اعمل deploy للسيرفر وهتشتغل.' : 'مقدرناش نجيب السلات: ${errorText(err)}', style: const TextStyle(color: kSale, fontSize: 12.5))),
-            TextButton(onPressed: () => _show(all: _all), child: const Text('جرّب تاني')),
+            TextButton(onPressed: () => _show(), child: const Text('جرّب تاني')),
           ])
         else if (_data != null && total == 0)
           const Padding(padding: EdgeInsets.symmetric(vertical: 10), child: Text('مفيش حد سايب سلة في الفترة دي 👌', style: TextStyle(color: kOk, fontWeight: FontWeight.w700)))
         else if (_data != null)
           Text('$total زائر سابوا سلات بقيمة ${formatEgp(_n(d['value']))} · $reach منهم نقدر نكلمهم', style: const TextStyle(color: kMuted, fontSize: 12.5, height: 1.5)),
-        const SizedBox(height: 6),
+        const SizedBox(height: 4),
         _stats(),
         const SizedBox(height: 4),
-        for (final v in items) _row(v),
-        if (!_all && total > items.length && items.isNotEmpty)
-          SizedBox(width: double.infinity, child: OutlinedButton(onPressed: () => _show(all: true), child: Text('اعرض أكتر ($total)'))),
+        if (items.isNotEmpty)
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              for (final v in items) Padding(padding: const EdgeInsetsDirectional.only(end: 10), child: _row(v)),
+            ]),
+          ),
       ]),
     );
   }
@@ -163,45 +165,44 @@ class _AdminAbandonedCardState extends State<AdminAbandonedCard> {
     final stopped = v['opted_out'] == true;
     final first = name.trim().split(' ').first;
     final wa = 'أهلاً ${first.isEmpty ? 'يا فندم' : first} 👋 سلتك على Twist لسه فيها: ${itemsText.isEmpty ? 'منتجاتك' : itemsText} (إجمالي ${value.round()} ج.م). محتاج مساعدة تكمّل طلبك؟\nكمّل طلبك من هنا: https://twistegy.com/market-cart?src=whatsapp&camp=cart_recovery';
+    final state = used ? 'اشترى بالعرض 🎉' : (stopped ? 'موقّف الرسايل' : (sent ? 'اتبعتله عرض ${_ago(_t(v['offer_at']))}' : ''));
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(12),
+      width: 200,
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: kLine)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Expanded(child: Text(name.isEmpty ? 'زائر مجهول' : name, style: const TextStyle(fontWeight: FontWeight.w800, color: kNavy))),
-          Text(formatEgp(value), style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFFB03A00))),
+          Expanded(child: Text(name.isEmpty ? 'زائر مجهول' : name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, color: kNavy, fontSize: 13.5))),
+          const SizedBox(width: 6),
+          Text(_ago(_t(v['last_seen'])), style: const TextStyle(color: kMuted, fontSize: 10.5)),
         ]),
-        const SizedBox(height: 2),
-        Text([if (phone.isNotEmpty) phone else 'مفيش رقم', _ago(_t(v['last_seen']))].where((e) => e.isNotEmpty).join(' · '), style: const TextStyle(color: kMuted, fontSize: 12)),
-        if (itemsText.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(itemsText, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, height: 1.4))),
-        if (sent)
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Text(used ? '🎉 استخدم العرض واشترى' : 'اتبعتله عرض ${_ago(_t(v['offer_at']))}${_t(v['offer_code']).isEmpty ? '' : ' (كود ${_t(v['offer_code'])})'} — لسه مكملش', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: used ? kOk : const Color(0xFF1A56C4))),
-          ),
-        if (stopped) const Padding(padding: EdgeInsets.only(top: 6), child: Text('طلب إيقاف الرسايل التسويقية، متبعتلوش عروض.', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: kSale))),
-        const SizedBox(height: 8),
-        if (!stopped) Row(children: [
-          Expanded(
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(backgroundColor: kOrange, minimumSize: const Size.fromHeight(40)),
+        Text(formatEgp(value), style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFFB03A00), fontSize: 15)),
+        Text(itemsText.isEmpty ? '—' : itemsText, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kMuted, fontSize: 11.5)),
+        Row(children: [
+          if (!stopped)
+            IconButton.filled(
+              tooltip: sent ? 'ابعت عرض تاني' : 'ابعت عرض',
+              visualDensity: VisualDensity.compact,
+              style: IconButton.styleFrom(backgroundColor: kOrange, foregroundColor: Colors.white),
+              iconSize: 17,
               onPressed: () async {
                 await startVisitorOffer(context, sid: _t(v['id']), name: name, items: itemsText, total: value, hasPhone: phone.isNotEmpty);
                 if (mounted) _load();
               },
-              icon: const Icon(Icons.card_giftcard, size: 18),
-              label: Text(sent ? 'ابعت عرض تاني' : 'ابعت عرض'),
+              icon: const Icon(Icons.card_giftcard),
             ),
-          ),
-          if (phone.isNotEmpty) ...[
-            const SizedBox(width: 8),
-            OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40), foregroundColor: const Color(0xFF128C4A)),
+          if (!stopped && phone.isNotEmpty)
+            IconButton.filled(
+              tooltip: 'واتساب',
+              visualDensity: VisualDensity.compact,
+              style: IconButton.styleFrom(backgroundColor: const Color(0xFF128C4A), foregroundColor: Colors.white),
+              iconSize: 17,
               onPressed: () => openAppLink(context, 'https://wa.me/2$phone?text=${Uri.encodeComponent(wa)}', external: true),
-              icon: const Icon(Icons.chat_outlined, size: 18),
-              label: const Text('واتساب'),
+              icon: const Icon(Icons.chat_outlined),
             ),
+          if (state.isNotEmpty) ...[
+            const SizedBox(width: 6),
+            Expanded(child: Text(state, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10.5, height: 1.3, fontWeight: FontWeight.w700, color: used ? kOk : (stopped ? kSale : const Color(0xFF1A56C4))))),
           ],
         ]),
       ]),

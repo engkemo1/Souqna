@@ -53,7 +53,6 @@ function Reasons() {
 export default function ConfirmHome() {
   const toast = useToast();
   const [tab, setTab] = useState('calls');
-  const [all, setAll] = useState(false);
   const [busy, setBusy] = useState(0);
   const { data, error, reload } = useAdminApi('/orders/to-confirm', { every: 60000 });
   if (error?.status === 403) return null; // a team member without access to orders
@@ -62,7 +61,7 @@ export default function ConfirmHome() {
     try { await adminApi(`/orders/${o.id}/buyer-confirm`, { method: 'POST', body: {} }); toast({ title: `اتسجّل إن العميل أكّد ${o.number}` }); reload(); } catch (x) { toast({ tone: 'error', title: x.message }); }
     setBusy(0);
   };
-  const items = data ? (all ? data.items : data.items.slice(0, 4)) : [];
+  const items = data?.items || [];
   return (
     <Panel className="mb-4"
       title={<span className="inline-flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-brand" />طلبات محتاجة تأكيد</span>}
@@ -73,27 +72,24 @@ export default function ConfirmHome() {
       {tab === 'why' ? <Reasons /> : !data ? (error ? <p className="py-3 text-sm text-red-700">مقدرناش نجيب القائمة ({error.message}). <button type="button" onClick={reload} className="font-bold underline">جرّب تاني</button></p> : <Skeleton className="h-24 w-full rounded-xl" />) : !items.length ? (
         <p className="py-3 text-center text-sm text-emerald-700">كل الطلبات المفتوحة مؤكدة أو من عملاء موثوقين 👌</p>
       ) : (
-        <ul className="space-y-3">
+        // side by side, scrolling sideways: the list never pushes the page down (the same shape as «سلات متروكة»)
+        <ul className="-mx-1 flex snap-x gap-2.5 overflow-x-auto px-1 pb-2">
           {items.map((o) => (
-            <li key={o.id} className={`rounded-2xl border p-3.5 ${o.trust.level === 'red' ? 'border-red-200' : 'border-line'}`}>
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="flex flex-wrap items-center gap-2 font-bold">{o.customer_name}<TrustBadge trust={o.trust} /></p>
-                  <p className="mt-1 text-[12.5px] text-muted"><span dir="ltr">#{o.number}</span> · {o.stores.join('، ')} · {[o.city, fmtDateTime(o.created_at)].filter(Boolean).join(' · ')}</p>
-                  <p className="mt-0.5 text-[12.5px] font-medium">{trustText(o.trust)}</p>
-                </div>
-                <p className="shrink-0 font-bold tabular">{fmtMoney(o.total)}</p>
-              </div>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <Button size="xs" icon={PhoneCall} href={`tel:${o.phone}`}>اتصل</Button>
-                <Button size="xs" variant="outline" icon={MessageCircle} href={waLink(o.phone, confirmText(o))} target="_blank" rel="noreferrer">واتساب بلينك التأكيد</Button>
-                <Button size="xs" variant="secondary" icon={Check} loading={busy === o.id} onClick={() => confirm(o)}>كلّمته وأكّد</Button>
+            <li key={o.id} className={`flex w-[236px] shrink-0 snap-start flex-col rounded-2xl border bg-elevated p-3 ${o.trust.level === 'red' ? 'border-red-200' : 'border-line'}`}>
+              <div className="flex items-baseline justify-between gap-2"><p className="truncate font-bold">{o.customer_name}</p><p className="shrink-0 font-bold tabular">{fmtMoney(o.total)}</p></div>
+              <p className="mt-0.5 truncate text-[12px] text-muted"><span dir="ltr">#{o.number}</span> · {[o.city, fmtDateTime(o.created_at)].filter(Boolean).join(' · ')}</p>
+              <p className="truncate text-[12px] text-muted" title={o.stores.join('، ')}>{o.stores.join('، ')}</p>
+              <div className="mt-1.5"><TrustBadge trust={o.trust} /></div>
+              <p className="mt-1 truncate text-[12px] font-medium" title={trustText(o.trust)}>{trustText(o.trust)}</p>
+              <div className="mt-auto flex items-center gap-1.5 pt-2.5">
+                <a href={`tel:${o.phone}`} aria-label="اتصل" title="اتصل" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-fg text-canvas"><PhoneCall className="h-4 w-4" /></a>
+                <a href={waLink(o.phone, confirmText(o))} target="_blank" rel="noreferrer" aria-label="واتساب بلينك التأكيد" title="واتساب بلينك التأكيد" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#128C4A] text-white"><MessageCircle className="h-4 w-4" /></a>
+                <Button size="xs" variant="secondary" className="min-w-0 flex-1" icon={Check} loading={busy === o.id} onClick={() => confirm(o)}>كلّمته وأكّد</Button>
               </div>
             </li>
           ))}
         </ul>
       )}
-      {tab === 'calls' && data && !all && data.items.length > 4 && <button type="button" onClick={() => setAll(true)} className="mt-3 h-11 w-full rounded-xl border border-line text-sm font-bold hover:bg-fg/[0.04]">اعرض أكتر ({fmtNum(data.total)})</button>}
     </Panel>
   );
 }

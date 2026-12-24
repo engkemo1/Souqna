@@ -35,7 +35,6 @@ import 'story_viewer.dart';
 import 'stores_screen.dart';
 import 'visual_search_screen.dart';
 import '../widgets/day_looks.dart';
-import '../widgets/wear_this_card.dart';
 
 /// Marketplace home, laid out like the website: search, trust strip, offers banner,
 /// departments, shops and the product shelves. Store owners use their own app, not this one.
@@ -190,10 +189,7 @@ class _HomeScreenState extends State<HomeScreen> {
       SliverToBoxAdapter(child: PromoBanners(placement: 'market_hero', onOpen: _openAd)),
       // 3. Shops and the product shelves (the offers shelf comes first from the server).
       ..._stores(home),
-      for (var i = 0; i < home.shelves.length; i++) ...[
-        ..._shelf(home.shelves[i]),
-        if (i == 2 && home.photoSearch) SliverToBoxAdapter(child: WearThisCard(onOpen: () => _open(const VisualSearchScreen()))),
-      ],
+      for (final shelf in home.shelves) ..._shelf(shelf),
       const SliverToBoxAdapter(child: DayLooks()),
       const SliverToBoxAdapter(child: PersonalShelves()),
       // 4. The game and the ads sit lower, so they do not push the products down.

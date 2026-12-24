@@ -83,14 +83,24 @@ export async function updateStaff(storeId, id, { perm, active, password }) {
   return true;
 }
 
+/** Close a former staff account: it can no longer sign in, its phones stop getting alerts and its email is free to be used again. */
+async function closeAccount(userId) {
+  const { revokeUserSessions } = await import('./auth.js');
+  q.run("UPDATE users SET role='disabled', email='removed-' || id || '-' || email WHERE id=? AND role IN ('staff','disabled') AND email NOT LIKE 'removed-%'", [userId]);
+  revokeUserSessions(userId);
+  dropDevices(userId);
+}
+
+/** Before a store is deleted: its staff accounts would otherwise stay behind with no store. Returns the function to call once the store is gone. */
+export function staffOfDeletedStore(storeId) {
+  const ids = q.all('SELECT user_id AS id FROM store_staff WHERE store_id=?', [storeId]).map((x) => x.id);
+  return async () => { for (const id of ids) await closeAccount(id); };
+}
+
 export async function removeStaff(storeId, id) {
   const row = q.get('SELECT * FROM store_staff WHERE id=? AND store_id=?', [id, storeId]);
   if (!row) return false;
-  const { revokeUserSessions } = await import('./auth.js');
   q.run('DELETE FROM store_staff WHERE id=?', [id]);
-  // The account row stays but can no longer sign in, and its email is released so the person can be hired again.
-  q.run("UPDATE users SET role='disabled', email='removed-' || id || '-' || email WHERE id=?", [row.user_id]);
-  revokeUserSessions(row.user_id);
-  dropDevices(row.user_id);
+  await closeAccount(row.user_id);
   return true;
 }

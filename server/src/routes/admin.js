@@ -45,6 +45,7 @@ import adminProductsRoutes, { countProductsWithIssues } from './admin-products.j
 import lookReviewRoutes from './admin-looks.js';
 import adminOrdersRoutes from './admin-orders.js';
 import { guardMap, recordReason } from '../lib/order-guard.js';
+import { staffOfDeletedStore } from '../lib/store-staff.js';
 import adminPushRoutes from './admin-push.js';
 import adminNotifyRoutes from './admin-notify.js';
 import adminApplicationRoutes from './admin-applications.js';
@@ -1952,10 +1953,12 @@ r.delete('/stores/:slug', h(async (req, res) => {
   if (!store) throw new AppError(404, 'not_found', 'Store not found.');
   if (body.confirm !== req.params.slug) throw new AppError(422, 'validation_failed', 'Type the store slug to confirm.', { confirm: 'mismatch' });
   const files = q.all('SELECT * FROM media WHERE store_id=?', [store.id]);
+  const closeStaff = staffOfDeletedStore(store.id);
   tx(() => {
     q.run('DELETE FROM stores WHERE id=?', [store.id]); // cascades products, orders, customers, media rows, etc.
     q.run('DELETE FROM users WHERE id=?', [store.owner_id]);
   });
+  await closeStaff();
   // free the disk space the store's photos were using (DB rows alone don't release it)
   for (const m of files) { try { await purgeMediaFiles(m); } catch { /* ignore */ } }
   try { fs.rmSync(path.join(config.mediaDir, String(store.id)), { recursive: true, force: true }); } catch { /* ignore */ }

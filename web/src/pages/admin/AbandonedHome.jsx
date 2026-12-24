@@ -27,8 +27,7 @@ const RANGES = [['today', 'النهاردة'], ['7d', '7 أيام'], ['30d', '30
 /** «سلات متروكة»: always on the admin home (also when empty or failing, so it never just disappears), refreshed every minute. */
 export default function AbandonedHome() {
   const [range, setRange] = useState('7d');
-  const [all, setAll] = useState(false);
-  const { data, error, loading, reload } = useAdminApi(`/visitors/abandoned?range=${range}&limit=${all ? 40 : 5}`, { every: 60000 });
+  const { data, error, loading, reload } = useAdminApi(`/visitors/abandoned?range=${range}&limit=20`, { every: 60000 });
   if (error?.status === 403) return null; // a team member without access to visitors
   if (loading && !data) return <Skeleton className="mb-4 h-40 w-full rounded-2xl" />;
   const pct = data?.total ? Math.round((data.reachable / data.total) * 100) : 0;
@@ -36,19 +35,18 @@ export default function AbandonedHome() {
     <Panel
       className="mb-4"
       title={<span className="inline-flex items-center gap-2"><ShoppingCart className="h-4 w-4 text-amber-600" />سلات متروكة محتاجة متابعة</span>}
-      subtitle={data ? `${fmtNum(data.reachable)} من ${fmtNum(data.total)} (${fmtNum(pct)}٪) نقدر نكلمهم · بيتحدّث لوحده كل دقيقة` : undefined}
+      subtitle={data ? `${fmtNum(data.total)} سلة بقيمة ${fmtMoney(data.value)} · ${fmtNum(data.reachable)} (${fmtNum(pct)}٪) نقدر نكلمهم` : undefined}
       action={<Link to="/admin/visitors" className="inline-flex items-center gap-1 text-sm font-semibold text-brand hover:underline">كل الزوار <ArrowLeft className="h-3.5 w-3.5" /></Link>}
     >
       <RecoveryLine />
-      <div className="mb-3 flex gap-1.5">
+      <div className="mb-2.5 flex gap-1.5">
         {RANGES.map(([id, label]) => (
-          <button key={id} type="button" aria-pressed={range === id} onClick={() => { setRange(id); setAll(false); }} className={`h-9 rounded-full border px-4 text-[13px] font-semibold ${range === id ? 'border-fg bg-fg text-canvas' : 'border-line hover:bg-fg/[0.05]'}`}>{label}</button>
+          <button key={id} type="button" aria-pressed={range === id} onClick={() => { setRange(id); }} className={`h-8 rounded-full border px-3 text-xs font-semibold ${range === id ? 'border-fg bg-fg text-canvas' : 'border-line hover:bg-fg/[0.05]'}`}>{label}</button>
         ))}
       </div>
       {!data ? (
         <p className="py-4 text-center text-sm text-red-700">مقدرناش نجيب السلات ({error?.message || 'خطأ'}). <button type="button" onClick={reload} className="font-bold underline">جرّب تاني</button></p>
-      ) : <Abandoned ab={data} reload={reload} />}
-      {data && !all && data.total > data.items.length && <button type="button" onClick={() => setAll(true)} className="mt-3 h-11 w-full rounded-xl border border-line text-sm font-bold hover:bg-fg/[0.04]">اعرض أكتر ({fmtNum(data.total)})</button>}
+      ) : <Abandoned ab={data} reload={reload} compact />}
     </Panel>
   );
 }

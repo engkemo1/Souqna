@@ -30,7 +30,6 @@ class _AdminConfirmCardState extends State<AdminConfirmCard> {
   Map<String, dynamic>? _report;
   Object? _error;
   bool _why = false;
-  bool _all = false;
   int _busy = 0;
   Timer? _timer;
 
@@ -105,7 +104,6 @@ class _AdminConfirmCardState extends State<AdminConfirmCard> {
     if (err is ApiException && err.statusCode == 403) return const SizedBox.shrink(); // a team member without access to orders
     final data = _data;
     final items = _l(data?['items']);
-    final shown = _all ? items : items.take(4).toList();
     final total = _n(data?['total']).toInt();
     final red = _n(data?['red']).toInt();
     return Container(
@@ -138,50 +136,64 @@ class _AdminConfirmCardState extends State<AdminConfirmCard> {
         else ...[
           Text('$total طلب بقيمة ${formatEgp(_n(data['value']))} العميل لسه ماأكدهمش${red > 0 ? ' · $red خطر' : ''}', style: const TextStyle(color: kMuted, fontSize: 12.5, height: 1.5)),
           const SizedBox(height: 8),
-          for (final o in shown) _row(o),
-          if (!_all && items.length > shown.length) SizedBox(width: double.infinity, child: OutlinedButton(onPressed: () => setState(() => _all = true), child: Text('اعرض أكتر ($total)'))),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              for (final o in items) Padding(padding: const EdgeInsetsDirectional.only(end: 10), child: _row(o)),
+            ]),
+          ),
         ],
       ]),
     );
   }
 
+  /// One order as a narrow card: they stand side by side and scroll sideways, so the list never pushes the page down.
   Widget _row(Map<String, dynamic> o) {
     final trust = _m(o['trust']);
     final id = _n(o['id']).toInt();
     final stores = o['stores'] is List ? (o['stores'] as List).map(_t).join('، ') : '';
+    Widget line(String text, TextStyle style) => Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(12),
+      width: 224,
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
       decoration: BoxDecoration(color: kBg, borderRadius: BorderRadius.circular(14), border: Border.all(color: trust['level'] == 'red' ? kSale.withValues(alpha: 0.4) : kLine)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Expanded(child: Text(_t(o['customer_name']), style: const TextStyle(fontWeight: FontWeight.w800, color: kNavy))),
-          Text(formatEgp(_n(o['total'])), style: const TextStyle(fontWeight: FontWeight.w900, color: kNavy)),
+          Expanded(child: line(_t(o['customer_name']), const TextStyle(fontWeight: FontWeight.w800, color: kNavy, fontSize: 13.5))),
+          const SizedBox(width: 6),
+          Text(formatEgp(_n(o['total'])), style: const TextStyle(fontWeight: FontWeight.w900, color: kNavy, fontSize: 13.5)),
         ]),
-        const SizedBox(height: 2),
-        Text(['#${_t(o['number'])}', stores, _t(o['city'])].where((e) => e.isNotEmpty).join(' · '), style: const TextStyle(color: kMuted, fontSize: 12)),
+        line(['#${_t(o['number'])}', _t(o['city'])].where((e) => e.isNotEmpty).join(' · '), const TextStyle(color: kMuted, fontSize: 11.5)),
+        line(stores, const TextStyle(color: kMuted, fontSize: 11.5)),
         const SizedBox(height: 6),
         TrustChip(level: _t(trust['level']), label: _t(trust['label'])),
-        Padding(padding: const EdgeInsets.only(top: 4), child: Text(trustDetails(trust), style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600))),
-        const SizedBox(height: 8),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          FilledButton.icon(
-            style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
+        const SizedBox(height: 3),
+        line(trustDetails(trust), const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 4),
+        Row(children: [
+          IconButton.filled(
+            tooltip: 'اتصل',
+            visualDensity: VisualDensity.compact,
+            style: IconButton.styleFrom(backgroundColor: kNavy, foregroundColor: Colors.white),
+            iconSize: 18,
             onPressed: () => openAppLink(context, 'tel:${_t(o['phone'])}', external: true),
-            icon: const Icon(Icons.phone_outlined, size: 18),
-            label: const Text('اتصل'),
+            icon: const Icon(Icons.phone_outlined),
           ),
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40), foregroundColor: const Color(0xFF128C4A)),
+          IconButton.filled(
+            tooltip: 'واتساب بلينك التأكيد',
+            visualDensity: VisualDensity.compact,
+            style: IconButton.styleFrom(backgroundColor: const Color(0xFF128C4A), foregroundColor: Colors.white),
+            iconSize: 18,
             onPressed: () => openAppLink(context, _waLink(o), external: true),
-            icon: const Icon(Icons.chat_outlined, size: 18),
-            label: const Text('واتساب'),
+            icon: const Icon(Icons.chat_outlined),
           ),
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40)),
-            onPressed: _busy == id ? null : () => _confirm(o),
-            icon: const Icon(Icons.check_rounded, size: 18),
-            label: const Text('كلّمته وأكّد'),
+          const SizedBox(width: 4),
+          Expanded(
+            child: OutlinedButton(
+              style: OutlinedButton.styleFrom(minimumSize: const Size(0, 38), padding: const EdgeInsets.symmetric(horizontal: 6)),
+              onPressed: _busy == id ? null : () => _confirm(o),
+              child: const FittedBox(fit: BoxFit.scaleDown, child: Text('كلّمته وأكّد')),
+            ),
           ),
         ]),
       ]),

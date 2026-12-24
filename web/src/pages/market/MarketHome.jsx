@@ -148,7 +148,7 @@ export default function MarketHome() {
           </div>
           {i === 0 && <div className="container my-4"><InviteStrip /></div>}
           {/* UX: the photo-upload stylist is a side feature, so it sits after the first two shelves (never before products) and is desktop-only; mobile has the floating stylist button */}
-          {i === 1 && showWearThis && <div className="container my-6 sm:my-8"><WearThis className="h-full" /></div>}
+          {i === 1 && showWearThis && <div className="container hidden sm:my-8 sm:block"><WearThis className="h-full" /></div>}
         </Fragment>
       ))}
       <ProductRail title={t('market.deals')} items={base?.deals} to="/search?sale=1" />

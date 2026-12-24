@@ -177,9 +177,35 @@ function OfferSheet({ v, onClose, onSent }) {
 }
 
 /* ───────── abandoned carts ───────── */
-export function Abandoned({ ab, reload, onOpen }) {
+/** One left cart as a small card in the sideways strip on the admin home: who, how much, what is in it, and icon buttons. */
+function CartRow({ v, onOffer }) {
+  const wa = v.phone && !v.opted_out ? waLink(v.phone, `أهلاً ${(v.name || '').split(' ')[0] || 'يا فندم'} 👋 سلتك على Twist لسه فيها: ${v.items || 'منتجاتك'} (إجمالي ${fmtNum(v.cart_value)} ج.م). محتاج مساعدة تكمّل طلبك؟\nكمّل طلبك من هنا: ${SITE}/market-cart?src=whatsapp&camp=cart_recovery`) : null;
+  const state = v.offer_used ? 'اشترى بالعرض 🎉' : v.offer_at ? `اتبعتله عرض ${ago(v.offer_at)}` : v.opted_out ? 'موقّف الرسايل' : '';
+  return (
+    <li className="flex w-[210px] shrink-0 snap-start flex-col rounded-2xl border border-line bg-elevated p-3">
+      <p className="flex items-baseline justify-between gap-2"><span className="truncate text-sm font-bold">{v.name || `زائر #${short(v.vid)}`}</span><span className="shrink-0 text-[11px] text-muted">{ago(v.last_seen)}</span></p>
+      <p className="text-base font-bold tabular text-amber-700">{fmtMoney(v.cart_value)}</p>
+      <p className="truncate text-xs text-muted" title={v.items}>{v.items || '—'}</p>
+      <div className="mt-2 flex items-center gap-2">
+        {!v.opted_out && <button type="button" onClick={onOffer} title={v.offer_at ? 'ابعت عرض تاني' : 'ابعت عرض'} aria-label={`ابعت عرض لـ ${v.name || 'الزائر'}`} className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand text-white"><Gift className="h-4 w-4" /></button>}
+        {wa && <a href={wa} target="_blank" rel="noreferrer" title="واتساب" aria-label={`واتساب ${v.name || ''}`} className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#25D366] text-white"><MessageCircle className="h-4 w-4" /></a>}
+        {state && <span className={`min-w-0 text-[11px] font-semibold leading-4 ${v.offer_used ? 'text-emerald-700' : v.opted_out ? 'text-red-700' : 'text-sky-700'}`}>{state}</span>}
+      </div>
+    </li>
+  );
+}
+
+export function Abandoned({ ab, reload, onOpen, compact = false }) {
   const [offer, setOffer] = useState(null);
   if (!ab.total) return <p className="py-4 text-center text-sm text-emerald-700">مفيش حد سايب سلة بقيمة في الفترة دي 👌</p>;
+  if (compact) {
+    return (
+      <div>
+        <ul className="no-scrollbar -mx-1 flex snap-x gap-2.5 overflow-x-auto px-1 pb-1">{ab.items.map((v) => <CartRow key={v.id} v={v} onOffer={() => setOffer(v)} />)}</ul>
+        {offer && <OfferSheet v={offer} onClose={() => setOffer(null)} onSent={reload} />}
+      </div>
+    );
+  }
   return (
     <div>
       <p className="mb-3 text-[13px] text-muted"><b className="text-fg">{fmtNum(ab.total)}</b> زائر سابوا سلات بقيمة <b className="text-amber-700">{fmtMoney(ab.value)}</b> · {fmtNum(ab.reachable)} منهم نقدر نكلمهم (كتبوا رقمهم أو مسجلين دخول).</p>
