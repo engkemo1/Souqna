@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/bilingual.dart';
+import '../models/media.dart';
 import '../models/product.dart';
 
 /// One basket line. Only ids and quantities go to the server; prices come from /quote.
@@ -75,6 +77,33 @@ class CartLine {
       qty: qty is int ? qty.clamp(1, CartState.maxQty).toInt() : 1,
     );
   }
+}
+
+/// Turns the server's "order again" answer into basket lines. Broken entries are skipped.
+List<CartLine> cartLinesFromReorder(Map<String, dynamic> j) {
+  final store = j['store'];
+  final slug = store is Map && store['slug'] is String ? store['slug'] as String : '';
+  final lines = j['lines'];
+  if (slug.isEmpty || lines is! List) return const [];
+  final storeName = Bilingual.fromJson((store as Map)['name']).pick();
+  final out = <CartLine>[];
+  for (final l in lines) {
+    if (l is! Map || l['productId'] is! num) continue;
+    out.add(
+      CartLine(
+        storeSlug: slug,
+        storeName: storeName.isEmpty ? slug : storeName,
+        productId: (l['productId'] as num).toInt(),
+        name: Bilingual.fromJson(l['name']).pick(),
+        image: MediaImage.fromJson(l['image'])?.url(preferred: 'thumb'),
+        variantId: l['variantId'] is num ? (l['variantId'] as num).toInt() : null,
+        color: l['color'] is String ? l['color'] as String : null,
+        size: l['size'] is String ? l['size'] as String : null,
+        qty: l['qty'] is num ? (l['qty'] as num).toInt().clamp(1, CartState.maxQty).toInt() : 1,
+      ),
+    );
+  }
+  return out;
 }
 
 /// The lines of one store inside the basket.
@@ -197,13 +226,25 @@ class CartState extends ChangeNotifier {
       size: size,
       qty: qty.clamp(1, maxQty).toInt(),
     );
+    _merge(line);
+    _changed();
+  }
+
+  /// Adds ready-made lines at once ("order again").
+  void addLines(Iterable<CartLine> lines) {
+    for (final line in lines) {
+      _merge(line);
+    }
+    _changed();
+  }
+
+  void _merge(CartLine line) {
     final existing = _lines[line.key];
     if (existing != null) {
       existing.qty = (existing.qty + line.qty).clamp(1, maxQty).toInt();
     } else {
       _lines[line.key] = line;
     }
-    _changed();
   }
 
   void setQty(String key, int qty) {

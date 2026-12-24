@@ -3,6 +3,7 @@ import jwt from 'jsonwebtoken';
 import { config } from '../config.js';
 import { q } from '../db/index.js';
 import { AppError } from './errors.js';
+import { storeForUser } from './store-staff.js';
 
 export const BCRYPT_COST = () => Number(config.bcryptRounds || 12);
 
@@ -105,15 +106,18 @@ export function requireOwner(req, _res, next) {
     if (user.must_change_password && req.baseUrl === '/api/owner' && !['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
       return next(new AppError(403, 'password_change_required', 'Please change your temporary password before making changes.'));
     }
-    const store = q.get('SELECT * FROM stores WHERE owner_id=? ORDER BY id LIMIT 1', [user.id]);
-    if (!store) return next(new AppError(403, 'no_store', 'No store is linked to this account.'));
+    const found = storeForUser(user.id);
+    if (!found) return next(new AppError(403, 'no_store', 'No store is linked to this account.'));
+    const store = found.store;
     req.user = {
       id: user.id,
       name: user.name,
       email: user.email,
       role: user.role,
       mustChangePassword: !!user.must_change_password,
+      staffPerm: found.perm === 'owner' ? null : found.perm, // null = the store owner; otherwise orders | catalog | manager
     };
+    req.staffPerm = req.user.staffPerm;
     req.store = store;
     next();
   } catch {

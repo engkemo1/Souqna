@@ -158,7 +158,7 @@ class _AdminDepartmentsScreenState extends State<AdminDepartmentsScreen> {
         builder: (ctx, set) => AlertDialog(
           title: Text('قبول «${r['name_ar']}»'),
           content: DropdownButtonFormField<String?>(
-            value: parent,
+            initialValue: parent,
             isExpanded: true,
             decoration: const InputDecoration(labelText: 'تحت قسم'),
             items: [const DropdownMenuItem(value: null, child: Text('قسم رئيسي')), for (final d in _real) DropdownMenuItem(value: '${d['slug']}', child: Text(_nm(d)))],
@@ -434,7 +434,7 @@ class _DeptSheetState extends State<_DeptSheet> {
           TextField(controller: _en, textDirection: TextDirection.ltr, decoration: const InputDecoration(labelText: 'الاسم (English)')),
           const SizedBox(height: 10),
           DropdownButtonFormField<String?>(
-            value: widget.all.any((d) => '${d['slug']}' == _parent) ? _parent : null,
+            initialValue: widget.all.any((d) => '${d['slug']}' == _parent) ? _parent : null,
             isExpanded: true,
             decoration: const InputDecoration(labelText: 'تحت قسم', helperText: 'سيبه فاضي لو ده قسم رئيسي'),
             items: [const DropdownMenuItem(value: null, child: Text('قسم رئيسي')), for (final d in widget.all.where((d) => '${d['slug']}' != self)) DropdownMenuItem(value: '${d['slug']}', child: Text('${d['name_ar']}'))],
@@ -450,7 +450,7 @@ class _DeptSheetState extends State<_DeptSheet> {
           const Text('تجربة التسوق', style: TextStyle(fontWeight: FontWeight.w900, color: kNavy)),
           const SizedBox(height: 8),
           DropdownButtonFormField<String?>(
-            value: _profiles.containsKey(_profile) ? _profile : null,
+            initialValue: _profiles.containsKey(_profile) ? _profile : null,
             isExpanded: true,
             decoration: InputDecoration(
               labelText: 'شكل عرض القسم للعميل',
@@ -618,7 +618,7 @@ class _AttrCard extends StatelessWidget {
             const SizedBox(width: 8),
             Expanded(
               child: DropdownButtonFormField<String>(
-                value: draft.type,
+                initialValue: draft.type,
                 isExpanded: true,
                 decoration: const InputDecoration(labelText: 'النوع', isDense: true),
                 items: [for (final e in _types.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],

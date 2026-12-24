@@ -20,7 +20,7 @@ String _egp(num n) => '${n.round()} ج.م';
 String _newUuid() => 'app${DateTime.now().microsecondsSinceEpoch}${math.Random().nextInt(1 << 30)}';
 
 class _Line {
-  _Line({required this.productId, this.variantId, required this.name, required this.detail, required this.price, required this.max, this.qty = 1});
+  _Line({required this.productId, this.variantId, required this.name, required this.detail, required this.price, required this.max});
 
   final int productId;
   final int? variantId;
@@ -28,7 +28,7 @@ class _Line {
   final String detail;
   final int price;
   final int? max; // null = stock is not tracked
-  int qty;
+  int qty = 1;
   int discount = 0;
 
   int get total => price * qty - discount;

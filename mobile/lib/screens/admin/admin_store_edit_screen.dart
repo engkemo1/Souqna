@@ -143,8 +143,9 @@ class _AdminStoreEditScreenState extends State<AdminStoreEditScreen> {
   }
 
   Future<Map<String, dynamic>> _load() async {
+    final repo = context.read<AdminRepository>();
     _loadCommission();
-    final all = await context.read<AdminRepository>().adminStoreList();
+    final all = await repo.adminStoreList();
     final s = all.firstWhere((e) => _t(e['slug']) == widget.slug, orElse: () => <String, dynamic>{});
     if (s.isEmpty) throw StateError('store_missing');
     _orig = s;
@@ -167,10 +168,10 @@ class _AdminStoreEditScreenState extends State<AdminStoreEditScreen> {
     _ownerOff = s['owner_disabled'] == true;
     _depts = (s['departments'] is List ? s['departments'] as List : const []).map((x) => x.toString()).toList();
     try {
-      _deptList = await context.read<AdminRepository>().departments();
+      _deptList = await repo.departments();
     } catch (_) {}
     try {
-      final me = await context.read<AdminRepository>().storeMe(widget.slug);
+      final me = await repo.storeMe(widget.slug);
       _logoImg = MediaImage.fromJson(me['logo']);
       _coverImg = MediaImage.fromJson(me['cover']);
     } catch (_) {}

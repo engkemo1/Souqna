@@ -259,8 +259,7 @@ class _OwnerDesignScreenState extends State<OwnerDesignScreen> {
                 child: ReorderableListView(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
-                  onReorder: (a, b) => _touch(() {
-                    if (b > a) b -= 1;
+                  onReorderItem: (a, b) => _touch(() {
                     _order.insert(b, _order.removeAt(a));
                   }),
                   children: [

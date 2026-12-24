@@ -119,6 +119,7 @@ const AdvertiserPage = lazy(() => import('./pages/market/AdvertiserPage.jsx'));
 const StoreManage = lazy(() => import('./pages/admin/StoreManage.jsx'));
 const AdminStaff = lazy(() => import('./pages/admin/Staff.jsx'));
 const AdminSystem = lazy(() => import('./pages/admin/System.jsx'));
+const Staff = lazy(() => import('./pages/dashboard/Staff.jsx'));
 const More = lazy(() => import('./pages/dashboard/More.jsx'));
 
 import BackToTop from './components/ui/BackToTop.jsx';
@@ -223,6 +224,7 @@ const router = createBrowserRouter([
           { path: 'reviews', element: <Reviews /> },
           { path: 'theme', element: <ThemeEditor /> },
           { path: 'design', element: <StoreDesigner /> },
+          { path: 'staff', element: <Staff /> },
           { path: 'more', element: <More /> },
           { path: '*', element: <Navigate to="/dashboard" replace /> },
         ],

@@ -8,6 +8,7 @@ import { useAdminApi, fmtMoney, fmtNum, fmtDateTime, ORDER_STATUS_AR, useAdminDe
 import TodayGlance from './TodayGlance.jsx';
 import CourierOwed from './CourierOwed.jsx';
 import AbandonedHome from './AbandonedHome.jsx';
+import ConfirmHome from './ConfirmHome.jsx';
 import WaCostHome from './WaCostHome.jsx';
 
 const STATUS_TONE = { pending: 'warning', confirmed: 'info', processing: 'violet', shipped: 'info', delivered: 'success', cancelled: 'danger' };
@@ -23,10 +24,10 @@ export default function Overview() {
   return (
     <div>
       <PageHeader title="نظرة عامة" subtitle="أرقام المنصة كلها في مكان واحد" />
+      <AbandonedHome />
+      <ConfirmHome />
       <TodayGlance />
       <CourierOwed />
-      <AbandonedHome />
-      <WaCostHome />
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         {k('مبيعات اليوم', t?.revenueToday, Banknote, 'brand', `${fmtNum(t?.ordersToday)} طلب النهاردة`, fmtMoney)}
         {k('إجمالي المبيعات', t?.revenue, Banknote, 'neutral', `${fmtNum(t?.orders)} طلب`, fmtMoney)}
@@ -101,6 +102,8 @@ export default function Overview() {
           </ul>
         </Panel>
       </div>
+
+      <div className="mt-4"><WaCostHome /></div>
     </div>
   );
 }

@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { PackageSearch, Copy, Share2, Pencil, XCircle, MessageCircle, ChevronLeft } from 'lucide-react';
+import { PackageSearch, CheckCircle2, Copy, Share2, Pencil, XCircle, MessageCircle, ChevronLeft } from 'lucide-react';
 import { api } from '../../lib/api.js';
 import { useApi } from '../../lib/hooks.js';
 import { useI18n } from '../../lib/i18n.jsx';
 import { formatMoney } from '../../lib/format.js';
 import { getRecentOrders, rememberOrder, trackUrl } from '../../lib/recentOrders.js';
+import { SHOPPER_REASONS } from '../../lib/orderReasons.js';
 import MarketHeader from '../../components/market/MarketHeader.jsx';
 import TrackView from '../../components/track/TrackView.jsx';
 import OrderPushBanner from '../../components/track/OrderPushBanner.jsx';
@@ -62,7 +63,7 @@ function ByToken({ token }) {
           ? <div className="rounded-3xl border border-line bg-elevated p-6 text-center"><p className="font-semibold">{t('track.notFound')}</p><Button className="mt-4" to="/track">{t('track.tryNumber')}</Button></div>
           : <ErrorState error={error} onRetry={reload} compact />)
           : !data ? <div className="space-y-4"><Skeleton className="h-72 w-full rounded-3xl" /><Skeleton className="h-48 w-full rounded-3xl" /></div>
-          : (<>{data.order.status !== 'cancelled' && data.order.deliveryFeeStatus === 'offered' && <section className="mb-4 rounded-2xl border-2 border-brand/20 bg-elevated p-5"><h2 className="font-semibold">{ar ? 'رسوم توصيل سلة Twist' : 'Twist basket delivery fee'}</h2><p className="mt-2 text-sm text-muted">{ar ? 'رسوم التوصيل النهائية:' : 'Final delivery fee:'} <strong className="text-fg">{formatMoney(data.order.deliveryFeeQuote, lang)}</strong>. {ar ? 'مش هنبعت مندوب غير بعد موافقتك.' : 'We will dispatch only after you approve.'}</p><div className="mt-4 flex flex-wrap gap-3"><Button disabled={feeBusy} onClick={() => respondToFee(true)}>{ar ? 'موافق، كمّلوا الطلب' : 'Accept and continue'}</Button><Button variant="outline" disabled={feeBusy} onClick={() => respondToFee(false)}>{ar ? 'مش موافق' : 'Decline'}</Button></div></section>}{data.order.status !== 'cancelled' && data.order.deliveryFeeStatus === 'pending' && <p className="mb-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-900">{ar ? 'رسوم التوصيل لسه قيد التحديد. هنتواصل معاك بالسعر النهائي قبل إرسال المندوب.' : 'The delivery fee is still being determined. We will contact you with the final price before dispatch.'}</p>}{data.order.status !== 'cancelled' && data.order.deliveryFeeStatus === 'rejected' && <p className="mb-4 rounded-xl bg-red-50 p-4 text-sm text-red-800">{ar ? 'تم إيقاف التوصيل بعد رفض الرسوم. Twist هتتواصل معاك بخصوص الطلب.' : 'Delivery is paused because you declined the fee. Twist will contact you about the order.'}</p>}{!['cancelled', 'delivered'].includes(data.order.status) && <OrderPushBanner tokens={[token]} className="mb-4" />}<TrackView order={data.order} /><OrderActions order={data.order} token={token} reload={reload} />
+          : (<><ConfirmOrder order={data.order} token={token} reload={reload} />{data.order.status !== 'cancelled' && data.order.deliveryFeeStatus === 'offered' && <section className="mb-4 rounded-2xl border-2 border-brand/20 bg-elevated p-5"><h2 className="font-semibold">{ar ? 'رسوم توصيل سلة Twist' : 'Twist basket delivery fee'}</h2><p className="mt-2 text-sm text-muted">{ar ? 'رسوم التوصيل النهائية:' : 'Final delivery fee:'} <strong className="text-fg">{formatMoney(data.order.deliveryFeeQuote, lang)}</strong>. {ar ? 'مش هنبعت مندوب غير بعد موافقتك.' : 'We will dispatch only after you approve.'}</p><div className="mt-4 flex flex-wrap gap-3"><Button disabled={feeBusy} onClick={() => respondToFee(true)}>{ar ? 'موافق، كمّلوا الطلب' : 'Accept and continue'}</Button><Button variant="outline" disabled={feeBusy} onClick={() => respondToFee(false)}>{ar ? 'مش موافق' : 'Decline'}</Button></div></section>}{data.order.status !== 'cancelled' && data.order.deliveryFeeStatus === 'pending' && <p className="mb-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-900">{ar ? 'رسوم التوصيل لسه قيد التحديد. هنتواصل معاك بالسعر النهائي قبل إرسال المندوب.' : 'The delivery fee is still being determined. We will contact you with the final price before dispatch.'}</p>}{data.order.status !== 'cancelled' && data.order.deliveryFeeStatus === 'rejected' && <p className="mb-4 rounded-xl bg-red-50 p-4 text-sm text-red-800">{ar ? 'تم إيقاف التوصيل بعد رفض الرسوم. Twist هتتواصل معاك بخصوص الطلب.' : 'Delivery is paused because you declined the fee. Twist will contact you about the order.'}</p>}{!['cancelled', 'delivered'].includes(data.order.status) && <OrderPushBanner tokens={[token]} className="mb-4" />}<TrackView order={data.order} /><OrderActions order={data.order} token={token} reload={reload} />
             <div className="mt-5 flex items-center justify-between gap-3 rounded-2xl border border-dashed border-line p-4 text-sm">
               <p className="text-muted">{t('track.saveLink')}</p>
               <Button size="sm" variant="outline" icon={navigator.share ? Share2 : Copy} onClick={share}>{navigator.share ? t('track.share') : t('common.copy')}</Button>
@@ -177,6 +178,29 @@ function Lookup() {
   );
 }
 
+/** «أكّد طلبي»: one tap tells the shop and the courier the shopper is really waiting for it. */
+function ConfirmOrder({ order, token, reload }) {
+  const { lang } = useI18n();
+  const L = (a, e) => (lang === 'ar' ? a : e);
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  if (order.buyerConfirmed && !['cancelled', 'delivered'].includes(order.status)) return <p className="mb-4 flex items-center gap-2 rounded-2xl bg-emerald-50 p-4 text-sm font-semibold text-emerald-900"><CheckCircle2 className="h-5 w-5 shrink-0" />{L('أكّدت طلبك، شكرًا. هنبلّغك بكل خطوة.', 'You confirmed your order, thank you. We will keep you posted.')}</p>;
+  if (!order.canConfirm) return null;
+  const confirm = async () => {
+    setBusy(true);
+    try { await api(`/track/${token}/confirm`, { method: 'POST', body: {} }); await reload(); }
+    catch { toast({ tone: 'error', title: L('حصلت مشكلة، جرّب تاني', 'Something went wrong. Please try again.') }); }
+    setBusy(false);
+  };
+  return (
+    <section className="mb-4 rounded-3xl border-2 border-brand/30 bg-elevated p-5">
+      <h2 className="font-semibold">{L('أكّد طلبك عشان يوصلك أسرع', 'Confirm your order to get it faster')}</h2>
+      <p className="mt-1 text-sm leading-6 text-muted">{L('ضغطة واحدة تأكد إن البيانات صح وإنك مستني الطلب. لو في حاجة غلط عدّلها من تحت.', 'One tap confirms your details are right and you are expecting it. Something wrong? Edit it below.')}</p>
+      <Button full className="mt-4" icon={CheckCircle2} loading={busy} onClick={confirm}>{L('أكّد طلبي', 'Confirm my order')}</Button>
+    </section>
+  );
+}
+
 /** Cancel (before the shop starts preparing) and fix delivery details (before the courier takes it). The private link is the proof of ownership; no account needed. */
 function OrderActions({ order, token, reload }) {
   const { lang } = useI18n();
@@ -184,6 +208,7 @@ function OrderActions({ order, token, reload }) {
   const L = (a, e) => (ar ? a : e);
   const toast = useToast();
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const [reason, setReason] = useState('');
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState('');
   const [f, setF] = useState({ name: '', phone: '', address: '', notes: '' });
@@ -193,7 +218,7 @@ function OrderActions({ order, token, reload }) {
   const multi = order.deliveryGroupCount > 1;
   const cancel = async () => {
     setBusy('cancel');
-    try { await api(`/track/${token}/cancel`, { method: 'POST', body: {} }); toast({ title: L('تم إلغاء الطلب', 'Order cancelled') }); setConfirmCancel(false); await reload(); }
+    try { await api(`/track/${token}/cancel`, { method: 'POST', body: reason ? { reason } : {} }); toast({ title: L('تم إلغاء الطلب', 'Order cancelled') }); setConfirmCancel(false); await reload(); }
     catch (e) { toast({ tone: 'error', title: e.code === 'cannot_cancel' ? L('الطلب بدأ يتجهّز ومش ينفع يتلغي من هنا. كلمنا واتساب.', 'The order is already being prepared. Please message us.') : L('حصلت مشكلة، جرّب تاني', 'Something went wrong. Please try again.') }); }
     setBusy('');
   };
@@ -219,7 +244,9 @@ function OrderActions({ order, token, reload }) {
         <div className="mt-4 rounded-2xl bg-red-50 p-4 text-sm text-red-800">
           <p className="font-semibold">{L('متأكد إنك عاوز تلغي الطلب ده؟', 'Cancel this order?')}</p>
           {multi && <p className="mt-1 text-xs">{L('ده بيلغي طلب المحل ده بس. باقي المحلات في السلة هتكمل، ورسوم التوصيل ممكن تتغير.', 'This cancels only this shop. Other shops in the basket continue and the delivery fee may change.')}</p>}
-          <div className="mt-3 flex gap-2"><Button size="sm" variant="brand" loading={busy === 'cancel'} onClick={cancel}>{L('أيوه، إلغاء', 'Yes, cancel')}</Button><Button size="sm" variant="outline" onClick={() => setConfirmCancel(false)}>{L('لأ، سيبه', 'No, keep it')}</Button></div>
+          <p className="mt-3 font-medium">{L('ليه؟ بيساعدنا نتحسن', 'Why? It helps us improve')}</p>
+          <div className="mt-2 flex flex-wrap gap-1.5">{SHOPPER_REASONS.map(([k, a, e]) => <button key={k} type="button" aria-pressed={reason === k} onClick={() => setReason(k)} className={`h-9 rounded-full border px-3.5 text-[13px] font-medium ${reason === k ? 'border-red-800 bg-red-800 text-white' : 'border-red-200 bg-white'}`}>{L(a, e)}</button>)}</div>
+          <div className="mt-3 flex gap-2"><Button size="sm" variant="brand" disabled={!reason} loading={busy === 'cancel'} onClick={cancel}>{L('أيوه، إلغاء', 'Yes, cancel')}</Button><Button size="sm" variant="outline" onClick={() => setConfirmCancel(false)}>{L('لأ، سيبه', 'No, keep it')}</Button></div>
         </div>
       )}
       {editing && (

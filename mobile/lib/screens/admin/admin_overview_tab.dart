@@ -7,6 +7,7 @@ import '../../util/format.dart';
 import '../../widgets/app_chrome.dart';
 import '../../widgets/app_states.dart';
 import 'admin_abandoned_card.dart';
+import 'admin_confirm_card.dart';
 import 'admin_wa_cost_card.dart';
 import 'admin_order_sheet.dart';
 
@@ -89,7 +90,7 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
           ),
         ),
         const AdminAbandonedCard(),
-        const AdminWaCostCard(),
+        const AdminConfirmCard(),
         const SizedBox(height: 14),
         Wrap(
           spacing: 10,
@@ -137,6 +138,7 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
           const Padding(padding: EdgeInsets.all(24), child: EmptyView(message: 'مفيش طلبات لسه.'))
         else
           for (final order in o.recent) AdminOrderTile(order: order),
+        const AdminWaCostCard(),
       ],
     );
   }

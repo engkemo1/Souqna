@@ -11,6 +11,8 @@ import { createPairing, revokePairing } from '../lib/pos-remote.js';
 /** Twist cashier API (store owner sign-in). Mounted at /api/pos. */
 const r = Router();
 r.use(requireOwner);
+// The cashier handles money and sales totals: the owner and managers only.
+r.use((req, _res, next) => next(req.staffPerm && req.staffPerm !== 'manager' ? new AppError(403, 'staff_forbidden', 'This account is not allowed to use the cashier.') : undefined));
 
 const int = z.coerce.number().int();
 const uuid = z.string().trim().min(8).max(64);

@@ -19,6 +19,7 @@ q.run(`CREATE TABLE IF NOT EXISTS fcm_devices (
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 )`);
 try { q.run('ALTER TABLE fcm_devices ADD COLUMN buyer_id INTEGER'); } catch { /* already there */ }
+try { q.run('ALTER TABLE fcm_devices ADD COLUMN user_id INTEGER'); } catch { /* already there */ } // who signed in on an owner-app phone (owner or staff)
 q.run(`CREATE TABLE IF NOT EXISTS fcm_order_links (
   track_token TEXT NOT NULL,
   token TEXT NOT NULL,
@@ -109,15 +110,15 @@ async function sendTo(tokens, { title, body = '', url = '/', tag = '' }, kind = 
 }
 
 /** Store owner's device: new orders and reservations for that store. */
-export function registerOwnerDevice(token, storeId) {
-  q.run(`INSERT INTO fcm_devices (token, audience, store_id, updated_at) VALUES (?,?,?,datetime('now'))
-    ON CONFLICT(token) DO UPDATE SET audience=excluded.audience, store_id=excluded.store_id, updated_at=excluded.updated_at`, [token, 'owner', storeId]);
+export function registerOwnerDevice(token, storeId, userId = null) {
+  q.run(`INSERT INTO fcm_devices (token, audience, store_id, user_id, updated_at) VALUES (?,?,?,?,datetime('now'))
+    ON CONFLICT(token) DO UPDATE SET audience=excluded.audience, store_id=excluded.store_id, user_id=excluded.user_id, updated_at=excluded.updated_at`, [token, 'owner', storeId, userId]);
 }
 
 /** Shopper's device, linked to the orders placed on it. Returns how many orders were linked. */
 export function registerShopperDevice(token, trackTokens, buyerId = null) {
   q.run(`INSERT INTO fcm_devices (token, audience, store_id, buyer_id, updated_at) VALUES (?,?,NULL,?,datetime('now'))
-    ON CONFLICT(token) DO UPDATE SET audience=excluded.audience, store_id=NULL, buyer_id=excluded.buyer_id, updated_at=excluded.updated_at`, [token, 'shopper', buyerId]);
+    ON CONFLICT(token) DO UPDATE SET audience=excluded.audience, store_id=NULL, user_id=NULL, buyer_id=excluded.buyer_id, updated_at=excluded.updated_at`, [token, 'shopper', buyerId]);
   q.run('DELETE FROM fcm_order_links WHERE token=?', [token]);
   const known = trackTokens.length
     ? q.all(`SELECT track_token FROM orders WHERE track_token IN (${trackTokens.map(() => '?').join(',')})`, trackTokens).map((r) => r.track_token)

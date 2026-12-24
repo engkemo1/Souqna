@@ -445,7 +445,7 @@ class _BulkCouponSheetState extends State<_BulkCouponSheet> {
           const Text('اختار الكوبون واكتب الرسالة، وبعدين افتح واتساب لكل عميل. {الاسم} و{الكود} بيتبدّلوا لوحدهم.', style: TextStyle(color: kMuted, fontSize: 12.5, height: 1.5)),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
-            value: _code,
+            initialValue: _code,
             isExpanded: true,
             decoration: const InputDecoration(labelText: 'الكوبون'),
             items: [for (final c in _coupons) DropdownMenuItem(value: c.code, child: Text('${c.code}${c.title.isEmpty ? '' : ' · ${c.title}'}'))],

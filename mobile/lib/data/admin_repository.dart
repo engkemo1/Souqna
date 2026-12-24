@@ -169,11 +169,11 @@ class AdminRepository {
 
   /// Platform-delivered orders only: 'shipped' (out for delivery) or 'delivered'.
   /// Admin override: any status, with a note. Cancelling gives the stock back.
-  Future<void> adminSetOrderStatus(int id, String status, {String? note}) => _api.patch('/admin/orders/$id/admin-status', {'status': status, if (note != null && note.isNotEmpty) 'note': note});
+  Future<void> adminSetOrderStatus(int id, String status, {String? note, String? reason}) => _api.patch('/admin/orders/$id/admin-status', {'status': status, if (note != null && note.isNotEmpty) 'note': note, if (reason != null) 'reason': reason});
 
   /// Moves several orders to one status. Answer: `{done, failed:[{id, message}]}`.
-  Future<Map<String, dynamic>> bulkOrders(List<int> ids, String status, {String? note}) async =>
-      _map(await _api.post('/admin/orders/bulk', {'ids': ids, 'status': status, if (note != null && note.isNotEmpty) 'note': note}));
+  Future<Map<String, dynamic>> bulkOrders(List<int> ids, String status, {String? note, String? reason}) async =>
+      _map(await _api.post('/admin/orders/bulk', {'ids': ids, 'status': status, if (note != null && note.isNotEmpty) 'note': note, if (reason != null) 'reason': reason}));
 
   /// Generic call under `/admin` for the smaller admin screens (reports, zones...).
   Future<dynamic> adminCall(String method, String path, {Object? body, Map<String, String>? query}) {
@@ -360,7 +360,8 @@ class AdminRepository {
   Future<Map<String, dynamic>> sendVisitorOffer(String sid, Map<String, dynamic> body) async => _map(await _api.post('/admin/visitors/$sid/offer', body));
 
   /// Left carts for the admin home: newest first with items, contact and what was already sent.
-  Future<Map<String, dynamic>> abandonedCarts({int limit = 5}) async => _map(await _api.get('/admin/visitors/abandoned?range=7d&limit=$limit'));
+  Future<Map<String, dynamic>> abandonedCarts({int limit = 5, String range = '7d'}) async =>
+      _map(await _api.get('/admin/visitors/abandoned', query: {'range': range, 'limit': '$limit'}));
 
   Future<Map<String, dynamic>> visitorDetail(String sid) async => _map(await _api.get('/admin/visitors/$sid'));
 
@@ -419,7 +420,7 @@ class AdminRepository {
       })));
 
   /// Products to pick for «add a review» / «ask for reviews» (those without reviews come first).
-  Future<List<Map<String, dynamic>>> reviewProducts(String term) async => _list(_map(await _api.get('/admin/reviews/products', query: {'q': term}))['items']);
+  Future<List<Map<String, dynamic>>> reviewPickProducts(String term) async => _list(_map(await _api.get('/admin/reviews/products', query: {'q': term}))['items']);
 
   Future<void> addRealReview({required int productId, required String name, required int rating, required String comment, required String source, String fit = ''}) async {
     await _api.post('/admin/reviews', {'productId': productId, 'name': name, 'rating': rating, 'comment': comment, 'source': source, if (fit.isNotEmpty) 'fit': fit, 'consent': true});

@@ -123,7 +123,6 @@ class _OwnerProductEditorScreenState extends State<OwnerProductEditorScreen> {
   final _typedColor = TextEditingController();
   final _cells = <String, TextEditingController>{};
 
-  Map<String, dynamic>? _loaded; // the product as the server sent it (null for a new one)
   Object? _loadError;
   bool _loading = true;
   bool _busy = false;
@@ -206,7 +205,6 @@ class _OwnerProductEditorScreenState extends State<OwnerProductEditorScreen> {
   }
 
   void _fill(Map<String, dynamic> p) {
-    _loaded = p;
     _department = _s(p['department']);
     final a = _m(p['attrs']);
     _attrs = a == null ? <String, dynamic>{} : Map<String, dynamic>.from(a);
@@ -436,7 +434,6 @@ class _OwnerProductEditorScreenState extends State<OwnerProductEditorScreen> {
                 }(),
           ]
         : <Map<String, dynamic>>[];
-    final p = _loaded ?? const <String, dynamic>{};
     return {
       'name_ar': _nameAr.text.trim(),
       'name_en': _nameEn.text.trim(),

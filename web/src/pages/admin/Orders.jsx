@@ -9,6 +9,8 @@ import SmartImage from '../../components/ui/SmartImage.jsx';
 import ZoomImage from '../../components/admin/ZoomImage.jsx';
 import NotifyOrderBox from '../../components/admin/NotifyOrderBox.jsx';
 import ShippingEditor, { SendPriceButton, priceMessage } from '../../components/admin/ShippingEditor.jsx';
+import { TrustBadge, trustText } from '../../components/admin/OrderTrust.jsx';
+import { CANCEL_REASONS } from '../../lib/orderReasons.js';
 import Sheet from '../../components/ui/Sheet.jsx';
 import { Select, Input, Textarea, Checkbox } from '../../components/ui/Field.jsx';
 import { ErrorState, EmptyState } from '../../components/ui/States.jsx';
@@ -20,6 +22,8 @@ import { StatusPill } from './Overview.jsx';
 
 const EDIT_FIELDS = [['customer_name', 'اسم العميل'], ['phone', 'التليفون'], ['governorate', 'المحافظة'], ['city', 'المدينة'], ['address', 'العنوان'], ['notes', 'ملاحظات']];
 
+const ReasonSelect = ({ value, onChange, className = '' }) => <Select value={value} onChange={(e) => onChange(e.target.value)} className={className} aria-label="سبب الإلغاء"><option value="">سبب الإلغاء (لازم تختار)…</option>{CANCEL_REASONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select>;
+
 /** Admin controls: status override (cancel needs a confirm), edit customer details, record returns. */
 function AdminControls({ o, items, reload, onChanged, onClose }) {
   const [delSure, setDelSure] = useState(false);
@@ -28,16 +32,17 @@ function AdminControls({ o, items, reload, onChanged, onClose }) {
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
   const [note, setNote] = useState('');
+  const [reason, setReason] = useState('');
   const [sure, setSure] = useState(false);
   const [edit, setEdit] = useState(null);
   const [ret, setRet] = useState(null);
   const [qtyEdit, setQtyEdit] = useState(null);
   const [preview, setPreview] = useState(null);
   const cancelled = o.status === 'cancelled';
-  const done = (title) => { toast({ title }); setSure(false); setStatus(''); setNote(''); reload(); onChanged(); };
+  const done = (title) => { toast({ title }); setSure(false); setStatus(''); setNote(''); setReason(''); reload(); onChanged(); };
   const fail = (x) => toast({ tone: 'error', title: x.message });
   const run = async (fn) => { setBusy(true); try { await fn(); } catch (x) { fail(x); } setBusy(false); };
-  const changeStatus = () => run(async () => { await adminApi(`/orders/${o.id}/admin-status`, { method: 'PATCH', body: { status, note: note || undefined } }); done(`الحالة بقت: ${ORDER_STATUS_AR[status]}`); });
+  const changeStatus = () => run(async () => { await adminApi(`/orders/${o.id}/admin-status`, { method: 'PATCH', body: { status, note: note || undefined, reason: status === 'cancelled' ? reason : undefined } }); done(`الحالة بقت: ${ORDER_STATUS_AR[status]}`); });
   const saveItems = () => run(async () => { const chg = items.filter((i) => qtyEdit[i.id] !== i.qty).map((i) => ({ id: i.id, qty: qtyEdit[i.id] })); if (chg.length) await adminApi(`/orders/${o.id}/items`, { method: 'PATCH', body: { items: chg } }); setQtyEdit(null); done('اتعدّلت المنتجات'); });
   const saveEdit = () => run(async () => {
     const body = {}; EDIT_FIELDS.forEach(([k]) => { if ((edit[k] ?? '') !== (o[k] ?? '')) body[k] = edit[k]; });
@@ -64,10 +69,11 @@ function AdminControls({ o, items, reload, onChanged, onClose }) {
         <div className="space-y-2">
           <div className="flex flex-col gap-2 sm:flex-row">
             <Select value={status} onChange={(e) => { setStatus(e.target.value); setSure(false); }} className="sm:w-48" aria-label="الحالة الجديدة"><option value="">غيّر الحالة…</option>{options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select>
-            <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder={status === 'cancelled' ? 'سبب الإلغاء' : 'ملاحظة (اختياري)'} maxLength={250} className="flex-1" />
+            <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="ملاحظة (اختياري)" maxLength={250} className="flex-1" />
           </div>
+          {status === 'cancelled' && <ReasonSelect value={reason} onChange={setReason} />}
           {status && (status === 'cancelled' && !sure
-            ? <Button variant="outline" onClick={() => setSure(true)}>إلغاء الطلب…</Button>
+            ? <Button variant="outline" disabled={!reason} onClick={() => setSure(true)}>إلغاء الطلب…</Button>
             : <Button loading={busy} onClick={changeStatus}>{status === 'cancelled' ? 'تأكيد الإلغاء ورجوع المخزون (نهائي)' : `تحويل إلى: ${ORDER_STATUS_AR[status]}`}</Button>)}
           {o.status === 'delivered' && <p className="text-xs text-muted">الطلب اتسلّم: لو في مرتجع سجّله من تحت بدل الإلغاء.</p>}
         </div>
@@ -199,7 +205,8 @@ function OrderSheet({ id, onClose, onChanged }) {
           </div>
           <div className="rounded-2xl border border-line p-4">
             <p className="mb-2 flex items-center gap-2 text-sm font-semibold"><MapPin className="h-4 w-4" />العميل (التسليم)</p>
-            <p className="font-medium">{o.customer_name}</p>
+            <p className="flex flex-wrap items-center gap-2 font-medium">{o.customer_name}<TrustBadge trust={data.trust} confirmed={data.buyer_confirmed} /></p>
+            {data.trust && <p className={`mt-1 text-xs ${data.trust.level === 'red' ? 'font-semibold text-red-700' : 'text-muted'}`}>{trustText(data.trust)}{data.trust.level === 'red' && !data.buyer_confirmed && !['delivered', 'cancelled'].includes(o.status) ? ' — كلّمه وأكّد الطلب قبل ما المندوب يخرج' : ''}</p>}
             <p className="text-sm text-muted">{[o.address, o.city, o.governorate].filter(Boolean).join('، ')}</p>
             <div className="mt-2"><OrderCommentsView ar general={o.notes} stores={(data.storeNotes || []).map((n) => ({ name: n.store_name, text: n.note }))} /></div>
             <div className="mt-2 flex gap-2"><Button size="xs" variant="outline" icon={Phone} href={`tel:${o.phone}`}><span dir="ltr">{o.phone}</span></Button><Button size="xs" variant="outline" icon={MessageCircle} href={waLink(o.phone, `أهلاً ${o.customer_name}، بخصوص طلبك ${o.number} من ${o.store_name}`)} target="_blank" rel="noreferrer">واتساب</Button></div>
@@ -283,6 +290,7 @@ export default function Orders() {
   const [bulkNote, setBulkNote] = useState('');
   const [bulkSure, setBulkSure] = useState(false);
   const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkReason, setBulkReason] = useState('');
   const dq = useDebounced(term, 300);
   const path = `/orders?${new URLSearchParams({ status, delivery, q: dq, page, ...(from && { from }), ...(to && { to }), ...(min && { min }), ...(max && { max }) })}`;
   const { data, error, loading, reload } = useAdminApi(path);
@@ -305,9 +313,9 @@ export default function Orders() {
   const runBulk = async () => {
     setBulkBusy(true);
     try {
-      const r = await adminApi('/orders/bulk', { method: 'POST', body: { ids: picked, status: bulkStatus, note: bulkNote || undefined } });
+      const r = await adminApi('/orders/bulk', { method: 'POST', body: { ids: picked, status: bulkStatus, note: bulkNote || undefined, reason: bulkStatus === 'cancelled' ? bulkReason : undefined } });
       toast({ tone: r.failed.length ? 'error' : undefined, title: `اتغيّر ${fmtNum(r.done)} طلب${r.failed.length ? ` · فشل ${fmtNum(r.failed.length)}: ${r.failed[0].message || r.failed[0].code}` : ''}` });
-      setPicked(r.failed.map((f) => f.id)); setBulkSure(false); setBulkStatus(''); setBulkNote(''); reload();
+      setPicked(r.failed.map((f) => f.id)); setBulkSure(false); setBulkStatus(''); setBulkNote(''); setBulkReason(''); reload();
     } catch (x) { toast({ tone: 'error', title: x.message }); }
     setBulkBusy(false);
   };
@@ -352,7 +360,8 @@ export default function Orders() {
             <span className="text-xs font-semibold">{fmtNum(picked.length)} طلب محدد</span>
             <Select value={bulkStatus} onChange={(e) => { setBulkStatus(e.target.value); setBulkSure(false); }} className="sm:w-44" aria-label="الحالة الجديدة"><option value="">غيّر الحالة لـ…</option>{Object.entries(ORDER_STATUS_AR).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select>
             <Input value={bulkNote} onChange={(e) => setBulkNote(e.target.value)} placeholder="ملاحظة / سبب (اختياري)" maxLength={250} className="flex-1" />
-            {bulkStatus && (bulkStatus === 'cancelled' && !bulkSure ? <Button size="xs" variant="outline" onClick={() => setBulkSure(true)}>إلغاء الطلبات…</Button> : <Button size="xs" loading={bulkBusy} onClick={runBulk}>{bulkStatus === 'cancelled' ? 'تأكيد الإلغاء (نهائي)' : 'نفّذ'}</Button>)}
+            {bulkStatus === 'cancelled' && <ReasonSelect value={bulkReason} onChange={setBulkReason} className="sm:w-56" />}
+            {bulkStatus && (bulkStatus === 'cancelled' && !bulkSure ? <Button size="xs" variant="outline" disabled={!bulkReason} onClick={() => setBulkSure(true)}>إلغاء الطلبات…</Button> : <Button size="xs" loading={bulkBusy} onClick={runBulk}>{bulkStatus === 'cancelled' ? 'تأكيد الإلغاء (نهائي)' : 'نفّذ'}</Button>)}
             <Button size="xs" variant="outline" onClick={resetPick}>إلغاء التحديد</Button>
           </div>
           <p className="hidden text-[11px] text-muted sm:block">كل طلب بيتنفّذ لوحده: اللي مينفعش (ملغي أو متسلّم والمطلوب إلغاء) بيتسيب ويتعرض سببه.</p>
@@ -382,6 +391,7 @@ export default function Orders() {
                 </button>
                     {(open || o.last_note || o.delivery_attempts > 0) && (
                       <div className="flex flex-wrap items-center gap-1.5 px-4 pb-3">
+                        {open && <TrustBadge trust={o.trust} confirmed={o.buyer_confirmed} />}
                         {o.delivery_attempts > 0 && <Badge tone="danger" size="sm">محاولة تسليم فاشلة ×{fmtNum(o.delivery_attempts)}</Badge>}
                         {open && o.expected_delivery && o.expected_delivery < new Date().toISOString().slice(0, 10) && <Badge tone="warning" size="sm">موعد متأخر</Badge>}
                         {o.last_note && <span className="max-w-full truncate rounded-full bg-amber-100 px-2.5 py-1 text-xs text-amber-900" title={o.last_note}>📝 {o.last_note}{o.note_count > 1 ? ` (+${fmtNum(o.note_count - 1)})` : ''}</span>}

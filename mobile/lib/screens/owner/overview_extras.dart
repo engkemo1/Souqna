@@ -406,7 +406,7 @@ class _BenchmarkCardState extends State<BenchmarkCard> {
                 child: Text(pct >= 50 ? 'مبيعاتك أعلى من $pct% من محلات تويست' : 'مبيعاتك أعلى من $pct% بس من المحلات. فيه مجال تتحسّن.', style: const TextStyle(fontWeight: FontWeight.w800, color: kNavy, height: 1.5)),
               ),
               const SizedBox(height: 8),
-              Row(children: const [Expanded(flex: 3, child: SizedBox()), Expanded(flex: 2, child: Text('محلك', textAlign: TextAlign.center, style: TextStyle(color: kMuted, fontSize: 11.5))), Expanded(flex: 2, child: Text('متوسط السوق', textAlign: TextAlign.center, style: TextStyle(color: kMuted, fontSize: 11.5)))]),
+              const Row(children: [Expanded(flex: 3, child: SizedBox()), Expanded(flex: 2, child: Text('محلك', textAlign: TextAlign.center, style: TextStyle(color: kMuted, fontSize: 11.5))), Expanded(flex: 2, child: Text('متوسط السوق', textAlign: TextAlign.center, style: TextStyle(color: kMuted, fontSize: 11.5)))]),
               row('متوسط الطلب', formatEgp(avgOrder), formatEgp(mAvgOrder), better: avgOrder >= mAvgOrder),
               row('نسبة الإلغاء', '${cancel.toInt()}%', '${mCancel.toInt()}%', better: cancel <= mCancel),
               if (cf != null && mcf != null) row('سرعة تأكيد الطلب', '${_n(cf).toInt()} د', '${_n(mcf).toInt()} د', better: _n(cf) <= _n(mcf)),

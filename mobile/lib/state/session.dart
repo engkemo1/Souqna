@@ -35,6 +35,9 @@ class SessionState extends ChangeNotifier {
   bool get isOwner => user != null && _api.token != null;
   bool get mustChangePassword => user?.mustChangePassword ?? false;
 
+  /// null for the store owner; 'orders' | 'catalog' | 'manager' for a staff account.
+  String? get staffPerm => user?.staffPerm;
+
   Future<void> restore() async {
     try {
       final saved = await _storage.read(key: _tokenKey);

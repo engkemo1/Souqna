@@ -13,6 +13,7 @@ import { publicSlug, storedSlug } from '../lib/seo-slugs.js';
 import { randomBytes } from 'node:crypto';
 import { h, notFound, badRequest, AppError } from '../lib/errors.js';
 import { adminSetStatus } from './admin-orders.js';
+import { confirmByBuyer } from '../lib/order-guard.js';
 import { clampInt, nowIso } from '../lib/util.js';
 import { checkRateLimit, recordRateLimitHit } from '../lib/rate-limit.js';
 import { areaIsReal } from '../lib/areaCheck.js';
@@ -2158,6 +2159,9 @@ function etaFields(o) {
 
 export { etaFields as _etaFields }; // for tests
 
+/** The reasons a shopper can pick when cancelling (never «no answer», «fake»...). */
+const SHOPPER_REASONS = ['customer_changed', 'shipping_cost', 'late', 'wrong_size', 'found_cheaper', 'duplicate', 'other'];
+
 function trackPayload(o) {
   const s = q.get('SELECT name_ar, name_en, slug, phone, address_ar, address_en, map_url, lat, lng, reserve_hours FROM stores WHERE id=?', [o.store_id]);
   const bsRow = q.get('SELECT branches_json, map_url, lat, lng, phone, whatsapp FROM stores WHERE id=?', [o.store_id]);
@@ -2175,6 +2179,7 @@ function trackPayload(o) {
     city: o.city, governorate: o.governorate, phone: o.phone.replace(/^(\d{3})\d{5}/, '$1•••••'),
     subtotal: o.subtotal, discount: o.discount, promoDiscount: o.promo_discount || 0, promotions: orderPromotions(o.id), shipping: o.shipping, shippingFree: !!o.shipping_free, total: o.total, payment: o.payment_method,
     deliveryGroup: o.delivery_group || null, canCancel: ['pending', 'confirmed'].includes(o.status), canEdit: ['pending', 'confirmed', 'processing'].includes(o.status),
+    buyerConfirmed: !!o.buyer_confirmed_at, canConfirm: !o.buyer_confirmed_at && o.delivery_by !== 'pickup' && ['pending', 'confirmed', 'processing'].includes(o.status),
     ...etaFields(o),
     deliveryGroupCount: basket?.count ? basket.count : null, deliveryGroupShipping: basket?.count ? (feeState?.delivery_fee_status === 'rejected' ? 0 : basket.shipping) : null, deliveryGroupTotal: basket?.count ? (feeState?.delivery_fee_status === 'rejected' ? basket.items_total : basket.total) : null,
     deliveryFeeStatus: feeState?.delivery_fee_status || o.delivery_fee_status || 'confirmed', deliveryFeeQuote: feeState?.delivery_fee_quote ?? o.delivery_fee_quote ?? null,
@@ -2230,13 +2235,23 @@ r.post('/track/batch', h((req, res) => {
 
 const trackOrderByToken = (req) => (/^[A-Za-z0-9_-]{10,40}$/.test(req.params.token) ? q.get('SELECT * FROM orders WHERE track_token=?', [req.params.token]) : null);
 
+/** «أكّد طلبي»: one tap from the private link. Covers the whole basket. Pressing it twice is harmless. */
+r.post('/track/:token/confirm', h((req, res) => {
+  const bucket = trackGuard(req);
+  const o = trackOrderByToken(req);
+  if (!o) trackMiss(req, bucket);
+  if (!confirmByBuyer(o)) throw new AppError(409, 'cannot_confirm', 'This order can no longer be confirmed here.');
+  res.json({ order: trackPayload(q.get('SELECT * FROM orders WHERE id=?', [o.id])) });
+}));
+
 /** The customer cancels their own order, only while the shop has not started preparing it (pending / confirmed). Stock goes back and a basket's delivery fee is recalculated. */
 r.post('/track/:token/cancel', h((req, res) => {
   const bucket = trackGuard(req);
   const o = trackOrderByToken(req);
   if (!o) trackMiss(req, bucket);
   if (!['pending', 'confirmed'].includes(o.status)) throw new AppError(409, 'cannot_cancel', 'This order can no longer be cancelled here. Please contact us.');
-  adminSetStatus(o.id, 'cancelled', 'العميل ألغى الطلب', 'customer');
+  const { reason } = z.object({ reason: z.enum(SHOPPER_REASONS).optional() }).parse(req.body || {});
+  adminSetStatus(o.id, 'cancelled', 'العميل ألغى الطلب', 'customer', reason || null);
   notifyStore(o.store_id, { title: `العميل ألغى الطلب ${o.number} ❌`, body: `${o.customer_name || 'العميل'} ألغى الطلب قبل التجهيز. مفيش حاجة تعملها، والمخزون رجع.`, url: `/dashboard/orders/${o.id}`, tag: `cancel-${o.id}` });
   notifyAdminFcm({ title: `العميل ألغى الطلب ${o.number} ❌`, body: `${o.customer_name || 'العميل'} · ${o.total} ج.م`, url: `/admin/orders/${o.id}`, tag: `a-cancel-${o.id}` });
   res.json({ order: trackPayload(q.get('SELECT * FROM orders WHERE id=?', [o.id])) });

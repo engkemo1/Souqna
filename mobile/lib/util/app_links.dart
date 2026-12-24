@@ -6,6 +6,7 @@ import '../screens/cart_screen.dart';
 import '../screens/custom_design_screen.dart';
 import '../screens/departments_screen.dart';
 import '../screens/favorites_screen.dart';
+import '../screens/invite_screen.dart';
 import '../screens/product_screen.dart';
 import '../screens/search_screen.dart';
 import '../screens/services_screen.dart';
@@ -30,7 +31,7 @@ Future<void> openAppLink(BuildContext context, String href, {bool external = fal
     await launchUrl(Uri.parse(href), mode: LaunchMode.externalApplication);
     return;
   }
-  final uri = own ? Uri(path: given!.path, query: given.hasQuery ? given.query : null) : given;
+  final uri = own ? Uri(path: given.path, query: given.hasQuery ? given.query : null) : given;
   if (uri == null) return;
   final path = uri.path.isEmpty ? '/' : uri.path;
   final q = uri.queryParameters;
@@ -69,6 +70,8 @@ Future<void> openAppLink(BuildContext context, String href, {bool external = fal
     push(const CartScreen());
   } else if (path == '/account' || path.startsWith('/account/')) {
     return; // the account tab is already one tap away
+  } else if (path == '/invite') {
+    push(InviteScreen(friendCode: q['ref']));
   } else if (path == '/favorites') {
     push(const FavoritesScreen());
   } else if (parts.length >= 2 && parts[0] == 's') {

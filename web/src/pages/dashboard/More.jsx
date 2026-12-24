@@ -35,8 +35,8 @@ export default function More() {
           </ul>
         </div>
       ))}
-      <WaProductsCard className="mb-5" />
-      <AppAlertsCard className="mb-5" />
+      {user.staffPerm !== 'orders' && <WaProductsCard className="mb-5" />}
+      {user.staffPerm !== 'catalog' && <AppAlertsCard className="mb-5" />}
       <InstallStoreApp className="mb-5" />
       <BiometricToggle className="mb-5" />
       <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-elevated">

@@ -13,6 +13,7 @@ import { notifyBuyer, notifyOrderDevices } from './buyers.js';
 import { notifyGuestOrderWhatsApp, customerWaReady } from './whatsapp.js';
 import { notifyStore } from './push.js';
 import { sweepAbandoned } from './abandoned.js';
+import { sweepConfirm } from './order-guard.js';
 import { followUpOffers } from './journey-offers.js';
 import { sweepPlatformDaily } from './platform-daily.js';
 import { notifyAdminFcm, notifyOrderFcm } from './fcm.js';
@@ -211,6 +212,7 @@ export function startEngageJobs() {
     try { sweepStoreDaily(); } catch (e) { console.error(`[engage store daily] ${e.message}`); }
     try { if (process.env.OFFER_FOLLOWUP !== '0') followUpOffers(); } catch (e) { console.error(`[engage followup] ${e.message}`); }
     try { sweepWeekly(); } catch (e) { console.error(`[engage weekly] ${e.message}`); }
+    try { sweepConfirm(); } catch (e) { console.error(`[engage confirm] ${e.message}`); }
     try { sweepOps(); } catch (e) { console.error(`[engage ops] ${e.message}`); }
     try { if (Math.random() < 0.01) db.prepare("DELETE FROM engage_log WHERE at < datetime('now','-60 days')").run(); } catch { /* ignore */ }
   };

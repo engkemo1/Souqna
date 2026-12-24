@@ -1,5 +1,5 @@
 import { ageLabel } from '../../lib/childSize.js';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import { User, LogOut, Package, Ticket, Bell, Shirt, ShoppingBag, Sparkles, BellRing, BellOff, ShieldCheck, Heart, MapPin, LifeBuoy, Download, Trash2, Plus, Users, Phone } from 'lucide-react';
 import { useReferralOn } from '../../components/market/InviteStrip.jsx';
@@ -18,6 +18,7 @@ import SmartImage from '../../components/ui/SmartImage.jsx';
 import { Field, Input, Select, Textarea } from '../../components/ui/Field.jsx';
 import AreaCombobox from '../../components/market/AreaCombobox.jsx';
 import { GOVERNORATES } from '@souqna/shared';
+import { followGov, govCodesOfArea, GOV_CODE_BY_AR } from '../../lib/egyptAreas.js';
 import { EmptyState, errorMessage, fieldErrors } from '../../components/ui/States.jsx';
 import { useToast } from '../../components/ui/Toast.jsx';
 import { SALES_WHATSAPP } from '../../config/contact.js';
@@ -235,10 +236,21 @@ function Addresses() {
   const [f, setF] = useState(null);
   const [busy, setBusy] = useState('');
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  // the governorate follows the area, exactly like the checkout
+  const govAuto = useRef(null);
+  const setArea = (city, govName) => {
+    const picked = govName ? GOV_CODE_BY_AR[govName] : null;
+    const r = picked ? { gov: picked, auto: null } : followGov(govAuto.current, city, f.governorate, areas.some((a) => a.name === city.trim()));
+    govAuto.current = r.auto;
+    setF({ ...f, city, governorate: r.gov });
+  };
   const done = () => { invalidate('/buyer/'); reload(); };
   const fail = (x) => toast({ tone: 'error', title: x?.status === 422 && x?.code === 'limit_reached' ? L('وصلت لأقصى عدد عناوين (5)', 'You reached the 5 address limit') : L('راجع العنوان وحاول تاني', 'Check the address and try again') });
   const save = async (e) => {
-    e.preventDefault(); setBusy('save');
+    e.preventDefault();
+    const fit = govCodesOfArea(f.city);
+    if (fit?.length && !fit.includes(f.governorate)) { toast({ tone: 'error', title: L(`«${f.city.trim()}» تابعة لمحافظة ${fit.map((c) => t(`gov.${c}`)).join(' أو ')}. غيّر المحافظة أو المنطقة.`, `"${f.city.trim()}" is in ${fit.map((c) => t(`gov.${c}`)).join(' or ')}. Change the governorate or the area.`) }); return; }
+    setBusy('save');
     try {
       const body = { label: f.label, name: f.name, phone: f.phone, governorate: f.governorate, city: f.city, address: f.address, isDefault: !!f.isDefault };
       await api(f.id ? `/buyer/addresses/${f.id}` : '/buyer/addresses', { method: f.id ? 'PUT' : 'POST', body });
@@ -253,7 +265,7 @@ function Addresses() {
     <section className="rounded-2xl border border-line bg-elevated p-4 sm:p-5">
       <div className="flex items-center justify-between gap-3">
         <h2 className="font-semibold">{L('عناوين التوصيل', 'Delivery addresses')}</h2>
-        {data && !f && items.length < (data.max || 5) && <Button size="sm" variant="secondary" icon={Plus} onClick={() => setF({ ...blank, isDefault: items.length === 0 })}>{L('عنوان جديد', 'Add address')}</Button>}
+        {data && !f && items.length < (data.max || 5) && <Button size="sm" variant="secondary" icon={Plus} onClick={() => { govAuto.current = null; setF({ ...blank, isDefault: items.length === 0 }); }}>{L('عنوان جديد', 'Add address')}</Button>}
       </div>
       <p className="mt-1 text-sm text-muted">{L('احفظ عناوينك وهتتملّى لوحدها وقت الطلب.', 'Save your addresses and they fill in at checkout.')}</p>
       {!data ? <Skeleton className="mt-3 h-20 w-full rounded-xl" /> : (
@@ -270,7 +282,7 @@ function Addresses() {
                 </div>
               </div>
               <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-[13px] font-semibold">
-                <button type="button" className="text-brand" onClick={() => setF({ ...blank, ...a })}>{L('تعديل', 'Edit')}</button>
+                <button type="button" className="text-brand" onClick={() => { govAuto.current = null; setF({ ...blank, ...a }); }}>{L('تعديل', 'Edit')}</button>
                 {!a.isDefault && <button type="button" className="text-brand disabled:opacity-50" disabled={busy === `d${a.id}`} onClick={() => makeDefault(a)}>{L('اجعله الافتراضي', 'Make default')}</button>}
                 <button type="button" className="text-sale disabled:opacity-50" disabled={busy === `x${a.id}`} onClick={() => remove(a)}>{L('حذف', 'Delete')}</button>
               </div>
@@ -286,7 +298,7 @@ function Addresses() {
             <Input className="min-w-0 flex-1" placeholder={L('أو اسم تاني للعنوان', 'Or another name')} value={f.label} onChange={set('label')} maxLength={30} />
           </div>
           <Field label={L('المحافظة', 'Governorate')}><Select value={f.governorate} onChange={set('governorate')}>{GOVERNORATES.map((g) => <option key={g} value={g}>{t(`gov.${g}`)}</option>)}</Select></Field>
-          <Field label={L('المنطقة', 'Area')}><AreaCombobox areas={areas} value={f.city} lang={lang} onText={(v) => setF({ ...f, city: v })} onPick={(a) => setF({ ...f, city: a.name })} /></Field>
+          <Field label={L('المنطقة', 'Area')}><AreaCombobox areas={areas} value={f.city} lang={lang} onText={(v, govName) => setArea(v, govName)} onPick={(a) => setArea(a.name)} /></Field>
           <Field label={L('العنوان بالتفصيل', 'Full address')} className="sm:col-span-2" hint={L('الشارع ورقم العمارة والدور وأقرب علامة مميزة', 'Street, building, floor and a nearby landmark')}><Textarea rows={2} value={f.address} onChange={set('address')} required minLength={6} maxLength={300} /></Field>
           <Field label={L('اسم المستلم (اختياري)', 'Recipient name (optional)')}><Input value={f.name} onChange={set('name')} maxLength={60} /></Field>
           <Field label={L('موبايل المستلم (اختياري)', 'Recipient mobile (optional)')}><Input dir="ltr" inputMode="tel" className="text-start" value={f.phone} onChange={set('phone')} placeholder="01XXXXXXXXX" /></Field>

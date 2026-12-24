@@ -9,58 +9,21 @@ import 'package:provider/provider.dart';
 import '../util/pending_coupon.dart';
 import '../api/api_client.dart';
 import '../data/repository.dart';
+import '../models/address.dart';
 import '../models/order.dart';
 import '../state/buyer.dart';
 import '../state/cart.dart';
 import '../state/saved.dart';
 import '../theme.dart';
+import '../util/egypt_areas.dart';
 import '../util/format.dart';
 import '../widgets/app_chrome.dart';
 import '../widgets/app_states.dart';
+import '../widgets/area_suggestions.dart';
 import '../widgets/net_image.dart';
 import 'order_done_screen.dart';
 
 final _egyptPhone = RegExp(r'^01[0125][0-9]{8}$');
-
-/// The 27 governorates: the server's code (what the courier price list uses) and the Arabic name.
-const _governorates = <(String, String)>[
-  ('Qalyubia', 'القليوبية'),
-  ('Cairo', 'القاهرة'),
-  ('Giza', 'الجيزة'),
-  ('Alexandria', 'الإسكندرية'),
-  ('Gharbia', 'الغربية'),
-  ('Monufia', 'المنوفية'),
-  ('Sharqia', 'الشرقية'),
-  ('Dakahlia', 'الدقهلية'),
-  ('Beheira', 'البحيرة'),
-  ('KafrElSheikh', 'كفر الشيخ'),
-  ('Damietta', 'دمياط'),
-  ('PortSaid', 'بورسعيد'),
-  ('Ismailia', 'الإسماعيلية'),
-  ('Suez', 'السويس'),
-  ('NorthSinai', 'شمال سيناء'),
-  ('SouthSinai', 'جنوب سيناء'),
-  ('Fayoum', 'الفيوم'),
-  ('BeniSuef', 'بني سويف'),
-  ('Minya', 'المنيا'),
-  ('Assiut', 'أسيوط'),
-  ('Sohag', 'سوهاج'),
-  ('Qena', 'قنا'),
-  ('Luxor', 'الأقصر'),
-  ('Aswan', 'أسوان'),
-  ('RedSea', 'البحر الأحمر'),
-  ('NewValley', 'الوادي الجديد'),
-  ('Matrouh', 'مطروح'),
-];
-
-/// Maps whatever was saved before (an Arabic name or a code) to a governorate code.
-String _govCode(String saved) {
-  final v = saved.trim();
-  for (final g in _governorates) {
-    if (g.$1.toLowerCase() == v.toLowerCase() || g.$2 == v) return g.$1;
-  }
-  return 'Qalyubia';
-}
 
 const _couponMessages = <String, String>{
   'coupon_invalid': 'الكود مش صحيح',
@@ -105,7 +68,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   final _cityFocus = FocusNode();
 
   String _gov = 'Qalyubia';
+  final _follower = GovFollower();
+  String _lastCity = ''; // the listener also fires when only the cursor moves
+  String _confirmedArea = ''; // an unknown area the shopper said is right
   List<Map<String, dynamic>> _areas = const [];
+  List<BuyerAddress> _myAddresses = const [];
 
   Map<String, Quote> _quotes = {};
   Map<String, String> _codes = {}; // store slug → the code applied there
@@ -139,7 +106,31 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       }
     });
     _loadAreas();
-    _city.addListener(_scheduleFee);
+    _loadAddresses();
+    _city.addListener(_onCity);
+  }
+
+  Future<void> _loadAddresses() async {
+    if (!context.read<BuyerState>().signedIn) return;
+    try {
+      final items = await _repo.buyerAddresses();
+      if (!mounted) return;
+      setState(() => _myAddresses = items);
+      // The default address fills in by itself only when nothing is typed yet.
+      if (_address.text.trim().isNotEmpty) return;
+      for (final a in items) {
+        if (a.isDefault) _useAddress(a);
+      }
+    } catch (_) {
+      // Saved addresses are a shortcut: the shopper can always type.
+    }
+  }
+
+  void _useAddress(BuyerAddress a) {
+    if (_name.text.trim().isEmpty) _name.text = a.name;
+    if (_phone.text.trim().isEmpty) _phone.text = a.phone;
+    _address.text = a.address;
+    _pickArea(a.city, gov: govCodeOf(a.governorate));
   }
 
   void _prefill() {
@@ -154,7 +145,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     }
     _name.text = saved.name;
     _phone.text = saved.phone;
-    _gov = _govCode(saved.governorate);
+    _gov = govCodeOf(saved.governorate) ?? 'Qalyubia';
     _city.text = saved.city;
     _address.text = saved.address;
   }
@@ -162,7 +153,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   @override
   void dispose() {
     _feeTimer?.cancel();
-    _city.removeListener(_scheduleFee);
+    _city.removeListener(_onCity);
     for (final c in [_name, _phone, _city, _address, _notes, _coupon]) {
       c.dispose();
     }
@@ -181,6 +172,50 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     } catch (_) {
       // Quick picks are optional: the shopper can always type the area.
     }
+    _followArea(); // the details saved earlier may hold a wrong pair (Cairo + Tanta)
+  }
+
+  bool _isZone(String name) => isPricedArea(_areas, name);
+
+  void _onCity() {
+    final city = _city.text.trim();
+    if (city == _lastCity) return;
+    _lastCity = city;
+    if (mounted) setState(() {}); // the suggestions follow the text
+    _followArea();
+    _scheduleFee();
+  }
+
+  /// The governorate follows the area the shopper picks or types, like the website.
+  /// Changing the governorate by hand afterwards is left alone; [_placeOrder] checks the pair.
+  void _followArea() {
+    final city = _city.text.trim();
+    if (!mounted) return;
+    final next = _follower.follow(city, _gov, banhaZone: _isZone(city));
+    if (next == _gov) return;
+    setState(() => _gov = next);
+    _scheduleFee(now: true);
+  }
+
+  /// A random word in the area field is caught while the shopper is still here to fix it. Asks once, never blocks a real place.
+  Future<bool> _areaIsFine() async {
+    final city = _city.text.trim();
+    if (city == _confirmedArea || _isZone(city) || looksLikeKnownPlace(city)) return true;
+    final real = await _repo.areaIsReal(city, govName(_gov));
+    if (real != false || !mounted) return true; // null = the check could not run
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('اتأكد من المنطقة'),
+        content: Text('«$city» مش اسم منطقة معروف. هي دي منطقتك فعلًا؟'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('لا، أعدّلها')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('أيوه، هي دي')),
+        ],
+      ),
+    );
+    if (ok == true) _confirmedArea = city;
+    return ok == true;
   }
 
   // ---- prices ----------------------------------------------------------------
@@ -270,10 +305,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     _feeTimer?.cancel();
     if (_quotes.isEmpty) return;
     if (_city.text.trim().length < 2) {
-      if (_fee != null || _loadingFee) setState(() {
-        _fee = null;
-        _loadingFee = false;
-      });
+      if (_fee != null || _loadingFee) {
+        setState(() {
+          _fee = null;
+          _loadingFee = false;
+        });
+      }
       return;
     }
     _feeTimer = Timer(now ? Duration.zero : const Duration(milliseconds: 600), _refreshFee);
@@ -331,6 +368,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       setState(() => _placeError = 'راجع الخانات اللي عليها علامة حمراء.');
       return;
     }
+    final city = _city.text.trim();
+    final fit = govCodesOfArea(city);
+    if (fit != null && !fit.contains(_gov)) {
+      setState(() => _placeError = '«$city» تابعة لمحافظة ${fit.map(govName).join(' أو ')}. غيّر المحافظة أو المنطقة عشان الطلب يوصل صح.');
+      return;
+    }
     if (_quotes.isEmpty || _hasErrors) {
       setState(() => _placeError = 'فيه منتجات مش متاحة. ارجع للسلة وعدّلها.');
       return;
@@ -343,9 +386,16 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         return;
       }
     }
+    setState(() => _placing = true);
+    final areaFine = await _areaIsFine();
+    if (!mounted) return;
+    if (!areaFine) {
+      setState(() => _placing = false);
+      _cityFocus.requestFocus();
+      return;
+    }
     final saved = context.read<SavedState>();
     final cart = _cart;
-    setState(() => _placing = true);
     try {
       final phone = _digits(_phone.text.trim());
       final fee = _fee;
@@ -464,15 +514,17 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                         ]),
                         const SizedBox(height: 12),
                         _card('2', 'عنوان التوصيل', LucideIcons.mapPin, [
+                          if (_myAddresses.isNotEmpty) _savedAddresses(),
                           Padding(
                             padding: const EdgeInsets.only(bottom: 12),
                             child: DropdownButtonFormField<String>(
-                              value: _gov,
+                              initialValue: _gov,
                               isExpanded: true,
                               decoration: const InputDecoration(labelText: 'المحافظة', prefixIcon: Icon(LucideIcons.map, size: 19)),
-                              items: [for (final g in _governorates) DropdownMenuItem(value: g.$1, child: Text(g.$2))],
+                              items: [for (final g in kGovernorates) DropdownMenuItem(value: g.$1, child: Text(g.$2))],
                               onChanged: (v) {
                                 if (v == null) return;
+                                _follower.reset();
                                 setState(() => _gov = v);
                                 _scheduleFee(now: true);
                               },
@@ -485,7 +537,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                             focusNode: _cityFocus,
                             validator: (v) => _required(v, message: 'اكتب منطقتك'),
                           ),
-                          _areaChips(),
+                          AreaSuggestions(
+                            typed: _city.text,
+                            governorate: _gov,
+                            areas: _areas,
+                            onPick: (name, gov) => _pickArea(name, gov: gov),
+                          ),
                           _field(
                             _address,
                             'العنوان بالتفصيل (الشارع، رقم العمارة، الشقة)',
@@ -576,40 +633,33 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     );
   }
 
-  /// Tap-to-fill area suggestions for the chosen governorate (from the courier price list).
-  Widget _areaChips() {
-    final typed = _city.text.trim();
-    final names = <String>[];
-    for (final a in _areas) {
-      if ((a['governorate'] ?? '').toString().toLowerCase() != _gov.toLowerCase()) continue;
-      final name = (a['city'] ?? '').toString();
-      if (name.isEmpty || name == '*' || names.contains(name)) continue;
-      if (typed.isNotEmpty && !name.contains(typed)) continue;
-      names.add(name);
+  /// The signed-in shopper's saved addresses: one tap fills the delivery fields (name and phone only when still empty).
+  Widget _savedAddresses() => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          children: [
+            for (final a in _myAddresses)
+              ChoiceChip(
+                avatar: const Icon(LucideIcons.mapPin, size: 15, color: kOrangeInk),
+                showCheckmark: false,
+                label: Text(a.title),
+                selected: _address.text.trim() == a.address && _city.text.trim() == a.city,
+                onSelected: (_) => _useAddress(a),
+              ),
+          ],
+        ),
+      );
+
+  void _pickArea(String name, {String? gov}) {
+    if (gov != null) {
+      _gov = gov; // before the text, so the area listener sees the pair together
+      _follower.reset();
     }
-    if (names.isEmpty || (names.length == 1 && names.first == typed)) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 6,
-        children: [
-          for (final n in names.take(8))
-            ActionChip(
-              label: Text(n, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: kNavy)),
-              backgroundColor: kSurface,
-              side: const BorderSide(color: kLine),
-              visualDensity: VisualDensity.compact,
-              onPressed: () {
-                _city.text = n;
-                _city.selection = TextSelection.collapsed(offset: n.length);
-                setState(() {});
-                _scheduleFee(now: true);
-              },
-            ),
-        ],
-      ),
-    );
+    _city.value = TextEditingValue(text: name, selection: TextSelection.collapsed(offset: name.length));
+    setState(() {});
+    _scheduleFee(now: true);
   }
 
   /// The stores deliver in different times: one shipment (with the slowest) or one per delivery time. Same choice as the website.

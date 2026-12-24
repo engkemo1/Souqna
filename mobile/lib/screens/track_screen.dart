@@ -10,6 +10,8 @@ import '../theme.dart';
 import '../util/format.dart';
 import '../widgets/app_states.dart';
 import '../widgets/order_item_photo.dart';
+import '../widgets/order_reason.dart';
+import '../widgets/review_sheet.dart';
 
 String _two(int n) => n.toString().padLeft(2, '0');
 
@@ -34,6 +36,7 @@ class TrackScreen extends StatefulWidget {
 
 class _TrackScreenState extends State<TrackScreen> {
   Future<TrackedOrder>? _future;
+  bool _confirming = false;
 
   @override
   void didChangeDependencies() {
@@ -53,23 +56,51 @@ class _TrackScreenState extends State<TrackScreen> {
     }
   }
 
+  Future<void> _confirm() async {
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _confirming = true);
+    try {
+      final updated = await context.read<Repository>().confirmOrder(widget.token);
+      if (mounted) setState(() => _future = Future.value(updated));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(errorText(e))));
+    } finally {
+      if (mounted) setState(() => _confirming = false);
+    }
+  }
+
+  Widget _confirmBox(TrackedOrder o) => Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: o.canConfirm ? Colors.white : const Color(0xFFE6F6EC),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: o.canConfirm ? kOrange : const Color(0xFFBFE5CC), width: o.canConfirm ? 1.5 : 1),
+        ),
+        child: o.canConfirm
+            ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                const Text('أكّد طلبك عشان يوصلك أسرع', style: TextStyle(fontWeight: FontWeight.w800, color: kNavy)),
+                const SizedBox(height: 4),
+                const Text('ضغطة واحدة تأكد إن البيانات صح وإنك مستني الطلب.', style: TextStyle(color: kMuted, height: 1.5)),
+                const SizedBox(height: 12),
+                FilledButton(onPressed: _confirming ? null : _confirm, child: const Text('أكّد طلبي')),
+              ])
+            : const Row(children: [
+                Icon(LucideIcons.check, color: kOk, size: 20),
+                SizedBox(width: 8),
+                Expanded(child: Text('أكّدت طلبك، شكرًا. هنبلّغك بكل خطوة.', style: TextStyle(color: kOk, fontWeight: FontWeight.w700))),
+              ]),
+      );
+
   Future<void> _cancel() async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('إلغاء الطلب'),
-        content: const Text('متأكد إنك عايز تلغي الطلب ده؟'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('لا')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('أيوه، ألغيه')),
-        ],
-      ),
-    );
-    if (ok != true || !mounted) return;
+    // choosing a reason is the confirmation; closing the sheet keeps the order
+    final reason = await pickOrderReason(context, shopperCancelReasons, title: 'هتلغي الطلب؟ قولنا ليه');
+    if (reason == null || !mounted) return;
     final repo = context.read<Repository>();
     final messenger = ScaffoldMessenger.of(context);
     try {
-      final updated = await repo.cancelOrder(widget.token);
+      final updated = await repo.cancelOrder(widget.token, reason: reason);
       if (!mounted) return;
       setState(() => _future = Future.value(updated));
       messenger.showSnackBar(const SnackBar(content: Text('اتلغى الطلب')));
@@ -77,6 +108,14 @@ class _TrackScreenState extends State<TrackScreen> {
       if (!mounted) return;
       messenger.showSnackBar(SnackBar(content: Text(errorText(e))));
     }
+  }
+
+  Future<void> _review(TrackedItem item) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final sent = await showReviewSheet(context, token: widget.token, item: item);
+    if (!sent || !mounted) return;
+    messenger.showSnackBar(const SnackBar(content: Text('شكرًا! تقييمك اتنشر.')));
+    await _refresh();
   }
 
   @override
@@ -110,6 +149,7 @@ class _TrackScreenState extends State<TrackScreen> {
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
+                if (order.canConfirm || (order.buyerConfirmed && !order.isCancelled && order.status != 'delivered')) _confirmBox(order),
                 _header(order),
                 const SizedBox(height: 12),
                 _card(_timeline(order)),
@@ -312,6 +352,18 @@ class _TrackScreenState extends State<TrackScreen> {
                     children: [
                       Text(it.name, style: const TextStyle(fontWeight: FontWeight.w600)),
                       OrderVariantLine(color: it.color, size: it.size, extra: ['x${it.qty}', if (it.isGift) 'هدية']),
+                      if (o.status == 'delivered' && it.productId != null)
+                        it.reviewed
+                            ? const Padding(
+                                padding: EdgeInsets.only(top: 6),
+                                child: Text('قيّمته ✓', style: TextStyle(color: kOk, fontWeight: FontWeight.w700, fontSize: 12.5)),
+                              )
+                            : TextButton.icon(
+                                onPressed: () => _review(it),
+                                style: TextButton.styleFrom(foregroundColor: kOrangeInk, padding: EdgeInsets.zero),
+                                icon: const Icon(Icons.star_outline_rounded, size: 19),
+                                label: const Text('قيّم المنتج'),
+                              ),
                     ],
                   ),
                 ),

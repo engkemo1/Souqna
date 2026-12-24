@@ -258,10 +258,12 @@ class _AdminProductReviewScreenState extends State<AdminProductReviewScreen> {
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
       itemCount: _items.length + 1,
       itemBuilder: (context, i) {
-        if (i < _items.length) return _ReviewCard(product: _items[i], selected: _sel.contains(_i(_items[i]['id'])), selecting: _sel.isNotEmpty, onToggle: () => _toggle(_items[i]), onEdit: () async {
+        if (i < _items.length) {
+          return _ReviewCard(product: _items[i], selected: _sel.contains(_i(_items[i]['id'])), selecting: _sel.isNotEmpty, onToggle: () => _toggle(_items[i]), onEdit: () async {
           final changed = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => AdminProductEditScreen(productId: _i(_items[i]['id']))));
           if (changed == true) _load(reset: true);
         }, onAct: (a, {status, done = 'تم'}) => _act(_items[i], a, status: status, done: done));
+        }
         if (_loading) return const Padding(padding: EdgeInsets.all(16), child: LoadingView());
         if (_error != null) return ErrorView(message: errorText(_error), onRetry: _load);
         return _page < _pages ? Padding(padding: const EdgeInsets.all(8), child: OutlinedButton(onPressed: _load, child: const Text('عرض المزيد'))) : const SizedBox(height: 12);

@@ -3,6 +3,7 @@ import '../widgets/app_chrome.dart';
 import 'package:provider/provider.dart';
 
 import '../state/saved.dart';
+import '../util/egypt_areas.dart';
 import '../widgets/request_form.dart';
 
 /// The delivery details kept on this phone, so checkout and the request forms are pre-filled.
@@ -18,13 +19,14 @@ class _EditDetailsScreenState extends State<EditDetailsScreen> {
   late final CustomerDetails _saved = context.read<SavedState>().customer ?? const CustomerDetails();
   late final _name = TextEditingController(text: _saved.name);
   late final _phone = TextEditingController(text: _saved.phone);
-  late final _governorate = TextEditingController(text: _saved.governorate.isEmpty ? 'القليوبية' : _saved.governorate);
+  late String _gov = govCodeOf(_saved.governorate) ?? 'Qalyubia';
+  final _follower = GovFollower();
   late final _city = TextEditingController(text: _saved.city);
   late final _address = TextEditingController(text: _saved.address);
 
   @override
   void dispose() {
-    for (final c in [_name, _phone, _governorate, _city, _address]) {
+    for (final c in [_name, _phone, _city, _address]) {
       c.dispose();
     }
     super.dispose();
@@ -35,7 +37,7 @@ class _EditDetailsScreenState extends State<EditDetailsScreen> {
     await context.read<SavedState>().saveCustomer(CustomerDetails(
           name: _name.text.trim(),
           phone: _phone.text.trim(),
-          governorate: _governorate.text.trim(),
+          governorate: _gov,
           city: _city.text.trim(),
           address: _address.text.trim(),
         ));
@@ -74,9 +76,30 @@ class _EditDetailsScreenState extends State<EditDetailsScreen> {
             const SizedBox(height: 12),
             Row(
               children: [
-                Expanded(child: TextFormField(controller: _governorate, decoration: const InputDecoration(labelText: 'المحافظة'))),
+                Expanded(
+                  child: DropdownButtonFormField<String>(
+                    initialValue: _gov,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'المحافظة'),
+                    items: [for (final g in kGovernorates) DropdownMenuItem(value: g.$1, child: Text(g.$2))],
+                    onChanged: (v) {
+                      if (v == null) return;
+                      _follower.reset();
+                      setState(() => _gov = v);
+                    },
+                  ),
+                ),
                 const SizedBox(width: 10),
-                Expanded(child: TextFormField(controller: _city, decoration: const InputDecoration(labelText: 'المدينة'))),
+                Expanded(
+                  child: TextFormField(
+                    controller: _city,
+                    decoration: const InputDecoration(labelText: 'المدينة'),
+                    onChanged: (v) {
+                      final next = _follower.follow(v, _gov);
+                      if (next != _gov) setState(() => _gov = next);
+                    },
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 12),

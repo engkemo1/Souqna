@@ -336,10 +336,12 @@ class _TwistStorySheetState extends State<_TwistStorySheet> {
                 child: OutlinedButton.icon(
                   onPressed: () async {
                     final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 2000, imageQuality: 90);
-                    if (x != null) setState(() {
-                      _file = x;
-                      _isVideo = false;
-                    });
+                    if (x != null) {
+                      setState(() {
+                        _file = x;
+                        _isVideo = false;
+                      });
+                    }
                   },
                   icon: const Icon(Icons.image_outlined),
                   label: Text(_file != null && !_isVideo ? 'الصورة اتختارت ✓' : 'اختار صورة'),
@@ -350,10 +352,12 @@ class _TwistStorySheetState extends State<_TwistStorySheet> {
                 child: OutlinedButton.icon(
                   onPressed: () async {
                     final x = await ImagePicker().pickVideo(source: ImageSource.gallery, maxDuration: Duration(seconds: widget.maxSeconds));
-                    if (x != null) setState(() {
-                      _file = x;
-                      _isVideo = true;
-                    });
+                    if (x != null) {
+                      setState(() {
+                        _file = x;
+                        _isVideo = true;
+                      });
+                    }
                   },
                   icon: const Icon(Icons.videocam_outlined),
                   label: Text(_file != null && _isVideo ? 'الفيديو اتختار ✓' : 'اختار فيديو'),

@@ -49,7 +49,6 @@ class _OwnerBannersScreenState extends State<OwnerBannersScreen> {
   }
 
   Future<void> _reorder(int from, int to) async {
-    if (to > from) to -= 1;
     final list = [..._items];
     final moved = list.removeAt(from);
     list.insert(to, moved);
@@ -111,7 +110,7 @@ class _OwnerBannersScreenState extends State<OwnerBannersScreen> {
               buildDefaultDragHandles: false,
               padding: const EdgeInsets.fromLTRB(14, 14, 14, 100),
               itemCount: _items.length,
-              onReorder: _reorder,
+              onReorderItem: _reorder,
               header: const Padding(
                 padding: EdgeInsets.only(bottom: 10),
                 child: Text('اسحب المقبض لتغيير الترتيب، واضغط على البانر لتعديله.', style: TextStyle(color: kMuted, fontSize: 12.5)),
@@ -190,7 +189,7 @@ class _BannerPreview extends StatelessWidget {
     return AspectRatio(
       aspectRatio: ratio,
       child: Stack(fit: StackFit.expand, children: [
-        ColoredBox(color: kSurface),
+        const ColoredBox(color: kSurface),
         if (localBytes != null) Image.memory(localBytes, fit: boxFit) else if (url != null) NetImage(url: url, fit: boxFit),
         if (hasText) DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: AlignmentDirectional.centerStart, end: AlignmentDirectional.centerEnd, colors: [tone == 'light' ? const Color(0x00FFFFFF) : const Color(0x66000000), const Color(0x00000000)]))),
         if (hasText)
@@ -429,7 +428,7 @@ class _BannerEditorState extends State<_BannerEditor> {
           _seg('الصورة', _fit, const [('contain', 'تظهر كاملة'), ('cover', 'تملا المساحة')], (v) => _fit = v),
           if (_fit == 'cover') _seg('الجزء اللي يفضل ظاهر', _focus, const [('top', 'فوق'), ('center', 'النص'), ('bottom', 'تحت')], (v) => _focus = v),
           DropdownButtonFormField<String>(
-            value: _font,
+            initialValue: _font,
             decoration: const InputDecoration(labelText: 'الخط'),
             items: const [
               DropdownMenuItem(value: '', child: Text('الافتراضي')),

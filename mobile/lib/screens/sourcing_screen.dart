@@ -10,6 +10,7 @@ import '../state/saved.dart';
 import '../theme.dart';
 import '../widgets/app_states.dart';
 import '../widgets/request_form.dart';
+import '../util/egypt_areas.dart';
 
 /// «مش لاقيها؟ نوفرهالك»: ask Twist to find an item that is not in the Banha shops.
 /// Price and availability are confirmed before anything is ordered.
@@ -48,7 +49,7 @@ class _SourcingScreenState extends State<SourcingScreen> {
     if (saved != null) {
       _name.text = saved.name;
       _phone.text = saved.phone;
-      if (saved.governorate.isNotEmpty) _governorate.text = saved.governorate;
+      if (saved.governorate.isNotEmpty) _governorate.text = govName(saved.governorate); // checkout saves the code (Cairo)
       _city.text = saved.city;
       _address.text = saved.address;
     }

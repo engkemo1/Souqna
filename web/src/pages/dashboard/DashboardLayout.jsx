@@ -4,7 +4,7 @@ import { useToast } from '../../components/ui/Toast.jsx';
 import { Link, NavLink, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
-  LayoutDashboard, ShoppingBag, Package, Users, BarChart3, TicketPercent, Percent, Images, FolderTree, Palette, Wand2, Settings, LogOut, ExternalLink, QrCode, Plus, Menu, Camera, Star, ScanBarcode } from 'lucide-react';
+  LayoutDashboard, ShoppingBag, Package, Users, BarChart3, TicketPercent, Percent, Images, FolderTree, Palette, Wand2, Settings, LogOut, ExternalLink, QrCode, Plus, Menu, Camera, Star, ScanBarcode, UserCog } from 'lucide-react';
 import { useAuth } from '../../lib/auth.jsx';
 import { useI18n } from '../../lib/i18n.jsx';
 import { useApi } from '../../lib/hooks.js';
@@ -20,7 +20,9 @@ import { cx } from '../../components/ui/cx.js';
 export function useNav() {
   const { t, isRtl } = useI18n();
   const { data: info } = useApi('/owner/store');
-  return [
+  const { user } = useAuth();
+  const perm = user?.staffPerm || null; // null = the store owner
+  const groups = [
     { group: null, items: [
       { to: '/dashboard', end: true, icon: LayoutDashboard, label: t('dash.overview') },
       ...(info?.features?.pos ? [{ to: '/pos', icon: ScanBarcode, label: isRtl ? 'الكاشير' : 'Cashier' }] : []),
@@ -42,8 +44,13 @@ export function useNav() {
       { to: '/dashboard/design', icon: Wand2, label: t('dash.design') },
       { to: '/dashboard/theme', icon: Palette, label: t('dash.theme') },
       { to: '/dashboard/settings', icon: Settings, label: t('dash.settings') },
+      ...(perm ? [] : [{ to: '/dashboard/staff', icon: UserCog, label: isRtl ? 'الموظفين' : 'Staff' }]),
     ] },
   ];
+  // A staff account only sees what its role can open.
+  const ALLOWED = { orders: ['/dashboard/orders', '/dashboard/customers', '/dashboard/reviews'], catalog: ['/dashboard/products', '/dashboard/categories'] };
+  if (!perm || perm === 'manager') return groups;
+  return groups.map((g) => ({ ...g, items: g.items.filter((it) => ALLOWED[perm].includes(it.to)) })).filter((g) => g.items.length);
 }
 
 function Sidebar({ pending }) {
@@ -130,16 +137,18 @@ function MobileTop() {
 
 function MobileNav({ pending }) {
   const { t } = useI18n();
+  const { user } = useAuth();
+  const perm = user?.staffPerm;
   const items = [
     { to: '/dashboard', end: true, icon: LayoutDashboard, label: t('dash.overview') },
     { to: '/dashboard/orders', icon: ShoppingBag, label: t('dash.orders'), n: pending },
     { fab: true },
     { to: '/dashboard/products', icon: Package, label: t('dash.products') },
     { to: '/dashboard/more', icon: Menu, label: t('dash.more') },
-  ];
+  ].filter((it) => (perm === 'orders' ? ['/dashboard/orders', '/dashboard/more'].includes(it.to) : perm === 'catalog' ? it.fab || ['/dashboard/products', '/dashboard/more'].includes(it.to) : true));
   return (
     <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-elevated/95 backdrop-blur-md pb-safe md:hidden" aria-label="Dashboard">
-      <ul className="grid h-16 grid-cols-5">
+      <ul className="grid h-16" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
         {items.map((it, i) => it.fab ? (
           <li key="fab" className="grid place-items-center">
             <Link to="/dashboard/products/new" aria-label={t('dash.addProduct')} className="-mt-6 grid h-14 w-14 place-items-center rounded-2xl bg-primary text-on-primary shadow-lift ring-4 ring-canvas transition active:scale-90">
@@ -199,7 +208,8 @@ export default function DashboardLayout() {
   const { pathname } = useLocation();
   const { t } = useI18n();
   useTheme(DASHBOARD_THEME);
-  const { data: counts } = useApi(user ? `/owner/orders?limit=1&_=${pathname.startsWith('/dashboard/orders') ? 'o' : 'x'}` : null);
+  const navGroups = useNav();
+  const { data: counts } = useApi(user && user.staffPerm !== 'catalog' ? `/owner/orders?limit=1&_=${pathname.startsWith('/dashboard/orders') ? 'o' : 'x'}` : null);
   const pending = counts?.counts?.pending || 0;
 
   useEffect(() => { document.title = `${t('dash.overview')} · ${t('app.name')}`; }, [t]);
@@ -240,6 +250,12 @@ export default function DashboardLayout() {
 
   if (!ready) return <div className="grid min-h-dvh place-items-center"><Skeleton className="h-10 w-40" /></div>;
   if (!user || !store) return <Navigate to={`/login?next=${encodeURIComponent(pathname)}`} replace />;
+  // A staff account is sent home from any page its role cannot open (the server refuses the data anyway).
+  if (user.staffPerm === 'orders' || user.staffPerm === 'catalog') {
+    const ok = navGroups.flatMap((g) => g.items).map((it) => it.to).concat('/dashboard/more');
+    if (!ok.some((to) => pathname === to || pathname.startsWith(`${to}/`))) return <Navigate to={user.staffPerm === 'orders' ? '/dashboard/orders' : '/dashboard/products'} replace />;
+  }
+  if (user.staffPerm && pathname.startsWith('/dashboard/staff')) return <Navigate to="/dashboard" replace />;
 
   return (
     <div className="min-h-dvh bg-canvas">

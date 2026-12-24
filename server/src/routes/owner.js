@@ -15,6 +15,8 @@ import { ownerView as waProductsView } from '../lib/wa-quota.js';
 import { h, notFound, badRequest, AppError } from '../lib/errors.js';
 import { cashierAccess } from '../lib/cashier-access.js';
 import { requireOwner } from '../lib/auth.js';
+import { shopGuard, recordReason, cancelReasonKeys, CANCEL_REASONS } from '../lib/order-guard.js';
+import { staffAllowed, listStaff, addStaff, updateStaff, removeStaff, PERMS } from '../lib/store-staff.js';
 import { checkRateLimit } from '../lib/rate-limit.js';
 import { addStory, ownStories, removeStory, activeCount, storiesAllowed, STORY_MAX_ACTIVE, STORY_TTL_HOURS } from '../lib/stories.js';
 import { saveStoryVideo, deleteStoryVideo, looksLikeVideo, VIDEO_MAX_SECONDS, VIDEO_MAX_BYTES } from '../lib/story-video.js';
@@ -59,6 +61,8 @@ const r = Router();
 // Store-owner JWT, or — when mounted under /api/admin/stores/:slug/as — the platform admin acting on that store (key-checked upstream).
 r.use((req, res, next) => (req.adminStore ? next() : requireOwner(req, res, next)));
 
+// A staff member (orders / catalog / manager) only reaches what their role allows.
+r.use((req, res, next) => (req.staffPerm && !staffAllowed(req.staffPerm, req.method, req.path) ? next(new AppError(403, 'staff_forbidden', 'This account is not allowed to do that. Ask the store owner.')) : next()));
 r.use('/promotions', promotionsRouter);
 r.get('/product-types', h((_req, res) => res.json(productTypeTree())));
 r.get('/moda-types', h((_req, res) => {
@@ -84,15 +88,42 @@ const pct = (cur, prev) => (prev ? Math.round(((cur - prev) / prev) * 1000) / 10
 
 r.get('/notifications', h((req, res) => {
   const since = typeof req.query.since === 'string' ? req.query.since : '1970-01-01T00:00:00.000Z';
-  const newOrders = q.all(
+  const hideOrders = req.staffPerm === 'catalog'; // no customer data for catalog staff
+  const newOrders = hideOrders ? [] : q.all(
     "SELECT number, customer_name, phone, city, total, created_at FROM orders WHERE store_id=? AND created_at > ? ORDER BY created_at DESC LIMIT 5",
     [req.store.id, since],
   );
-  const pending = q.val("SELECT COUNT(*) FROM orders WHERE store_id=? AND status='pending'", [req.store.id]);
+  const pending = hideOrders ? 0 : q.val("SELECT COUNT(*) FROM orders WHERE store_id=? AND status='pending'", [req.store.id]);
   const adminFlagged = q.val("SELECT COUNT(*) FROM products WHERE store_id=? AND status<>'archived' AND (admin_review_status='flagged' OR (admin_review_note IS NOT NULL AND admin_review_note<>''))", [req.store.id]) || 0;
   res.json({ pending, adminFlagged, newOrders, now: nowIso() });
 }));
 
+/* ---- store staff: the owner adds people with a limited role ---- */
+const staffBody = z.object({ name: z.string().trim().min(2).max(60), email: z.string().trim().toLowerCase().email(), password: z.string().min(8).max(100), perm: z.enum(PERMS) });
+r.get('/staff', h((req, res) => {
+  if (req.staffPerm) throw new AppError(403, 'staff_forbidden', 'Only the store owner manages staff.');
+  res.json({ items: listStaff(req.store.id), perms: PERMS });
+}));
+r.post('/staff', h(async (req, res) => {
+  if (req.staffPerm) throw new AppError(403, 'staff_forbidden', 'Only the store owner manages staff.');
+  const d = staffBody.parse(req.body);
+  if (q.get('SELECT 1 AS x FROM users WHERE lower(email)=?', [d.email])) throw new AppError(409, 'email_taken', 'This email is already used.');
+  if (q.val('SELECT COUNT(*) FROM store_staff WHERE store_id=? AND active=1', [req.store.id]) >= 10) throw new AppError(422, 'staff_limit', 'Up to 10 staff accounts.');
+  const id = await addStaff(req.store.id, d);
+  res.status(201).json({ id });
+}));
+r.put('/staff/:id', h(async (req, res) => {
+  if (req.staffPerm) throw new AppError(403, 'staff_forbidden', 'Only the store owner manages staff.');
+  const d = z.object({ perm: z.enum(PERMS).optional(), active: z.boolean().optional(), password: z.string().min(8).max(100).optional() }).parse(req.body);
+  if (d.active && q.val('SELECT COUNT(*) FROM store_staff WHERE store_id=? AND active=1 AND id<>?', [req.store.id, Number(req.params.id)]) >= 10) throw new AppError(422, 'staff_limit', 'Up to 10 staff accounts.');
+  if (!(await updateStaff(req.store.id, Number(req.params.id), d))) throw new AppError(404, 'not_found', 'Staff member not found.');
+  res.json({ ok: true });
+}));
+r.delete('/staff/:id', h(async (req, res) => {
+  if (req.staffPerm) throw new AppError(403, 'staff_forbidden', 'Only the store owner manages staff.');
+  if (!(await removeStaff(req.store.id, Number(req.params.id)))) throw new AppError(404, 'not_found', 'Staff member not found.');
+  res.json({ ok: true });
+}));
 r.get('/wa-products', h((req, res) => res.json(waProductsView(req.store))));
 r.get('/store', h((req, res) => {
   const t = buildTheme(json(req.store.theme_json, {}));
@@ -1212,7 +1243,7 @@ r.get('/orders/:id', h((req, res) => {
   const runShare = runCost == null || runPosition < 0 ? null : Math.floor(runCost / runOrders.length) + (runPosition < runCost % runOrders.length ? 1 : 0);
   res.json({
     order: {
-      hasTry: !!o.has_try, tryOutcome: o.try_outcome || null,
+      hasTry: !!o.has_try, tryOutcome: o.try_outcome || null, guard: o.delivery_by === 'pickup' ? null : shopGuard(o),
       id: o.id, number: o.number, status: o.status, deliveryBy: o.delivery_by, pickupBranch: o.pickup_branch || '', reserveUntil: o.reserve_until || null, reserveRecord: o.delivery_by === 'pickup' ? reserveRecord(o.phone) : null, deliveryGroup: o.delivery_group, handoffAt: o.handoff_at, next: ownerNext(o), createdAt: o.created_at, updatedAt: o.updated_at,
       customer: { id: customer?.id, name: o.customer_name, phone: o.phone, governorate: o.governorate, city: o.city, address: o.address, ordersCount: customer?.orders_count || 1, totalSpent: customer?.total_spent ?? o.total },
       notes: o.notes, storeNote: o.store_note || null, payment: o.payment_method, coupon: o.coupon_code, platformDiscount: o.platform_discount || 0,
@@ -1273,7 +1304,10 @@ r.post('/orders/:id/returns', h((req, res) => {
 r.patch('/orders/:id/status', h((req, res) => {
   const o = q.get('SELECT * FROM orders WHERE id=? AND store_id=?', [req.params.id, req.store.id]);
   if (!o) throw notFound('Order');
-  const { status, note } = z.object({ status: z.enum(['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled']), note: z.string().trim().max(300).optional() }).parse(req.body);
+  const { status, note: said, reason: given } = z.object({ status: z.enum(['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled']), note: z.string().trim().max(300).optional(), reason: z.enum(cancelReasonKeys).optional() }).parse(req.body);
+  // a reservation's note is a fixed code that other screens read: it is kept as it is
+  const reason = status !== 'cancelled' ? null : o.delivery_by === 'pickup' ? ({ unavailable: 'out_of_stock', no_show: 'no_show' }[said] || given) : given;
+  const note = reason && o.delivery_by !== 'pickup' ? [CANCEL_REASONS[reason], said].filter(Boolean).join(' — ') : said;
   if (o.delivery_by === 'platform' && PLATFORM_STATUSES.includes(status)) throw badRequest('platform_delivers', 'Twist handles pickup and delivery of this order.');
   if (!(flowFor(o)[o.status] || []).includes(status)) throw badRequest('invalid_transition', 'This status change is not allowed.');
   const feeNeedsRequote = o.delivery_group && (o.delivery_fee_status === 'offered' || o.delivery_fee_status === 'rejected' || (o.delivery_fee_status === 'confirmed' && o.delivery_fee_quote != null));
@@ -1319,6 +1353,7 @@ r.patch('/orders/:id/status', h((req, res) => {
       }
     }
   });
+  if (reason) recordReason(o.id, 'cancel', reason, 'shop');
   if (feeNeedsRequote && status === 'cancelled') {
     const notified = new Set();
     for (const item of q.all("SELECT buyer_id,track_token FROM orders WHERE delivery_group=? AND status<>'cancelled'", [o.delivery_group])) if (item.buyer_id && !notified.has(item.buyer_id)) {

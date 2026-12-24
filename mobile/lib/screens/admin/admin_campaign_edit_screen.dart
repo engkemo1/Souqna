@@ -360,7 +360,7 @@ class _AdminCampaignEditScreenState extends State<AdminCampaignEditScreen> {
                   ],
                   const SizedBox(height: 6),
                   DropdownButtonFormField<String>(
-                    value: _mode,
+                    initialValue: _mode,
                     decoration: const InputDecoration(labelText: 'لو المنتج عليه خصم أصلاً'),
                     items: const [
                       DropdownMenuItem(value: 'best', child: Text('الأكبر منهم')),

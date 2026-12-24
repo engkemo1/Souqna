@@ -11,6 +11,7 @@ class OwnerUser {
     required this.email,
     required this.role,
     this.mustChangePassword = false,
+    this.staffPerm,
   });
 
   final int id;
@@ -19,12 +20,16 @@ class OwnerUser {
   final String role;
   final bool mustChangePassword;
 
+  /// null = the store owner; otherwise the staff role: orders | catalog | manager.
+  final String? staffPerm;
+
   OwnerUser copyWith({bool? mustChangePassword}) => OwnerUser(
         id: id,
         name: name,
         email: email,
         role: role,
         mustChangePassword: mustChangePassword ?? this.mustChangePassword,
+        staffPerm: staffPerm,
       );
 
   static OwnerUser? tryFromJson(Map<String, dynamic> j) {
@@ -35,6 +40,7 @@ class OwnerUser {
       email: (j['email'] ?? '').toString(),
       role: (j['role'] ?? '').toString(),
       mustChangePassword: j['mustChangePassword'] == true,
+      staffPerm: j['staffPerm'] is String ? j['staffPerm'] as String : null,
     );
   }
 }
@@ -203,7 +209,15 @@ class OwnerOrderDetail {
     this.refunded = 0,
     this.payment,
     this.storeNote,
+    this.trustLevel = '',
+    this.trustLabel = '',
+    this.buyerConfirmed = false,
   });
+
+  /// green | yellow | red, from the number's past orders on Twist ('' = not known).
+  final String trustLevel;
+  final String trustLabel;
+  final bool buyerConfirmed;
 
   final String? coupon;
   final num platformDiscount;
@@ -270,6 +284,9 @@ class OwnerOrderDetail {
       refunded: numOf(j['refunded']),
       payment: strOf(j['payment']),
       storeNote: strOf(j['storeNote']),
+      trustLevel: j['guard'] is Map ? '${(j['guard'] as Map)['level'] ?? ''}' : '',
+      trustLabel: j['guard'] is Map ? '${(j['guard'] as Map)['label'] ?? ''}' : '',
+      buyerConfirmed: j['guard'] is Map && (j['guard'] as Map)['buyerConfirmed'] == true,
     );
   }
 }

@@ -103,12 +103,16 @@ class MarketHome {
     required this.departments,
     required this.shelves,
     required this.productCount,
+    this.photoSearch = true,
   });
 
   final List<Store> stores;
   final List<Department> departments;
   final List<Shelf> shelves;
   final int productCount;
+
+  /// Twila (the stylist behind the photo search banner) is on, same switch as the website.
+  final bool photoSearch;
 
   List<Department> get topDepartments =>
       departments.where((d) => d.parent == null && d.products > 0).toList();
@@ -149,6 +153,7 @@ class MarketHome {
       departments: _list(j['departments']).map(Department.tryFromJson).whereType<Department>().toList(),
       shelves: all,
       productCount: products,
+      photoSearch: !(j['features'] is Map && (j['features'] as Map)['stylist'] == false),
     );
   }
 }

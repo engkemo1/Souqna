@@ -366,7 +366,7 @@ class _ProductPickerState extends State<_ProductPicker> {
     final my = ++_seq;
     setState(() => _loading = true);
     try {
-      final r = await widget.repo.reviewProducts(q.trim());
+      final r = await widget.repo.reviewPickProducts(q.trim());
       if (mounted && my == _seq) setState(() => _items = r);
     } catch (_) {
     } finally {

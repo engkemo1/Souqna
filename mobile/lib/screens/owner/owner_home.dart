@@ -33,6 +33,7 @@ import 'owner_services_screen.dart';
 import '../../widgets/qr_share_sheet.dart';
 import 'owner_design_screen.dart';
 import 'owner_pos_screen.dart';
+import 'owner_staff_screen.dart';
 import 'owner_theme_screen.dart';
 
 /// Owner area: overview, orders, products and a "more" page (reviews, customers, account).
@@ -60,11 +61,15 @@ class _OwnerHomeState extends State<OwnerHome> {
     push.listen((m) {
       if (mounted) showPushBanner(context, m);
     }).then((s) => _disposed ? s?.cancel() : _msgSub = s);
-    // Tapping an alert opens the orders tab (new order, order waiting, cancel request).
+    // Tapping an alert opens the tab it is about (orders by default).
     push.listenOpened((m) {
       if (!mounted) return;
       if ('${m.data['app'] ?? ''}' == 'admin') return; // a platform-admin alert that reached this phone: not ours to open
-      setState(() => _index = 1);
+      final url = '${m.data['url'] ?? ''}';
+      // stock alerts → products, the evening summary / weekly report → overview, everything else (orders, reviews) → orders
+      final keys = _tabKeys(context.read<SessionState>().staffPerm);
+      final want = url.startsWith('/dashboard/products') ? 'products' : (url == '/dashboard' || url == '/dashboard/') ? 'overview' : 'orders';
+      setState(() => _index = keys.contains(want) ? keys.indexOf(want) : 0);
       final id = int.tryParse(RegExp(r'/dashboard/orders/(\d+)').firstMatch('${m.data['url'] ?? ''}')?.group(1) ?? '');
       if (id != null) Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => OrderDetailScreen(orderId: id)));
       if (id == null && '${m.data['url'] ?? ''}'.startsWith('/dashboard/reviews')) Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const OwnerReviewsScreen()));
@@ -79,16 +84,27 @@ class _OwnerHomeState extends State<OwnerHome> {
     super.dispose();
   }
 
-  static const _titles = ['نظرة عامة', 'الطلبات', 'المنتجات', 'المزيد'];
+  /// Tabs this account may open: the overview (sales figures) is for the owner and managers; orders / catalog staff get their own tab only.
+  static List<String> _tabKeys(String? perm) => perm == 'orders' ? ['orders', 'more'] : perm == 'catalog' ? ['products', 'more'] : ['overview', 'orders', 'products', 'more'];
+  static const _titles = {'overview': 'نظرة عامة', 'orders': 'الطلبات', 'products': 'المنتجات', 'more': 'المزيد'};
 
   @override
   Widget build(BuildContext context) {
     final session = context.watch<SessionState>();
     final storeName = session.store?.name.pick() ?? 'لوحة المحل';
+    final keys = _tabKeys(session.staffPerm);
+    final index = _index < keys.length ? _index : 0;
+    final page = <String, Widget>{'overview': const OverviewTab(), 'orders': const OrdersTab(), 'products': const ProductsTab(), 'more': _MoreTab(storeName: storeName)};
+    const nav = {
+      'overview': ChromeNavItem('نظرة عامة', Icons.insights_outlined, Icons.insights_rounded),
+      'orders': ChromeNavItem('الطلبات', Icons.receipt_long_outlined, Icons.receipt_long_rounded),
+      'products': ChromeNavItem('المنتجات', Icons.inventory_2_outlined, Icons.inventory_2_rounded),
+      'more': ChromeNavItem('المزيد', Icons.grid_view_outlined, Icons.grid_view_rounded),
+    };
     return Scaffold(
       appBar: navyAppBar(
-        title: _index == 0 ? storeName : _titles[_index],
-        subtitle: _index == 0 ? 'لوحة المحل' : storeName,
+        title: keys[index] == 'overview' ? storeName : _titles[keys[index]]!,
+        subtitle: keys[index] == 'overview' ? 'لوحة المحل' : storeName,
         actions: [
           NotificationBell(
             load: () => context.read<Repository>().ownerInbox(),
@@ -100,26 +116,16 @@ class _OwnerHomeState extends State<OwnerHome> {
         children: [
           Expanded(
             child: IndexedStack(
-              index: _index,
-              children: [
-                const OverviewTab(),
-                const OrdersTab(),
-                const ProductsTab(),
-                _MoreTab(storeName: storeName),
-              ],
+              index: index,
+              children: [for (final k in keys) page[k]!],
             ),
           ),
         ],
       ),
       bottomNavigationBar: FloatingNavBar(
-        index: _index,
+        index: index,
         onTap: (i) => setState(() => _index = i),
-        items: const [
-          ChromeNavItem('نظرة عامة', Icons.insights_outlined, Icons.insights_rounded),
-          ChromeNavItem('الطلبات', Icons.receipt_long_outlined, Icons.receipt_long_rounded),
-          ChromeNavItem('المنتجات', Icons.inventory_2_outlined, Icons.inventory_2_rounded),
-          ChromeNavItem('المزيد', Icons.grid_view_outlined, Icons.grid_view_rounded),
-        ],
+        items: [for (final k in keys) nav[k]!],
       ),
     );
   }
@@ -151,6 +157,12 @@ class _MoreTab extends StatelessWidget {
         ('العملاء والأرقام', Icons.star_outline_rounded, 'التقييمات', 'رد على العملاء أو أخفي تقييم', () => _open(context, const OwnerReviewsScreen())),
         ('حسابك', Icons.lock_outline, 'تغيير الباسورد', '', () => _open(context, const ChangePasswordScreen())),
     ];
+    final perm = context.watch<SessionState>().staffPerm;
+    // The owner also manages staff; staff only see the tiles their role can open.
+    if (perm == null) all.insert(all.length - 1, ('حسابك', Icons.badge_outlined, 'الموظفين', 'ضيف موظفين بصلاحيات محددة', () => _open(context, const OwnerStaffScreen())));
+    if (perm == 'orders') all.removeWhere((t) => !const {'العملاء', 'التقييمات', 'تغيير الباسورد'}.contains(t.$3));
+    if (perm == 'catalog') all.removeWhere((t) => !const {'الأقسام', 'تغيير الباسورد'}.contains(t.$3));
+    if (perm == 'manager') all.removeWhere((t) => t.$3 == 'الموظفين');
     final session = context.watch<SessionState>();
     final slug = session.store?.slug ?? '';
     final link = 'https://twistegy.com/s/$slug';

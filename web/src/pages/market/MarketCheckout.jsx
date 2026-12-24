@@ -1,5 +1,5 @@
 import OrderComments from '../../components/OrderComments.jsx';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, Banknote, Lock, ShoppingBag, Store, MapPin, Tag, X } from 'lucide-react';
 import { GOVERNORATES } from '@souqna/shared';
@@ -23,7 +23,7 @@ import { loadGifts } from '../../lib/promoClient.js';
 import { GiftRows, AppliedOffers } from '../../components/promo/CartOffers.jsx';
 import SmartImage from '../../components/ui/SmartImage.jsx';
 import { areaLooksReal } from '../../lib/areaCheck.js';
-import { govForArea, govCodesOfArea, GOV_CODE_BY_AR } from '../../lib/egyptAreas.js';
+import { followGov, govCodesOfArea, GOV_CODE_BY_AR } from '../../lib/egyptAreas.js';
 import AreaCombobox from '../../components/market/AreaCombobox.jsx';
 import { CheckoutLocationPicker, reverseGeocode } from '../../components/ui/MapView.jsx';
 import { useToast } from '../../components/ui/Toast.jsx';
@@ -186,11 +186,13 @@ export default function MarketCheckout() {
   const [areaOk, setAreaOk] = useState(''); // the area text the shopper confirmed
   useEffect(() => { let alive = true; api('/marketplace/delivery-areas').then((d) => { if (alive) setAreas((d?.areas || []).map((x) => ({ ...x, name: x?.name || x?.city })).filter((x, i, arr) => x.name && arr.findIndex((y) => y.name === x.name) === i)); }).catch(() => {}); return () => { alive = false; }; }, []);
   // the governorate follows the area the shopper picks or types (when it names a place of one other governorate); changing the governorate by hand afterwards is left alone
+  const govAuto = useRef(null); // what the area changed the governorate from / to, so half-typed names never leave a wrong governorate behind
   const zoneNames = useMemo(() => new Set(areas.map((x) => String(x.name || '').trim())), [areas]);
   useEffect(() => {
-    const c = form.city.trim(); if (!c) return;
-    const next = govForArea(c, form.governorate, zoneNames.has(c));
-    if (next && next !== form.governorate) setForm((f) => (f.city.trim() === c ? { ...f, governorate: next } : f));
+    const c = form.city.trim();
+    const { gov: next, auto } = followGov(govAuto.current, c, form.governorate, zoneNames.has(c));
+    govAuto.current = auto;
+    if (next !== form.governorate) setForm((f) => (f.city.trim() === c ? { ...f, governorate: next } : f));
   }, [form.city, zoneNames]); // eslint-disable-line react-hooks/exhaustive-deps
   const sortedAreas = useMemo(() => [...areas].sort((a, b) => String(a.name).localeCompare(String(b.name), 'ar')), [areas]);
   const [pinnedArea, setPinnedArea] = useState('');
@@ -320,7 +322,7 @@ export default function MarketCheckout() {
           <Field label={ar ? 'المحافظة' : 'Governorate'}><Select value={form.governorate} onChange={set('governorate')}>{GOVERNORATES.map((g) => <option key={g} value={g}>{t(`gov.${g}`)}</option>)}</Select></Field>
           <Field label={ar ? 'المنطقة' : 'Area'} hint={pinnedArea ? (ar ? `حددنا منطقتك من الدبوس: ${pinnedArea}. لو غلط غيّرها.` : `Area set from your pin: ${pinnedArea}. Change it if wrong.`) : undefined}>
             <AreaCombobox areas={sortedAreas} value={form.city} lang={lang}
-              onText={(v, govName) => { setAreaTouched(true); setError(''); setAreaDoubt(false); setPinnedArea(''); setPinChoices([]); const g = govName ? GOV_CODE_BY_AR[govName] : null; setForm((f) => ({ ...f, city: v, ...(g ? { governorate: g } : {}) })); }}
+              onText={(v, govName) => { setAreaTouched(true); setError(''); setAreaDoubt(false); setPinnedArea(''); setPinChoices([]); const g = govName ? GOV_CODE_BY_AR[govName] : null; if (g) govAuto.current = null; setForm((f) => ({ ...f, city: v, ...(g ? { governorate: g } : {}) })); }}
               onPick={(a) => { setAreaTouched(true); setError(''); setPinnedArea(''); setForm((f) => ({ ...f, city: a.name })); if (a.lat != null && a.lng != null) setCoords({ lat: a.lat, lng: a.lng }); }} />
             {pinChoices.length > 0 && (
               <div className="mt-2">

@@ -11,6 +11,7 @@ import '../models/store.dart';
 import '../theme.dart';
 import '../widgets/app_states.dart';
 import '../widgets/cart_button.dart';
+import '../widgets/follow_button.dart';
 import '../widgets/net_image.dart';
 import '../util/format.dart';
 import '../widgets/product_tile.dart';
@@ -342,6 +343,8 @@ class _StoreScreenState extends State<StoreScreen> {
                 ),
               ],
               const SizedBox(height: 14),
+              SizedBox(width: double.infinity, child: FollowButton(slug: widget.slug)),
+              const SizedBox(height: 8),
               Row(
                 children: [
                   if ((store.phone ?? '').isNotEmpty) ...[

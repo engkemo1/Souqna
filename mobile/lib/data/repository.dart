@@ -1,4 +1,7 @@
 import '../api/api_client.dart';
+import '../models/address.dart';
+import '../models/bilingual.dart';
+import '../models/growth.dart';
 import '../models/market.dart';
 import '../models/media.dart';
 import '../models/order.dart';
@@ -50,6 +53,45 @@ class Repository {
   Future<HourDeal?> hourDeal() async {
     final j = _map(await _api.get('/growth/hour-deal'));
     return HourDeal.tryFromJson(j['deal']);
+  }
+
+  // ---- invite a friend, credits, looks, similar products
+
+  Future<ReferralConfig> referralConfig() async => ReferralConfig.fromJson(_map(await _api.get('/growth/config'))['referral']);
+
+  /// The signed-in shopper's own invite code (it never changes) and the private token that shows its rewards.
+  Future<({String code, String token})> referralJoin() async {
+    final j = _map(await _api.post('/growth/referral/join'));
+    return (code: '${j['code'] ?? ''}', token: '${j['token'] ?? ''}');
+  }
+
+  Future<ReferralStatus> referralStatus(String token) async =>
+      ReferralStatus.fromJson(_map(await _api.get('/growth/referral/status', query: {'token': token})));
+
+  /// Records that a friend's link was opened. Returns the proof [referralClaim] needs; pass the [known] one to reuse it.
+  Future<String> referralVisit(String code, String? known) async {
+    final j = _map(await _api.post('/growth/referral/visit', {'code': code, if (known != null) 'vt': known}));
+    return '${j['vt'] ?? ''}';
+  }
+
+  /// Takes the friend's gift. Returns the coupon, or '' when only the inviter is rewarded.
+  Future<String> referralClaim(String code, String visit) async {
+    final j = _map(await _api.post('/growth/referral/claim', {'code': code, 'vt': visit}));
+    return '${j['code'] ?? ''}';
+  }
+
+  /// The signed-in shopper's unused personal coupons.
+  Future<List<Credit>> myCredits() async =>
+      _list(_map(await _api.get('/growth/my-credits'))['items']).map(Credit.tryFromJson).whereType<Credit>().toList();
+
+  /// Today's complete outfits (empty when the admin has none).
+  Future<List<DayLook>> dayLooks() async =>
+      _list(_map(await _api.get('/look-of-day'))['entries']).map(DayLook.tryFromJson).whereType<DayLook>().toList();
+
+  /// Products from the same sections as [ids].
+  Future<List<ProductCard>> similar(List<int> ids, {String? notStore}) async {
+    final j = _map(await _api.get('/similar', query: {'ids': ids.take(10).join(','), if (notStore != null) 'notStore': notStore}));
+    return _list(j['items']).map(ProductCard.tryFromJson).whereType<ProductCard>().toList();
   }
 
   /// Stories of Twist and of the shops (photo and text slides).
@@ -208,6 +250,16 @@ class Repository {
     return _list(j['areas']);
   }
 
+  /// Is the typed area a real place? null when the server could not tell (or could not be reached): never a reason to stop an order.
+  Future<bool?> areaIsReal(String city, String governorate) async {
+    try {
+      final real = _map(await _api.post('/marketplace/check-area', {'city': city, 'governorate': governorate}))['real'];
+      return real is bool ? real : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Places one order per store in a single request (POST /marketplace/orders).
   Future<List<PlacedOrder>> placeMarketOrder(Map<String, dynamic> body) async {
     final j = _map(await _api.post('/marketplace/orders', body));
@@ -242,10 +294,33 @@ class Repository {
     await _api.post('/push/fcm/shopper', {'token': token, 'trackTokens': trackTokens});
   }
 
-  /// The shopper cancels their own order. Returns the refreshed tracking view.
-  Future<TrackedOrder> cancelOrder(String token) async {
-    final j = _map(await _api.post('/track/$token/cancel', <String, dynamic>{}));
+  /// «أكّد طلبي»: the shopper really wants this order (the whole basket). Returns the refreshed tracking view.
+  Future<TrackedOrder> confirmOrder(String token) async {
+    final j = _map(await _api.post('/track/$token/confirm', <String, dynamic>{}));
     return TrackedOrder.fromJson(_map(j['order']));
+  }
+
+  /// The shopper cancels their own order. Returns the refreshed tracking view.
+  Future<TrackedOrder> cancelOrder(String token, {String? reason}) async {
+    final j = _map(await _api.post('/track/$token/cancel', <String, dynamic>{if (reason != null) 'reason': reason}));
+    return TrackedOrder.fromJson(_map(j['order']));
+  }
+
+  /// The shopper reviews one item of a delivered order (optionally with photos). One review per item per order.
+  Future<void> submitReview(
+    String token, {
+    required int productId,
+    required int rating,
+    String comment = '',
+    String? fit,
+    List<List<int>> photos = const [],
+  }) async {
+    await _api.postFiles(
+      '/track/$token/review',
+      field: 'photos',
+      files: [for (var i = 0; i < photos.length; i++) MapEntry('review-${i + 1}.jpg', photos[i])],
+      fields: {'productId': '$productId', 'rating': '$rating', 'comment': comment, if (fit != null) 'fit': fit},
+    );
   }
 
   // ---------- owner ----------
@@ -312,6 +387,66 @@ class Repository {
 
   Future<void> buyerLogoutAll() async {
     await _api.post('/buyer/logout-all');
+  }
+
+  /// Permanently deletes the shopper's account. The shops keep their order records, no longer linked to it.
+  Future<void> buyerDeleteAccount() async {
+    await _api.post('/buyer/delete-account');
+  }
+
+  /// "Order again": an old order's pieces, re-priced and re-checked against today's stock.
+  /// Returns `{store: {slug, name}, lines: [...], skipped: [...]}`. Only for orders linked to the signed-in account.
+  Future<Map<String, dynamic>> buyerReorder(String number) async =>
+      _map(await _api.post('/buyer/orders/${Uri.encodeComponent(number)}/reorder'));
+
+  List<BuyerAddress> _addresses(Object? j) => _list(_map(j)['items']).map(BuyerAddress.fromJson).toList();
+
+  /// The shopper's saved delivery addresses, the default one first.
+  Future<List<BuyerAddress>> buyerAddresses() async => _addresses(await _api.get('/buyer/addresses'));
+
+  /// Adds the address, or updates it when it already has an id. Returns the refreshed list.
+  Future<List<BuyerAddress>> saveBuyerAddress(BuyerAddress a, {bool? makeDefault}) async {
+    final body = a.toJson(isDefault: makeDefault);
+    return _addresses(a.id == null ? await _api.post('/buyer/addresses', body) : await _api.put('/buyer/addresses/${a.id}', body));
+  }
+
+  Future<List<BuyerAddress>> deleteBuyerAddress(int id) async => _addresses(await _api.delete('/buyer/addresses/$id'));
+
+  /// Shops the shopper follows.
+  Future<List<({String slug, String name})>> buyerFollows() async {
+    final j = _map(await _api.get('/buyer/follows'));
+    return [
+      for (final s in _list(j['stores']))
+        if (s['slug'] is String) (slug: s['slug'] as String, name: Bilingual.fromJson(s['name']).pick()),
+    ];
+  }
+
+  Future<void> setBuyerFollow(String slug, bool on) async {
+    if (on) {
+      await _api.post('/buyer/follows', {'slug': slug});
+    } else {
+      await _api.delete('/buyer/follows/$slug');
+    }
+  }
+
+  /// Products the shopper asked to be alerted about (price drop / back in stock).
+  Future<Set<int>> buyerWatches() async {
+    final ids = _map(await _api.get('/buyer/watches'))['productIds'];
+    return ids is List ? ids.whereType<num>().map((n) => n.toInt()).toSet() : <int>{};
+  }
+
+  Future<void> setBuyerWatch(int productId, bool on) async {
+    if (on) {
+      await _api.post('/buyer/watches', {'productId': productId});
+    } else {
+      await _api.delete('/buyer/watches/$productId');
+    }
+  }
+
+  /// Private tracking tokens of the orders linked to the signed-in account (newest first, up to 50), whichever phone placed them.
+  Future<List<String>> buyerOrderTokens() async {
+    final j = _map(await _api.get('/buyer/orders'));
+    return _list(j['items']).map((o) => o['token']).whereType<String>().where((t) => t.isNotEmpty).toList();
   }
 
   /// The shop's own profile and settings (`/owner/store`).
@@ -419,10 +554,11 @@ class Repository {
   }
 
   /// The PATCH answer is not needed by the UI, so callers reload the order afterwards.
-  Future<void> setOrderStatus(int id, String status, {String? note}) async {
+  Future<void> setOrderStatus(int id, String status, {String? note, String? reason}) async {
     await _api.patch('/owner/orders/$id/status', {
       'status': status,
       if (note != null && note.isNotEmpty) 'note': note,
+      if (reason != null) 'reason': reason,
     });
   }
 
@@ -506,6 +642,20 @@ class Repository {
     final list = j['items'];
     if (list is! List) return const [];
     return [for (final n in list) if (n is Map) Map<String, dynamic>.from(n)];
+  }
+
+  // ---- store staff (owner only)
+  Future<List<Map<String, dynamic>>> staffList() async => _list(_map(await _api.get('/owner/staff'))['items']);
+  Future<void> addStaff(Map<String, dynamic> body) async {
+    await _api.post('/owner/staff', body);
+  }
+
+  Future<void> updateStaff(int id, Map<String, dynamic> body) async {
+    await _api.put('/owner/staff/$id', body);
+  }
+
+  Future<void> deleteStaff(int id) async {
+    await _api.delete('/owner/staff/$id');
   }
 
   /// «استلم العروض»: false = the shopper asked to stop offers and cart reminders.

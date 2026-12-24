@@ -353,6 +353,8 @@ class _OfferDialogState extends State<_OfferDialog> {
   final _value = TextEditingController(text: '10');
   final _days = TextEditingController(text: '3');
   static const _link = 'https://twistegy.com/market-cart?src=whatsapp&camp=cart_recovery';
+  // With a discount the link carries the code, so the app / website applies it by itself.
+  static const _dlink = '$_link&coupon={code}';
   int _tpl = 0;
   late final _msg = TextEditingController(text: _templates('percentage')[0].$2);
 
@@ -370,9 +372,9 @@ class _OfferDialogState extends State<_OfferDialog> {
       ];
     }
     return [
-      ('هدية للعودة', 'أهلاً $who 🎁\nجهزنا لك هدية على سلتك:\n$items\n\n✅ {discount} بكود {code}\n⏳ صالح لمدة {days} أيام ولمرة واحدة ليك إنت بس.\n\nافتح سلتك واستلم هديتك 👇\n$_link'),
-      ('مستعجل', '$who، عرضك بيخلص قريب ⏳\n{discount} على طلبك:\n$items\nالكود: {code} (صالح {days} أيام بس).\nاستخدمه عند الدفع قبل ما يخلص 👇\n$_link'),
-      ('قصيرة ومباشرة', 'أهلاً $who 👋 {discount} على سلتك بكود {code}.\nكمّل طلبك من هنا 👇\n$_link'),
+      ('هدية للعودة', 'أهلاً $who 🎁\nجهزنا لك هدية على سلتك:\n$items\n\n✅ {discount} بكود {code}\n⏳ صالح لمدة {days} أيام ولمرة واحدة ليك إنت بس.\n\nافتح سلتك واستلم هديتك 👇\n$_dlink'),
+      ('مستعجل', '$who، عرضك بيخلص قريب ⏳\n{discount} على طلبك:\n$items\nالكود: {code} (صالح {days} أيام بس).\nاستخدمه عند الدفع قبل ما يخلص 👇\n$_dlink'),
+      ('قصيرة ومباشرة', 'أهلاً $who 👋 {discount} على سلتك بكود {code}.\nكمّل طلبك من هنا 👇\n$_dlink'),
     ];
   }
 

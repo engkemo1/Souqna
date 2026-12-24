@@ -83,9 +83,9 @@ const TEMPLATES = (kind) => {
     { id: 'help', label: 'عرض مساعدة', text: `أهلاً {name}،\nحصلتلك أي مشكلة وانت بتكمّل طلبك؟ 🙏\nسلتك ({items}) لسه محفوظة، وفريق Twist جاهز يساعدك في أي خطوة: المقاس، التوصيل أو الدفع.\n\nارجع لسلتك من هنا 👇\n${link}` },
   ];
   return [
-    { id: 'gift', label: 'هدية للعودة', text: `أهلاً {name} 🎁\nجهزنا لك هدية على سلتك:\n{items}\n\n✅ {discount} بكود {code}\n⏳ صالح لمدة {days} أيام ولمرة واحدة ليك إنت بس.\n\nافتح سلتك واستلم هديتك 👇\n${link}` },
-    { id: 'urgent', label: 'مستعجل', text: `{name}، عرضك بيخلص قريب ⏳\n{discount} على طلبك:\n{items}\nالكود: {code} (صالح {days} أيام بس).\nاستخدمه عند الدفع قبل ما يخلص 👇\n${link}` },
-    { id: 'short', label: 'قصيرة ومباشرة', text: `أهلاً {name} 👋 {discount} على سلتك بكود {code}.\nكمّل طلبك من هنا 👇\n${link}` },
+    { id: 'gift', label: 'هدية للعودة', text: `أهلاً {name} 🎁\nجهزنا لك هدية على سلتك:\n{items}\n\n✅ {discount} بكود {code}\n⏳ صالح لمدة {days} أيام ولمرة واحدة ليك إنت بس.\n\nافتح سلتك واستلم هديتك 👇\n${link}&coupon={code}` },
+    { id: 'urgent', label: 'مستعجل', text: `{name}، عرضك بيخلص قريب ⏳\n{discount} على طلبك:\n{items}\nالكود: {code} (صالح {days} أيام بس).\nاستخدمه عند الدفع قبل ما يخلص 👇\n${link}&coupon={code}` },
+    { id: 'short', label: 'قصيرة ومباشرة', text: `أهلاً {name} 👋 {discount} على سلتك بكود {code}.\nكمّل طلبك من هنا 👇\n${link}&coupon={code}` },
   ];
 };
 const fill = (text, v) => text.replaceAll('{name}', (v.name || '').split(' ')[0] || 'يا فندم').replaceAll('{items}', v.items || 'منتجاتك').replaceAll('{total}', String(v.cart_value || ''));
@@ -208,7 +208,7 @@ export function Abandoned({ ab, reload, onOpen }) {
             {v.opted_out && <p className="mt-2 rounded-xl bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-800">طلب إيقاف الرسايل التسويقية — متبعتلوش عروض.</p>}
             <div className="mt-2.5 flex flex-wrap gap-2">
               {!v.opted_out && <button type="button" onClick={() => setOffer(v)} className="inline-flex h-10 items-center gap-2 rounded-full bg-brand px-4 text-sm font-bold text-white"><Gift className="h-4 w-4" />{v.offer_at ? 'ابعت عرض تاني' : 'ابعت عرض'}</button>}
-              {v.phone && !v.opted_out && <a href={waLink(v.phone, `أهلاً ${(v.name || '').split(' ')[0] || 'يا فندم'} 👋 سلتك على Twist لسه فيها: ${v.items || 'منتجاتك'} (إجمالي ${fmtNum(v.cart_value)} ج.م). محتاج مساعدة تكمّل طلبك؟`)} target="_blank" rel="noreferrer" className="inline-flex h-10 items-center gap-2 rounded-full bg-[#25D366] px-4 text-sm font-bold text-white"><MessageCircle className="h-4 w-4" />واتساب</a>}
+              {v.phone && !v.opted_out && <a href={waLink(v.phone, `أهلاً ${(v.name || '').split(' ')[0] || 'يا فندم'} 👋 سلتك على Twist لسه فيها: ${v.items || 'منتجاتك'} (إجمالي ${fmtNum(v.cart_value)} ج.م). محتاج مساعدة تكمّل طلبك؟\nكمّل طلبك من هنا: ${SITE}/market-cart?src=whatsapp&camp=cart_recovery`)} target="_blank" rel="noreferrer" className="inline-flex h-10 items-center gap-2 rounded-full bg-[#25D366] px-4 text-sm font-bold text-white"><MessageCircle className="h-4 w-4" />واتساب</a>}
               {onOpen && <button type="button" onClick={() => onOpen(v.id)} className="inline-flex h-10 items-center rounded-full border border-line px-4 text-sm font-medium">شوف رحلته</button>}
             </div>
           </li>

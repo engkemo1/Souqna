@@ -17,6 +17,8 @@ import '../widgets/app_states.dart';
 import '../widgets/net_image.dart';
 import '../widgets/product_tile.dart';
 import '../widgets/section_header.dart';
+import '../widgets/similar_shelf.dart';
+import '../widgets/watch_tile.dart';
 import 'cart_screen.dart';
 import 'store_screen.dart';
 
@@ -426,6 +428,15 @@ class _ProductScreenState extends State<ProductScreen> {
                   ],
                 ),
               ),
+              // price-drop / back-in-stock alert
+              Container(
+                margin: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+                decoration: _cardBox,
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: WatchTile(productId: p.card.id, soldOut: p.card.isOutOfStock),
+                ),
+              ),
               // trust points
               Container(
                 margin: const EdgeInsets.fromLTRB(12, 10, 12, 0),
@@ -555,6 +566,7 @@ class _ProductScreenState extends State<ProductScreen> {
                   ),
                 ),
               ],
+              SimilarShelf(title: 'منتجات شبهه من محلات تانية', ids: [p.card.id], notStore: widget.storeSlug),
               const SizedBox(height: 28),
             ],
           ),

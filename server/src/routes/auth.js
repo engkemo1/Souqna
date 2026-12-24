@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { q, tx, insert, update } from '../db/index.js';
 import { config } from '../config.js';
 import { notifyPlatformAlert } from '../lib/whatsapp.js';
+import { storeForUser } from '../lib/store-staff.js';
 import { h, AppError } from '../lib/errors.js';
 import {
   signToken,
@@ -37,12 +38,13 @@ r.post('/login', h(async (req, res) => {
     const newHash = await hashPassword(matched);
     update('users', user.id, { password_hash: newHash });
   }
-  const store = q.get('SELECT * FROM stores WHERE owner_id=? LIMIT 1', [user.id]);
+  const found = storeForUser(user.id);
+  const store = found?.store || null;
   const token = signToken(user);
   setAuthCookie(res, token);
   res.json({
     token,
-    user: { id: user.id, name: user.name, email: user.email, role: user.role, mustChangePassword: !!user.must_change_password },
+    user: { id: user.id, name: user.name, email: user.email, role: user.role, mustChangePassword: !!user.must_change_password, staffPerm: found && found.perm !== 'owner' ? found.perm : null },
     store: store ? serializeStore(store) : null,
   });
 }));

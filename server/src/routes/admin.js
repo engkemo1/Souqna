@@ -44,6 +44,7 @@ import featuredRoutes from './admin-featured.js';
 import adminProductsRoutes, { countProductsWithIssues } from './admin-products.js';
 import lookReviewRoutes from './admin-looks.js';
 import adminOrdersRoutes from './admin-orders.js';
+import { guardMap, recordReason } from '../lib/order-guard.js';
 import adminPushRoutes from './admin-push.js';
 import adminNotifyRoutes from './admin-notify.js';
 import adminApplicationRoutes from './admin-applications.js';
@@ -587,6 +588,7 @@ r.post('/delivery-runs/cancel-rejected', h((req, res) => {
       if (item.customer_id) q.run('UPDATE customers SET orders_count=MAX(0,orders_count-1),total_spent=MAX(0,total_spent-?) WHERE id=?', [item.subtotal, item.customer_id]);
       q.run("UPDATE orders SET status='cancelled',updated_at=? WHERE id=?", [now, item.id]);
       insert('order_events', { order_id: item.id, status: 'cancelled', note: 'Customer rejected delivery fee', created_at: now });
+      recordReason(item.id, 'cancel', 'shipping_cost', 'customer');
     }
   });
   const notified = new Set();
@@ -1743,7 +1745,7 @@ r.get('/orders', h((req, res) => {
   const from = `FROM orders o JOIN stores s ON s.id=o.store_id WHERE ${where.join(' AND ')}`;
   const total = q.val(`SELECT COUNT(*) ${from}`, params);
   const items = q.all(`SELECT o.id, o.number, o.status, o.total, o.delivery_by, o.customer_name, o.phone, o.governorate, o.city, o.address, o.notes, o.store_note, o.delivery_group, o.created_at, o.handoff_at, s.name_ar AS store_name, s.slug, s.phone AS store_phone,
-      o.delivery_fee_status, o.shipping, o.shipping_free, o.expected_delivery, o.delivery_attempts,
+      o.delivery_fee_status, o.shipping, o.shipping_free, o.expected_delivery, o.delivery_attempts, o.track_token,
       (SELECT COUNT(*) FROM order_events e WHERE e.order_id=o.id AND e.note LIKE '@note: %') AS note_count,
       (SELECT substr(e.note, 8) FROM order_events e WHERE e.order_id=o.id AND e.note LIKE '@note: %' ORDER BY e.id DESC LIMIT 1) AS last_note
     ${from} ORDER BY o.created_at DESC LIMIT ? OFFSET ?`, [...params, limit, (pg - 1) * limit]);
@@ -1757,6 +1759,8 @@ r.get('/orders', h((req, res) => {
     todayCancelled: q.val(`SELECT COUNT(*) FROM orders WHERE ${day} AND status='cancelled'`, [today]),
     pendingShipping: q.val("SELECT COUNT(*) FROM orders WHERE delivery_by='platform' AND delivery_fee_status='pending' AND status NOT IN ('delivered','cancelled')"),
   };
+  const guard = guardMap(items);
+  for (const it of items) Object.assign(it, guard.get(it.id));
   res.json({ items, total, page: pg, pages: Math.max(1, Math.ceil(total / limit)), counts, stats });
 }));
 
@@ -1772,7 +1776,7 @@ r.get('/orders/:id', h((req, res) => {
   const orderItems = q.all('SELECT id, product_id, name_ar, color, size, price, qty, returned_qty, is_gift, media_id FROM order_items WHERE order_id=?', [o.id]);
   const orderItemColors = colorNameMap(orderItems.map((i) => i.product_id));
   const itemMedia = mediaMap(orderItems.map((i) => i.media_id));
-  res.json({ order: o, basket: basketSum && basketSum.count > 1 ? basketSum : null, payout: payoutState(o), storeNotes, items: orderItems.map(({ media_id, product_id, ...i }) => ({ ...i, color_name: orderItemColors(product_id, i.color), image: itemMedia.get(media_id) || null })), returns: q.all('SELECT order_item_id, qty, refund, restocked, reason, created_at FROM order_returns WHERE order_id=? ORDER BY id', [o.id]), customerBlocked: isPhoneBlocked(o.phone), events: q.all('SELECT status, note, created_at FROM order_events WHERE order_id=? ORDER BY id', [o.id]) });
+  res.json({ ...guardMap([o]).get(o.id), order: o, basket: basketSum && basketSum.count > 1 ? basketSum : null, payout: payoutState(o), storeNotes, items: orderItems.map(({ media_id, product_id, ...i }) => ({ ...i, color_name: orderItemColors(product_id, i.color), image: itemMedia.get(media_id) || null })), returns: q.all('SELECT order_item_id, qty, refund, restocked, reason, created_at FROM order_returns WHERE order_id=? ORDER BY id', [o.id]), customerBlocked: isPhoneBlocked(o.phone), events: q.all('SELECT status, note, created_at FROM order_events WHERE order_id=? ORDER BY id', [o.id]) });
 }));
 
 r.patch('/orders/:id/delivery', h((req, res) => {

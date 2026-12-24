@@ -13,7 +13,7 @@ const tokenField = z.string().trim().min(20).max(400);
 /** Store owner's app: this phone gets new-order alerts for the signed-in store. */
 r.post('/fcm/owner', requireOwner, h((req, res) => {
   const { token } = z.object({ token: tokenField }).parse(req.body);
-  registerOwnerDevice(token, req.store.id);
+  if (req.staffPerm !== 'catalog') registerOwnerDevice(token, req.store.id, req.user.id); // catalog staff get no order alerts
   res.status(201).json({ ok: true });
 }));
 
@@ -28,7 +28,7 @@ r.post('/fcm/shopper', h((req, res) => {
 }));
 
 /** The store owner's notification list inside the app. */
-r.get('/inbox', requireOwner, h((req, res) => res.json(inboxList('owner', req.store.id))));
-r.post('/inbox/read', requireOwner, h((req, res) => { inboxMarkRead('owner', req.store.id); res.json({ ok: true }); }));
+r.get('/inbox', requireOwner, h((req, res) => res.json(req.staffPerm === 'catalog' ? { items: [], unread: 0 } : inboxList('owner', req.store.id))));
+r.post('/inbox/read', requireOwner, h((req, res) => { if (req.staffPerm !== 'catalog') inboxMarkRead('owner', req.store.id); res.json({ ok: true }); }));
 
 export default r;

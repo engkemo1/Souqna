@@ -97,12 +97,15 @@ class BuyerState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Signs out on this phone only (like the website). It must not end the shopper's sessions on other devices.
   Future<void> logout() async {
-    try {
-      await _repo.buyerLogoutAll();
-    } catch (_) {
-      // signing out on this phone must work even offline
-    }
+    await _forget();
+    notifyListeners();
+  }
+
+  /// Deletes the account on the server, then forgets it here. Throws when the server did not delete it.
+  Future<void> deleteAccount() async {
+    await _repo.buyerDeleteAccount();
     await _forget();
     notifyListeners();
   }

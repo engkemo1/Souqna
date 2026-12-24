@@ -74,8 +74,14 @@ class TrackedItem {
     this.size,
     this.isGift = false,
     this.image,
+    this.productId,
+    this.reviewed = false,
   });
 
+  /// Null when the product was removed from the shop.
+  final int? productId;
+  /// The shopper already reviewed this product from this order.
+  final bool reviewed;
   final MediaImage? image;
   final String name;
   final int qty;
@@ -92,6 +98,8 @@ class TrackedItem {
         size: _str(j['size']),
         isGift: j['isGift'] == true,
         image: MediaImage.fromJson(j['image']),
+        productId: j['productId'] is num ? (j['productId'] as num).toInt() : null,
+        reviewed: j['reviewed'] == true,
       );
 }
 
@@ -119,7 +127,13 @@ class TrackedOrder {
     this.deliveryDelayed = false,
     this.delayNote,
     this.canCancel = false,
+    this.canConfirm = false,
+    this.buyerConfirmed = false,
   });
+
+  /// The shopper can still tell us they are expecting this order («أكّد طلبي»).
+  final bool canConfirm;
+  final bool buyerConfirmed;
 
   final String number;
   final String token;
@@ -183,6 +197,8 @@ class TrackedOrder {
       deliveryDelayed: j['deliveryDelayed'] == true,
       delayNote: _str(j['delayNote']),
       canCancel: j['canCancel'] == true,
+      canConfirm: j['canConfirm'] == true,
+      buyerConfirmed: j['buyerConfirmed'] == true,
     );
   }
 }

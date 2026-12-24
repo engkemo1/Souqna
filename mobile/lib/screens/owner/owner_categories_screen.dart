@@ -60,11 +60,12 @@ class _OwnerCategoriesScreenState extends State<OwnerCategoriesScreen> {
                       onPressed: uploading
                           ? null
                           : () async {
+                              final repo = context.read<Repository>();
                               final f = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1600, imageQuality: 88);
                               if (f == null) return;
                               setD(() => uploading = true);
                               try {
-                                final ids = await context.read<Repository>().uploadOwnerPhotos([MapEntry(f.name.isEmpty ? 'cat.jpg' : f.name, await f.readAsBytes())], kind: 'category');
+                                final ids = await repo.uploadOwnerPhotos([MapEntry(f.name.isEmpty ? 'cat.jpg' : f.name, await f.readAsBytes())], kind: 'category');
                                 if (ids.isNotEmpty) {
                                   mediaId = ids.first;
                                   imageUrl = '';

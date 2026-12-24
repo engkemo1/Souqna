@@ -17,6 +17,9 @@ const _codeMessages = <String, String>{
   'price_changed': 'الأسعار أو العروض اتغيّرت. راجع الإجمالي.',
   'coupon_used_up': 'الكود اتستخدم بالكامل.',
   'cannot_cancel': 'الطلب ده مبقاش ينفع يتلغى من هنا. كلّم المحل.',
+  'limit_reached': 'وصلت لأقصى عدد مسموح.',
+  'review_exists': 'انت قيّمت المنتج ده قبل كده.',
+  'review_not_delivered': 'تقدر تقيّم بعد ما الطلب يتسلّم.',
   'cannot_edit': 'الطلب ده مبقاش ينفع يتعدّل. كلّم المحل.',
 };
 

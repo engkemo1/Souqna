@@ -12,6 +12,7 @@ import '../../util/format.dart';
 import '../../widgets/app_states.dart';
 import '../../widgets/order_tile.dart';
 import '../../widgets/order_item_photo.dart';
+import '../../widgets/order_reason.dart';
 import '../../widgets/order_slip_sheet.dart';
 import '../../state/session.dart';
 
@@ -51,6 +52,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
 
   Future<void> _setStatus(OwnerOrderDetail order, String status) async {
     final isCancel = status == 'cancelled';
+    final reason = isCancel ? await pickOrderReason(context, shopCancelReasons) : null;
+    if ((isCancel && reason == null) || !mounted) return;
     final noteCtl = TextEditingController();
     final confirmed = await showDialog<bool>(
       context: context,
@@ -66,7 +69,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                   : 'تغيير حالة الطلب ${order.number} إلى "${statusLabel(status)}"؟',
             ),
             const SizedBox(height: 12),
-            TextField(controller: noteCtl, maxLength: 300, minLines: 1, maxLines: 3, decoration: InputDecoration(labelText: isCancel ? 'سبب الإلغاء (اختياري)' : 'ملاحظة للعميل (اختياري)', counterText: '')),
+            TextField(controller: noteCtl, maxLength: 300, minLines: 1, maxLines: 3, decoration: InputDecoration(labelText: isCancel ? 'ملاحظة (اختياري)' : 'ملاحظة للعميل (اختياري)', counterText: '')),
           ],
         ),
         actions: [
@@ -86,7 +89,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
 
     setState(() => _acting = true);
     try {
-      await context.read<Repository>().setOrderStatus(order.id, status, note: noteCtl.text.trim());
+      await context.read<Repository>().setOrderStatus(order.id, status, note: noteCtl.text.trim(), reason: reason);
       if (!mounted) return;
       _changed = true;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -246,7 +249,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                     IconButton(onPressed: (qtys[i.id] ?? 0) >= i.qty - i.returnedQty ? null : () { setS(() => qtys[i.id] = (qtys[i.id] ?? 0) + 1); estimate(setS); }, icon: const Icon(Icons.add_circle_outline)),
                   ]),
                 ),
-              SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('رجّع القطع للمخزون'), value: restock, activeColor: kOrange, onChanged: (v) => setS(() => restock = v)),
+              SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('رجّع القطع للمخزون'), value: restock, activeThumbColor: kOrange, onChanged: (v) => setS(() => restock = v)),
               if (refund != null) Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Text('المبلغ المرتجع للعميل: ${formatEgp(refund!)}', style: const TextStyle(fontWeight: FontWeight.w800, color: kNavy))),
               FilledButton(onPressed: qtys.values.any((v) => v > 0) ? () => Navigator.pop(sheet, true) : null, child: const Text('سجّل المرتجع')),
             ]),
@@ -344,6 +347,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                 title: 'العميل',
                 children: [
                   Text(o.customerName, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  if (o.trustLabel.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: TrustChip(level: o.trustLevel, label: o.trustLabel, confirmed: o.buyerConfirmed)),
                   if (o.phone != null)
                     Row(
                       children: [

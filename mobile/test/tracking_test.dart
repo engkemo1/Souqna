@@ -31,6 +31,15 @@ Map<String, dynamic> _payload({String status = 'confirmed', String deliveryBy = 
     };
 
 void main() {
+  test('an item can be reviewed only when its product is known', () {
+    final known = TrackedItem.fromJson({'name': {'ar': 'تيشيرت'}, 'qty': 1, 'price': 250, 'productId': 77, 'reviewed': true});
+    expect(known.productId, 77);
+    expect(known.reviewed, true);
+    final removed = TrackedItem.fromJson({'name': {'ar': 'تيشيرت'}, 'qty': 1, 'price': 250, 'productId': null});
+    expect(removed.productId, isNull);
+    expect(removed.reviewed, false);
+  });
+
   test('parses the public track payload', () {
     final o = TrackedOrder.fromJson(_payload());
     expect(o.number, 'TW-1001');

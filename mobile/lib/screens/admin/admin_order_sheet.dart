@@ -7,6 +7,7 @@ import '../../util/app_links.dart';
 import '../../util/format.dart';
 import '../../widgets/app_states.dart';
 import '../../widgets/order_item_photo.dart';
+import '../../widgets/order_reason.dart';
 import 'admin_order_controls.dart';
 import 'admin_order_extras.dart';
 import 'admin_order_notify.dart';
@@ -234,6 +235,11 @@ class _OrderDetailState extends State<_OrderDetail> {
                   ],
                 ),
               ),
+              if (data?['trust'] is Map) ...[
+                const SizedBox(height: 10),
+                TrustChip(level: _txt((data!['trust'] as Map)['level']), label: _txt((data['trust'] as Map)['label']), confirmed: data['buyer_confirmed'] == true),
+                Padding(padding: const EdgeInsets.only(top: 4), child: Text(trustDetails(data['trust']), style: const TextStyle(color: kMuted, fontSize: 12.5))),
+              ],
               const SizedBox(height: 14),
               const Text('المنتجات', style: TextStyle(fontWeight: FontWeight.w800, color: kNavy)),
               const SizedBox(height: 6),

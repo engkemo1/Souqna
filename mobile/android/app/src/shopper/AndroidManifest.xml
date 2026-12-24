@@ -3,6 +3,8 @@
          android:autoVerify needs https://twistegy.com/.well-known/assetlinks.json to list this app's signing key. -->
     <application>
         <activity android:name=".MainActivity">
+            <!-- The app_links plugin opens the links; Flutter's own handler would also push an unknown route. -->
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="false"/>
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
@@ -11,6 +13,8 @@
                 <data android:scheme="https" android:host="www.twistegy.com" android:pathPrefix="/market-cart"/>
                 <data android:scheme="https" android:host="twistegy.com" android:pathPrefix="/track"/>
                 <data android:scheme="https" android:host="www.twistegy.com" android:pathPrefix="/track"/>
+                <data android:scheme="https" android:host="twistegy.com" android:pathPrefix="/invite"/>
+                <data android:scheme="https" android:host="www.twistegy.com" android:pathPrefix="/invite"/>
             </intent-filter>
         </activity>
     </application>

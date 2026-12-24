@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../config/contact.dart';
 import '../data/repository.dart';
+import '../models/growth.dart';
 import '../state/buyer.dart';
 import '../state/cart.dart';
 import '../state/favorites.dart';
@@ -11,11 +12,16 @@ import '../state/saved.dart';
 import '../widgets/app_chrome.dart';
 import '../theme.dart';
 import '../util/app_links.dart';
+import '../widgets/app_states.dart';
 import '../widgets/brand.dart';
+import 'addresses_screen.dart';
 import 'buyer_auth_screen.dart';
 import 'cart_screen.dart';
+import 'credits_screen.dart';
 import 'edit_details_screen.dart';
 import 'favorites_screen.dart';
+import 'followed_stores_screen.dart';
+import 'invite_screen.dart';
 import 'my_orders_screen.dart';
 
 const _site = 'https://twistegy.com';
@@ -26,6 +32,33 @@ class AccountScreen extends StatelessWidget {
 
   void _push(BuildContext context, Widget screen) =>
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
+
+  Future<void> _deleteAccount(BuildContext context) async {
+    final buyer = context.read<BuyerState>();
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('حذف الحساب نهائيًا'),
+        content: const Text('هيتمسح حسابك وعناوينك وإشعاراتك ومحادثاتك مع تويلا، ومش هينفع ترجّعهم. سجل الطلبات اللي عملتها بيفضل عند المحلات من غير ما يبقى مربوط بحسابك.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('لا، خليه')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: kSale),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('احذف حسابي'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await buyer.deleteAccount();
+      messenger.showSnackBar(const SnackBar(content: Text('اتحذف حسابك.')));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(errorText(e))));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -145,7 +178,22 @@ class AccountScreen extends StatelessWidget {
               subtitle: name.isEmpty ? 'لسه ما اتحفظتش' : 'تعديل البيانات المحفوظة',
               onTap: () => _push(context, const EditDetailsScreen()),
             ),
+            if (buyer.signedIn) ...[
+              _Row(
+                icon: LucideIcons.mapPin,
+                title: 'عناويني',
+                subtitle: 'البيت والشغل، وبتتملّى لوحدها وقت الطلب',
+                onTap: () => _push(context, const AddressesScreen()),
+              ),
+              _Row(
+                icon: LucideIcons.store,
+                title: 'محلات بتتابعها',
+                subtitle: 'يوصلك جديدها',
+                onTap: () => _push(context, const FollowedStoresScreen()),
+              ),
+            ],
           ]),
+          _Rewards(signedIn: buyer.signedIn),
           const _Group('خدماتنا'),
           _Card(children: [
             _Row(
@@ -238,6 +286,11 @@ class AccountScreen extends StatelessWidget {
               icon: const Icon(Icons.logout_rounded, size: 19),
               label: const Text('تسجيل الخروج'),
             ),
+            TextButton(
+              style: TextButton.styleFrom(foregroundColor: kMuted),
+              onPressed: () => _deleteAccount(context),
+              child: const Text('حذف الحساب نهائيًا'),
+            ),
           ],
           const SizedBox(height: 22),
           const Center(child: BrandLogo(height: 44)),
@@ -256,6 +309,88 @@ class AccountScreen extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// «ادعو صاحبك» (while the admin has it on) and «رصيد تويست» (while there are unused coupons). Nothing to show = no group.
+class _Rewards extends StatefulWidget {
+  const _Rewards({required this.signedIn});
+
+  final bool signedIn;
+
+  @override
+  State<_Rewards> createState() => _RewardsState();
+}
+
+class _RewardsState extends State<_Rewards> {
+  bool _invite = false;
+  List<Credit> _credits = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadInvite();
+    _loadCredits();
+  }
+
+  @override
+  void didUpdateWidget(_Rewards old) {
+    super.didUpdateWidget(old);
+    if (widget.signedIn != old.signedIn) _loadCredits();
+  }
+
+  Future<void> _loadInvite() async {
+    try {
+      final cfg = await context.read<Repository>().referralConfig();
+      if (mounted) setState(() => _invite = cfg.on);
+    } catch (_) {
+      // optional rows: the account page works without them
+    }
+  }
+
+  Future<void> _loadCredits() async {
+    if (!widget.signedIn) {
+      _credits = const [];
+      return;
+    }
+    try {
+      final items = await context.read<Repository>().myCredits();
+      if (mounted) setState(() => _credits = widget.signedIn ? items : const []);
+    } catch (_) {
+      // optional rows: the account page works without them
+    }
+  }
+
+  void _open(Widget screen) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_invite && _credits.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _Group('المكافآت'),
+        _Card(children: [
+          if (_credits.isNotEmpty)
+            _Row(
+              icon: LucideIcons.ticketPercent,
+              title: 'رصيد تويست',
+              subtitle: _credits.length == 1 ? 'كوبون واحد ليك' : '${_credits.length} كوبونات ليك',
+              onTap: () async {
+                await _loadCredits(); // a coupon may have been used since the page was built
+                if (mounted && _credits.isNotEmpty) _open(CreditsScreen(items: _credits));
+              },
+            ),
+          if (_invite)
+            _Row(
+              icon: LucideIcons.users,
+              title: 'ادعو صاحبك',
+              subtitle: 'ابعت رابطك وخد مكافأتك',
+              onTap: () => _open(const InviteScreen()),
+            ),
+        ]),
+      ],
     );
   }
 }
@@ -415,7 +550,7 @@ class _MarketingSwitchState extends State<_MarketingSwitch> {
     return SwitchListTile(
       value: _on ?? true,
       onChanged: _on == null ? null : _set,
-      activeColor: kOrange,
+      activeThumbColor: kOrange,
       secondary: const Icon(LucideIcons.bell, color: kNavy),
       title: const Text('العروض وتذكير السلة', style: TextStyle(fontWeight: FontWeight.w700, color: kNavy)),
       subtitle: const Text('تحديثات طلباتك بتوصلك دايمًا.', style: TextStyle(color: kMuted, fontSize: 12.5)),

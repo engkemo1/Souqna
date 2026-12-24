@@ -8,6 +8,7 @@ import { nowIso } from '../lib/util.js';
 import { notifyBuyer, notifyOrderStatus, notifyOrderDevices } from '../lib/buyers.js';
 import { computeReturn } from '../lib/promotions/returns.js';
 import { refreshAfterReturn } from '../lib/commission.js';
+import { recordReason, cancelReasonKeys, attemptReasonKeys, CANCEL_REASONS, ATTEMPT_REASONS, toConfirm, confirmByBuyer, reasonsReport } from '../lib/order-guard.js';
 
 /**
  * Platform-admin control over EVERY order (any store, any delivery mode). Mounted inside the admin router (admin key already checked; writes land in the audit log).
@@ -44,12 +45,13 @@ function cancelBasketEffects(o, now) {
 }
 
 /** One status change by an admin. Throws AppError on a refused change. */
-export function adminSetStatus(id, status, note, source = 'admin') {
+export function adminSetStatus(id, status, note, source = 'admin', reason = null) {
   const o = q.get('SELECT * FROM orders WHERE id=?', [Number(id)]); if (!o) throw notFound();
   if (o.status === 'cancelled') throw new AppError(409, 'order_cancelled', 'A cancelled order is final: its stock already went back.');
   if (status === o.status) throw new AppError(409, 'same_status', 'The order is already in this status.');
   if (status === 'cancelled' && o.status === 'delivered') throw new AppError(409, 'use_returns', 'A delivered order cannot be cancelled. Record a return instead.');
   const now = nowIso(); let requote = false;
+  if (status === 'cancelled' && reason) note = [CANCEL_REASONS[reason], note].filter(Boolean).join(' — ');
   tx(() => {
     q.run('UPDATE orders SET status=?, updated_at=? WHERE id=?', [status, now, o.id]);
     if (o.delivery_by === 'pickup' && status === 'confirmed') q.run('UPDATE orders SET reserve_until=? WHERE id=?', [new Date(Date.now() + (q.val('SELECT reserve_hours FROM stores WHERE id=?', [o.store_id]) || 24) * 3600e3).toISOString(), o.id]);
@@ -60,6 +62,7 @@ export function adminSetStatus(id, status, note, source = 'admin') {
       requote = cancelBasketEffects(o, now);
     }
   });
+  if (status === 'cancelled' && reason) recordReason(o.id, 'cancel', reason, source);
   if (requote && status === 'cancelled') {
     const told = new Set();
     for (const it of q.all("SELECT buyer_id, track_token FROM orders WHERE delivery_group=? AND status<>'cancelled'", [o.delivery_group])) if (it.buyer_id && !told.has(it.buyer_id)) { told.add(it.buyer_id); notifyBuyer(it.buyer_id, { kind: 'order', title: 'تغيّر طلب سلة Twist', body: `الطلب ${o.number} اتلغى. هنراجع رسوم التوصيل ونبعتلك السعر من جديد.`, url: `/track/${it.track_token}` }); }
@@ -68,16 +71,27 @@ export function adminSetStatus(id, status, note, source = 'admin') {
   return { id: o.id, from: o.status, status };
 }
 
+/** Who still has to confirm (the call list), and why orders are lost. */
+r.get('/orders/to-confirm', h((_req, res) => { const items = toConfirm(); res.json({ total: items.length, red: items.filter((x) => x.trust.level === 'red').length, value: items.reduce((s, x) => s + x.total, 0), items: items.slice(0, 40) }); }));
+r.get('/orders/reasons-report', h((req, res) => res.json(reasonsReport({ days: req.query.days }))));
+
+/** The team called and the customer said yes. */
+r.post('/orders/:id/buyer-confirm', h((req, res) => {
+  const o = q.get('SELECT * FROM orders WHERE id=?', [Number(req.params.id)]); if (!o) throw notFound();
+  if (!confirmByBuyer(o, 'admin')) throw new AppError(409, 'order_closed', 'This order can no longer be confirmed.');
+  res.json({ ok: true });
+}));
+
 r.patch('/orders/:id/admin-status', h((req, res) => {
-  const b = z.object({ status: z.enum(ORDER_STATUSES), note: z.string().trim().max(250).optional() }).parse(req.body);
-  res.json(adminSetStatus(req.params.id, b.status, b.note));
+  const b = z.object({ status: z.enum(ORDER_STATUSES), note: z.string().trim().max(250).optional(), reason: z.enum(cancelReasonKeys).optional() }).parse(req.body);
+  res.json(adminSetStatus(req.params.id, b.status, b.note, 'admin', b.reason));
 }));
 
 /** Same change on many orders. Each order succeeds or fails on its own; the answer lists both. */
 r.post('/orders/bulk', h((req, res) => {
-  const b = z.object({ ids: z.array(z.coerce.number().int()).min(1).max(100), status: z.enum(ORDER_STATUSES), note: z.string().trim().max(250).optional() }).parse(req.body);
+  const b = z.object({ ids: z.array(z.coerce.number().int()).min(1).max(100), status: z.enum(ORDER_STATUSES), note: z.string().trim().max(250).optional(), reason: z.enum(cancelReasonKeys).optional() }).parse(req.body);
   const done = []; const failed = [];
-  for (const id of [...new Set(b.ids)]) { try { done.push(adminSetStatus(id, b.status, b.note)); } catch (e) { failed.push({ id, code: e.code || 'error', message: e.message }); } }
+  for (const id of [...new Set(b.ids)]) { try { done.push(adminSetStatus(id, b.status, b.note, 'admin', b.reason)); } catch (e) { failed.push({ id, code: e.code || 'error', message: e.message }); } }
   res.json({ done: done.length, failed, ids: done.map((x) => x.id) });
 }));
 
@@ -160,7 +174,9 @@ r.post('/orders/:id/note', h((req, res) => {
 
 // The courier could not deliver (customer did not answer / not there): back to the ready queue for another round, attempt counted. The customer is not messaged.
 r.post('/orders/:id/attempt-failed', h((req, res) => {
-  const { reason } = z.object({ reason: z.string().trim().max(120).optional() }).parse(req.body);
+  const { reason: said, code } = z.object({ reason: z.string().trim().max(120).optional(), code: z.enum(attemptReasonKeys).optional() }).parse(req.body);
+  const known = code || Object.keys(ATTEMPT_REASONS).find((k) => ATTEMPT_REASONS[k] === said); // older apps send the text
+  const reason = known ? ATTEMPT_REASONS[known] : said;
   const o = q.get('SELECT id, status, delivery_attempts FROM orders WHERE id=?', [Number(req.params.id)]); if (!o) throw notFound();
   if (o.status !== 'shipped') throw new AppError(409, 'not_on_the_way', 'Only an order that is on its way can be marked as a failed attempt.');
   const n = (o.delivery_attempts || 0) + 1; const now = nowIso();
@@ -168,6 +184,7 @@ r.post('/orders/:id/attempt-failed', h((req, res) => {
     q.run("UPDATE orders SET status='processing', delivery_attempts=?, updated_at=? WHERE id=?", [n, now, o.id]);
     insert('order_events', { order_id: o.id, status: 'processing', note: `@admin: delivery attempt ${n} failed${reason ? ` — ${reason}` : ''}`.slice(0, 300), created_at: now });
   });
+  if (known) recordReason(o.id, 'attempt', known);
   res.json({ ok: true, attempts: n });
 }));
 

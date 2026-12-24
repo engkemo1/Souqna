@@ -49,7 +49,8 @@ class _OwnerThemeScreenState extends State<OwnerThemeScreen> {
   String? _error;
 
   Future<void> _load() async {
-    final store = await context.read<Repository>().ownerStore();
+    final repo = context.read<Repository>();
+    final store = await repo.ownerStore();
     final theme = store['theme'];
     final input = theme is Map && theme['input'] is Map ? Map<String, dynamic>.from(theme['input'] as Map) : <String, dynamic>{};
     for (final f in _fields) {
@@ -57,7 +58,7 @@ class _OwnerThemeScreenState extends State<OwnerThemeScreen> {
       if (_hex(v) != null) _c[f] = v.startsWith('#') ? v.toUpperCase() : '#${v.toUpperCase()}';
     }
     try {
-      _brand = await context.read<Repository>().brandPalette();
+      _brand = await repo.brandPalette();
     } catch (_) {
       _brand = {};
     }

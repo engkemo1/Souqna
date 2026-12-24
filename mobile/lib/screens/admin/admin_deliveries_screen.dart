@@ -234,7 +234,7 @@ class _AssignSheet extends StatefulWidget {
 }
 
 class _AssignSheetState extends State<_AssignSheet> {
-  late Future<List<Map<String, dynamic>>> _people = context.read<AdminRepository>().deliveryPeople();
+  late final Future<List<Map<String, dynamic>>> _people = context.read<AdminRepository>().deliveryPeople();
   late final _cost = TextEditingController(text: widget.run.first['delivery_courier_cost'] == null ? '' : '${_i(widget.run.first['delivery_courier_cost'])}');
   final _fee = TextEditingController();
   int? _person;

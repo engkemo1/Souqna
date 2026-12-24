@@ -334,11 +334,11 @@ class _AdminProductEditScreenState extends State<AdminProductEditScreen> {
               ChoiceChip(label: const Text('مسودة'), selected: _status == 'draft', onSelected: (_) => setState(() => _status = 'draft')),
               ChoiceChip(label: const Text('مؤرشف'), selected: _status == 'archived', onSelected: (_) => setState(() => _status = 'archived')),
             ]),
-            SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('منتج مميز'), value: _featured, activeColor: kOrange, onChanged: (v) => setState(() => _featured = v)),
+            SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('منتج مميز'), value: _featured, activeThumbColor: kOrange, onChanged: (v) => setState(() => _featured = v)),
           ]),
           _card('القسم', [
             DropdownButtonFormField<String?>(
-              value: deptSlugs.contains(_department) ? _department : null,
+              initialValue: deptSlugs.contains(_department) ? _department : null,
               isExpanded: true,
               decoration: const InputDecoration(labelText: 'قسم المنصة'),
               items: [const DropdownMenuItem<String?>(value: null, child: Text('من غير قسم')), for (final s in deptSlugs) DropdownMenuItem<String?>(value: s, child: Text(deptName(s)))],
@@ -347,7 +347,7 @@ class _AdminProductEditScreenState extends State<AdminProductEditScreen> {
             const SizedBox(height: 10),
             if (cats.isNotEmpty)
               DropdownButtonFormField<int?>(
-                value: cats.any((c) => _i(c['id']) == _categoryId) ? _categoryId : null,
+                initialValue: cats.any((c) => _i(c['id']) == _categoryId) ? _categoryId : null,
                 isExpanded: true,
                 decoration: const InputDecoration(labelText: 'قسم في المحل'),
                 items: [const DropdownMenuItem<int?>(value: null, child: Text('من غير قسم')), for (final c in cats) DropdownMenuItem<int?>(value: _i(c['id']), child: Text(_t(c['name_ar'])))],

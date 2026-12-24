@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ATTEMPT_REASONS } from '../../lib/orderReasons.js';
 import DeleteButton from './DeleteButton.jsx';
 import { Phone, MessageCircle, MapPin, PackageCheck, PackageOpen, Banknote } from 'lucide-react';
 import { PageHeader, KpiCard } from '../../components/dash/Kit.jsx';
@@ -68,7 +69,7 @@ export default function Deliveries() {
   };
   const markFailed = async (o) => {
     setBusy(`fail:${o.id}`);
-    try { await adminApi(`/orders/${o.id}/attempt-failed`, { method: 'POST', body: { reason: failEdit?.reason || undefined } }); toast({ title: 'اتسجّلت محاولة فاشلة، والأوردر رجع لـ «جاهز» لجولة تانية' }); setFailEdit(null); reload(); }
+    try { await adminApi(`/orders/${o.id}/attempt-failed`, { method: 'POST', body: { code: failEdit?.reason || undefined } }); toast({ title: 'اتسجّلت محاولة فاشلة، والأوردر رجع لـ «جاهز» لجولة تانية' }); setFailEdit(null); reload(); }
     catch (x) { toast({ tone: 'error', title: x.message }); }
     setBusy(null);
   };
@@ -339,8 +340,8 @@ export default function Deliveries() {
                         {o.status === 'shipped' && o.delivery_mode === 'split' && runKey(o) === o.delivery_collection_route_id && !o.delivery_group_all_shipped && <span className="max-w-56 text-end text-xs text-muted">جاهز للتسليم {fmtNum(o.delivery_group_shipped_count)} من {fmtNum(o.delivery_group_count)} مسارات؛ ننتظر وصول الباقي للتحصيل مرة واحدة.</span>}
                         {o.status === 'shipped' && (failEdit?.id === o.id ? (
                           <div className="flex w-full flex-col gap-2 rounded-lg bg-red-50 p-2.5 sm:flex-row sm:items-center">
-                            <Select size="sm" value={failEdit.reason} onChange={(e) => setFailEdit({ id: o.id, reason: e.target.value })} aria-label="السبب" className="sm:flex-1"><option value="">السبب (اختياري)</option><option value="العميل مردّش">العميل مردّش</option><option value="العميل مش موجود">العميل مش موجود</option><option value="العميل طلب يأجّل">العميل طلب يأجّل</option><option value="العنوان مش واضح">العنوان مش واضح</option></Select>
-                            <Button size="sm" variant="danger" loading={busy === `fail:${o.id}`} onClick={() => markFailed(o)}>سجّل محاولة فاشلة</Button>
+                            <Select size="sm" value={failEdit.reason} onChange={(e) => setFailEdit({ id: o.id, reason: e.target.value })} aria-label="السبب" className="sm:flex-1"><option value="">السبب (لازم تختار)</option>{ATTEMPT_REASONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select>
+                            <Button size="sm" variant="danger" disabled={!failEdit.reason} loading={busy === `fail:${o.id}`} onClick={() => markFailed(o)}>سجّل محاولة فاشلة</Button>
                             <Button size="sm" variant="ghost" onClick={() => setFailEdit(null)}>إلغاء</Button>
                           </div>
                         ) : <Button variant="outline" onClick={() => setFailEdit({ id: o.id, reason: '' })}>العميل مردّش / مش موجود</Button>)}

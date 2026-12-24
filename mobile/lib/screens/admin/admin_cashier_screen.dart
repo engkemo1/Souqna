@@ -232,7 +232,7 @@ class _StoreCashierScreenState extends State<_StoreCashierScreen> {
         children: [
           _card('نظام الكاشير', [
             DropdownButtonFormField<String?>(
-              value: _cashierId,
+              initialValue: _cashierId,
               isExpanded: true,
               decoration: const InputDecoration(labelText: 'النظام'),
               items: [const DropdownMenuItem(value: null, child: Text('مفيش (فكّ الربط)')), for (final s in widget.systems) DropdownMenuItem(value: '${s['id']}', child: Text('${s['name']}${s['connector'] == 'planned' ? ' (لسه مش جاهز)' : ''}', overflow: TextOverflow.ellipsis))],
@@ -270,7 +270,7 @@ class _StoreCashierScreenState extends State<_StoreCashierScreen> {
               Row(children: [
                 Expanded(
                   child: DropdownButtonFormField<int>(
-                    value: _months,
+                    initialValue: _months,
                     decoration: const InputDecoration(labelText: 'مدة الدفعة'),
                     items: [for (final m in const [1, 2, 3, 6, 12]) DropdownMenuItem(value: m, child: Text('$m شهر'))],
                     onChanged: (v) => setState(() => _months = v ?? 1),

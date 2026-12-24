@@ -5,6 +5,7 @@ import '../../data/admin_repository.dart';
 import '../../theme.dart';
 import '../../util/format.dart';
 import '../../widgets/app_states.dart';
+import '../../widgets/order_reason.dart';
 
 String _t(Object? v) => v == null ? '' : v.toString();
 num _n(Object? v) => v is num ? v : (num.tryParse(_t(v)) ?? 0);
@@ -85,9 +86,11 @@ class _AdminOrderControlsState extends State<AdminOrderControls> {
     );
     if (picked == null || !mounted) return;
     final cancel = picked == 'cancelled';
-    final note = await _ask(cancel ? 'إلغاء الطلب نهائي؟' : 'تحويل إلى: ${adminStatusLabels[picked]}', cancel ? 'سبب الإلغاء' : 'ملاحظة (اختياري)', confirm: cancel ? 'ألغي ورجّع المخزون' : 'حوّل', danger: cancel);
+    final reason = cancel ? await pickOrderReason(context, adminCancelReasons) : null;
+    if ((cancel && reason == null) || !mounted) return;
+    final note = await _ask(cancel ? 'إلغاء الطلب نهائي؟' : 'تحويل إلى: ${adminStatusLabels[picked]}', 'ملاحظة (اختياري)', confirm: cancel ? 'ألغي ورجّع المخزون' : 'حوّل', danger: cancel);
     if (note == null || !mounted) return;
-    await _run(() => _repo.adminSetOrderStatus(widget.orderId, picked, note: note), 'الحالة بقت: ${adminStatusLabels[picked]}');
+    await _run(() => _repo.adminSetOrderStatus(widget.orderId, picked, note: note, reason: reason), 'الحالة بقت: ${adminStatusLabels[picked]}');
   }
 
   Future<void> _reopen() async {
@@ -228,7 +231,7 @@ class _AdminOrderControlsState extends State<AdminOrderControls> {
                   ]),
                 ),
               TextField(controller: reason, maxLength: 300, decoration: const InputDecoration(labelText: 'سبب المرتجع', counterText: '')),
-              SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('رجّع الكمية للمخزون'), value: restock, activeColor: kOrange, onChanged: (v) => setS(() { restock = v; refund = null; })),
+              SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('رجّع الكمية للمخزون'), value: restock, activeThumbColor: kOrange, onChanged: (v) => setS(() { restock = v; refund = null; })),
               if (refund != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('المبلغ المسترد: ${formatEgp(refund!)}', style: const TextStyle(fontWeight: FontWeight.w800, color: kNavy))),
               if (refund == null)
                 FilledButton(

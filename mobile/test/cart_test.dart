@@ -16,6 +16,30 @@ class _MemoryStorage implements CartStorage {
 }
 
 void main() {
+  test('order again fills the basket and merges with what is already there', () {
+    final lines = cartLinesFromReorder({
+      'store': {'slug': 'twist', 'name': {'ar': 'تويست', 'en': 'Twist'}},
+      'lines': [
+        {'productId': 7, 'variantId': 3, 'name': {'ar': 'تيشيرت'}, 'color': '#1B1B1B', 'size': 'M', 'qty': 2, 'image': null},
+        {'name': {'ar': 'من غير رقم'}},
+      ],
+      'skipped': [],
+    });
+    expect(lines.length, 1);
+    final cart = CartState()
+      ..addLines(lines)
+      ..addLines(cartLinesFromReorder({
+        'store': {'slug': 'twist', 'name': {'ar': 'تويست'}},
+        'lines': [
+          {'productId': 7, 'variantId': 3, 'name': {'ar': 'تيشيرت'}, 'color': '#1B1B1B', 'size': 'M', 'qty': 1},
+        ],
+      }));
+    expect(cart.lines.length, 1);
+    expect(cart.count, 3);
+    expect(cart.groups.single.name, 'تويست');
+    expect(cartLinesFromReorder(const {}), isEmpty);
+  });
+
   test('restores a basket saved by the older one-store version', () async {
     final saved = jsonEncode({
       'storeSlug': 'twist',

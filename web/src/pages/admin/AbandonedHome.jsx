@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ShoppingCart, ArrowLeft } from 'lucide-react';
 import { Panel } from '../../components/dash/Kit.jsx';
@@ -21,21 +22,33 @@ function RecoveryLine() {
   );
 }
 
-/** «سلات متروكة»: the newest left carts right on the admin home, with the one-tap offer / WhatsApp follow-up. */
+const RANGES = [['today', 'النهاردة'], ['7d', '7 أيام'], ['30d', '30 يوم']];
+
+/** «سلات متروكة»: always on the admin home (also when empty or failing, so it never just disappears), refreshed every minute. */
 export default function AbandonedHome() {
-  const { data, loading, reload } = useAdminApi('/visitors/abandoned?range=7d&limit=5', { every: 60000 });
+  const [range, setRange] = useState('7d');
+  const [all, setAll] = useState(false);
+  const { data, error, loading, reload } = useAdminApi(`/visitors/abandoned?range=${range}&limit=${all ? 40 : 5}`, { every: 60000 });
+  if (error?.status === 403) return null; // a team member without access to visitors
   if (loading && !data) return <Skeleton className="mb-4 h-40 w-full rounded-2xl" />;
-  if (!data || !data.total) return null;
-  const pct = data.total ? Math.round((data.reachable / data.total) * 100) : 0;
+  const pct = data?.total ? Math.round((data.reachable / data.total) * 100) : 0;
   return (
     <Panel
       className="mb-4"
       title={<span className="inline-flex items-center gap-2"><ShoppingCart className="h-4 w-4 text-amber-600" />سلات متروكة محتاجة متابعة</span>}
-      subtitle={`${fmtNum(data.total)} زائر سابوا سلات بقيمة ${fmtMoney(data.value)} آخر 7 أيام · ${fmtNum(data.reachable)} (${fmtNum(pct)}٪) نقدر نكلمهم`}
+      subtitle={data ? `${fmtNum(data.reachable)} من ${fmtNum(data.total)} (${fmtNum(pct)}٪) نقدر نكلمهم · بيتحدّث لوحده كل دقيقة` : undefined}
       action={<Link to="/admin/visitors" className="inline-flex items-center gap-1 text-sm font-semibold text-brand hover:underline">كل الزوار <ArrowLeft className="h-3.5 w-3.5" /></Link>}
     >
       <RecoveryLine />
-      <Abandoned ab={data} reload={reload} />
+      <div className="mb-3 flex gap-1.5">
+        {RANGES.map(([id, label]) => (
+          <button key={id} type="button" aria-pressed={range === id} onClick={() => { setRange(id); setAll(false); }} className={`h-9 rounded-full border px-4 text-[13px] font-semibold ${range === id ? 'border-fg bg-fg text-canvas' : 'border-line hover:bg-fg/[0.05]'}`}>{label}</button>
+        ))}
+      </div>
+      {!data ? (
+        <p className="py-4 text-center text-sm text-red-700">مقدرناش نجيب السلات ({error?.message || 'خطأ'}). <button type="button" onClick={reload} className="font-bold underline">جرّب تاني</button></p>
+      ) : <Abandoned ab={data} reload={reload} />}
+      {data && !all && data.total > data.items.length && <button type="button" onClick={() => setAll(true)} className="mt-3 h-11 w-full rounded-xl border border-line text-sm font-bold hover:bg-fg/[0.04]">اعرض أكتر ({fmtNum(data.total)})</button>}
     </Panel>
   );
 }

@@ -10,6 +10,7 @@ import '../../theme.dart';
 import '../../util/app_links.dart';
 import '../../util/format.dart';
 import '../../widgets/app_states.dart';
+import '../../widgets/order_reason.dart';
 import 'admin_order_sheet.dart';
 
 String _wa(String phone) {
@@ -294,6 +295,8 @@ class _AdminOrdersTabState extends State<AdminOrdersTab> {
       ),
     );
     if (status == null || !mounted) return;
+    final reason = status == 'cancelled' ? await pickOrderReason(context, adminCancelReasons) : null;
+    if ((status == 'cancelled' && reason == null) || !mounted) return;
     final note = TextEditingController();
     final ok = await showDialog<bool>(
       context: context,
@@ -302,7 +305,7 @@ class _AdminOrdersTabState extends State<AdminOrdersTab> {
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           Text('هيتطبّق على ${_sel.length} طلب.${status == 'cancelled' ? ' الإلغاء نهائي والمخزون بيرجع.' : ''}'),
           const SizedBox(height: 10),
-          TextField(controller: note, maxLength: 250, decoration: InputDecoration(labelText: status == 'cancelled' ? 'سبب الإلغاء' : 'ملاحظة (اختياري)', counterText: '')),
+          TextField(controller: note, maxLength: 250, decoration: const InputDecoration(labelText: 'ملاحظة (اختياري)', counterText: '')),
         ]),
         actions: [
           TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('لا')),
@@ -315,7 +318,7 @@ class _AdminOrdersTabState extends State<AdminOrdersTab> {
     if (ok != true || !mounted) return;
     setState(() => _bulkBusy = true);
     try {
-      final r = await context.read<AdminRepository>().bulkOrders(_sel.toList(), status, note: noteText);
+      final r = await context.read<AdminRepository>().bulkOrders(_sel.toList(), status, note: noteText, reason: reason);
       if (!mounted) return;
       final failed = r['failed'] is List ? (r['failed'] as List).length : 0;
       _toast('اتحوّل ${r['done'] ?? 0} طلب${failed > 0 ? ' · فشل $failed' : ''}');
@@ -388,6 +391,11 @@ class _AdminOrdersTabState extends State<AdminOrdersTab> {
                   Text(o.customer.isEmpty ? 'عميل' : o.customer, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: kNavy)),
                   const SizedBox(height: 2),
                   Text([if (place.isNotEmpty) place, o.store].join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kMuted, fontSize: 12.5)),
+                  if (open && raw['trust'] is Map)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: TrustChip(level: _t((raw['trust'] as Map)['level']), label: _t((raw['trust'] as Map)['label']), confirmed: raw['buyer_confirmed'] == true),
+                    ),
                   Wrap(children: [
                     if (late) _flag('متأخر ${_ago(o).replaceFirst('من ', '')}', kSale),
                     if (feePending) _flag('الشحن لسه متحددش', kOrangeInk),

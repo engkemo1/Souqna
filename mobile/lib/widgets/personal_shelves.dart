@@ -7,11 +7,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../data/repository.dart';
+import '../models/growth.dart';
 import '../models/product.dart';
+import '../screens/invite_screen.dart';
 import '../state/buyer.dart';
 import '../theme.dart';
 import 'product_tile.dart';
 import 'section_header.dart';
+import 'similar_shelf.dart';
 
 const _recentKey = 'recent_products';
 
@@ -54,11 +57,22 @@ class PersonalShelves extends StatefulWidget {
 class _PersonalShelvesState extends State<PersonalShelves> {
   List<ProductCard> _recent = const [];
   List<ProductCard> _again = const [];
+  ReferralConfig _invite = const ReferralConfig();
 
   @override
   void initState() {
     super.initState();
     _load();
+    _loadInvite();
+  }
+
+  Future<void> _loadInvite() async {
+    try {
+      final cfg = await context.read<Repository>().referralConfig();
+      if (mounted) setState(() => _invite = cfg);
+    } catch (_) {
+      // the card falls back to sharing the plain link
+    }
   }
 
   Future<void> _load() async {
@@ -86,14 +100,18 @@ class _PersonalShelvesState extends State<PersonalShelves> {
       children: [
         if (signed && _again.isNotEmpty) ...[const SectionHeader(title: 'اشتري تاني'), _shelf(context, _again)],
         if (_recent.isNotEmpty) ...[const SectionHeader(title: 'شوفتها قبل كده'), _shelf(context, _recent)],
-        const _InviteCard(),
+        if (_recent.isNotEmpty) SimilarShelf(title: 'يعجبك كمان', ids: [for (final p in _recent.take(6)) p.id]),
+        _InviteCard(rewards: _invite.on),
       ],
     );
   }
 }
 
 class _InviteCard extends StatelessWidget {
-  const _InviteCard();
+  const _InviteCard({required this.rewards});
+
+  /// The invite tool is on: the card opens the page with the shopper's own link, so the invite counts.
+  final bool rewards;
 
   @override
   Widget build(BuildContext context) {
@@ -101,10 +119,12 @@ class _InviteCard extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 22, 16, 0),
       child: InkWell(
         borderRadius: BorderRadius.circular(22),
-        onTap: () => launchUrl(
-          Uri.parse('https://wa.me/?text=${Uri.encodeComponent('تعالى شوف تويست، سوق الموضة المصري: https://twistegy.com')}'),
-          mode: LaunchMode.externalApplication,
-        ),
+        onTap: rewards
+            ? () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const InviteScreen()))
+            : () => launchUrl(
+                  Uri.parse('https://wa.me/?text=${Uri.encodeComponent('تعالى شوف تويست، سوق الموضة المصري: https://twistegy.com')}'),
+                  mode: LaunchMode.externalApplication,
+                ),
         child: Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
@@ -120,13 +140,13 @@ class _InviteCard extends StatelessWidget {
                 child: const Icon(LucideIcons.users, color: Colors.white),
               ),
               const SizedBox(width: 12),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('اعزم صاحبك على تويست', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900)),
-                    SizedBox(height: 2),
-                    Text('ابعتله الرابط على واتساب', style: TextStyle(color: Color(0xFFC2CAD6), fontSize: 12.5)),
+                    const Text('اعزم صاحبك على تويست', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900)),
+                    const SizedBox(height: 2),
+                    Text(rewards ? 'ابعت رابطك وخد مكافأتك' : 'ابعتله الرابط على واتساب', style: const TextStyle(color: Color(0xFFC2CAD6), fontSize: 12.5)),
                   ],
                 ),
               ),

@@ -4,18 +4,21 @@ import 'package:provider/provider.dart';
 
 import '../data/repository.dart';
 import '../models/tracking.dart';
+import '../state/buyer.dart';
+import '../state/cart.dart';
 import '../state/saved.dart';
 import '../theme.dart';
 import '../util/format.dart';
 import '../widgets/app_states.dart';
 import '../widgets/empty_state.dart';
+import 'cart_screen.dart';
 import 'track_screen.dart';
 
 String _two(int n) => n.toString().padLeft(2, '0');
 
 String _dayTime(DateTime d) => '${_two(d.day)}/${_two(d.month)} ${_two(d.hour)}:${_two(d.minute)}';
 
-/// "طلباتي": the orders placed on this device, with their current status.
+/// "طلباتي": the orders placed on this device, plus (signed in) the account's orders from any device, with their current status.
 class MyOrdersScreen extends StatefulWidget {
   const MyOrdersScreen({super.key});
 
@@ -24,8 +27,12 @@ class MyOrdersScreen extends StatefulWidget {
 }
 
 class _MyOrdersScreenState extends State<MyOrdersScreen> {
+  static const _batch = 40; // the most tokens the server takes in one request
+
   Future<List<TrackedOrder>>? _future;
   String _term = '';
+  Set<String> _accountTokens = const {}; // orders linked to the account: the only ones the server can re-order
+  String? _reordering; // number of the order being added to the basket
 
   @override
   void didChangeDependencies() {
@@ -35,13 +42,58 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
 
   Future<List<TrackedOrder>> _load() async {
     final saved = context.read<SavedState>();
-    final tokens = saved.tokens;
+    final repo = context.read<Repository>();
+    final signedIn = context.read<BuyerState>().signedIn;
+    final onDevice = saved.tokens;
+    var fromAccount = const <String>[];
+    if (signedIn) {
+      try {
+        fromAccount = await repo.buyerOrderTokens();
+      } catch (_) {
+        // Nothing on this device either: show the error instead of a false "no orders".
+        if (onDevice.isEmpty) rethrow;
+      }
+    }
+    _accountTokens = fromAccount.toSet();
+    // The account's orders are only shown, never saved here, so they disappear from the phone on sign-out.
+    final tokens = <String>{...onDevice, ...fromAccount}.toList();
     if (tokens.isEmpty) return const <TrackedOrder>[];
-    final orders = await context.read<Repository>().trackBatch(tokens);
+    final orders = <TrackedOrder>[];
+    for (var i = 0; i < tokens.length; i += _batch) {
+      orders.addAll(await repo.trackBatch(tokens.skip(i).take(_batch).toList()));
+    }
     // The server answered, so tokens it did not return are gone for good: drop them from this device.
     final found = orders.map((o) => o.token).toSet();
-    await saved.forgetTokens(tokens.where((t) => !found.contains(t)));
+    await saved.forgetTokens(onDevice.where((t) => !found.contains(t)));
+    final epoch = DateTime.fromMillisecondsSinceEpoch(0);
+    orders.sort((a, b) => (b.createdAt ?? epoch).compareTo(a.createdAt ?? epoch));
     return orders;
+  }
+
+  Future<void> _reorder(TrackedOrder order) async {
+    if (_reordering != null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final cart = context.read<CartState>();
+    setState(() => _reordering = order.number);
+    try {
+      final res = await context.read<Repository>().buyerReorder(order.number);
+      if (!mounted) return;
+      final lines = cartLinesFromReorder(res);
+      if (lines.isEmpty) {
+        messenger.showSnackBar(const SnackBar(content: Text('المنتجات دي مش متاحة دلوقتي.')));
+        return;
+      }
+      cart.addLines(lines);
+      final skipped = res['skipped'];
+      if (skipped is List && skipped.isNotEmpty) {
+        messenger.showSnackBar(SnackBar(content: Text('${skipped.length} منتج مش متاح دلوقتي وماتضافش.')));
+      }
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CartScreen()));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(errorText(e))));
+    } finally {
+      if (mounted) setState(() => _reordering = null);
+    }
   }
 
   Future<void> _refresh() async {
@@ -71,7 +123,7 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
           if (orders.isEmpty) {
             return EmptyState(
               icon: Icons.receipt_long_outlined,
-              title: 'مفيش طلبات على الموبايل ده',
+              title: context.watch<BuyerState>().signedIn ? 'لسه مفيش طلبات' : 'مفيش طلبات على الموبايل ده',
               body: 'أول ما تطلب هتلاقي طلبك هنا وتتابع حالته.',
               actionLabel: 'ابدأ التسوق',
               onAction: () => Navigator.of(context).popUntil((r) => r.isFirst),
@@ -98,7 +150,13 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
                           padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
                           itemCount: shown.length,
                           separatorBuilder: (_, __) => const SizedBox(height: 10),
-                          itemBuilder: (context, i) => _OrderTile(order: shown[i]),
+                          itemBuilder: (context, i) => _OrderTile(
+                            order: shown[i],
+                            busy: _reordering == shown[i].number,
+                            onReorder: _accountTokens.contains(shown[i].token) && !shown[i].isCancelled && !shown[i].isPickup
+                                ? () => _reorder(shown[i])
+                                : null,
+                          ),
                         ),
                 ),
               ),
@@ -141,9 +199,11 @@ IconData _statusIcon(String s) {
 }
 
 class _OrderTile extends StatelessWidget {
-  const _OrderTile({required this.order});
+  const _OrderTile({required this.order, this.onReorder, this.busy = false});
 
   final TrackedOrder order;
+  final VoidCallback? onReorder;
+  final bool busy;
 
   @override
   Widget build(BuildContext context) {
@@ -186,6 +246,13 @@ class _OrderTile extends StatelessWidget {
                       Padding(
                         padding: const EdgeInsets.only(top: 2),
                         child: Text(meta, style: const TextStyle(color: kMuted, fontSize: 12)),
+                      ),
+                    if (onReorder != null)
+                      TextButton.icon(
+                        onPressed: busy ? null : onReorder,
+                        style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                        icon: const Icon(Icons.replay_rounded, size: 18),
+                        label: Text(busy ? 'بيتضاف…' : 'اطلب تاني'),
                       ),
                   ],
                 ),

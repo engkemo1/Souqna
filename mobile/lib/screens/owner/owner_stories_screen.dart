@@ -244,10 +244,12 @@ class _NewStorySheetState extends State<_NewStorySheet> {
 
   Future<void> _pickPhoto() async {
     final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1600, imageQuality: 85);
-    if (x != null) setState(() {
-      _file = x;
-      _isVideo = false;
-    });
+    if (x != null) {
+      setState(() {
+        _file = x;
+        _isVideo = false;
+      });
+    }
   }
 
   Future<void> _pickVideo() async {
@@ -268,21 +270,24 @@ class _NewStorySheetState extends State<_NewStorySheet> {
       backgroundColor: Colors.white,
       builder: (_) => _ProductPicker(initial: Map.of(_picked)),
     );
-    if (res != null) setState(() {
-      _picked
-        ..clear()
-        ..addAll(res);
-    });
+    if (res != null) {
+      setState(() {
+        _picked
+          ..clear()
+          ..addAll(res);
+      });
+    }
   }
 
   bool get _canPublish => !_busy && (_text ? _caption.text.trim().isNotEmpty : _file != null) && (!_withBtn || _btnKind != 'category' || _btnCat.isNotEmpty);
 
   Future<void> _publish() async {
+    final repo = context.read<Repository>();
     setState(() => _busy = true);
     try {
       MapEntry<String, List<int>>? file;
       if (!_text && _file != null) file = MapEntry(_file!.name.isEmpty ? (_isVideo ? 'story.mp4' : 'story.jpg') : _file!.name, await _file!.readAsBytes());
-      await context.read<Repository>().addOwnerStory(
+      await repo.addOwnerStory(
             caption: _caption.text.trim(),
             file: file,
             bg: _text ? '#${(_bg & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}' : null,

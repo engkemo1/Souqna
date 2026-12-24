@@ -53,3 +53,10 @@ export function govForArea(name, current, banhaZone = false) {
   if (codes.length === 1) return codes[0];
   return banhaZone && codes.includes('Qalyubia') ? 'Qalyubia' : current;
 }
+/** govForArea for a field that is still being typed. Each letter can match some place («شرق» on the way to «شرق بنها» is a district of Alexandria), so the answer is always
+ *  worked out from the governorate the shopper had chosen, never from the last automatic change. Keep the returned `auto` and pass it back; null = nothing was changed automatically. */
+export function followGov(auto, name, current, banhaZone = false) {
+  const base = auto && auto.to === current ? auto.base : current; // different from what we set = the shopper changed it by hand
+  const gov = govForArea(name, base, banhaZone);
+  return { gov, auto: gov !== base ? { base, to: gov } : null };
+}

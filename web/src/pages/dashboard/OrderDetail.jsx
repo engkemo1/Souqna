@@ -20,6 +20,7 @@ import { ErrorState, EmptyState, errorMessage } from '../../components/ui/States
 import { useToast } from '../../components/ui/Toast.jsx';
 import { useAuth } from '../../lib/auth.jsx';
 import { printBlock, orderSlipHtml } from '../../lib/printSheets.js';
+import { SHOP_REASONS } from '../../lib/orderReasons.js';
 import { orderUrl } from '../../lib/qr/index.js';
 import PageTransition from '../../components/PageTransition.jsx';
 import { cx } from '../../components/ui/cx.js';
@@ -62,6 +63,7 @@ export default function OrderDetail() {
   const [busy, setBusy] = useState(null);
   const [handoffOpen, setHandoffOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [reason, setReason] = useState('');
   const [note, setNote] = useState('');
   const [retOpen, setRetOpen] = useState(false);
   const [ret, setRet] = useState({});
@@ -123,10 +125,10 @@ export default function OrderDetail() {
       toast({ title: lang === 'ar' ? 'تم تحديد الفرع' : 'Branch saved' });
     } catch (e) { toast({ tone: 'error', title: errorMessage(t, e) }); }
   };
-  const setStatus = async (status, n) => {
+  const setStatus = async (status, n, why) => {
     setBusy(status);
     try {
-      const r = await api(`/owner/orders/${id}/status`, { method: 'PATCH', body: { status, note: n || undefined } });
+      const r = await api(`/owner/orders/${id}/status`, { method: 'PATCH', body: { status, note: n || undefined, reason: why || undefined } });
       mutate((d) => ({ order: { ...d.order, status, next: r.next, ...(r.reserveUntil ? { reserveUntil: r.reserveUntil } : {}), events: [...d.order.events, { status, note: n || null, created_at: new Date().toISOString().slice(0, 19).replace('T', ' ') }] } }));
       invalidate('/owner/orders?');
       invalidate('/owner/overview');
@@ -293,7 +295,7 @@ export default function OrderDetail() {
           <Panel title={t('orders.customerInfo')}>
             <div className="flex items-center gap-3">
               <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-secondary text-brand"><User2 className="h-5 w-5" /></span>
-              <div className="min-w-0"><p className="truncate font-semibold">{o.customer.name}</p><p className="text-sm text-muted">{t('orders.previousOrders', { n: formatNumber(o.customer.ordersCount, lang) })} · {formatMoney(o.customer.totalSpent, lang)}</p></div>
+              <div className="min-w-0"><p className="truncate font-semibold">{o.customer.name}</p>{o.guard && <p className="my-1 flex flex-wrap gap-1.5 text-xs font-semibold"><span className={cx('rounded-full px-2.5 py-1', o.guard.level === 'green' ? 'bg-emerald-50 text-emerald-800' : o.guard.level === 'red' ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-900')}>{L(o.guard.label, { green: 'Reliable customer', yellow: 'Confirm first', red: 'May not accept it' }[o.guard.level])}</span>{o.guard.buyerConfirmed && <span className="rounded-full bg-sky-50 px-2.5 py-1 text-sky-800">{L('أكّد الطلب ✓', 'Confirmed ✓')}</span>}</p>}<p className="text-sm text-muted">{t('orders.previousOrders', { n: formatNumber(o.customer.ordersCount, lang) })} · {formatMoney(o.customer.totalSpent, lang)}</p></div>
             </div>
             <p className="mt-4 font-mono text-base" dir="ltr">{o.customer.phone}</p>
             <div className="mt-3 grid grid-cols-2 gap-2">
@@ -345,8 +347,13 @@ export default function OrderDetail() {
         </ConfirmDialog>
       ) : (
       <ConfirmDialog open={cancelOpen} onClose={() => setCancelOpen(false)} danger title={t('status.action.cancelled')} body={t('orders.confirmCancel')}
-        confirmLabel={t('status.action.cancelled')} loading={busy === 'cancelled'} onConfirm={() => setStatus('cancelled', note)}>
-        <div className="mt-4"><label className="mb-1.5 block text-sm font-medium text-fg" htmlFor="cancel-note">{t('orders.cancelReason')}</label><Textarea id="cancel-note" rows={2} value={note} onChange={(e) => setNote(e.target.value)} /></div>
+        confirmLabel={t('status.action.cancelled')} loading={busy === 'cancelled'} onConfirm={() => (reason ? setStatus('cancelled', note, reason) : toast({ tone: 'error', title: L('اختار سبب الإلغاء الأول', 'Choose a reason first') }))}>
+        <div className="mt-4 grid gap-2" role="group" aria-label={L('سبب الإلغاء', 'Reason')}>
+          {SHOP_REASONS.map(([k, ar, en]) => (
+            <button key={k} type="button" onClick={() => setReason(k)} aria-pressed={reason === k} className={cx('h-11 rounded-xl border px-4 text-start text-sm font-medium', reason === k ? 'border-fg bg-fg/[0.04]' : 'border-line')}>{L(ar, en)}</button>
+          ))}
+        </div>
+        <div className="mt-4"><label className="mb-1.5 block text-sm font-medium text-fg" htmlFor="cancel-note">{L('ملاحظة (اختياري)', 'Note (optional)')}</label><Textarea id="cancel-note" rows={2} value={note} onChange={(e) => setNote(e.target.value)} /></div>
       </ConfirmDialog>
       )}
       {o && <Sheet open={editOpen} onClose={() => setEditOpen(false)} title={lang === 'ar' ? 'تعديل الكميات' : 'Edit quantities'} size="md"
