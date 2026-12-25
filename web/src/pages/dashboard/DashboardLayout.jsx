@@ -4,7 +4,7 @@ import { useToast } from '../../components/ui/Toast.jsx';
 import { Link, NavLink, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
-  LayoutDashboard, ShoppingBag, Package, Users, BarChart3, TicketPercent, Percent, Images, FolderTree, Palette, Wand2, Settings, LogOut, ExternalLink, QrCode, Plus, Menu, Camera, Star, ScanBarcode, UserCog } from 'lucide-react';
+  LayoutDashboard, ShoppingBag, Package, Users, BarChart3, TicketPercent, Percent, Images, FolderTree, Palette, Wand2, Settings, LogOut, ExternalLink, QrCode, Plus, Menu, Camera, Star, ScanBarcode, UserCog, Wallet, PackageSearch, MessageSquareText } from 'lucide-react';
 import { useAuth } from '../../lib/auth.jsx';
 import { useI18n } from '../../lib/i18n.jsx';
 import { useApi } from '../../lib/hooks.js';
@@ -28,13 +28,18 @@ export function useNav() {
       ...(info?.features?.pos ? [{ to: '/pos', icon: ScanBarcode, label: isRtl ? 'الكاشير' : 'Cashier' }] : []),
       { to: '/dashboard/orders', icon: ShoppingBag, label: t('dash.orders'), badge: 'pending' },
       { to: '/dashboard/products', icon: Package, label: t('dash.products') },
+      { to: '/dashboard/restock', icon: PackageSearch, label: isRtl ? 'النواقص' : 'Restock', hint: isRtl ? 'خلص أو قرّب، وهات كام' : 'Out or running low' },
+      { to: '/dashboard/money', icon: Wallet, label: isRtl ? 'حسابي مع تويست' : 'My account with Twist', hint: isRtl ? 'المبيعات والعمولة والصافي' : 'Sales, commission and net' },
+      { to: '/dashboard/analytics', icon: BarChart3, label: t('dash.analytics') },
+    ] },
+    { group: isRtl ? 'العملاء' : 'Customers', items: [
       { to: '/dashboard/customers', icon: Users, label: t('dash.customers') },
       { to: '/dashboard/reviews', icon: Star, label: t('dash.reviews') },
-      { to: '/dashboard/analytics', icon: BarChart3, label: t('dash.analytics') },
+      { to: '/dashboard/messages', icon: MessageSquareText, label: isRtl ? 'الرسايل الجاهزة' : 'Ready messages', hint: isRtl ? 'واتساب ورد التقييمات بكلامك' : 'WhatsApp and review replies' },
     ] },
     { group: t('dash.manage'), items: [
       { to: '/dashboard/promotions', icon: Percent, label: isRtl ? 'العروض والخصومات' : 'Offers & Discounts' },
-      { to: '/dashboard/offers', icon: TicketPercent, label: t('dash.offers') },
+      { to: '/dashboard/offers', icon: TicketPercent, label: isRtl ? 'الكوبونات' : 'Coupons' },
       { to: '/dashboard/banners', icon: Images, label: t('dash.banners') },
       ...(info?.features?.stories ? [{ to: '/dashboard/stories', icon: Camera, label: isRtl ? 'الستوري' : 'Stories' }] : []),
       { to: '/dashboard/categories', icon: FolderTree, label: t('dash.categories') },
@@ -48,7 +53,7 @@ export function useNav() {
     ] },
   ];
   // A staff account only sees what its role can open.
-  const ALLOWED = { orders: ['/dashboard/orders', '/dashboard/customers', '/dashboard/reviews'], catalog: ['/dashboard/products', '/dashboard/categories'] };
+  const ALLOWED = { orders: ['/dashboard/orders', '/dashboard/customers', '/dashboard/reviews'], catalog: ['/dashboard/products', '/dashboard/restock', '/dashboard/categories'] };
   if (!perm || perm === 'manager') return groups;
   return groups.map((g) => ({ ...g, items: g.items.filter((it) => ALLOWED[perm].includes(it.to)) })).filter((g) => g.items.length);
 }

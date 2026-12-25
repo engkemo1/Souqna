@@ -11,6 +11,7 @@ import '../../widgets/empty_state.dart';
 import '../../widgets/net_image.dart';
 import 'add_product_screen.dart';
 import 'edit_product_screen.dart';
+import 'owner_restock_screen.dart';
 
 const _filters = <(String, String, String?)>[
   ('all', 'الكل', null),
@@ -18,13 +19,17 @@ const _filters = <(String, String, String?)>[
   ('draft', 'مخفي', null),
   ('low', 'مخزون قليل', 'low'),
   ('out', 'خلصان', 'out'),
+  ('slow', 'واقف من شهر', 'slow'),
   ('weak', 'صور ضعيفة', null),
   ('flagged', 'ملاحظات الأدمن', null),
 ];
 
 /// The shop's products: search, filter, and quick edit of price, stock and visibility.
 class ProductsTab extends StatefulWidget {
-  const ProductsTab({super.key});
+  const ProductsTab({super.key, this.initial = 'all'});
+
+  /// The filter it opens on.
+  final String initial;
 
   @override
   State<ProductsTab> createState() => _ProductsTabState();
@@ -82,6 +87,38 @@ class _ProductsTabState extends State<ProductsTab> {
     await _bulk('discount', 'اتطبّق الخصم', percent: p, endsAt: ends?.millisecondsSinceEpoch);
   }
 
+  /// Raise or lower the price itself (not shown as a discount), rounded to the nearest 5 by the server.
+  Future<void> _price() async {
+    final pct = TextEditingController(text: '10');
+    var up = true;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => StatefulBuilder(
+        builder: (d, setD) => AlertDialog(
+          title: Text('سعر ${_sel.length} منتج'),
+          content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Wrap(spacing: 8, children: [
+              ChoiceChip(label: const Text('ارفع'), selected: up, onSelected: (_) => setD(() => up = true)),
+              ChoiceChip(label: const Text('نزّل'), selected: !up, onSelected: (_) => setD(() => up = false)),
+            ]),
+            const SizedBox(height: 10),
+            TextField(controller: pct, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: up ? 'بنسبة كام % (1 لـ 100)' : 'بنسبة كام % (1 لـ 50)')),
+            const SizedBox(height: 8),
+            const Text('ده بيغيّر السعر نفسه ومش بيظهر كخصم. بيتقرّب لأقرب 5 جنيه.', style: TextStyle(color: kMuted, fontSize: 12.5, height: 1.5)),
+          ]),
+          actions: [TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('إلغاء')), FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(0, 44)), onPressed: () => Navigator.pop(d, true), child: const Text('غيّر السعر'))],
+        ),
+      ),
+    );
+    final p = int.tryParse(pct.text.trim()) ?? 0;
+    if (ok != true || !mounted) return;
+    if (p < 1 || p > (up ? 100 : 50)) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(up ? 'اكتب نسبة من 1 لـ 100.' : 'اكتب نسبة من 1 لـ 50.')));
+      return;
+    }
+    await _bulk('price', 'اتغيّر السعر', percent: up ? p : -p);
+  }
+
   Widget _bulkBar() => Material(
         elevation: 8,
         color: Colors.white,
@@ -101,6 +138,7 @@ class _ProductsTabState extends State<ProductsTab> {
                   for (final a in <(String, IconData, VoidCallback)>[
                     ('خصم', Icons.percent, _discount),
                     ('عروض', Icons.local_offer_outlined, _offers),
+                    ('السعر', Icons.price_change_outlined, _price),
                     ('شيل الخصم', Icons.money_off, () => _bulk('clear_discount', 'اتشال الخصم')),
                     ('إظهار', Icons.visibility_outlined, () => _bulk('status', 'اتظهروا', status: 'active')),
                     ('إخفاء', Icons.visibility_off_outlined, () => _bulk('status', 'اتخفّوا', status: 'draft')),
@@ -117,7 +155,7 @@ class _ProductsTabState extends State<ProductsTab> {
   final _search = TextEditingController();
   final List<OwnerProduct> _items = [];
   Map<String, int> _counts = {};
-  String _filter = 'all';
+  late String _filter = widget.initial;
   String _term = '';
   String _sort = 'newest';
   bool _grid = false;
@@ -327,6 +365,7 @@ class _ProductsTabState extends State<ProductsTab> {
         'draft' => _counts['draft'],
         'low' => _counts['low'],
         'out' => _counts['out'],
+        'slow' => _counts['slow'],
         'weak' => _counts['weak'],
         'flagged' => _counts['adminFlagged'],
         _ => null,
@@ -429,6 +468,21 @@ class _ProductsTabState extends State<ProductsTab> {
             ],
           ),
         ),
+        if (const ['low', 'out'].contains(_filter))
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(42)),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const OwnerRestockScreen())),
+              icon: const Icon(Icons.inventory_rounded, size: 18),
+              label: const Text('النواقص: بيتباع كام وهات كام'),
+            ),
+          ),
+        if (_filter == 'slow' && _items.isNotEmpty)
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Text('معروضة من أكتر من شهر ومتباعش منها ولا قطعة في 30 يوم. دوس مطوّل على المنتج، واعمل خصم على كذا واحد مع بعض.', style: TextStyle(color: kMuted, fontSize: 12.5, height: 1.5)),
+          ),
         Expanded(child: _body()),
       ],
     );

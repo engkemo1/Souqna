@@ -18,6 +18,7 @@ import { useToast } from '../../components/ui/Toast.jsx';
 import WeeklyReportCard from '../../components/dash/WeeklyReportCard.jsx';
 import StoreHealthCard from '../../components/dash/StoreHealthCard.jsx';
 import DemandCard from '../../components/dash/DemandCard.jsx';
+import TodayDesk from '../../components/dash/TodayDesk.jsx';
 import AppAlertsCard from '../../components/dash/AppAlertsCard.jsx';
 import { StoreQrButton } from '../../components/dash/QrShare.jsx';
 import PageTransition from '../../components/PageTransition.jsx';
@@ -66,6 +67,8 @@ export default function Overview() {
           <Segmented value={range} onChange={setRange} options={[7, 30, 90].map((r) => ({ value: r, label: t(`dash.range.${r}`) }))} ariaLabel="Range" />
         </div>
       </div>
+
+      <div className="mb-4"><TodayDesk /></div>
 
       <div className="grid gap-4 lg:grid-cols-3">
         <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}

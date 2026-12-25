@@ -12,6 +12,7 @@ import '../../widgets/order_tile.dart';
 import 'order_detail_screen.dart';
 import 'add_product_screen.dart';
 import 'overview_extras.dart';
+import 'owner_desk_card.dart';
 import 'owner_offers_screen.dart';
 import 'owner_stories_screen.dart';
 import '../../state/session.dart';
@@ -29,6 +30,7 @@ class OverviewTab extends StatefulWidget {
 class _OverviewTabState extends State<OverviewTab> {
   late Future<Map<String, dynamic>> _future;
   int _range = 7;
+  int _deskVersion = 0; // a pull to refresh reloads the «needs you now» card too
 
   @override
   void initState() {
@@ -38,6 +40,7 @@ class _OverviewTabState extends State<OverviewTab> {
 
   Future<void> _refresh() async {
     setState(() {
+      _deskVersion++;
       _future = context.read<Repository>().overviewRaw(range: _range);
     });
     await _future;
@@ -94,6 +97,7 @@ class _OverviewTabState extends State<OverviewTab> {
             ],
           ),
         ),
+        OwnerDeskCard(key: ValueKey(_deskVersion)),
         const SizedBox(height: 16),
         const DashHeading('اعمل بسرعة'),
         Row(

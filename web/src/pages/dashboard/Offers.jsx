@@ -150,6 +150,7 @@ export default function Offers() {
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-line bg-surface/60 px-5 py-3 text-[13px] text-muted">
                   <Badge tone={stateTone[st]} dot size="sm">{t(`offers.${st}`)}</Badge>
                   <span>{t('offers.used', { n: formatNumber(o.usageCount, lang) })}{o.usageLimit ? ` / ${o.usageLimit}` : ''}</span>
+                  {o.sales?.orders > 0 && <span className="font-semibold text-emerald-700">{lang === 'ar' ? `جاب ${formatMoney(o.sales.sales, lang)} من ${formatNumber(o.sales.orders, lang)} طلب` : `${formatMoney(o.sales.sales, lang)} from ${o.sales.orders} orders`}</span>}
                   {o.minSubtotal > 0 && <span>{t('offers.minOrder', { v: formatMoney(o.minSubtotal, lang) })}</span>}
                   {o.endsAt && <span>{t('offers.endsAt')}: {formatDate(`${o.endsAt} 12:00:00`, lang)}</span>}
                 </div>
@@ -159,7 +160,7 @@ export default function Offers() {
         </div>
       )}
       <OfferForm open={formOpen} offer={edit} onClose={() => { setFormOpen(false); if (params.get('new')) setParams({}, { replace: true }); }}
-        onSaved={(o, created) => mutate((d) => ({ items: created ? [o, ...(d?.items || [])] : d.items.map((x) => (x.id === o.id ? o : x)) }))} />
+        onSaved={(o, created) => mutate((d) => ({ items: created ? [o, ...(d?.items || [])] : d.items.map((x) => (x.id === o.id ? { ...x, ...o } : x)) }))} />
       <ConfirmDialog open={!!del} onClose={() => setDel(null)} onConfirm={remove} danger title={t('common.delete')} body={del ? t('offers.confirmDelete', { code: del.code }) : ''} confirmLabel={t('common.delete')} />
     </PageTransition>
   );

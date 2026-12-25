@@ -25,33 +25,63 @@ import '../util/format.dart';
   }
 }
 
+/// The order's next step in the shop's words.
+String nextStepLabel(OwnerOrderCard o) {
+  if (o.deliveryBy == 'pickup') return o.next == 'delivered' ? 'اشتراها' : 'القطعة جاهزة';
+  return switch (o.next) {
+    'confirmed' => 'تأكيد الطلب',
+    'processing' => o.deliveryBy == 'platform' ? 'جاهز، ابعتوا المندوب' : 'بدء التجهيز',
+    'shipped' => 'خرج للتوصيل',
+    'delivered' => 'اتسلّم',
+    _ => '',
+  };
+}
+
 /// One order in the owner's lists.
 class OrderTile extends StatelessWidget {
-  const OrderTile({super.key, required this.order, required this.onTap});
+  const OrderTile({super.key, required this.order, required this.onTap, this.onNext, this.onLongPress, this.selected = false, this.busy = false});
 
   final OwnerOrderCard order;
   final VoidCallback onTap;
+
+  /// Shows the order's next step as a button under the card.
+  final VoidCallback? onNext;
+  final VoidCallback? onLongPress;
+  final bool selected;
+  final bool busy;
+
+  Widget _flag(IconData icon, Color ink, Color tint, String text) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(color: tint, borderRadius: BorderRadius.circular(12)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(icon, size: 13, color: ink),
+          const SizedBox(width: 4),
+          Flexible(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: ink, fontSize: 11.5, fontWeight: FontWeight.w700))),
+        ]),
+      );
 
   @override
   Widget build(BuildContext context) {
     final st = orderStatusStyle(order.status);
     final city = order.city != null && order.city!.isNotEmpty ? order.city! : '';
     return Material(
-      color: Colors.white,
+      color: selected ? const Color(0xFFFFF1E8) : Colors.white,
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
         borderRadius: BorderRadius.circular(18),
         onTap: onTap,
+        onLongPress: onLongPress,
         child: Container(
           padding: const EdgeInsets.all(13),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: order.status == 'pending' ? const Color(0xFFFFC9A3) : kLine),
+            border: Border.all(color: selected ? kOrange : order.late ? const Color(0xFFF3B4B4) : order.status == 'pending' ? const Color(0xFFFFC9A3) : kLine, width: selected ? 2 : 1),
             boxShadow: const [BoxShadow(color: Color(0x0A03244D), blurRadius: 12, offset: Offset(0, 4))],
           ),
-          child: Row(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(
             children: [
-              Container(width: 46, height: 46, decoration: BoxDecoration(color: st.tint, borderRadius: BorderRadius.circular(15)), child: Icon(st.icon, color: st.ink, size: 24)),
+              Container(width: 46, height: 46, decoration: BoxDecoration(color: selected ? kOrange : st.tint, borderRadius: BorderRadius.circular(15)), child: Icon(selected ? Icons.check_rounded : st.icon, color: selected ? Colors.white : st.ink, size: 24)),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -87,6 +117,26 @@ class OrderTile extends StatelessWidget {
               ]),
             ],
           ),
+          if (order.late || order.waitingSwap || order.note.isNotEmpty || order.deliveryBy == 'pickup')
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Wrap(spacing: 6, runSpacing: 6, children: [
+                if (order.late) _flag(Icons.schedule_rounded, kSale, const Color(0xFFFDE8E8), 'متأخر'),
+                if (order.deliveryBy == 'pickup') _flag(Icons.storefront_rounded, const Color(0xFF1A56C4), const Color(0xFFE6EFFE), 'قياس في المحل'),
+                if (order.waitingSwap) _flag(Icons.swap_horiz_rounded, const Color(0xFFB27300), const Color(0xFFFFF3D6), 'مستني بديل'),
+                if (order.note.isNotEmpty) _flag(Icons.lock_outline_rounded, kMuted, kSurface, order.note),
+              ]),
+            ),
+          if (onNext != null && order.next != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: FilledButton(
+                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(42)),
+                onPressed: busy ? null : onNext,
+                child: Text(nextStepLabel(order)),
+              ),
+            ),
+          ]),
         ),
       ),
     );

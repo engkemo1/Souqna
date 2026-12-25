@@ -70,6 +70,9 @@ const Banners = lazy(() => import('./pages/dashboard/Banners.jsx'));
 const Stories = lazy(() => import('./pages/dashboard/Stories.jsx'));
 const DashCategories = lazy(() => import('./pages/dashboard/Categories.jsx'));
 const Customers = lazy(() => import('./pages/dashboard/Customers.jsx'));
+const DashMoney = lazy(() => import('./pages/dashboard/Money.jsx'));
+const DashRestock = lazy(() => import('./pages/dashboard/Restock.jsx'));
+const DashMessages = lazy(() => import('./pages/dashboard/Messages.jsx'));
 const Analytics = lazy(() => import('./pages/dashboard/Analytics.jsx'));
 const Settings = lazy(() => import('./pages/dashboard/Settings.jsx'));
 const Services = lazy(() => import('./pages/dashboard/Services.jsx'));
@@ -220,6 +223,9 @@ const router = createBrowserRouter([
           { path: 'stories', element: <Stories /> },
           { path: 'categories', element: <DashCategories /> },
           { path: 'customers', element: <Customers /> },
+          { path: 'money', element: <DashMoney /> },
+          { path: 'restock', element: <DashRestock /> },
+          { path: 'messages', element: <DashMessages /> },
           { path: 'analytics', element: <Analytics /> },
           { path: 'settings', element: <Settings /> },
           { path: 'services', element: <Services /> },

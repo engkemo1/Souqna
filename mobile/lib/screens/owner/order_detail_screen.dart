@@ -15,6 +15,8 @@ import '../../widgets/order_tile.dart';
 import '../../widgets/order_item_photo.dart';
 import '../../widgets/order_reason.dart';
 import '../../widgets/order_slip_sheet.dart';
+import '../../widgets/private_note.dart';
+import '../../widgets/quick_messages.dart';
 import '../../state/session.dart';
 
 const _actionLabels = <String, String>{
@@ -289,33 +291,12 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     );
   }
 
-  /// Ready-made WhatsApp messages for this order: one tap opens the chat with the text filled in.
-  Widget _quickReplies(OwnerOrderDetail o) {
-    final shop = context.read<SessionState>().store?.name.pick() ?? '';
-    final name = o.customerName.trim().split(' ').first;
-    final msgs = <(IconData, String, String)>[
-      (Icons.check_circle_outline_rounded, 'اتأكد الطلب', 'أهلاً $name، طلبك رقم ${o.number} من $shop اتأكد وبنجهّزه دلوقتي. شكرًا لثقتك.'),
-      (Icons.local_shipping_outlined, 'خرج للتوصيل', 'أهلاً $name، طلبك رقم ${o.number} خرج للتوصيل وهيوصلك قريب. خلّي موبايلك جنبك.'),
-      (Icons.schedule_rounded, 'اتأخر شوية', 'أهلاً $name، بنعتذر، طلبك رقم ${o.number} هيتأخر شوية وبنبذل أقصى جهدنا يوصلك في أقرب وقت.'),
-      (Icons.help_outline_rounded, 'محتاجين تأكيد', 'أهلاً $name، محتاجين نتأكد من بيانات طلبك رقم ${o.number} (العنوان والمقاس). ممكن تكلمنا؟'),
-      (Icons.star_outline_rounded, 'اطلب تقييم', 'أهلاً $name، يسعدنا إن طلبك رقم ${o.number} وصلك. لو عجبك المنتج، تقييمك على تويست يفرق معانا كتير.'),
-    ];
-    var phone = o.phone!.replaceAll(RegExp(r'[^0-9]'), '');
-    if (phone.startsWith('0')) phone = '2$phone';
-    return _card(
-      title: 'رد سريع على العميل',
-      children: [
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final m in msgs)
-            ActionChip(
-              avatar: Icon(m.$1, size: 17, color: const Color(0xFF1FA855)),
-              label: Text(m.$2),
-              onPressed: () => openAppLink(context, 'https://wa.me/$phone?text=${Uri.encodeComponent(m.$3)}', external: true),
-            ),
-        ]),
-      ],
-    );
-  }
+  Widget _quickReplies(OwnerOrderDetail o) => Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
+        child: QuickMessages(kind: 'order', name: o.customerName, phone: o.phone!, number: o.number, total: formatEgp(o.total)),
+      );
 
   Widget _body(OwnerOrderDetail o) {
     return Column(
@@ -344,6 +325,19 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                 _quickReplies(o),
                 const SizedBox(height: 14),
               ],
+              _card(
+                title: 'ملاحظة خاصة بيك',
+                children: [
+                  PrivateNote(
+                    value: o.privateNote,
+                    onSave: (note) async {
+                      await context.read<Repository>().saveOrderNote(o.id, note);
+                      _changed = true;
+                    },
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
               _card(
                 title: 'العميل',
                 children: [

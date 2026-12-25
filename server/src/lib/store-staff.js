@@ -21,7 +21,7 @@ export const PERMS = ['orders', 'catalog', 'manager'];
 // The overview (sales figures) is for the owner and managers only; catalog staff get no order alerts (they carry customer names and phones).
 const COMMON = ['notifications', 'product-types', 'moda-types', 'store'];
 const ALLOW = {
-  orders: [...COMMON, 'push', 'orders', 'returns', 'customers', 'reviews'],
+  orders: [...COMMON, 'push', 'orders', 'returns', 'customers', 'reviews', 'quick-messages'],
   catalog: [...COMMON, 'products', 'variants', 'media', 'categories', 'categories-order', 'category-picker', 'category-usage', 'category-requests', 'photo-style', 'wa-products', 'ai', 'visual-demand'],
 };
 

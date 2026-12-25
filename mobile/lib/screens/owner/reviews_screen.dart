@@ -12,7 +12,10 @@ import '../../widgets/net_image.dart';
 
 /// Customer reviews of the shop's products: answer them publicly or hide a review.
 class OwnerReviewsScreen extends StatefulWidget {
-  const OwnerReviewsScreen({super.key});
+  const OwnerReviewsScreen({super.key, this.initial = 'all'});
+
+  /// The filter it opens on: all, noreply, low, hidden.
+  final String initial;
 
   @override
   State<OwnerReviewsScreen> createState() => _OwnerReviewsScreenState();
@@ -20,9 +23,9 @@ class OwnerReviewsScreen extends StatefulWidget {
 
 class _OwnerReviewsScreenState extends State<OwnerReviewsScreen> {
   late Future<List<OwnerReview>> _future = context.read<Repository>().ownerReviews();
-  String _filter = 'all';
+  late String _filter = widget.initial;
 
-  static const _quick = ['شكرًا ليك على تقييمك، نورتنا!', 'نعتذر عن التجربة دي، ابعتلنا على الواتساب ونحلّها فورًا.', 'ميرسي على ثقتك، بنتمنى نشوفك تاني قريب.'];
+  late final Future<Map<String, List<QuickMessage>>> _quick = context.read<Repository>().quickMessages();
 
   Future<void> _reload() async {
     final next = context.read<Repository>().ownerReviews();
@@ -34,13 +37,20 @@ class _OwnerReviewsScreenState extends State<OwnerReviewsScreen> {
 
   Future<void> _reply(OwnerReview r) async {
     final c = TextEditingController(text: r.reply ?? '');
+    var quick = const <QuickMessage>[];
+    try {
+      quick = (await _quick)['review'] ?? quick;
+    } catch (_) {
+      // The ready replies are a shortcut only.
+    }
+    if (!mounted) return;
     final text = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('رد على التقييم'),
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Wrap(spacing: 6, runSpacing: 6, children: [
-            for (final t in _quick) ActionChip(label: Text(t.length > 22 ? '${t.substring(0, 22)}…' : t, style: const TextStyle(fontSize: 12)), onPressed: () => c.text = t),
+            for (final m in quick) ActionChip(label: Text(m.title, style: const TextStyle(fontSize: 12)), onPressed: () => c.text = m.text),
           ]),
           const SizedBox(height: 10),
           TextField(controller: c, maxLines: 4, maxLength: 500, decoration: const InputDecoration(hintText: 'اكتب ردك، هيظهر تحت التقييم للعملاء')),

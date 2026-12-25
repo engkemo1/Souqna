@@ -625,9 +625,18 @@ class Repository {
     await _api.put('/owner/store/same-day', {'on': on, if (until != null) 'until': until});
   }
 
-  Future<OwnerOrdersPage> ownerOrders({String? status, String term = '', int page = 1}) async {
+  Future<OwnerOrdersPage> ownerOrders({String? status, String term = '', int page = 1, String? from, String? to, String? delivery, String? sort}) async {
     final query = <String, String>{'page': '$page', 'limit': '20', if (term.isNotEmpty) 'q': term};
-    if (status != null && status != 'all') query['status'] = status;
+    if (status == 'late') {
+      query['late'] = '1';
+      query['sort'] = 'oldest';
+    } else if (status != null && status != 'all') {
+      query['status'] = status;
+    }
+    if (from != null) query['from'] = from;
+    if (to != null) query['to'] = to;
+    if (delivery != null && delivery.isNotEmpty) query['delivery'] = delivery;
+    if (sort != null) query['sort'] = sort;
     final j = _map(await _api.get('/owner/orders', query: query));
     return OwnerOrdersPage.fromJson(j);
   }
@@ -1084,12 +1093,68 @@ class Repository {
     });
   }
 
-  Future<OwnerCustomersPage> ownerCustomers({String? term, String sort = 'recent'}) async {
+  Future<OwnerCustomersPage> ownerCustomers({String? term, String sort = 'recent', String? segment}) async {
     final query = <String, String>{'limit': '60', 'sort': sort};
     if (term != null && term.isNotEmpty) query['q'] = term;
+    if (segment != null && segment != 'all') query['segment'] = segment;
     return OwnerCustomersPage.fromJson(_map(await _api.get('/owner/customers', query: query)));
   }
 
   Future<OwnerCustomerDetail> ownerCustomer(int id) async =>
       OwnerCustomerDetail.fromJson(_map(await _api.get('/owner/customers/$id')));
+
+  // ---------- owner: the desk (what needs me now), notes, ready messages, restock, money ----------
+
+  Future<Map<String, dynamic>> ownerDesk() async => _map(await _api.get('/owner/desk'));
+
+  /// The month's sales goal (0 removes it).
+  Future<void> saveOwnerGoal(int target) async {
+    await _api.put('/owner/desk/goal', {'target': target});
+  }
+
+  /// Moves several orders to [status]; answer: `done`, and `skipped` with the reason of each one that could not move.
+  Future<Map<String, dynamic>> bulkOrderStatus(List<int> ids, String status) async => _map(await _api.post('/owner/orders/bulk-status', {'ids': ids, 'status': status}));
+
+  Future<void> saveOrderNote(int id, String note) async {
+    await _api.put('/owner/orders/$id/note', {'note': note});
+  }
+
+  Future<void> saveCustomerNote(int id, String note) async {
+    await _api.put('/owner/customers/$id/note', {'note': note});
+  }
+
+  static Map<String, List<QuickMessage>> _messages(Map<String, dynamic> j) => {
+        for (final e in j.entries) e.key: [for (final m in _list(e.value)) QuickMessage('${m['title'] ?? ''}', '${m['text'] ?? ''}')],
+      };
+
+  /// Ready messages by kind: order, customer, review.
+  Future<Map<String, List<QuickMessage>>> quickMessages() async => _messages(_map(await _api.get('/owner/quick-messages')));
+
+  /// Saves the messages of one kind; null goes back to the original ones.
+  Future<Map<String, List<QuickMessage>>> saveQuickMessages(String kind, List<QuickMessage>? list) async => _messages(_map(await _api.put('/owner/quick-messages', {
+        kind: list == null ? null : [for (final m in list) {'title': m.title, 'text': m.text}],
+      })));
+
+  Future<List<RestockItem>> ownerRestock() async => _list(_map(await _api.get('/owner/products/restock'))['items']).map(RestockItem.fromJson).toList();
+
+  Future<void> setVariantStock(int variantId, int stock) async {
+    await _api.patch('/owner/variants/$variantId', {'stock': stock});
+  }
+
+  /// One month (`YYYY-MM`) of the account with Twist.
+  Future<Map<String, dynamic>> ownerMoney(String month) async => _map(await _api.get('/owner/money', query: {'month': month}));
+
+  /// A spreadsheet the server prepares: its file name and text.
+  Future<({String name, String csv, int rows})> ownerExport(String path, [Map<String, String> query = const {}]) async {
+    final j = _map(await _api.get(path, query: query));
+    return (name: '${j['name'] ?? 'twist.csv'}', csv: '${j['csv'] ?? ''}', rows: j['rows'] is num ? (j['rows'] as num).toInt() : 0);
+  }
+}
+
+/// One ready message: a short title and the text, with words like {name} filled in when it is used.
+class QuickMessage {
+  const QuickMessage(this.title, this.text);
+
+  final String title;
+  final String text;
 }

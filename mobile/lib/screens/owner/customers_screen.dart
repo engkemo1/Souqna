@@ -1,8 +1,13 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../data/repository.dart';
 import '../../models/owner_catalog.dart';
+import '../../state/session.dart';
 import '../../widgets/app_chrome.dart';
 import '../../theme.dart';
 import '../../util/format.dart';
@@ -13,7 +18,10 @@ import 'customer_screen.dart';
 
 /// The shop's customers, with a call button and what each one spent.
 class OwnerCustomersScreen extends StatefulWidget {
-  const OwnerCustomersScreen({super.key});
+  const OwnerCustomersScreen({super.key, this.segment = 'all'});
+
+  /// The group it opens on: all, vip, repeat, new, quiet, noted.
+  final String segment;
 
   @override
   State<OwnerCustomersScreen> createState() => _OwnerCustomersScreenState();
@@ -22,7 +30,8 @@ class OwnerCustomersScreen extends StatefulWidget {
 class _OwnerCustomersScreenState extends State<OwnerCustomersScreen> {
   final _search = TextEditingController();
   String _sort = 'recent';
-  late Future<OwnerCustomersPage> _future = context.read<Repository>().ownerCustomers();
+  late String _segment = widget.segment;
+  late Future<OwnerCustomersPage> _future = context.read<Repository>().ownerCustomers(segment: _segment);
 
   @override
   void dispose() {
@@ -30,14 +39,28 @@ class _OwnerCustomersScreenState extends State<OwnerCustomersScreen> {
     super.dispose();
   }
 
-  void _load() => setState(() => _future = context.read<Repository>().ownerCustomers(term: _search.text.trim(), sort: _sort));
+  void _load() => setState(() => _future = context.read<Repository>().ownerCustomers(term: _search.text.trim(), sort: _sort, segment: _segment));
+
+  static const _segments = {'all': 'الكل', 'vip': 'الأهم عندك', 'repeat': 'بيرجعوا', 'new': 'جداد', 'quiet': 'بقالهم فترة', 'noted': 'عليهم ملاحظة'};
+
+  Future<void> _export() async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final f = await context.read<Repository>().ownerExport('/owner/customers/export', {if (_segment != 'all') 'segment': _segment});
+      await Share.shareXFiles([XFile.fromData(Uint8List.fromList(utf8.encode(f.csv)), mimeType: 'text/csv', name: f.name)], text: '${f.rows} عميل');
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(errorText(e))));
+    }
+  }
 
   static const _sorts = {'recent': 'الأحدث', 'spent': 'الأكتر إنفاقًا', 'orders': 'الأكتر طلبات'};
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: navyAppBar(title: 'العملاء'),
+      appBar: navyAppBar(title: 'العملاء', actions: [
+        if (context.watch<SessionState>().staffPerm != 'orders') IconButton(tooltip: 'ملف إكسل', onPressed: _export, icon: const Icon(Icons.ios_share_rounded)),
+      ]),
       body: Column(
         children: [
           Container(
@@ -57,7 +80,7 @@ class _OwnerCustomersScreenState extends State<OwnerCustomersScreen> {
                 if (snap.connectionState != ConnectionState.done) return const LoadingView();
                 if (snap.hasError) return ErrorView(message: errorText(snap.error), onRetry: _load);
                 final page = snap.requireData;
-                if (page.items.isEmpty) {
+                if (page.items.isEmpty && _segment == 'all') {
                   return const EmptyState(icon: Icons.people_outline, title: 'مفيش عملاء لسه', body: 'العملاء بيظهروا هنا أول ما يطلبوا من محلك.');
                 }
                 return ListView(
@@ -70,6 +93,31 @@ class _OwnerCustomersScreenState extends State<OwnerCustomersScreen> {
                       const SizedBox(width: 8),
                       Expanded(child: _mini('متوسط الإنفاق', formatEgp(page.avg), Icons.account_balance_wallet_rounded, const Color(0xFFFFEDE0), const Color(0xFFD9570A))),
                     ]),
+                    const SizedBox(height: 10),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(children: [
+                        for (final e in _segments.entries)
+                          if (e.key != 'noted' || (page.segments['noted'] ?? 0) > 0 || _segment == 'noted')
+                            Padding(
+                              padding: const EdgeInsetsDirectional.only(end: 8),
+                              child: ChoiceChip(
+                                label: Text('${e.value} (${e.key == 'all' ? page.total : page.segments[e.key] ?? 0})'),
+                                selected: _segment == e.key,
+                                onSelected: (_) {
+                                  _segment = e.key;
+                                  _load();
+                                },
+                              ),
+                            ),
+                      ]),
+                    ),
+                    if (_segment == 'quiet')
+                      const Padding(
+                        padding: EdgeInsets.only(top: 8),
+                        child: Text('ماطلبوش من أكتر من 45 يوم. افتح العميل وابعتله «وحشتنا» على واتساب.', style: TextStyle(color: kMuted, fontSize: 12.5, height: 1.5)),
+                      ),
+                    if (page.items.isEmpty) const Padding(padding: EdgeInsets.all(30), child: Center(child: Text('مفيش عملاء في المجموعة دي', style: TextStyle(color: kMuted)))),
                     const SizedBox(height: 10),
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
@@ -92,7 +140,10 @@ class _OwnerCustomersScreenState extends State<OwnerCustomersScreen> {
                     for (final c in page.items)
                       InkWell(
                         borderRadius: BorderRadius.circular(18),
-                        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => OwnerCustomerScreen(id: c.id, name: c.name))),
+                        onTap: () async {
+                          final changed = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => OwnerCustomerScreen(id: c.id, name: c.name)));
+                          if (changed == true && mounted) _load();
+                        },
                         child: Container(
                           margin: const EdgeInsets.only(bottom: 10),
                           padding: const EdgeInsets.all(12),
@@ -138,6 +189,15 @@ class _OwnerCustomersScreenState extends State<OwnerCustomersScreen> {
                                       const SizedBox(width: 3),
                                       Text(formatEgp(c.spent), style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: kOk)),
                                     ]),
+                                    if (c.note.isNotEmpty)
+                                      Padding(
+                                        padding: const EdgeInsets.only(top: 3),
+                                        child: Row(children: [
+                                          const Icon(Icons.lock_outline_rounded, size: 13, color: kMuted),
+                                          const SizedBox(width: 4),
+                                          Expanded(child: Text(c.note, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kMuted, fontSize: 12))),
+                                        ]),
+                                      ),
                                   ],
                                 ),
                               ),

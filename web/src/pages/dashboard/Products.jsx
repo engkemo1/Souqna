@@ -20,6 +20,7 @@ import Skeleton from '../../components/ui/Skeleton.jsx';
 import { EmptyState, ErrorState, errorMessage, fieldErrors } from '../../components/ui/States.jsx';
 import { useToast } from '../../components/ui/Toast.jsx';
 import QrShare from '../../components/dash/QrShare.jsx';
+import BulkPriceSheet from '../../components/dash/BulkPriceSheet.jsx';
 import SaleEnd from '../../components/dash/SaleEnd.jsx';
 import PageTransition from '../../components/PageTransition.jsx';
 import { cx } from '../../components/ui/cx.js';
@@ -385,7 +386,7 @@ export default function Products() {
   const query = useMemo(() => {
     const p = { q, sort, page, limit: 24 };
     if (['active', 'draft'].includes(tab)) p.status = tab;
-    if (['low', 'out'].includes(tab)) p.stock = tab;
+    if (['low', 'out', 'slow'].includes(tab)) p.stock = tab;
     if (category) p.category = category;
     if (weakOnly) p.photo = 'weak';
     return `/owner/products?${new URLSearchParams(p)}`;
@@ -393,7 +394,7 @@ export default function Products() {
   const { data, error, loading, reload, mutate } = useApi(query);
   const { data: cats } = useApi('/owner/categories');
 
-  const setTab = (v) => setParams(v === 'all' ? {} : ['low', 'out'].includes(v) ? { stock: v } : { status: v }, { replace: true });
+  const setTab = (v) => setParams(v === 'all' ? {} : ['low', 'out', 'slow'].includes(v) ? { stock: v } : { status: v }, { replace: true });
   const onSaved = (id, patch) => mutate((d) => ({ ...d, items: d.items.map((p) => (p.id === id ? { ...p, ...patch, compareAt: 'compareAt' in patch ? patch.compareAt : p.compareAt } : p)) }));
 
   const pick = (e, id) => { if (!selecting) return; e.preventDefault(); e.stopPropagation(); setSel((a) => (a.includes(id) ? a.filter((x) => x !== id) : [...a, id])); };
@@ -449,7 +450,10 @@ export default function Products() {
             { value: 'draft', label: t('products.status.draft'), count: c?.draft },
             { value: 'low', label: t('products.filter.low'), count: c?.low },
             { value: 'out', label: t('products.filter.out'), count: c?.out },
+            { value: 'slow', label: lang === 'ar' ? 'واقف من شهر' : 'Not selling', count: c?.slow },
           ]} />
+          {tab === 'slow' && c?.slow > 0 && <p className="mt-3 rounded-2xl bg-secondary px-4 py-3 text-sm">{lang === 'ar' ? 'معروضة من أكتر من شهر ومتباعش منها ولا قطعة في 30 يوم. حدّد منها واعمل خصم، أو غيّر الصورة الأولى.' : 'Listed for over a month with no sale in 30 days. Select some and add a discount, or change the first photo.'}</p>}
+          {['low', 'out'].includes(tab) && base === '/dashboard' && <Link to="/dashboard/restock" className="mt-3 flex items-center justify-between gap-3 rounded-2xl bg-secondary px-4 py-3 text-sm font-semibold text-brand">{lang === 'ar' ? 'افتح «النواقص»: بيتباع كام وهات كام، وابعتها للمورد' : 'Open Restock: how fast they sell and how many to bring'}<ExternalLink className="h-4 w-4 shrink-0" /></Link>}
           <div className="mb-5 mt-4 flex flex-col gap-2 sm:flex-row">
             <SearchInput value={term} onChange={setTerm} placeholder={t('products.search')} className="flex-1" />
             <div className="flex gap-2">
@@ -566,6 +570,7 @@ export default function Products() {
               { key: 'offer', label: lang === 'ar' ? 'ضيف لعرض' : 'Add to offer', icon: Tag, onClick: () => setSheet('offer') },
             ]}
             more={[
+              { key: 'price', label: lang === 'ar' ? 'ارفع أو نزّل السعر' : 'Raise or lower the price', onClick: () => setSheet('price') },
               { key: 'cd', label: lang === 'ar' ? 'شيل الخصم' : 'Remove discount', disabled: bulkBusy, onClick: () => bulkSimple({ action: 'clear_discount' }, 'اتشال الخصم من {n} منتج', 'Discount removed from {n} products') },
               { key: 'hide', label: lang === 'ar' ? 'إخفاء' : 'Hide', disabled: bulkBusy, onClick: () => bulkSimple({ action: 'status', status: 'draft' }, 'اتخفّى {n} منتج', '{n} products hidden') },
               { key: 'show', label: lang === 'ar' ? 'إظهار' : 'Show', disabled: bulkBusy, onClick: () => bulkSimple({ action: 'status', status: 'active' }, 'اتظهر {n} منتج', '{n} products shown') },
@@ -574,6 +579,7 @@ export default function Products() {
         </div>
       )}
       <BulkDiscountSheet open={sheet === 'discount'} items={selItems} onClose={() => setSheet(null)} onDone={bulkDone} />
+      <BulkPriceSheet open={sheet === 'price'} items={selItems} count={selItems.length} onClose={() => setSheet(null)} onDone={bulkDone} />
       <BulkOfferSheet open={sheet === 'offer'} ids={sel} base={base} onClose={() => setSheet(null)} onDone={bulkDone} />
       <SellSheet product={sellP && (data?.items.find((x) => x.id === sellP.id) || sellP)} onClose={() => setSellP(null)} onSold={onSaved} />
       <QuickEdit product={quick} onClose={() => setQuick(null)} onSaved={onSaved} onDelete={(p) => { setQuick(null); setTimeout(() => setDel(p), 150); }} />

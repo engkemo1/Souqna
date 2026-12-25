@@ -120,7 +120,10 @@ class OwnerReview {
 }
 
 class OwnerCustomer {
-  const OwnerCustomer({required this.id, required this.name, required this.phone, this.city, this.orders = 0, this.spent = 0, this.lastOrderAt});
+  const OwnerCustomer({required this.id, required this.name, required this.phone, this.city, this.orders = 0, this.spent = 0, this.lastOrderAt, this.note = ''});
+
+  /// The shop's own private note.
+  final String note;
 
   final int id;
   final String name;
@@ -138,11 +141,15 @@ class OwnerCustomer {
         orders: _n(j['orders']).toInt(),
         spent: _n(j['spent']),
         lastOrderAt: j['lastOrderAt']?.toString(),
+        note: (j['note'] ?? '').toString(),
       );
 }
 
 class OwnerCustomersPage {
-  const OwnerCustomersPage({required this.items, required this.total, required this.repeat, this.avg = 0});
+  const OwnerCustomersPage({required this.items, required this.total, required this.repeat, this.avg = 0, this.segments = const {}});
+
+  /// How many customers each group has: vip, repeat, new, quiet, noted.
+  final Map<String, int> segments;
 
   final List<OwnerCustomer> items;
   final int total;
@@ -156,6 +163,7 @@ class OwnerCustomersPage {
       total: _n(s['total'] ?? j['total']).toInt(),
       repeat: _n(s['repeat']).toInt(),
       avg: _n(s['avg']),
+      segments: j['segments'] is Map ? {for (final e in (j['segments'] as Map).entries) '${e.key}': _n(e.value).toInt()} : const {},
     );
   }
 }
@@ -180,7 +188,13 @@ class OwnerCustomerOrder {
 }
 
 class OwnerCustomerDetail {
-  const OwnerCustomerDetail({required this.customer, required this.address, required this.orders});
+  const OwnerCustomerDetail({required this.customer, required this.address, required this.orders, this.sizes = const [], this.colors = const [], this.cancelled = 0, this.avg = 0});
+
+  /// What they usually take, most common first.
+  final List<String> sizes;
+  final List<String> colors;
+  final int cancelled;
+  final num avg;
 
   final OwnerCustomer customer;
   final String address;
@@ -190,8 +204,62 @@ class OwnerCustomerDetail {
     final c = j['customer'] is Map ? Map<String, dynamic>.from(j['customer'] as Map) : <String, dynamic>{};
     return OwnerCustomerDetail(
       customer: OwnerCustomer.fromJson(c),
+      sizes: (c['sizes'] is List ? c['sizes'] as List : const []).map((e) => '$e').toList(),
+      colors: (c['colors'] is List ? c['colors'] as List : const []).map((e) => '$e').toList(),
+      cancelled: _n(c['cancelled']).toInt(),
+      avg: _n(c['avg']),
       address: [c['address'], c['city'], c['governorate']].where((e) => e != null && e.toString().isNotEmpty).join('، '),
       orders: ((j['orders'] as List?) ?? const []).whereType<Map>().map((e) => OwnerCustomerOrder.fromJson(Map<String, dynamic>.from(e))).toList(),
     );
   }
+}
+
+/// One size / colour of a product on the restock list.
+class RestockVariant {
+  const RestockVariant({required this.id, required this.stock, this.color, this.colorName = '', this.size = ''});
+
+  final int id;
+  final int stock;
+  final String? color;
+  final String colorName;
+  final String size;
+
+  factory RestockVariant.fromJson(Map<String, dynamic> j) => RestockVariant(
+        id: _n(j['id']).toInt(),
+        stock: _n(j['stock']).toInt(),
+        color: j['color']?.toString(),
+        colorName: (j['colorName'] ?? '').toString(),
+        size: (j['size'] ?? '').toString(),
+      );
+}
+
+/// A product that ran out, is about to, or lost a size (`GET /owner/products/restock`).
+class RestockItem {
+  const RestockItem({required this.id, required this.name, required this.stock, required this.state, required this.sold30, required this.suggest, this.sku = '', this.image, this.variants = const []});
+
+  final int id;
+  final String name;
+  final int stock;
+
+  /// out | low | sizes
+  final String state;
+  final int sold30;
+  final int suggest;
+  final String sku;
+  final MediaImage? image;
+  final List<RestockVariant> variants;
+
+  List<RestockVariant> get missing => variants.where((v) => v.stock <= 0).toList();
+
+  factory RestockItem.fromJson(Map<String, dynamic> j) => RestockItem(
+        id: _n(j['id']).toInt(),
+        name: Bilingual.fromJson(j['name']).pick(),
+        stock: _n(j['stock']).toInt(),
+        state: (j['state'] ?? 'low').toString(),
+        sold30: _n(j['sold30']).toInt(),
+        suggest: _n(j['suggest']).toInt(),
+        sku: (j['sku'] ?? '').toString(),
+        image: MediaImage.fromJson(j['image']),
+        variants: (j['variants'] is List ? j['variants'] as List : const []).whereType<Map>().map((e) => RestockVariant.fromJson(Map<String, dynamic>.from(e))).toList(),
+      );
 }

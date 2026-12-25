@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../data/repository.dart';
 import '../../theme.dart';
+import '../../util/format.dart';
 import '../../widgets/app_chrome.dart';
 import '../../widgets/app_states.dart';
 import '../../widgets/empty_state.dart';
@@ -94,6 +95,8 @@ class _OwnerOffersScreenState extends State<OwnerOffersScreen> {
                             Text(_label(o), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: kNavy)),
                             if (title.isNotEmpty) Text(title, style: const TextStyle(color: kMuted, fontSize: 12.5)),
                             Text('اتستخدم ${o['usageCount'] ?? 0} مرة${o['minSubtotal'] != null && (o['minSubtotal'] as num) > 0 ? ' · من ${o['minSubtotal']} ج.م' : ''}', style: const TextStyle(color: kMuted, fontSize: 12)),
+                            if (o['sales'] is Map && ((o['sales'] as Map)['orders'] as num? ?? 0) > 0)
+                              Text('جاب ${formatEgp((o['sales'] as Map)['sales'] as num? ?? 0)} من ${(o['sales'] as Map)['orders']} طلب', style: const TextStyle(color: kOk, fontSize: 12, fontWeight: FontWeight.w800)),
                           ],
                         ),
                       ),

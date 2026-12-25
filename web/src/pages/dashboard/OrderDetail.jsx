@@ -19,9 +19,11 @@ import { Textarea, Checkbox } from '../../components/ui/Field.jsx';
 import { ErrorState, EmptyState, errorMessage } from '../../components/ui/States.jsx';
 import { useToast } from '../../components/ui/Toast.jsx';
 import { useAuth } from '../../lib/auth.jsx';
-import { printBlock, orderSlipHtml } from '../../lib/printSheets.js';
+import { printBlock } from '../../lib/printSheets.js';
+import { slipHtml } from '../../lib/ownerDesk.js';
+import QuickMessages from '../../components/dash/QuickMessages.jsx';
+import PrivateNote from '../../components/dash/PrivateNote.jsx';
 import { SHOP_REASONS } from '../../lib/orderReasons.js';
-import { orderUrl } from '../../lib/qr/index.js';
 import MissingPiece from '../../components/MissingPiece.jsx';
 import PageTransition from '../../components/PageTransition.jsx';
 import { cx } from '../../components/ui/cx.js';
@@ -151,18 +153,7 @@ export default function OrderDetail() {
   }
   if (!o) return null;
 
-  const printSlip = () => {
-    const fm = (n) => formatMoney(n, lang);
-    printBlock(orderSlipHtml({
-      store: store ? tr(store.name) : '', number: o.number,
-      date: `${formatDate(o.createdAt, lang, { day: 'numeric', month: 'long', year: 'numeric' })} · ${formatTime(o.createdAt, lang)}`,
-      customer: { name: o.customer.name, phone: o.customer.phone, address: [o.customer.address, o.customer.city, o.customer.governorate].filter(Boolean).join('، ') },
-      items: o.items.map((i) => ({ name: tr(i.name), variant: [i.color && colorName(i.color) ? `${lang === 'ar' ? 'اللون' : 'Colour'}: ${colorName(i.color)}` : '', i.size ? `${t('product.size')}: ${ageLabel(i.size, lang)}` : ''].filter(Boolean).join(' · '), qty: i.qty, total: fm(i.price * i.qty) })),
-      totals: [[t('cart.subtotal'), fm(o.subtotal)], ...(o.discount ? [[t('cart.discount'), `-${fm(o.discount)}`]] : []), [t('cart.shipping'), o.shippingFree ? t('qr.free') : o.deliveryGroup ? t('cart.sharedDelivery') : o.shipping ? fm(o.shipping) : t('cart.sharedDelivery')], [t('qr.total'), fm(o.total), true]],
-      payment: t('checkout.cod'), notes: [o.notes, o.storeNote].filter(Boolean).join(' | '), url: orderUrl(o.id),
-      labels: { order: t('qr.order'), items: t('qr.item'), qty: t('qr.qty'), total: t('qr.total'), notes: t('qr.notes'), scan: t('qr.orderScan') },
-    }), { page: 'A5', margin: '8mm' });
-  };
+  const printSlip = () => printBlock(slipHtml(o, { store, lang, t, tr }), { page: 'A5', margin: '8mm' });
 
   const byUs = o.deliveryBy === 'platform';
   const pickup = o.deliveryBy === 'pickup';
@@ -304,6 +295,10 @@ export default function OrderDetail() {
               <Button variant="outline" size="sm" icon={Phone} href={`tel:${o.customer.phone}`}>{t('orders.call')}</Button>
               <Button variant="outline" size="sm" icon={MessageCircle} href={wa} target="_blank" rel="noreferrer" className="!text-[#0B6B5E]">{t('orders.whatsapp')}</Button>
             </div>
+            <div className="mt-4 border-t border-line pt-4"><QuickMessages kind="order" name={o.customer.name} phone={o.customer.phone} number={o.number} total={formatMoney(o.total, lang)} /></div>
+          </Panel>
+          <Panel title={L('ملاحظة خاصة بيك', 'Private note')}>
+            <PrivateNote path={`/owner/orders/${id}/note`} value={o.privateNote} onSaved={(privateNote) => { mutate((d) => ({ order: { ...d.order, privateNote } })); invalidate('/owner/orders?'); }} />
           </Panel>
           {pickup ? (
             <Panel title={L('الاستلام', 'Pickup')}><p className="flex gap-2.5 text-base leading-relaxed"><StoreIcon className="mt-1 h-4 w-4 shrink-0 text-muted" />{L('العميل هيستلم ويدفع في المحل. مفيش توصيل.', 'Collected and paid in store. No delivery.')}</p></Panel>

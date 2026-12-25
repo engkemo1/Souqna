@@ -12,8 +12,10 @@ String formatEgp(num value) {
 }
 
 /// Short local date-time for lists, e.g. `20/12 13:45`. Empty when unknown.
+/// The server writes UTC without saying so (`YYYY-MM-DD HH:MM:SS`): a time with no zone is read as UTC, or it would show 2-3 hours early.
 String formatDateTime(String? iso) {
-  final date = iso == null ? null : DateTime.tryParse(iso);
+  var date = iso == null ? null : DateTime.tryParse(iso);
+  if (date != null && !date.isUtc && iso!.length > 10) date = DateTime.tryParse('${iso.replaceFirst(' ', 'T')}Z') ?? date;
   if (date == null) return '';
   final local = date.toLocal();
   String two(int n) => n.toString().padLeft(2, '0');

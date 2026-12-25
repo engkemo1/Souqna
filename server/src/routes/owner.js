@@ -22,6 +22,8 @@ import { checkRateLimit } from '../lib/rate-limit.js';
 import { addStory, ownStories, removeStory, activeCount, storiesAllowed, STORY_MAX_ACTIVE, STORY_TTL_HOURS } from '../lib/stories.js';
 import { saveStoryVideo, deleteStoryVideo, looksLikeVideo, VIDEO_MAX_SECONDS, VIDEO_MAX_BYTES } from '../lib/story-video.js';
 import promotionsRouter from './owner-promotions.js';
+import deskRouter from './owner-desk.js';
+import { isLate, lateSql, noteOf, notesFor, segmentCounts, segmentSql, slowSql } from '../lib/owner-desk.js';
 import { orderPromotions } from '../lib/promotions/orders.js';
 import { computeReturn } from '../lib/promotions/returns.js';
 import { refreshAfterReturn } from '../lib/commission.js';
@@ -65,6 +67,7 @@ r.use((req, res, next) => (req.adminStore ? next() : requireOwner(req, res, next
 // A staff member (orders / catalog / manager) only reaches what their role allows.
 r.use((req, res, next) => (req.staffPerm && !staffAllowed(req.staffPerm, req.method, req.path) ? next(new AppError(403, 'staff_forbidden', 'This account is not allowed to do that. Ask the store owner.')) : next()));
 r.use('/promotions', promotionsRouter);
+r.use(deskRouter);
 r.get('/product-types', h((_req, res) => res.json(productTypeTree())));
 r.get('/moda-types', h((_req, res) => {
   const K = loadKnowledge();
@@ -510,11 +513,14 @@ function orderCards(rows) {
   const ids = rows.map((o) => o.id);
   const items = q.all(`SELECT order_id, media_id, qty FROM order_items WHERE order_id IN (${ids.map(() => '?').join(',')})`, ids);
   const media = mediaMap(items.map((i) => i.media_id));
+  const notes = notesFor(rows[0].store_id, 'order', ids);
+  const waiting = new Set(q.all(`SELECT DISTINCT order_id FROM order_swaps WHERE status='open' AND order_id IN (${ids.map(() => '?').join(',')})`, ids).map((x) => x.order_id));
   return rows.map((o) => {
     const its = items.filter((i) => i.order_id === o.id);
     return {
       id: o.id, number: o.number, status: o.status, deliveryBy: o.delivery_by, reserveUntil: o.reserve_until || null, customer: o.customer_name, phone: o.phone, city: o.city, governorate: o.governorate,
       total: o.delivery_group ? o.subtotal - o.discount : o.total, deliveryGroup: o.delivery_group, shippingFree: !!o.shipping_free, createdAt: o.created_at, itemsCount: its.reduce((s, i) => s + i.qty, 0),
+      next: ownerNext(o).find((x) => x !== 'cancelled') || null, late: isLate(o), note: notes.get(o.id) || '', waitingSwap: waiting.has(o.id),
       images: its.slice(0, 3).map((i) => media.get(i.media_id)).filter(Boolean),
     };
   });
@@ -808,6 +814,8 @@ r.get('/products', h((req, res) => {
   if (category) { where.push('p.category_id=?'); params.push(Number(category)); }
   if (stock === 'low') where.push('p.track_stock=1 AND p.stock>0 AND p.stock<=p.low_stock_at');
   if (stock === 'out') where.push('p.track_stock=1 AND p.stock<=0');
+  const slow = slowSql();
+  if (stock === 'slow') { where.push(slow.sql); params.push(...slow.params); }
   if (req.query.photo === 'weak') where.push('(COALESCE((SELECT m.quality FROM product_media pm JOIN media m ON m.id=pm.media_id WHERE pm.product_id=p.id AND pm.is_primary=1 LIMIT 1), 100) < 50)');
   if (req.query.admin === 'flagged') where.push("(p.admin_review_status='flagged' OR (p.admin_review_note IS NOT NULL AND p.admin_review_note<>'') OR (p.admin_flags_json IS NOT NULL AND p.admin_flags_json<>'[]'))");
   if (term) { const like = `%${String(term).slice(0, 60)}%`; where.push('(p.name_ar LIKE ? OR p.name_en LIKE ? OR p.sku LIKE ?)'); params.push(like, like, like); }
@@ -836,7 +844,7 @@ r.get('/products', h((req, res) => {
       ...serializeOwnerModeration(p),
     })),
     total, page, pages: Math.max(1, Math.ceil(total / limit)),
-    counts: { all: counts.all_ || 0, active: counts.active || 0, draft: counts.draft || 0, low: counts.low || 0, out: counts.out_ || 0, weak: weak || 0, adminFlagged: counts.admin_flagged || 0 },
+    counts: { all: counts.all_ || 0, active: counts.active || 0, draft: counts.draft || 0, low: counts.low || 0, out: counts.out_ || 0, weak: weak || 0, adminFlagged: counts.admin_flagged || 0, slow: q.val(`SELECT COUNT(*) FROM products p WHERE p.store_id=? AND ${slow.sql}`, [sid, ...slow.params]) || 0 },
   });
 }));
 
@@ -1111,16 +1119,17 @@ r.patch('/products/:id', h((req, res) => {
   res.json({ product: { id: np.id, price: np.price, compareAt: np.compare_at_price, saleEndsAt: np.sale_ends_at || null, stock: np.stock, status: np.status, stockStatus: stockStatus(np), featured: !!np.featured } });
 }));
 
-/** Several products at once (select them in the products page): a % discount (with an optional end), remove the discount, or show/hide. Same rules as the single-product PATCH. */
+/** Several products at once (select them in the products page): a % discount (with an optional end), remove the discount, raise or lower the price itself, or show/hide. Same rules as the single-product PATCH. */
 r.post('/products/bulk', h((req, res) => {
   const body = z.object({
     ids: z.array(z.coerce.number().int()).min(1).max(200),
-    action: z.enum(['discount', 'clear_discount', 'status']),
-    percent: z.coerce.number().int().min(1).max(90).optional(),
+    action: z.enum(['discount', 'clear_discount', 'status', 'price']),
+    percent: z.coerce.number().int().min(-50).max(100).optional(),
     endsAt: z.number().int().positive().nullable().optional(),
     status: z.enum(['active', 'draft']).optional(),
   }).parse(req.body);
-  if (body.action === 'discount' && !body.percent) throw badRequest('percent_required', 'Choose the discount percentage.');
+  if (['discount', 'price'].includes(body.action) && !body.percent) throw badRequest('percent_required', 'Choose the percentage.');
+  if (body.action === 'discount' && (body.percent < 1 || body.percent > 90)) throw new AppError(422, 'validation_failed', 'Choose a discount between 1 and 90.', { percent: 'range' });
   if (body.action === 'status' && !body.status) throw badRequest('status_required', 'Choose a status.');
   if (body.endsAt && !(body.endsAt > Date.now() && body.endsAt < Date.now() + 400 * 86400e3)) throw new AppError(422, 'validation_failed', 'Discount end must be in the future.', { sale_ends_at: 'sale_end_invalid' });
   const rows = q.all(`SELECT * FROM products WHERE store_id=? AND id IN (${body.ids.map(() => '?').join(',')})`, [req.store.id, ...body.ids]);
@@ -1135,6 +1144,13 @@ r.post('/products/bulk', h((req, res) => {
         if (!p.compare_at_price) { skipped.push({ id: p.id, reason: 'no_discount' }); continue; }
         update('products', p.id, { price: p.compare_at_price, compare_at_price: null, sale_ends_at: null }); done.push(p.id); continue;
       }
+      if (body.action === 'price') { // the whole price list moves (a running discount keeps its gap), rounded to the nearest 5
+        const move = (n) => Math.max(1, Math.round((n * (100 + body.percent)) / 500) * 5);
+        const price = move(p.price);
+        const cmp = p.compare_at_price ? move(p.compare_at_price) : null;
+        if (price === p.price || price > 1_000_000) { skipped.push({ id: p.id, reason: 'too_small' }); continue; }
+        update('products', p.id, { price, compare_at_price: cmp && cmp > price ? cmp : null, ...(cmp && cmp > price ? {} : { sale_ends_at: null }) }); done.push(p.id); continue;
+      }
       // a product already on sale is discounted from its ORIGINAL price (compare-at), never stacked on the sale price
       const original = p.compare_at_price && p.compare_at_price > p.price ? p.compare_at_price : p.price;
       const price = Math.max(1, Math.round((original * (100 - body.percent)) / 100));
@@ -1142,7 +1158,7 @@ r.post('/products/bulk', h((req, res) => {
       update('products', p.id, { price, compare_at_price: original, sale_ends_at: body.endsAt ?? null }); done.push(p.id);
     }
   });
-  for (const p of rows) { if (body.action === 'discount' && done.includes(p.id)) { const np = q.get('SELECT price FROM products WHERE id=?', [p.id]); if (np && np.price < p.price) notifyPriceDrop(p.id, p.price, np.price); } }
+  for (const p of rows) { if (['discount', 'price'].includes(body.action) && done.includes(p.id)) { const np = q.get('SELECT price FROM products WHERE id=?', [p.id]); if (np && np.price < p.price) notifyPriceDrop(p.id, p.price, np.price); } }
   invalidateModaCatalogue();
   res.json({ ok: true, done: done.length, skipped, products: q.all(`SELECT id, price, compare_at_price AS compareAt, sale_ends_at AS saleEndsAt, status FROM products WHERE store_id=? AND id IN (${done.map(() => '?').join(',') || 'NULL'})`, [req.store.id, ...done]) });
 }));
@@ -1212,6 +1228,11 @@ r.get('/orders', h((req, res) => {
   const params = [sid];
   if (status && status !== 'all') { where.push('status=?'); params.push(String(status)); }
   if (term) { const like = `%${String(term).slice(0, 60)}%`; where.push('(number LIKE ? OR customer_name LIKE ? OR phone LIKE ?)'); params.push(like, like, like); }
+  const late = lateSql();
+  if (req.query.late === '1') { where.push(late.sql); params.push(...late.params); }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(req.query.from || '')) { where.push(`${LOCAL_DAY}>=?`); params.push(req.query.from); }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(req.query.to || '')) { where.push(`${LOCAL_DAY}<=?`); params.push(req.query.to); }
+  if (['store', 'platform', 'pickup'].includes(req.query.delivery)) { where.push('delivery_by=?'); params.push(req.query.delivery); }
   const limit = clampInt(req.query.limit, 1, 100, 20);
   const page = clampInt(req.query.page, 1, 1000, 1);
   const total = q.val(`SELECT COUNT(*) FROM orders WHERE ${where.join(' AND ')}`, params);
@@ -1219,6 +1240,7 @@ r.get('/orders', h((req, res) => {
   const rows = q.all(`SELECT * FROM orders WHERE ${where.join(' AND ')} ORDER BY ${order} LIMIT ? OFFSET ?`, [...params, limit, (page - 1) * limit]);
   const counts = Object.fromEntries(q.all('SELECT status, COUNT(*) AS c FROM orders WHERE store_id=? GROUP BY status', [sid]).map((x) => [x.status, x.c]));
   counts.all = Object.values(counts).reduce((a, b) => a + b, 0);
+  counts.late = q.val(`SELECT COUNT(*) FROM orders WHERE store_id=? AND ${late.sql}`, [sid, ...late.params]) || 0;
   res.json({ items: orderCards(rows), total, page, pages: Math.max(1, Math.ceil(total / limit)), counts });
 }));
 
@@ -1248,7 +1270,7 @@ r.get('/orders/:id', h((req, res) => {
       canReportMissing: !swapBlocked(o), hasTry: !!o.has_try, tryOutcome: o.try_outcome || null, guard: o.delivery_by === 'pickup' ? null : shopGuard(o),
       id: o.id, number: o.number, status: o.status, deliveryBy: o.delivery_by, pickupBranch: o.pickup_branch || '', reserveUntil: o.reserve_until || null, reserveRecord: o.delivery_by === 'pickup' ? reserveRecord(o.phone) : null, deliveryGroup: o.delivery_group, handoffAt: o.handoff_at, next: ownerNext(o), createdAt: o.created_at, updatedAt: o.updated_at,
       customer: { id: customer?.id, name: o.customer_name, phone: o.phone, governorate: o.governorate, city: o.city, address: o.address, ordersCount: customer?.orders_count || 1, totalSpent: customer?.total_spent ?? o.total },
-      notes: o.notes, storeNote: o.store_note || null, payment: o.payment_method, coupon: o.coupon_code, platformDiscount: o.platform_discount || 0,
+      notes: o.notes, privateNote: noteOf(req.store.id, 'order', o.id), storeNote: o.store_note || null, payment: o.payment_method, coupon: o.coupon_code, platformDiscount: o.platform_discount || 0,
       subtotal: o.subtotal, discount: o.discount, promoDiscount: o.promo_discount || 0, promotions: orderPromotions(o.id), refunded: q.val('SELECT COALESCE(SUM(refund),0) FROM order_returns WHERE order_id=?', [o.id]) || 0, shipping: o.delivery_group ? 0 : o.shipping, total: o.delivery_group ? o.subtotal - o.discount : o.total,
       shippingFree: !!o.shipping_free,
       shippingSponsorDue: o.delivery_by === 'platform' && o.shipping_free ? runShare : 0,
@@ -1303,7 +1325,7 @@ r.post('/orders/:id/returns', h((req, res) => {
   res.status(result.dryRun ? 200 : 201).json(result);
 }));
 
-r.patch('/orders/:id/status', h((req, res) => {
+function changeStatus(req) {
   const o = q.get('SELECT * FROM orders WHERE id=? AND store_id=?', [req.params.id, req.store.id]);
   if (!o) throw notFound('Order');
   const { status, note: said, reason: given } = z.object({ status: z.enum(['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled']), note: z.string().trim().max(300).optional(), reason: z.enum(cancelReasonKeys).optional() }).parse(req.body);
@@ -1380,7 +1402,21 @@ r.patch('/orders/:id/status', h((req, res) => {
       }
     } else notifyPlatformDelivery(o.id, o.number);
   }
-  res.json({ status, next: ownerNext({ status, delivery_by: o.delivery_by }), reserveUntil: o.delivery_by === 'pickup' ? q.val('SELECT reserve_until FROM orders WHERE id=?', [o.id]) : undefined });
+  return { status, next: ownerNext({ status, delivery_by: o.delivery_by }), reserveUntil: o.delivery_by === 'pickup' ? q.val('SELECT reserve_until FROM orders WHERE id=?', [o.id]) : undefined };
+}
+r.patch('/orders/:id/status', h((req, res) => res.json(changeStatus(req))));
+
+/** Several orders one step forward (never a cancel): each one follows the same rules as on its own page, and the ones that cannot move are named with the reason. */
+r.post('/orders/bulk-status', h((req, res) => {
+  const { ids, status } = z.object({ ids: z.array(z.coerce.number().int().positive()).min(1).max(50), status: z.enum(['confirmed', 'processing', 'shipped', 'delivered']) }).parse(req.body);
+  const done = []; const skipped = [];
+  for (const id of [...new Set(ids)]) {
+    try { changeStatus({ params: { id }, store: req.store, body: { status } }); done.push(id); } catch (e) {
+      if (!(e instanceof AppError)) throw e;
+      skipped.push({ id, number: q.val('SELECT number FROM orders WHERE id=? AND store_id=?', [id, req.store.id]) || null, reason: e.code });
+    }
+  }
+  res.json({ ok: true, done: done.length, ids: done, skipped });
 }));
 
 /** «القطعة خلصت»: the shopper picks a replacement from this shop on their order page. DELETE = «لقيتها», the order stays as it was. */
@@ -1532,20 +1568,27 @@ r.get('/customers', h((req, res) => {
   const where = ['store_id=?'];
   const params = [sid];
   if (term) { const like = `%${String(term).slice(0, 60)}%`; where.push('(name LIKE ? OR phone LIKE ? OR city LIKE ?)'); params.push(like, like, like); }
+  const seg = segmentSql(String(req.query.segment || ''));
+  if (seg) { where.push(seg[0]); params.push(...seg[1]); }
   const order = { recent: 'last_order_at DESC', spent: 'total_spent DESC', orders: 'orders_count DESC', name: 'name ASC' }[sort] || 'last_order_at DESC';
   const limit = clampInt(req.query.limit, 1, 100, 24);
   const page = clampInt(req.query.page, 1, 1000, 1);
   const total = q.val(`SELECT COUNT(*) FROM customers WHERE ${where.join(' AND ')}`, params);
   const rows = q.all(`SELECT * FROM customers WHERE ${where.join(' AND ')} ORDER BY ${order} LIMIT ? OFFSET ?`, [...params, limit, (page - 1) * limit]);
   const summary = q.get('SELECT COUNT(*) AS total, SUM(orders_count>1) AS repeat, COALESCE(AVG(total_spent),0) AS avg FROM customers WHERE store_id=?', [sid]);
-  res.json({ items: rows.map((c) => ({ id: c.id, name: c.name, phone: c.phone, city: c.city, governorate: c.governorate, orders: c.orders_count, spent: c.total_spent, lastOrderAt: c.last_order_at, since: c.created_at })), total, page, pages: Math.max(1, Math.ceil(total / limit)), summary: { total: summary.total, repeat: summary.repeat || 0, avg: Math.round(summary.avg) } });
+  const notes = notesFor(sid, 'customer', rows.map((c) => c.id));
+  res.json({ segments: segmentCounts(sid), items: rows.map((c) => ({ note: notes.get(c.id) || '', id: c.id, name: c.name, phone: c.phone, city: c.city, governorate: c.governorate, orders: c.orders_count, spent: c.total_spent, lastOrderAt: c.last_order_at, since: c.created_at })), total, page, pages: Math.max(1, Math.ceil(total / limit)), summary: { total: summary.total, repeat: summary.repeat || 0, avg: Math.round(summary.avg) } });
 }));
 
 r.get('/customers/:id', h((req, res) => {
   const c = q.get('SELECT * FROM customers WHERE id=? AND store_id=?', [req.params.id, req.store.id]);
   if (!c) throw notFound('Customer');
   const orders = orderCards(q.all('SELECT * FROM orders WHERE customer_id=? ORDER BY created_at DESC LIMIT 20', [c.id]));
-  res.json({ customer: { id: c.id, name: c.name, phone: c.phone, city: c.city, governorate: c.governorate, address: c.address, orders: c.orders_count, spent: c.total_spent, since: c.created_at, lastOrderAt: c.last_order_at }, orders });
+  // what they usually take, so the owner can suggest the right piece
+  const lines = q.all("SELECT oi.size, oi.color, oi.qty FROM order_items oi JOIN orders o ON o.id=oi.order_id WHERE o.customer_id=? AND o.status<>'cancelled' AND oi.qty>0", [c.id]);
+  const top = (key) => { const m = new Map(); for (const l of lines) if (l[key]) m.set(l[key], (m.get(l[key]) || 0) + l.qty); return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k]) => k); };
+  const cancelled = q.val("SELECT COUNT(*) FROM orders WHERE customer_id=? AND status='cancelled'", [c.id]) || 0;
+  res.json({ customer: { note: noteOf(req.store.id, 'customer', c.id), sizes: top('size'), colors: top('color'), cancelled, avg: c.orders_count ? Math.round(c.total_spent / c.orders_count) : 0, id: c.id, name: c.name, phone: c.phone, city: c.city, governorate: c.governorate, address: c.address, orders: c.orders_count, spent: c.total_spent, since: c.created_at, lastOrderAt: c.last_order_at }, orders });
 }));
 
 /* ---------------------------------------------------------- categories */
@@ -1706,7 +1749,9 @@ const offerSchema = z.object({
   .refine((d) => !d.starts_at || !d.ends_at || d.ends_at >= d.starts_at, { message: 'end_before_start', path: ['ends_at'] });
 
 r.get('/offers', h((req, res) => {
-  res.json({ items: q.all('SELECT * FROM offers WHERE store_id=? ORDER BY active DESC, created_at DESC', [req.store.id]).map(serializeOffer) });
+  // what each coupon brought (cancelled orders do not count)
+  const couponSales = new Map(q.all("SELECT UPPER(coupon_code) AS code, COUNT(*) AS orders, COALESCE(SUM(subtotal-discount),0) AS sales, COALESCE(SUM(discount),0) AS discount FROM orders WHERE store_id=? AND coupon_code IS NOT NULL AND coupon_code<>'' AND status<>'cancelled' GROUP BY UPPER(coupon_code)", [req.store.id]).map(({ code, ...x }) => [code, x]));
+  res.json({ items: q.all('SELECT * FROM offers WHERE store_id=? ORDER BY active DESC, created_at DESC', [req.store.id]).map((o) => ({ ...serializeOffer(o), sales: couponSales.get(String(o.code || '').toUpperCase()) || { orders: 0, sales: 0, discount: 0 } })) });
 }));
 r.post('/offers', h((req, res) => {
   const d = offerSchema.parse(req.body);

@@ -1,0 +1,5426 @@
+[
+ {
+  "id": 34,
+  "store": "spider",
+  "shop": "Spider",
+  "old": "هودي ولادي",
+  "new": "سويت شيرت ولادي بكتابة كبيرة",
+  "img": "https://media.twistegy.com/23/4e09a46e531ef7cf/sm.webp"
+ },
+ {
+  "id": 100,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "جاكت بامب اولادى",
+  "new": "جاكيت بامب أولادي كحلي ببطانة صفرا",
+  "img": "https://media.twistegy.com/24/9a12f52f52a8fe9b/sm.webp"
+ },
+ {
+  "id": 66,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "فستان بناتى",
+  "new": "فستان بناتي منقوش بحزام أسود",
+  "img": "https://media.twistegy.com/24/2d762ac63b84903b/sm.webp"
+ },
+ {
+  "id": 73,
+  "store": "lamsa",
+  "shop": "Lamsa",
+  "old": "ترنج قطيفه",
+  "new": "ترنج قطيفة بزراير على الصدر",
+  "img": "https://media.twistegy.com/26/00cc5b7bf8bf6fff/sm.webp"
+ },
+ {
+  "id": 75,
+  "store": "lamsa",
+  "shop": "Lamsa",
+  "old": "ترنج قطيفه",
+  "new": "ترنج قطيفة بطبعة دهبي",
+  "img": "https://media.twistegy.com/26/36167ff6e3b0f298/sm.webp"
+ },
+ {
+  "id": 32,
+  "store": "rose-kids-banha",
+  "shop": "Rose Kids Banha",
+  "old": "سويت شيرت اولادي",
+  "new": "سويت شيرت أولادي نبيتي بكابيشو",
+  "img": "https://media.twistegy.com/21/2fff9446926a9127/sm.webp"
+ },
+ {
+  "id": 61,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "جاكت جينز",
+  "new": "جاكيت جينز أزرق ببطانة فرو",
+  "img": "https://media.twistegy.com/24/8afc7f45303083df/sm.webp"
+ },
+ {
+  "id": 98,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "جاكت بناتي",
+  "new": "جاكيت بناتي مشجر بفرو أبيض",
+  "img": "https://media.twistegy.com/24/b14c39e40df60edc/sm.webp"
+ },
+ {
+  "id": 18,
+  "store": "sarashokryqueen",
+  "shop": "الملكة | سارة شكري",
+  "old": "فستان سهرة طويل",
+  "new": "فستان سهرة طويل كحلي ترتر بكاب",
+  "img": "https://media.twistegy.com/12/cf4acd732bbbd882/sm.webp"
+ },
+ {
+  "id": 17,
+  "store": "sarashokryqueen",
+  "shop": "الملكة | سارة شكري",
+  "old": "فستان سهرة طويل",
+  "new": "فستان سهرة طويل بني مطرز بكاب",
+  "img": "https://media.twistegy.com/12/0010c7c2eda2a2a8/sm.webp"
+ },
+ {
+  "id": 12,
+  "store": "sarashokryqueen",
+  "shop": "الملكة | سارة شكري",
+  "old": "دريس سواريه",
+  "new": "دريس سواريه منفوش بكم ريش",
+  "img": "https://media.twistegy.com/12/a6cdb32b3d53270c/sm.webp"
+ },
+ {
+  "id": 19,
+  "store": "sarashokryqueen",
+  "shop": "الملكة | سارة شكري",
+  "old": "فستان زفاف",
+  "new": "فستان زفاف ضيق بكاب تل طويل",
+  "img": "https://media.twistegy.com/12/e3bd5dbb2ce38953/sm.webp"
+ },
+ {
+  "id": 4,
+  "store": "noha-ahmed-vip",
+  "shop": "Noha Ahmed VIP",
+  "old": "فستان زفاف",
+  "new": "فستان زفاف دانتيل بكم طويل وديل",
+  "img": "https://media.twistegy.com/13/360daace31d88566/sm.webp"
+ },
+ {
+  "id": 15,
+  "store": "sarashokryqueen",
+  "shop": "الملكة | سارة شكري",
+  "old": "دريس سواريه",
+  "new": "دريس سواريه أوف شولدر مطرز",
+  "img": "https://media.twistegy.com/12/30176eef144f6f4e/sm.webp"
+ },
+ {
+  "id": 7,
+  "store": "noha-ahmed-vip",
+  "shop": "Noha Ahmed VIP",
+  "old": "دريس سواريه",
+  "new": "دريس سواريه ضيق مطرز بكم طويل",
+  "img": "https://media.twistegy.com/13/f810c22f5aca5430/sm.webp"
+ },
+ {
+  "id": 14,
+  "store": "sarashokryqueen",
+  "shop": "الملكة | سارة شكري",
+  "old": "دريس سواريه",
+  "new": "دريس سواريه ضيق مطرز بكم ريش",
+  "img": "https://media.twistegy.com/12/e620956f667f606e/sm.webp"
+ },
+ {
+  "id": 10,
+  "store": "sarashokryqueen",
+  "shop": "الملكة | سارة شكري",
+  "old": "فستان سهرة طويل",
+  "new": "فستان سهرة طويل منفوش مطرز أوف وايت",
+  "img": "https://media.twistegy.com/12/2b9d114a091e4a7b/sm.webp"
+ },
+ {
+  "id": 6,
+  "store": "noha-ahmed-vip",
+  "shop": "Noha Ahmed VIP",
+  "old": "فستان زفاف",
+  "new": "فستان زفاف سمكة دانتيل",
+  "img": "https://media.twistegy.com/13/493aa8e5ead6cea9/sm.webp"
+ },
+ {
+  "id": 9,
+  "store": "noha-ahmed-vip",
+  "shop": "Noha Ahmed VIP",
+  "old": "فستان زفاف",
+  "new": "فستان زفاف كلوش دانتيل",
+  "img": "https://media.twistegy.com/13/112baa64e7136b37/sm.webp"
+ },
+ {
+  "id": 5,
+  "store": "noha-ahmed-vip",
+  "shop": "Noha Ahmed VIP",
+  "old": "فستان زفاف",
+  "new": "فستان زفاف تل منفوش بكم طويل",
+  "img": "https://media.twistegy.com/13/1f946d19853d9667/sm.webp"
+ },
+ {
+  "id": 82,
+  "store": "lamsa",
+  "shop": "Lamsa",
+  "old": "عبايه قطن",
+  "new": "عباية قطن بياقة قميص سادة",
+  "img": "https://media.twistegy.com/26/a6224af6a84ee914/sm.webp"
+ },
+ {
+  "id": 84,
+  "store": "lamsa",
+  "shop": "Lamsa",
+  "old": "عبايه قطن",
+  "new": "عباية قطن مشجرة",
+  "img": "https://media.twistegy.com/26/689df78807f5b40a/sm.webp"
+ },
+ {
+  "id": 79,
+  "store": "lamsa",
+  "shop": "Lamsa",
+  "old": "بيجامه قطيفه",
+  "new": "بيجامة قطيفة بينك بكتابة",
+  "img": "https://media.twistegy.com/26/319a6166831c3375/sm.webp"
+ },
+ {
+  "id": 71,
+  "store": "rose-kids-banha",
+  "shop": "Rose Kids Banha",
+  "old": "فيست كت",
+  "new": "فيست كت أزرق بكابيشو",
+  "img": "https://media.twistegy.com/21/ad42a6b4394de93b/sm.webp"
+ },
+ {
+  "id": 45,
+  "store": "lamsa",
+  "shop": "Lamsa",
+  "old": "روب قطيفه",
+  "new": "روب قطيفة حريمي منقوش بكابيشو",
+  "img": "https://media.twistegy.com/26/fdf12a8640314b64/sm.webp"
+ },
+ {
+  "id": 59,
+  "store": "lamsa",
+  "shop": "Lamsa",
+  "old": "بيجامه ستان",
+  "new": "بيجامة ستان قميص وشورت",
+  "img": "https://media.twistegy.com/26/f2e7a4a871b1423c/sm.webp"
+ },
+ {
+  "id": 70,
+  "store": "la-mode",
+  "shop": "Là môde",
+  "old": "كوتشى حريمى",
+  "new": "كوتشي حريمي من غير رباط خفيف",
+  "img": "https://media.twistegy.com/29/0a78fe30632a3887/sm.webp"
+ },
+ {
+  "id": 44,
+  "store": "marten",
+  "shop": "Marten",
+  "old": "حذاء شانكي",
+  "new": "حذاء شانكي كلاسيك برباط",
+  "img": "https://media.twistegy.com/17/be7f14ab359ec883/sm.webp"
+ },
+ {
+  "id": 31,
+  "store": "n-shoes",
+  "shop": "N Shoes",
+  "old": "هاڤ بوت",
+  "new": "هاف بوت شراب منقوش ببكلة",
+  "img": "https://media.twistegy.com/19/48a1a7a9298f152d/sm.webp"
+ },
+ {
+  "id": 55,
+  "store": "lamsa",
+  "shop": "Lamsa",
+  "old": "بيجامه ستان",
+  "new": "بيجامة ستان بحمالات وبنطلون",
+  "img": "https://media.twistegy.com/26/1a995224cb3a482f/sm.webp"
+ },
+ {
+  "id": 95,
+  "store": "n-shoes",
+  "shop": "N Shoes",
+  "old": "شنطه حريمي",
+  "new": "شنطة حريمي مستطيلة بإيدين وحزام كروس",
+  "img": "https://media.twistegy.com/19/250ae05d4753d28a/sm.webp"
+ },
+ {
+  "id": 29,
+  "store": "marten",
+  "shop": "Marten",
+  "old": "بدله بوكس فيت",
+  "new": "بدلة بوكس فيت أولادي أوف وايت",
+  "img": "https://media.twistegy.com/17/02bfc3cfd6a22a01/sm.webp"
+ },
+ {
+  "id": 90,
+  "store": "lamsa",
+  "shop": "Lamsa",
+  "old": "لانجيري مايوه",
+  "new": "لانجيري مايوه أسود شبك بجوانتي",
+  "img": "https://media.twistegy.com/26/650d41191900ba23/sm.webp"
+ },
+ {
+  "id": 49,
+  "store": "lamsa",
+  "shop": "Lamsa",
+  "old": "لانجيري سهره",
+  "new": "لانجيري سهرة قصير بورد",
+  "img": "https://media.twistegy.com/26/b43f94df832324d9/sm.webp"
+ },
+ {
+  "id": 86,
+  "store": "lamsa",
+  "shop": "Lamsa",
+  "old": "بدل رقص",
+  "new": "بدلة رقص بكم طويل وصدر دهبي - أحمر",
+  "img": "https://media.twistegy.com/26/504f4efc533b3828/sm.webp"
+ },
+ {
+  "id": 89,
+  "store": "lamsa",
+  "shop": "Lamsa",
+  "old": "بدل رقص",
+  "new": "بدلة رقص دهبي مخططة بكم واسع",
+  "img": "https://media.twistegy.com/26/40b57ec43f22df1f/sm.webp"
+ },
+ {
+  "id": 47,
+  "store": "lamsa",
+  "shop": "Lamsa",
+  "old": "لانجيري سهره",
+  "new": "لانجيري سهرة قصير بكسرات على الصدر",
+  "img": "https://media.twistegy.com/26/d1109cae10b7753b/sm.webp"
+ },
+ {
+  "id": 85,
+  "store": "lamsa",
+  "shop": "Lamsa",
+  "old": "بدل رقص",
+  "new": "بدلة رقص أحمر بعملات دهبي",
+  "img": "https://media.twistegy.com/26/f9c9525d6e8a3eaa/sm.webp"
+ },
+ {
+  "id": 88,
+  "store": "lamsa",
+  "shop": "Lamsa",
+  "old": "بدل رقص",
+  "new": "بدلة رقص بكم طويل وصدر دهبي - أزرق",
+  "img": "https://media.twistegy.com/26/a5e728b3b97c1ecb/sm.webp"
+ },
+ {
+  "id": 53,
+  "store": "lamsa",
+  "shop": "Lamsa",
+  "old": "بدلة رقص",
+  "new": "بدلة رقص طويلة بكم وكشكشة",
+  "img": "https://media.twistegy.com/26/c284bdfe8fc55a39/sm.webp"
+ },
+ {
+  "id": 142,
+  "store": "bebo-sport",
+  "shop": "BeBo Sport",
+  "old": "ترنج رياضي",
+  "new": "ترنج رياضي بكابيشو وخطوط",
+  "img": "https://media.twistegy.com/34/3a6d9fcebb4051e2/sm.webp"
+ },
+ {
+  "id": 153,
+  "store": "rose-kids-banha",
+  "shop": "Rose Kids Banha",
+  "old": "جاكيت بناتي",
+  "new": "جاكيت بناتي كروشيه أبيض بورد ملون",
+  "img": "https://media.twistegy.com/21/9d22116988d1286c/sm.webp"
+ },
+ {
+  "id": 123,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "فستان بناتى",
+  "new": "فستان بناتي منقط بكم طويل",
+  "img": "https://media.twistegy.com/24/5336a6c441aaea80/sm.webp"
+ },
+ {
+  "id": 160,
+  "store": "mini-mundo",
+  "shop": "Mini Mundo",
+  "old": "سوت بناتي خروج",
+  "new": "سوت بناتي خروج بنفسجي بجيوب كارجو",
+  "img": "https://media.twistegy.com/25/742a56f946a3b62d/sm.webp"
+ },
+ {
+  "id": 152,
+  "store": "rose-kids-banha",
+  "shop": "Rose Kids Banha",
+  "old": "تيشيرت اولادي",
+  "new": "تيشيرت أولادي برتقالي بطبعة",
+  "img": "https://media.twistegy.com/21/931051b9c22707f5/sm.webp"
+ },
+ {
+  "id": 126,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "بلوفر اولادى",
+  "new": "بلوفر أولادي كريسماس أخضر برسمة قطة",
+  "img": "https://media.twistegy.com/24/fd766881a9f2b4a4/sm.webp"
+ },
+ {
+  "id": 155,
+  "store": "rose-kids-banha",
+  "shop": "Rose Kids Banha",
+  "old": "بلوزه بناتي",
+  "new": "بلوزة بناتي تريكو بينك برسمة رمادي",
+  "img": "https://media.twistegy.com/21/993fe9f1a445f00d/sm.webp"
+ },
+ {
+  "id": 149,
+  "store": "rose-kids-banha",
+  "shop": "Rose Kids Banha",
+  "old": "جاكيت اولادي",
+  "new": "جاكيت أولادي بني مخطط بزراير",
+  "img": "https://media.twistegy.com/21/b2f77b30a434b31c/sm.webp"
+ },
+ {
+  "id": 156,
+  "store": "mini-mundo",
+  "shop": "Mini Mundo",
+  "old": "سوت بناتي خروج",
+  "new": "سوت بناتي خروج بيج بشنطة صغيرة",
+  "img": "https://media.twistegy.com/25/ffe8d47685df7f51/sm.webp"
+ },
+ {
+  "id": 141,
+  "store": "bebo-sport",
+  "shop": "BeBo Sport",
+  "old": "ترنج رياضي",
+  "new": "ترنج رياضي بكتف أبيض وخطوط",
+  "img": "https://media.twistegy.com/34/715008e0244945bc/sm.webp"
+ },
+ {
+  "id": 150,
+  "store": "rose-kids-banha",
+  "shop": "Rose Kids Banha",
+  "old": "تيشيرت اولادي",
+  "new": "تيشيرت أولادي ليموني بكتابة على الضهر",
+  "img": "https://media.twistegy.com/21/436a804db35858e7/sm.webp"
+ },
+ {
+  "id": 157,
+  "store": "rose-kids-banha",
+  "shop": "Rose Kids Banha",
+  "old": "بلوزه بناتي",
+  "new": "بلوزة بناتي تريكو بينك مفتوحة بوردة",
+  "img": "https://media.twistegy.com/21/9ac71c5699574f51/sm.webp"
+ },
+ {
+  "id": 105,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "سويتر بناتى",
+  "new": "سويتر بناتي مشجر بسوستة",
+  "img": "https://media.twistegy.com/24/188ba45d351f06ee/sm.webp"
+ },
+ {
+  "id": 145,
+  "store": "rose-kids-banha",
+  "shop": "Rose Kids Banha",
+  "old": "جاكيت اولادي",
+  "new": "جاكيت أولادي بيج منقوش بسوستة",
+  "img": "https://media.twistegy.com/21/994879a8d64424d1/sm.webp"
+ },
+ {
+  "id": 163,
+  "store": "mini-mundo",
+  "shop": "Mini Mundo",
+  "old": "سوت بناتي خروج",
+  "new": "سوت بناتي خروج لبني بطبعة",
+  "img": "https://media.twistegy.com/25/e7fbe33e22829e4c/sm.webp"
+ },
+ {
+  "id": 143,
+  "store": "bebo-sport",
+  "shop": "BeBo Sport",
+  "old": "ترنج رياضي",
+  "new": "ترنج رياضي بقصات رمادي",
+  "img": "https://media.twistegy.com/34/e36a8e0d043f9bc2/sm.webp"
+ },
+ {
+  "id": 146,
+  "store": "rose-kids-banha",
+  "shop": "Rose Kids Banha",
+  "old": "بلوزه بناتي",
+  "new": "بلوزة بناتي تريكو بينك بكشكشة",
+  "img": "https://media.twistegy.com/21/f5082e4cdeb3a90c/sm.webp"
+ },
+ {
+  "id": 137,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "جاكت بامب",
+  "new": "جاكيت بامب أولادي أسود سادة بكابيشو",
+  "img": "https://media.twistegy.com/24/beba1e3c1b5a1152/sm.webp"
+ },
+ {
+  "id": 162,
+  "store": "mini-mundo",
+  "shop": "Mini Mundo",
+  "old": "سوت بناتي خروج",
+  "new": "سوت بناتي خروج بينك في أبيض",
+  "img": "https://media.twistegy.com/25/f8fe0765fe050061/sm.webp"
+ },
+ {
+  "id": 148,
+  "store": "rose-kids-banha",
+  "shop": "Rose Kids Banha",
+  "old": "جاكيت اولادي",
+  "new": "جاكيت أولادي أسود بامب بكابيشو",
+  "img": "https://media.twistegy.com/21/69b725733f290e46/sm.webp"
+ },
+ {
+  "id": 158,
+  "store": "mini-mundo",
+  "shop": "Mini Mundo",
+  "old": "سوت بناتي خروج",
+  "new": "سوت بناتي خروج بيج بجيوب بيضا",
+  "img": "https://media.twistegy.com/25/aa5f47724db3eb28/sm.webp"
+ },
+ {
+  "id": 122,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "جاكت اولادى",
+  "new": "جاكيت أولادي كحلي في أصفر بكابيشو فرو",
+  "img": "https://media.twistegy.com/24/3cac0439d171a434/sm.webp"
+ },
+ {
+  "id": 161,
+  "store": "mini-mundo",
+  "shop": "Mini Mundo",
+  "old": "سوت بناتي خروج",
+  "new": "سوت بناتي خروج بينك بطبعة",
+  "img": "https://media.twistegy.com/25/4fe5d9d39e14976a/sm.webp"
+ },
+ {
+  "id": 144,
+  "store": "rose-kids-banha",
+  "shop": "Rose Kids Banha",
+  "old": "جاكيت اولادي",
+  "new": "جاكيت أولادي زيتي بزراير وجيوب",
+  "img": "https://media.twistegy.com/21/31261e21111ff6f8/sm.webp"
+ },
+ {
+  "id": 151,
+  "store": "rose-kids-banha",
+  "shop": "Rose Kids Banha",
+  "old": "جاكيت بناتي",
+  "new": "جاكيت بناتي تريكو أزرق وبينك مخطط",
+  "img": "https://media.twistegy.com/21/462aada2e3e665ee/sm.webp"
+ },
+ {
+  "id": 125,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "جاكت بامب بناتى",
+  "new": "جاكيت بامب بناتي روز طويل",
+  "img": "https://media.twistegy.com/24/a4ebef26debb730b/sm.webp"
+ },
+ {
+  "id": 136,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "جاكت بامب اولادى",
+  "new": "جاكيت بامب أولادي أسود لامع",
+  "img": "https://media.twistegy.com/24/23a8078d1eecd8f4/sm.webp"
+ },
+ {
+  "id": 147,
+  "store": "rose-kids-banha",
+  "shop": "Rose Kids Banha",
+  "old": "جاكيت اولادي",
+  "new": "جاكيت أولادي أسود بزراير",
+  "img": "https://media.twistegy.com/21/b740068ed15d17cf/sm.webp"
+ },
+ {
+  "id": 102,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "جاكت بامب اولادى",
+  "new": "جاكيت بامب أولادي أسود بصدر مخطط",
+  "img": "https://media.twistegy.com/24/b1ab687cdacc5d8b/sm.webp"
+ },
+ {
+  "id": 124,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "جاكت بامب بناتى",
+  "new": "جاكيت بامب بناتي أسود بكابيشو فرو",
+  "img": "https://media.twistegy.com/24/f0ac279695052196/sm.webp"
+ },
+ {
+  "id": 104,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "شروال اولادى",
+  "new": "شروال أولادي أسود",
+  "img": "https://media.twistegy.com/24/fadd3c8b0c7d9bef/sm.webp"
+ },
+ {
+  "id": 103,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "شروال اولادى",
+  "new": "شروال أولادي جيشي",
+  "img": "https://media.twistegy.com/24/bd94fbb1b7c71510/sm.webp"
+ },
+ {
+  "id": 116,
+  "store": "lamsa",
+  "shop": "Lamsa",
+  "old": "لانجيري ستان",
+  "new": "لانجيري ستان أزرق بدانتيل",
+  "img": "https://media.twistegy.com/26/f3f14ecaf7fb3435/sm.webp"
+ },
+ {
+  "id": 127,
+  "store": "lamsa",
+  "shop": "Lamsa",
+  "old": "لانجيري شيفون",
+  "new": "لانجيري شيفون أسود بفصوص وجوانتي",
+  "img": "https://media.twistegy.com/26/31895da66d64f5ee/sm.webp"
+ },
+ {
+  "id": 134,
+  "store": "lamsa",
+  "shop": "Lamsa",
+  "old": "لانجيري شيفون",
+  "new": "لانجيري شيفون أحمر بشراشيب",
+  "img": "https://media.twistegy.com/26/fd819d62293ce8d9/sm.webp"
+ },
+ {
+  "id": 129,
+  "store": "lamsa",
+  "shop": "Lamsa",
+  "old": "لانجيري  شيفون قصير",
+  "new": "لانجيري شيفون قصير بصدر دانتيل",
+  "img": "https://media.twistegy.com/26/2d0b81a5b5d66ac0/sm.webp"
+ },
+ {
+  "id": 113,
+  "store": "lamsa",
+  "shop": "Lamsa",
+  "old": "لانجيري شيفون",
+  "new": "لانجيري شيفون بكتف واحد وتطريز",
+  "img": "https://media.twistegy.com/26/87e321e2c60d813c/sm.webp"
+ },
+ {
+  "id": 131,
+  "store": "lamsa",
+  "shop": "Lamsa",
+  "old": "لانجيري مايوه",
+  "new": "لانجيري مايوه ليوبارد بكاش طويل",
+  "img": "https://media.twistegy.com/26/8ad2e846754a24af/sm.webp"
+ },
+ {
+  "id": 108,
+  "store": "lamsa",
+  "shop": "Lamsa",
+  "old": "لانجيري طويل",
+  "new": "لانجيري طويل أسود دانتيل أوف شولدر",
+  "img": "https://media.twistegy.com/26/2ae79fb55bf88725/sm.webp"
+ },
+ {
+  "id": 117,
+  "store": "lamsa",
+  "shop": "Lamsa",
+  "old": "لانجيري ستان",
+  "new": "لانجيري ستان نبيتي بدانتيل أسود",
+  "img": "https://media.twistegy.com/26/1e7fdc1c18af4396/sm.webp"
+ },
+ {
+  "id": 164,
+  "store": "mini-mundo",
+  "shop": "Mini Mundo",
+  "old": "سوت بناتي خروج",
+  "new": "سوت بناتي خروج زيتي بكابيشو",
+  "img": "https://media.twistegy.com/25/9b374da03508e9c3/sm.webp"
+ },
+ {
+  "id": 267,
+  "store": "new-fashion-men-s-wear",
+  "shop": "New fashion men’s wear",
+  "old": "جاكيت وتر بروف",
+  "new": "جاكيت وتر بروف رجالي بياقة",
+  "img": "https://media.twistegy.com/52/9e47507cf61b5b4e/sm.webp"
+ },
+ {
+  "id": 248,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "فستان بناتى",
+  "new": "فستان بناتي كشمير قطيفة بكرانيش",
+  "img": "https://media.twistegy.com/24/ce4adb8bb59e53ff/sm.webp"
+ },
+ {
+  "id": 222,
+  "store": "volt",
+  "shop": "Volt",
+  "old": "تراك اورجينال مستورد",
+  "new": "تراك اورجينال مستورد أحمر في أسود",
+  "img": "https://media.twistegy.com/39/a89e860fc90fdc3e/sm.webp"
+ },
+ {
+  "id": 210,
+  "store": "bazooka-store",
+  "shop": "Bazooka Store",
+  "old": "هودي بوكس فيت",
+  "new": "هودي بوكس فيت بطبعة كبيرة",
+  "img": "https://media.twistegy.com/14/252c2f63ddf91991/sm.webp"
+ },
+ {
+  "id": 242,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "جاكت بناتى",
+  "new": "جاكيت بناتي جوخ بياقة وجيوب",
+  "img": "https://media.twistegy.com/24/e73343207474570f/sm.webp"
+ },
+ {
+  "id": 182,
+  "store": "bebo-sport",
+  "shop": "BeBo Sport",
+  "old": "ترنج سوفت",
+  "new": "ترنج سوفت بكابيشو وخط رفيع",
+  "img": "https://media.twistegy.com/34/d6d1ae96c8872a1c/sm.webp"
+ },
+ {
+  "id": 167,
+  "store": "mini-mundo",
+  "shop": "Mini Mundo",
+  "old": "سوت اولادي",
+  "new": "سوت أولادي زيتي بكابيشو",
+  "img": "https://media.twistegy.com/25/708743360d9c2349/sm.webp"
+ },
+ {
+  "id": 196,
+  "store": "spider",
+  "shop": "Spider",
+  "old": "هودي ولادي",
+  "new": "هودي ولادي بيج بطبعة على الضهر",
+  "img": "https://media.twistegy.com/23/220aa06d6de2d6ab/sm.webp"
+ },
+ {
+  "id": 246,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "فستان بناتى",
+  "new": "فستان بناتي كاروهات بياقة",
+  "img": "https://media.twistegy.com/24/63b853962086185d/sm.webp"
+ },
+ {
+  "id": 245,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "جاكت بامب اولادى",
+  "new": "جاكيت بامب أولادي كحلي سادة",
+  "img": "https://media.twistegy.com/24/e3e630dfd9d914b4/sm.webp"
+ },
+ {
+  "id": 185,
+  "store": "bebo-sport",
+  "shop": "BeBo Sport",
+  "old": "ترنج رياضي",
+  "new": "ترنج رياضي بخط مايل على الصدر",
+  "img": "https://media.twistegy.com/34/d1193175368776bb/sm.webp"
+ },
+ {
+  "id": 166,
+  "store": "mini-mundo",
+  "shop": "Mini Mundo",
+  "old": "سوت اولادي",
+  "new": "سوت أولادي بكابيشو وكتابة برتقالي",
+  "img": "https://media.twistegy.com/25/73349d26d9178ccc/sm.webp"
+ },
+ {
+  "id": 240,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "سويتر بناتى",
+  "new": "سويتر بناتي كحلي بكابيشو وكتابة",
+  "img": "https://media.twistegy.com/24/b15ccd1f24c3494e/sm.webp"
+ },
+ {
+  "id": 241,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "جاكت بناتى",
+  "new": "جاكيت بناتي أصفر برسمة قوس قزح",
+  "img": "https://media.twistegy.com/24/4640acd115fe4304/sm.webp"
+ },
+ {
+  "id": 181,
+  "store": "bebo-sport",
+  "shop": "BeBo Sport",
+  "old": "ترنج سوفت",
+  "new": "ترنج سوفت بقصات لونين",
+  "img": "https://media.twistegy.com/34/82c042c629780e3d/sm.webp"
+ },
+ {
+  "id": 199,
+  "store": "spider",
+  "shop": "Spider",
+  "old": "هودي ولادي",
+  "new": "هودي ولادي رمادي بسوستة وكتابة",
+  "img": "https://media.twistegy.com/23/332d9ebdb1201e8b/sm.webp"
+ },
+ {
+  "id": 165,
+  "store": "mini-mundo",
+  "shop": "Mini Mundo",
+  "old": "سوت بناتي",
+  "new": "سوت بناتي رمادي بكروب توب",
+  "img": "https://media.twistegy.com/25/e3e1b4a4f3532074/sm.webp"
+ },
+ {
+  "id": 244,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "جاكت بامب بناتى",
+  "new": "جاكيت بامب بناتي بينك بياقة فرو",
+  "img": "https://media.twistegy.com/24/57be6f1258dbce76/sm.webp"
+ },
+ {
+  "id": 188,
+  "store": "bebo-sport",
+  "shop": "BeBo Sport",
+  "old": "ترنج رياضي",
+  "new": "ترنج رياضي بخطوط بيضا طويلة",
+  "img": "https://media.twistegy.com/34/197212fdbe7f0bb3/sm.webp"
+ },
+ {
+  "id": 247,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "سويتر بناتى",
+  "new": "سويتر بناتي أسود بكابيشو سادة",
+  "img": "https://media.twistegy.com/24/41960e252a409be1/sm.webp"
+ },
+ {
+  "id": 184,
+  "store": "bebo-sport",
+  "shop": "BeBo Sport",
+  "old": "ترنج رياضي",
+  "new": "ترنج رياضي بقصات جانبية",
+  "img": "https://media.twistegy.com/34/9dc416a8b8d8e87c/sm.webp"
+ },
+ {
+  "id": 198,
+  "store": "spider",
+  "shop": "Spider",
+  "old": "هودي ولادي",
+  "new": "هودي ولادي أحمر برسمة لهب على الكم",
+  "img": "https://media.twistegy.com/23/f26a279137eeb934/sm.webp"
+ },
+ {
+  "id": 231,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "جاكت بناتى",
+  "new": "جاكيت بناتي تريكو كشمير بكابيشو",
+  "img": "https://media.twistegy.com/24/178202281e75b042/sm.webp"
+ },
+ {
+  "id": 183,
+  "store": "bebo-sport",
+  "shop": "BeBo Sport",
+  "old": "ترنج سوفت",
+  "new": "ترنج سوفت بصدر فاتح وخطوط",
+  "img": "https://media.twistegy.com/34/8ef24606989704fb/sm.webp"
+ },
+ {
+  "id": 268,
+  "store": "mini-mundo",
+  "shop": "Mini Mundo",
+  "old": "جاكت بناتي",
+  "new": "جاكيت بناتي ببطانة فرو وكابيشو",
+  "img": "https://media.twistegy.com/25/971998767e530898/sm.webp"
+ },
+ {
+  "id": 227,
+  "store": "bonita-boutique",
+  "shop": "Bonita Boutique",
+  "old": "Soire dress",
+  "new": "فستان سواريه كحلي أوف شولدر",
+  "img": "https://media.twistegy.com/40/6416edda288dcbb2/sm.webp"
+ },
+ {
+  "id": 228,
+  "store": "bonita-boutique",
+  "shop": "Bonita Boutique",
+  "old": "Soire dress",
+  "new": "فستان سواريه ترتر بحمالات",
+  "img": "https://media.twistegy.com/40/9e279593ab09c939/sm.webp"
+ },
+ {
+  "id": 253,
+  "store": "bonita-boutique",
+  "shop": "Bonita Boutique",
+  "old": "Evening Dress",
+  "new": "فستان سهرة نبيتي ترتر بكم طويل",
+  "img": "https://media.twistegy.com/40/239aa487fa318600/sm.webp"
+ },
+ {
+  "id": 252,
+  "store": "bonita-boutique",
+  "shop": "Bonita Boutique",
+  "old": "Evening Dress",
+  "new": "فستان سهرة أسود بحمالات وصدر مطرز",
+  "img": "https://media.twistegy.com/40/9c694c54848772a8/sm.webp"
+ },
+ {
+  "id": 258,
+  "store": "zahra",
+  "shop": "زهرة",
+  "old": "عبايه قطيفه استقبال",
+  "new": "عباية قطيفة استقبال بكابيشو وفرو",
+  "img": "https://media.twistegy.com/42/ce468a8dcf3f6ec6/sm.webp"
+ },
+ {
+  "id": 257,
+  "store": "zahra",
+  "shop": "زهرة",
+  "old": "عبايه قطيفه",
+  "new": "عباية قطيفة بكابيشو وفرو",
+  "img": "https://media.twistegy.com/42/e83442f67a23c7c2/sm.webp"
+ },
+ {
+  "id": 223,
+  "store": "marten",
+  "shop": "Marten",
+  "old": "بدله بوكس فيت",
+  "new": "بدلة بوكس فيت رجالي جاكيت قصير",
+  "img": "https://media.twistegy.com/17/d1b1ef6d00ef5a15/sm.webp"
+ },
+ {
+  "id": 277,
+  "store": "rwsha-style",
+  "shop": "روشا ستايل",
+  "old": "كاش راندفو",
+  "new": "كاش راندفو طويل مخطط ألوان",
+  "img": "https://media.twistegy.com/57/9b61778f9d59048c/sm.webp"
+ },
+ {
+  "id": 190,
+  "store": "khadijah",
+  "shop": "Khadijah",
+  "old": "طرحه كريب فرنسي",
+  "new": "طرحة كريب فرنسي أسود بورد لامع",
+  "img": "https://media.twistegy.com/27/5830065babc22f60/sm.webp"
+ },
+ {
+  "id": 230,
+  "store": "khadijah",
+  "shop": "Khadijah",
+  "old": "طرحه كويتي",
+  "new": "طرحة كويتي ملمس مكسر",
+  "img": "https://media.twistegy.com/27/d7f9e8237e87f045/sm.webp"
+ },
+ {
+  "id": 266,
+  "store": "mandy",
+  "shop": "Mandy",
+  "old": "شنطه جلد",
+  "new": "شنطة جلد إيد كلاتش كاروهات",
+  "img": "https://media.twistegy.com/49/1c83631150aaa9c7/sm.webp"
+ },
+ {
+  "id": 202,
+  "store": "khadijah",
+  "shop": "Khadijah",
+  "old": "طرحه كريب فرنسي",
+  "new": "طرحة كريب فرنسي مموجة ألوان",
+  "img": "https://media.twistegy.com/27/ca8b63e9cf867024/sm.webp"
+ },
+ {
+  "id": 264,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "لانجيري طويل",
+  "new": "لانجيري طويل شبك بفتحة رجل",
+  "img": "https://media.twistegy.com/50/417f15e99d781df0/sm.webp"
+ },
+ {
+  "id": 276,
+  "store": "rwsha-style",
+  "shop": "روشا ستايل",
+  "old": "بدله رقص",
+  "new": "بدلة رقص أسود بترتر دهبي",
+  "img": "https://media.twistegy.com/57/002bda3866893a00/sm.webp"
+ },
+ {
+  "id": 305,
+  "store": "pim-pim",
+  "shop": "Pim Pim",
+  "old": "طقم بناتي",
+  "new": "طقم بناتي زيتي بلوفر وجيبة كسرات",
+  "img": "https://media.twistegy.com/55/c0744079f52acf88/sm.webp"
+ },
+ {
+  "id": 315,
+  "store": "pim-pim",
+  "shop": "Pim Pim",
+  "old": "ترينج اولادي",
+  "new": "ترنج أولادي بطبعة رقم 28",
+  "img": "https://media.twistegy.com/55/2a1cd81aa3ddbca4/sm.webp"
+ },
+ {
+  "id": 303,
+  "store": "pim-pim",
+  "shop": "Pim Pim",
+  "old": "سويت شيرت",
+  "new": "سويت شيرت أولادي بسوستة وطبعة لهب",
+  "img": "https://media.twistegy.com/55/9b73f8dad79985e7/sm.webp"
+ },
+ {
+  "id": 312,
+  "store": "pim-pim",
+  "shop": "Pim Pim",
+  "old": "سوت أولادي",
+  "new": "سوت أولادي بطبعة كبيرة على البنطلون",
+  "img": "https://media.twistegy.com/55/679300798d50bcfe/sm.webp"
+ },
+ {
+  "id": 304,
+  "store": "pim-pim",
+  "shop": "Pim Pim",
+  "old": "طقم بناتي",
+  "new": "طقم بناتي بني بلوفر وجيبة كاروهات",
+  "img": "https://media.twistegy.com/55/9e7220bd3117ec7b/sm.webp"
+ },
+ {
+  "id": 307,
+  "store": "pim-pim",
+  "shop": "Pim Pim",
+  "old": "طقم بناتي",
+  "new": "طقم بناتي نبيتي بلوفر بفيونكة وجيبة",
+  "img": "https://media.twistegy.com/55/574845fc4d66b5b6/sm.webp"
+ },
+ {
+  "id": 313,
+  "store": "pim-pim",
+  "shop": "Pim Pim",
+  "old": "سوت أولادي",
+  "new": "سوت أولادي بياقة وخط جانبي",
+  "img": "https://media.twistegy.com/55/82e4ed23523c73cb/sm.webp"
+ },
+ {
+  "id": 309,
+  "store": "pim-pim",
+  "shop": "Pim Pim",
+  "old": "سوت اولادي",
+  "new": "سوت أولادي أبيض بسوستة وخطوط سودا",
+  "img": "https://media.twistegy.com/55/d2f14b58e9a098b8/sm.webp"
+ },
+ {
+  "id": 293,
+  "store": "lmsa-gamal",
+  "shop": "لمسة جمال",
+  "old": "اسبراي رجالي",
+  "new": "اسبراي رجالي العبوة الزرقا",
+  "img": "https://media.twistegy.com/56/c832630ad52de837/sm.webp"
+ },
+ {
+  "id": 295,
+  "store": "lmsa-gamal",
+  "shop": "لمسة جمال",
+  "old": "اسبراي رجالي",
+  "new": "اسبراي رجالي العبوة الفضي",
+  "img": "https://media.twistegy.com/56/bc7c18b0711c7453/sm.webp"
+ },
+ {
+  "id": 281,
+  "store": "lmsa-gamal",
+  "shop": "لمسة جمال",
+  "old": "نضاره رجالي",
+  "new": "نضارة رجالي أفياتور",
+  "img": "https://media.twistegy.com/56/301e5b44a19c3477/sm.webp"
+ },
+ {
+  "id": 294,
+  "store": "lmsa-gamal",
+  "shop": "لمسة جمال",
+  "old": "اسبراي رجالي",
+  "new": "اسبراي رجالي العبوة السودا في دهبي",
+  "img": "https://media.twistegy.com/56/8a9ee793ddc1f3aa/sm.webp"
+ },
+ {
+  "id": 316,
+  "store": "lmsa-gamal",
+  "shop": "لمسة جمال",
+  "old": "نضاره حريمي",
+  "new": "نضارة حريمي أسود مربعة",
+  "img": "https://media.twistegy.com/56/43a6e622a51d746d/sm.webp"
+ },
+ {
+  "id": 323,
+  "store": "lmsa-gamal",
+  "shop": "لمسة جمال",
+  "old": "ديودرنت (مزيل عرق)",
+  "new": "ديودرنت ستارفيل رول أون فانيليا (مزيل عرق)",
+  "img": "https://media.twistegy.com/56/9f031a9dc766321e/sm.webp"
+ },
+ {
+  "id": 319,
+  "store": "lmsa-gamal",
+  "shop": "لمسة جمال",
+  "old": "نضاره رجالي",
+  "new": "نضارة رجالي أسود بإطار دهبي",
+  "img": "https://media.twistegy.com/56/d32ae22c302b2319/sm.webp"
+ },
+ {
+  "id": 278,
+  "store": "rwsha-style",
+  "shop": "روشا ستايل",
+  "old": "اسدال قطيفه",
+  "new": "اسدال قطيفة أزرق بنقشة محفورة",
+  "img": "https://media.twistegy.com/57/06ebd0d725647622/sm.webp"
+ },
+ {
+  "id": 300,
+  "store": "lmsa-gamal",
+  "shop": "لمسة جمال",
+  "old": "ديودرنت (مزيل عرق)",
+  "new": "ديودرنت ستارفيل رول أون (مزيل عرق)",
+  "img": "https://media.twistegy.com/56/59c0e29d101fd113/sm.webp"
+ },
+ {
+  "id": 311,
+  "store": "lmsa-gamal",
+  "shop": "لمسة جمال",
+  "old": "نضاره حريمي",
+  "new": "نضارة حريمي بني تايجر",
+  "img": "https://media.twistegy.com/56/caa0d1cd469fe712/sm.webp"
+ },
+ {
+  "id": 322,
+  "store": "lmsa-gamal",
+  "shop": "لمسة جمال",
+  "old": "ديودرنت (مزيل عرق)",
+  "new": "ديودرنت ستارفيل رول أون بينك (مزيل عرق)",
+  "img": "https://media.twistegy.com/56/21ac946c7887e394/sm.webp"
+ },
+ {
+  "id": 318,
+  "store": "lmsa-gamal",
+  "shop": "لمسة جمال",
+  "old": "نضاره حريمي",
+  "new": "نضارة حريمي أسود مضلعة",
+  "img": "https://media.twistegy.com/56/e59960ca2a718f5c/sm.webp"
+ },
+ {
+  "id": 317,
+  "store": "lmsa-gamal",
+  "shop": "لمسة جمال",
+  "old": "نضاره حريمي",
+  "new": "نضارة حريمي بينك شفاف",
+  "img": "https://media.twistegy.com/56/b2dce627558cf6f0/sm.webp"
+ },
+ {
+  "id": 320,
+  "store": "lmsa-gamal",
+  "shop": "لمسة جمال",
+  "old": "نضاره رجالي",
+  "new": "نضارة رجالي شفاف بدراع أخضر",
+  "img": "https://media.twistegy.com/56/f6df3e944c62284d/sm.webp"
+ },
+ {
+  "id": 342,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "لانجيري قطعتين",
+  "new": "لانجيري قطعتين مدرسي بجيبة كاروهات",
+  "img": "https://media.twistegy.com/50/140656422c3ff78b/sm.webp"
+ },
+ {
+  "id": 286,
+  "store": "rwsha-style",
+  "shop": "روشا ستايل",
+  "old": "لانجيري  قصير",
+  "new": "لانجيري قصير ليوبارد بشراشيب",
+  "img": "https://media.twistegy.com/57/317229bc8bf7ad03/sm.webp"
+ },
+ {
+  "id": 327,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "لانجيري قصير",
+  "new": "لانجيري قصير سادة بحمالات رفيعة",
+  "img": "https://media.twistegy.com/50/e48e8348def8c97e/sm.webp"
+ },
+ {
+  "id": 330,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "لانجيري طويل",
+  "new": "لانجيري طويل أزرق بوسط دانتيل",
+  "img": "https://media.twistegy.com/50/7d190add87603864/sm.webp"
+ },
+ {
+  "id": 338,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "لانجيري قصير",
+  "new": "لانجيري قصير أبيض ممرضة بشرايط حمرا",
+  "img": "https://media.twistegy.com/50/2e0e5864846328a1/sm.webp"
+ },
+ {
+  "id": 334,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "لانجيري طويل",
+  "new": "لانجيري طويل سادة بضهر رباط",
+  "img": "https://media.twistegy.com/50/aac59887260e5e12/sm.webp"
+ },
+ {
+  "id": 337,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "لانجيري قصير",
+  "new": "لانجيري قصير أبيض ممرضة بجيبة كرانيش",
+  "img": "https://media.twistegy.com/50/34885b323ee76eac/sm.webp"
+ },
+ {
+  "id": 333,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "لانجيري طويل",
+  "new": "لانجيري طويل نبيتي بصدر واسع",
+  "img": "https://media.twistegy.com/50/db21ba8aee85d8a3/sm.webp"
+ },
+ {
+  "id": 344,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "لانجيري قطعتين",
+  "new": "لانجيري قطعتين بيج مشجر",
+  "img": "https://media.twistegy.com/50/4d598f9307462390/sm.webp"
+ },
+ {
+  "id": 340,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "لانجيري قصير",
+  "new": "لانجيري قصير أبيض ممرضة كلوش",
+  "img": "https://media.twistegy.com/50/486e5372800866dd/sm.webp"
+ },
+ {
+  "id": 332,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "لانجيري طويل",
+  "new": "لانجيري طويل لامع بكرانيش",
+  "img": "https://media.twistegy.com/50/e41142c315cde3eb/sm.webp"
+ },
+ {
+  "id": 343,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "لانجيري قصير",
+  "new": "لانجيري قصير ليوبارد بسلسلة",
+  "img": "https://media.twistegy.com/50/9e5acd4fcdecd1f2/sm.webp"
+ },
+ {
+  "id": 328,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "لانجيري قصير",
+  "new": "لانجيري قصير بطبعة شفايف",
+  "img": "https://media.twistegy.com/50/7a30eb254ce883af/sm.webp"
+ },
+ {
+  "id": 329,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "لانجيري قصير",
+  "new": "لانجيري قصير كحلي كلوش",
+  "img": "https://media.twistegy.com/50/8aa3bbf7ca9179f5/sm.webp"
+ },
+ {
+  "id": 324,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "لانجيري طويل",
+  "new": "لانجيري طويل لامع بفتحات جنب",
+  "img": "https://media.twistegy.com/50/c9696fccab6975fe/sm.webp"
+ },
+ {
+  "id": 335,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "لانجيري",
+  "new": "لانجيري لامع قصير بجوانتي",
+  "img": "https://media.twistegy.com/50/29b1f8444c9b9611/sm.webp"
+ },
+ {
+  "id": 339,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "لانجيري قصير",
+  "new": "لانجيري قصير أبيض ممرضة شفاف",
+  "img": "https://media.twistegy.com/50/60e4a8f1a4ae4361/sm.webp"
+ },
+ {
+  "id": 331,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "لانجيري قصير",
+  "new": "لانجيري قصير أزرق قطيفة بكرانيش",
+  "img": "https://media.twistegy.com/50/d43edaa66d7e2469/sm.webp"
+ },
+ {
+  "id": 368,
+  "store": "new-fashion-men-s-wear",
+  "shop": "New fashion men’s wear",
+  "old": "بنطلون جينز",
+  "new": "بنطلون جينز رجالي مغسول",
+  "img": "https://media.twistegy.com/52/c7e093d1843ad808/sm.webp"
+ },
+ {
+  "id": 419,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "فستان بناتى",
+  "new": "فستان بناتي كشمير قطيفة طويل",
+  "img": "https://media.twistegy.com/24/7ad505bd722262f9/sm.webp"
+ },
+ {
+  "id": 356,
+  "store": "pim-pim",
+  "shop": "Pim Pim",
+  "old": "سوت أولادي",
+  "new": "سوت أولادي برتقالي بكابيشو وبنطلون أسود",
+  "img": "https://media.twistegy.com/55/2d3007ff5117c76c/sm.webp"
+ },
+ {
+  "id": 389,
+  "store": "lamsa",
+  "shop": "Lamsa",
+  "old": "ترنج قطيفه",
+  "new": "ترنج قطيفة ٣ قطع بجاكيت فرو",
+  "img": "https://media.twistegy.com/26/3169261218de9565/sm.webp"
+ },
+ {
+  "id": 366,
+  "store": "new-fashion-men-s-wear",
+  "shop": "New fashion men’s wear",
+  "old": "جاكيت وتر بروف",
+  "new": "جاكيت وتر بروف رجالي بكابيشو",
+  "img": "https://media.twistegy.com/52/a146c726af0b0b36/sm.webp"
+ },
+ {
+  "id": 373,
+  "store": "new-fashion-men-s-wear",
+  "shop": "New fashion men’s wear",
+  "old": "سويتشيرت رجالي",
+  "new": "سويتشيرت رجالي بياقة",
+  "img": "https://media.twistegy.com/52/7889c7e4d745e391/sm.webp"
+ },
+ {
+  "id": 379,
+  "store": "spider",
+  "shop": "Spider",
+  "old": "بنطلون جينز رجالي",
+  "new": "بنطلون جينز رجالي واسع كحلي",
+  "img": "https://media.twistegy.com/23/4f2e80678d4c9f19/sm.webp"
+ },
+ {
+  "id": 418,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "فستان بناتى",
+  "new": "فستان بناتي أزرق تل برسمة أميرات",
+  "img": "https://media.twistegy.com/24/13ab9b72457d4abc/sm.webp"
+ },
+ {
+  "id": 355,
+  "store": "pim-pim",
+  "shop": "Pim Pim",
+  "old": "سوت أولادي",
+  "new": "سوت أولادي بكابيشو وبنطلون واسع",
+  "img": "https://media.twistegy.com/55/76003ec8ab42120d/sm.webp"
+ },
+ {
+  "id": 361,
+  "store": "new-fashion-men-s-wear",
+  "shop": "New fashion men’s wear",
+  "old": "جاكيت جلد",
+  "new": "جاكيت جلد رجالي بسوستة",
+  "img": "https://media.twistegy.com/52/9b1c7948ca9f2195/sm.webp"
+ },
+ {
+  "id": 372,
+  "store": "new-fashion-men-s-wear",
+  "shop": "New fashion men’s wear",
+  "old": "سويتشيرت رجالي",
+  "new": "سويتشيرت رجالي بكم لون تاني وطبعة",
+  "img": "https://media.twistegy.com/52/eacc5621e0b26d93/sm.webp"
+ },
+ {
+  "id": 378,
+  "store": "spider",
+  "shop": "Spider",
+  "old": "بنطلون جينز رجالي",
+  "new": "بنطلون جينز رجالي واسع أزرق غامق",
+  "img": "https://media.twistegy.com/23/75742ad35836edfc/sm.webp"
+ },
+ {
+  "id": 399,
+  "store": "pim-pim",
+  "shop": "Pim Pim",
+  "old": "طقم بناتي",
+  "new": "طقم بناتي بني جاكيت وجيبة جلد",
+  "img": "https://media.twistegy.com/55/3335b529b40f122f/sm.webp"
+ },
+ {
+  "id": 415,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "بنطلون جينز",
+  "new": "بنطلون جينز أولادي أسود",
+  "img": "https://media.twistegy.com/24/9cec0b027673f4a8/sm.webp"
+ },
+ {
+  "id": 398,
+  "store": "pim-pim",
+  "shop": "Pim Pim",
+  "old": "طقم بناتي",
+  "new": "طقم بناتي زيتي جاكيت وبنطلون واسع",
+  "img": "https://media.twistegy.com/55/1f5be9296d8c1ceb/sm.webp"
+ },
+ {
+  "id": 377,
+  "store": "spider",
+  "shop": "Spider",
+  "old": "بنطلون جينز رجالي",
+  "new": "بنطلون جينز رجالي واسع أزرق فاتح",
+  "img": "https://media.twistegy.com/23/9369e47243b34b83/sm.webp"
+ },
+ {
+  "id": 357,
+  "store": "pim-pim",
+  "shop": "Pim Pim",
+  "old": "سوت أولادي",
+  "new": "سوت أولادي أحمر بكابيشو وبنطلون رمادي",
+  "img": "https://media.twistegy.com/55/8b3a8fa0f674b0ed/sm.webp"
+ },
+ {
+  "id": 417,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "بنطلون جينز",
+  "new": "بنطلون جينز أولادي أزرق",
+  "img": "https://media.twistegy.com/24/6a6267e7c9fc1cb2/sm.webp"
+ },
+ {
+  "id": 391,
+  "store": "zahra",
+  "shop": "زهرة",
+  "old": "عبايه قطيفه استقبال",
+  "new": "عباية قطيفة استقبال بشريط مطرز وشراشيب",
+  "img": "https://media.twistegy.com/42/de86bd1ac2de8390/sm.webp"
+ },
+ {
+  "id": 394,
+  "store": "zahra",
+  "shop": "زهرة",
+  "old": "عبايه قطيفه استقبال",
+  "new": "عباية قطيفة استقبال بنقشة محفورة",
+  "img": "https://media.twistegy.com/42/705774fec98462b4/sm.webp"
+ },
+ {
+  "id": 353,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "بيجامه ستان",
+  "new": "بيجامة ستان أسود بنص كم وبنطلون",
+  "img": "https://media.twistegy.com/50/42b75e268cdf7f50/sm.webp"
+ },
+ {
+  "id": 425,
+  "store": "tag-el-gamal",
+  "shop": "تاج الجمال",
+  "old": "طرحة شفافة مطرزة",
+  "new": "طرحة شفافة مطرزة بترتر",
+  "img": "https://media.twistegy.com/51/e203491caaa399fb/sm.webp"
+ },
+ {
+  "id": 354,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "بيجامه ستان",
+  "new": "بيجامة ستان بيج بقلوب",
+  "img": "https://media.twistegy.com/50/67d25dde28664d55/sm.webp"
+ },
+ {
+  "id": 387,
+  "store": "rwsha-style",
+  "shop": "روشا ستايل",
+  "old": "كاش راندفو",
+  "new": "كاش راندفو قصير بترتر",
+  "img": "https://media.twistegy.com/57/b484386dffc4c29f/sm.webp"
+ },
+ {
+  "id": 405,
+  "store": "lmsa-gamal",
+  "shop": "لمسة جمال",
+  "old": "شنطه حريمي",
+  "new": "شنطة حريمي كتف ومعاها محفظة مكياج",
+  "img": "https://media.twistegy.com/56/873a5d7f6377f217/sm.webp"
+ },
+ {
+  "id": 416,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "شروال اولادى",
+  "new": "شروال أولادي بيج بجيوب كارجو",
+  "img": "https://media.twistegy.com/24/0c132ed01dfbf1a9/sm.webp"
+ },
+ {
+  "id": 375,
+  "store": "shhrzad",
+  "shop": "شهرزاد",
+  "old": "بيجامه بيتي موهير",
+  "new": "بيجامة بيتي موهير كاروهات",
+  "img": "https://media.twistegy.com/54/aee87add3f445edd/sm.webp"
+ },
+ {
+  "id": 374,
+  "store": "shhrzad",
+  "shop": "شهرزاد",
+  "old": "بيجامه بيتي موهير",
+  "new": "بيجامة بيتي موهير أسود بفيونكات بينك",
+  "img": "https://media.twistegy.com/54/e0decf171fb09214/sm.webp"
+ },
+ {
+  "id": 422,
+  "store": "rocket",
+  "shop": "Rocket",
+  "old": "حذاء شانكى",
+  "new": "حذاء شانكي برباط ونعل عالي",
+  "img": "https://media.twistegy.com/43/b31a11e093c6fd3c/sm.webp"
+ },
+ {
+  "id": 376,
+  "store": "shhrzad",
+  "shop": "شهرزاد",
+  "old": "بيجامه بيتي موهير",
+  "new": "بيجامة بيتي موهير أبيض بورد توليب",
+  "img": "https://media.twistegy.com/54/54104702425aa8dc/sm.webp"
+ },
+ {
+  "id": 345,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "لانجيري قصير",
+  "new": "لانجيري قصير أسود شيفون بدانتيل",
+  "img": "https://media.twistegy.com/50/01f88bbc6f1edc53/sm.webp"
+ },
+ {
+  "id": 382,
+  "store": "rwsha-style",
+  "shop": "روشا ستايل",
+  "old": "لانجيري سهره",
+  "new": "لانجيري سهرة بفصوص متدلية",
+  "img": "https://media.twistegy.com/57/6183f09cd38fe37a/sm.webp"
+ },
+ {
+  "id": 385,
+  "store": "rwsha-style",
+  "shop": "روشا ستايل",
+  "old": "لانجيري طويل",
+  "new": "لانجيري طويل أسود بفصوص",
+  "img": "https://media.twistegy.com/57/14053cfbb9568f2e/sm.webp"
+ },
+ {
+  "id": 348,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "لانجيري",
+  "new": "لانجيري أحمر قطعتين بفصوص",
+  "img": "https://media.twistegy.com/50/dcf5f9b7c26f8fdb/sm.webp"
+ },
+ {
+  "id": 384,
+  "store": "rwsha-style",
+  "shop": "روشا ستايل",
+  "old": "لانجيري طويل",
+  "new": "لانجيري طويل أسود قطعتين دانتيل",
+  "img": "https://media.twistegy.com/57/9d84adeb4faf2c36/sm.webp"
+ },
+ {
+  "id": 347,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "لانجيري قصير",
+  "new": "لانجيري قصير أسود دانتيل قطعة واحدة",
+  "img": "https://media.twistegy.com/50/4cd36e59d1d6c709/sm.webp"
+ },
+ {
+  "id": 350,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "لانجيري قصير",
+  "new": "لانجيري قصير بيج بدانتيل أسود",
+  "img": "https://media.twistegy.com/50/adf6ab139762bba3/sm.webp"
+ },
+ {
+  "id": 346,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "لانجيري قصير",
+  "new": "لانجيري قصير أسود دانتيل بشرايط",
+  "img": "https://media.twistegy.com/50/a7e74fce3a72f2c1/sm.webp"
+ },
+ {
+  "id": 351,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "لانجيري قصير",
+  "new": "لانجيري قصير أسود بشكل فراشة",
+  "img": "https://media.twistegy.com/50/89c192420d9be1e0/sm.webp"
+ },
+ {
+  "id": 410,
+  "store": "rwsha-style",
+  "shop": "روشا ستايل",
+  "old": "لانجيري شيفون طويل",
+  "new": "لانجيري شيفون طويل أخضر بصدر دانتيل",
+  "img": "https://media.twistegy.com/57/068c52a13e33d0e5/sm.webp"
+ },
+ {
+  "id": 464,
+  "store": "emy-adham-fashion-wear",
+  "shop": "Emy Adham Fashion Wear",
+  "old": "بلوزه مستورده",
+  "new": "بلوزة مستوردة تريكو بياقة وفيونكة",
+  "img": "https://media.twistegy.com/59/4bbfc5fd69ec9c97/sm.webp"
+ },
+ {
+  "id": 475,
+  "store": "emy-adham-fashion-wear",
+  "shop": "Emy Adham Fashion Wear",
+  "old": "سوت تلت قطع",
+  "new": "سوت تلت قطع فيست وكارديجان طويل",
+  "img": "https://media.twistegy.com/59/392d0fa7d6500839/sm.webp"
+ },
+ {
+  "id": 507,
+  "store": "ghost",
+  "shop": "Ghost",
+  "old": "جاكيت جينز",
+  "new": "جاكيت جينز سادة بياقة",
+  "img": "https://media.twistegy.com/64/81d94c0db5aff128/sm.webp"
+ },
+ {
+  "id": 532,
+  "store": "ghost",
+  "shop": "Ghost",
+  "old": "سويتشيرت رجالي",
+  "new": "سويتشيرت رجالي سادة رقبة مدورة",
+  "img": "https://media.twistegy.com/64/137768d9153caa0d/sm.webp"
+ },
+ {
+  "id": 471,
+  "store": "emy-adham-fashion-wear",
+  "shop": "Emy Adham Fashion Wear",
+  "old": "جاكت جينز",
+  "new": "جاكيت جينز بكم تريكو",
+  "img": "https://media.twistegy.com/59/383bcd8ce3579632/sm.webp"
+ },
+ {
+  "id": 456,
+  "store": "pim-pim",
+  "shop": "Pim Pim",
+  "old": "سوت بناتي",
+  "new": "سوت بناتي أبيض برسمة قلب",
+  "img": "https://media.twistegy.com/55/59c7ff8d93976dbb/sm.webp"
+ },
+ {
+  "id": 535,
+  "store": "emy-adham-fashion-wear",
+  "shop": "Emy Adham Fashion Wear",
+  "old": "بلوزه مستورده",
+  "new": "بلوزة مستوردة بزراير دهبي",
+  "img": "https://media.twistegy.com/59/f313a054c675a813/sm.webp"
+ },
+ {
+  "id": 478,
+  "store": "emy-adham-fashion-wear",
+  "shop": "Emy Adham Fashion Wear",
+  "old": "جاكيت شيك",
+  "new": "جاكيت شيك مخطط كروازيه",
+  "img": "https://media.twistegy.com/59/72cfd2074593f9c2/sm.webp"
+ },
+ {
+  "id": 503,
+  "store": "pim-pim",
+  "shop": "Pim Pim",
+  "old": "طقم بناتي شيك ✨",
+  "new": "طقم بناتي شيك جاكيت كاروهات وبنطلون بني",
+  "img": "https://media.twistegy.com/55/8412d0e4b0fdade6/sm.webp"
+ },
+ {
+  "id": 474,
+  "store": "emy-adham-fashion-wear",
+  "shop": "Emy Adham Fashion Wear",
+  "old": "جاكيت جينز",
+  "new": "جاكيت جينز منقوش بورد",
+  "img": "https://media.twistegy.com/59/f321350679871a17/sm.webp"
+ },
+ {
+  "id": 510,
+  "store": "rwsha-style",
+  "shop": "روشا ستايل",
+  "old": "سوت تلت قطع",
+  "new": "سوت تلت قطع تريكو كاروهات",
+  "img": "https://media.twistegy.com/57/a308822c4ed5cb4c/sm.webp"
+ },
+ {
+  "id": 477,
+  "store": "emy-adham-fashion-wear",
+  "shop": "Emy Adham Fashion Wear",
+  "old": "جاكيت شيك",
+  "new": "جاكيت شيك بقميص مخطط",
+  "img": "https://media.twistegy.com/59/31f6d89f43cddeb4/sm.webp"
+ },
+ {
+  "id": 526,
+  "store": "lamsa",
+  "shop": "Lamsa",
+  "old": "عبايه قطيفه",
+  "new": "عباية قطيفة بنقشة خطوط مموجة",
+  "img": "https://media.twistegy.com/26/77e22cdaf1d95b01/sm.webp"
+ },
+ {
+  "id": 531,
+  "store": "pim-pim",
+  "shop": "Pim Pim",
+  "old": "كوتشي أولادي مستورد",
+  "new": "كوتشي أولادي مستورد أزرق برباط دوّار",
+  "img": "https://media.twistegy.com/55/ee0207e5765a338d/sm.webp"
+ },
+ {
+  "id": 497,
+  "store": "rwsha-style",
+  "shop": "روشا ستايل",
+  "old": "اسدال قطيفه",
+  "new": "اسدال قطيفة نبيتي بكم ليوبارد",
+  "img": "https://media.twistegy.com/57/02f32eff03ea2fcb/sm.webp"
+ },
+ {
+  "id": 426,
+  "store": "tag-el-gamal",
+  "shop": "تاج الجمال",
+  "old": "طرحة شفافة مطرزة",
+  "new": "طرحة شفافة مطرزة بورد صغير",
+  "img": "https://media.twistegy.com/51/9e6d3e955da34179/sm.webp"
+ },
+ {
+  "id": 550,
+  "store": "n-shoes",
+  "shop": "N Shoes",
+  "old": "هاف بوت",
+  "new": "هاف بوت شمواه بفصوص وسوستة",
+  "img": "https://media.twistegy.com/19/92066bb4ccfcf6e1/sm.webp"
+ },
+ {
+  "id": 530,
+  "store": "pim-pim",
+  "shop": "Pim Pim",
+  "old": "كوتشي اولادى مستورد",
+  "new": "كوتشي أولادي مستورد أخضر فسفوري برباط دوّار",
+  "img": "https://media.twistegy.com/55/897edee2c3397875/sm.webp"
+ },
+ {
+  "id": 529,
+  "store": "pim-pim",
+  "shop": "Pim Pim",
+  "old": "كوتشي أولادي مستورد",
+  "new": "كوتشي أولادي مستورد برتقالي برباط دوّار",
+  "img": "https://media.twistegy.com/55/9e90f4a4f3519976/sm.webp"
+ },
+ {
+  "id": 547,
+  "store": "rna-khlkhal-style",
+  "shop": "رنة خلخال ستايل",
+  "old": "اسدال حريمي",
+  "new": "اسدال حريمي مخطط بنقشة ورد",
+  "img": "https://media.twistegy.com/53/2b5921078a1134cf/sm.webp"
+ },
+ {
+  "id": 546,
+  "store": "rna-khlkhal-style",
+  "shop": "رنة خلخال ستايل",
+  "old": "اسدال حريمي",
+  "new": "اسدال حريمي مخطط أبيض في أسود",
+  "img": "https://media.twistegy.com/53/e130cc71f27c9e8b/sm.webp"
+ },
+ {
+  "id": 442,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "لانجيري قصير",
+  "new": "لانجيري قصير ستان بقلوب",
+  "img": "https://media.twistegy.com/50/70be7b03c60c95c1/sm.webp"
+ },
+ {
+  "id": 449,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "بدله رقص",
+  "new": "بدلة رقص بنفسجي بتطريز فضي",
+  "img": "https://media.twistegy.com/50/a56c312766c73bcb/sm.webp"
+ },
+ {
+  "id": 479,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "لانجيري بالروب",
+  "new": "لانجيري بالروب أبيض شيفون بفيونكة",
+  "img": "https://media.twistegy.com/50/cfe1cd46f089eede/sm.webp"
+ },
+ {
+  "id": 448,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "بدله رقص",
+  "new": "بدلة رقص مخططة أبيض في أسود بكم واسع",
+  "img": "https://media.twistegy.com/50/623755c875a79872/sm.webp"
+ },
+ {
+  "id": 438,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "لانجيري سهره",
+  "new": "لانجيري سهرة أسود بفتحة دانتيل",
+  "img": "https://media.twistegy.com/50/2b753799b1552a2a/sm.webp"
+ },
+ {
+  "id": 447,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "بدله رقص",
+  "new": "بدلة رقص مخططة بشريط فضي",
+  "img": "https://media.twistegy.com/50/235ed5b523ac48ec/sm.webp"
+ },
+ {
+  "id": 434,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "لانجيري شيفون",
+  "new": "لانجيري شيفون بيبي بلو بورد مطرز",
+  "img": "https://media.twistegy.com/50/364b7277d8ad56a9/sm.webp"
+ },
+ {
+  "id": 450,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "بدله رقص",
+  "new": "بدلة رقص بصدر دهبي وفتحة رجل",
+  "img": "https://media.twistegy.com/50/f7ccaa5d9b8a7091/sm.webp"
+ },
+ {
+  "id": 445,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "بدله رقص",
+  "new": "بدلة رقص لامعة بنص كم",
+  "img": "https://media.twistegy.com/50/f43efaa74cd400bb/sm.webp"
+ },
+ {
+  "id": 436,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "لانجيري شيك",
+  "new": "لانجيري شيك ستان سيمون",
+  "img": "https://media.twistegy.com/50/c0c78ab46ba9e1a9/sm.webp"
+ },
+ {
+  "id": 446,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "بدله رقص",
+  "new": "بدلة رقص ترتر بياقة ونص كم",
+  "img": "https://media.twistegy.com/50/258683f03c147cac/sm.webp"
+ },
+ {
+  "id": 441,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "لانجيري قصير",
+  "new": "لانجيري قصير ستان سادة",
+  "img": "https://media.twistegy.com/50/93e074c66ba94131/sm.webp"
+ },
+ {
+  "id": 552,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "لانجيري طويل",
+  "new": "لانجيري طويل بحلقات على الجنب",
+  "img": "https://media.twistegy.com/50/ef77ec74417c3c0f/sm.webp"
+ },
+ {
+  "id": 480,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "لانجيري بالروب",
+  "new": "لانجيري بالروب أبيض دانتيل",
+  "img": "https://media.twistegy.com/50/19abbca67fede17e/sm.webp"
+ },
+ {
+  "id": 481,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "لانجيري شيفون",
+  "new": "لانجيري شيفون أبيض دانتيل بكم",
+  "img": "https://media.twistegy.com/50/5994675e62b61f6a/sm.webp"
+ },
+ {
+  "id": 439,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "لانجيري قطعتين",
+  "new": "لانجيري قطعتين أبيض ستان",
+  "img": "https://media.twistegy.com/50/1d5445c1e1c0de0e/sm.webp"
+ },
+ {
+  "id": 440,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "لانجيري قصير",
+  "new": "لانجيري قصير أسود بصدر دانتيل",
+  "img": "https://media.twistegy.com/50/106b6d271ce657db/sm.webp"
+ },
+ {
+  "id": 451,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "لانجيري طويل",
+  "new": "لانجيري طويل لامع بكم",
+  "img": "https://media.twistegy.com/50/203db6c6d4a2b697/sm.webp"
+ },
+ {
+  "id": 443,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "لانجيري قصير",
+  "new": "لانجيري قصير أبيض بترتر",
+  "img": "https://media.twistegy.com/50/27100c3f6df3f63c/sm.webp"
+ },
+ {
+  "id": 590,
+  "store": "berry",
+  "shop": "Berry",
+  "old": "سوت حريمي",
+  "new": "سوت حريمي قطيفة ببلوزة كروازيه",
+  "img": "https://media.twistegy.com/72/14f5b607fcdbc8b7/sm.webp"
+ },
+ {
+  "id": 649,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "هودى بناتى",
+  "new": "هودي بناتي أبيض منقوش",
+  "img": "https://media.twistegy.com/24/ce886db12258d281/sm.webp"
+ },
+ {
+  "id": 634,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "جاكت اولادى",
+  "new": "جاكيت أولادي أسود بكابيشو وخط أبيض",
+  "img": "https://media.twistegy.com/24/182653282413af1f/sm.webp"
+ },
+ {
+  "id": 646,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "فستان بناتى",
+  "new": "فستان بناتي أحمر بكرانيش على الكتف",
+  "img": "https://media.twistegy.com/24/248194824b646634/sm.webp"
+ },
+ {
+  "id": 648,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "هودى بناتى",
+  "new": "هودي بناتي بينك سادة",
+  "img": "https://media.twistegy.com/24/3be9724c34e99bd4/sm.webp"
+ },
+ {
+  "id": 651,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "جاكت بامب اولادى",
+  "new": "جاكيت بامب أولادي بني بنقشة",
+  "img": "https://media.twistegy.com/24/88381e65873483fa/sm.webp"
+ },
+ {
+  "id": 573,
+  "store": "berry",
+  "shop": "Berry",
+  "old": "سوت ميلتون",
+  "new": "سوت ميلتون هاي كول بسوستة",
+  "img": "https://media.twistegy.com/72/885fc0016a1d86ba/sm.webp"
+ },
+ {
+  "id": 647,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "جاكت اولادى",
+  "new": "جاكيت أولادي رمادي جوخ بكابيشو",
+  "img": "https://media.twistegy.com/24/80858ea8af7ee57d/sm.webp"
+ },
+ {
+  "id": 617,
+  "store": "mr-fashion",
+  "shop": "Mr Fashion",
+  "old": "هودى اوفر سيز",
+  "new": "هودي أوفر سيز بكتابة على الصدر",
+  "img": "https://media.twistegy.com/36/3a59292b69f645dd/sm.webp"
+ },
+ {
+  "id": 639,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "جاكت اولادى",
+  "new": "جاكيت أولادي رمادي بومبر",
+  "img": "https://media.twistegy.com/24/9b4dc60818a84daf/sm.webp"
+ },
+ {
+  "id": 650,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "جاكت بناتى",
+  "new": "جاكيت بناتي أبيض وكحلي مخطط",
+  "img": "https://media.twistegy.com/24/2d1822c05ec7e7c8/sm.webp"
+ },
+ {
+  "id": 655,
+  "store": "hoyam",
+  "shop": "Hoyam",
+  "old": "بجامه قطيفه",
+  "new": "بيجامة قطيفة أزرق بزراير",
+  "img": "https://media.twistegy.com/80/f9c70c29ab6783fe/sm.webp"
+ },
+ {
+  "id": 592,
+  "store": "berry",
+  "shop": "Berry",
+  "old": "چاكت جلد مستورد",
+  "new": "چاكت جلد مستورد ببطانة وياقة فرو",
+  "img": "https://media.twistegy.com/72/a7554b014006cf64/sm.webp"
+ },
+ {
+  "id": 601,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "سلوبيت اولادى",
+  "new": "سلوبيت أولادي كحلي منقوش بكابيشو",
+  "img": "https://media.twistegy.com/24/ef2a77196776b666/sm.webp"
+ },
+ {
+  "id": 638,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "سلوبيت اولادى",
+  "new": "سلوبيت أولادي كحلي بحمالات",
+  "img": "https://media.twistegy.com/24/68ddcdc5cd01e6de/sm.webp"
+ },
+ {
+  "id": 597,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "سلوبيت اولادى",
+  "new": "سلوبيت أولادي كحلي برسمة حيوانات",
+  "img": "https://media.twistegy.com/24/71939ec29b2d9d52/sm.webp"
+ },
+ {
+  "id": 608,
+  "store": "volt",
+  "shop": "Volt",
+  "old": "تراك اورجينال مستورد",
+  "new": "تراك اورجينال مستورد أزرق في بنفسجي",
+  "img": "https://media.twistegy.com/39/a07e97608cd7ec01/sm.webp"
+ },
+ {
+  "id": 644,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "سلوبيت بناتى",
+  "new": "سلوبيت بناتي أبيض مشجر بكابيشو فرو",
+  "img": "https://media.twistegy.com/24/f39c0756c248d34d/sm.webp"
+ },
+ {
+  "id": 640,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "سلوبيت اولادى",
+  "new": "سلوبيت أولادي رمادي بكابيشو ودان",
+  "img": "https://media.twistegy.com/24/e4faea48ba73c5dd/sm.webp"
+ },
+ {
+  "id": 599,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "سلوبيت بناتى",
+  "new": "سلوبيت بناتي مشجر",
+  "img": "https://media.twistegy.com/24/8d9af91590d768bb/sm.webp"
+ },
+ {
+  "id": 643,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "سلوبيت اولادى",
+  "new": "سلوبيت أولادي ميكي بكابيشو",
+  "img": "https://media.twistegy.com/24/6d893d7d91c564b1/sm.webp"
+ },
+ {
+  "id": 602,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "سلوبيت بناتى",
+  "new": "سلوبيت بناتي بينك ليوبارد بكابيشو",
+  "img": "https://media.twistegy.com/24/ba55059e61e4e09e/sm.webp"
+ },
+ {
+  "id": 557,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "لانجيري قطعتين",
+  "new": "لانجيري قطعتين أحمر بجيبة كاروهات",
+  "img": "https://media.twistegy.com/50/f9f7c9e4411becaf/sm.webp"
+ },
+ {
+  "id": 568,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "بدله رقص",
+  "new": "بدلة رقص أسود بكم طويل",
+  "img": "https://media.twistegy.com/50/07536ffb6c0c6cc7/sm.webp"
+ },
+ {
+  "id": 553,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "لانجيري قصير",
+  "new": "لانجيري قصير بصدر واسع وضهر مفتوح",
+  "img": "https://media.twistegy.com/50/d16f2f6d4a5977e6/sm.webp"
+ },
+ {
+  "id": 564,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "لانجيري شيفون طويل",
+  "new": "لانجيري شيفون طويل أسود بورد",
+  "img": "https://media.twistegy.com/50/820f965e0a248a83/sm.webp"
+ },
+ {
+  "id": 560,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "لانجيري شيك",
+  "new": "لانجيري شيك لامع بفتحات جنب",
+  "img": "https://media.twistegy.com/50/92dd16285a989ce5/sm.webp"
+ },
+ {
+  "id": 660,
+  "store": "hoyam",
+  "shop": "Hoyam",
+  "old": "لانجيري طويل مفتوح",
+  "new": "لانجيري طويل مفتوح بحرف دهبي",
+  "img": "https://media.twistegy.com/80/4b2d4047fc8de492/sm.webp"
+ },
+ {
+  "id": 571,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "لانجيري بالروب",
+  "new": "لانجيري بالروب بيج ستان",
+  "img": "https://media.twistegy.com/50/eb640e6b8bf320ff/sm.webp"
+ },
+ {
+  "id": 556,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "لانجيري قصير",
+  "new": "لانجيري قصير بجنب دانتيل",
+  "img": "https://media.twistegy.com/50/e2f9883bd1f93506/sm.webp"
+ },
+ {
+  "id": 563,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "لانجيري بالروب",
+  "new": "لانجيري بالروب أزرق متدرج",
+  "img": "https://media.twistegy.com/50/c1fab12c3cec7980/sm.webp"
+ },
+ {
+  "id": 559,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "لانجيري طويل مفتوح",
+  "new": "لانجيري طويل مفتوح أسود بنص كم",
+  "img": "https://media.twistegy.com/50/c4f5270ab30c966f/sm.webp"
+ },
+ {
+  "id": 555,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "لانجيري قصير",
+  "new": "لانجيري قصير لامع بكرانيش",
+  "img": "https://media.twistegy.com/50/c04a2b6a4d14a1ed/sm.webp"
+ },
+ {
+  "id": 566,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "لانجيري شيفون قصير",
+  "new": "لانجيري شيفون قصير طبقات بضهر مفتوح",
+  "img": "https://media.twistegy.com/50/ffb4ea652f5d1a0d/sm.webp"
+ },
+ {
+  "id": 562,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "لانجيري بالروب",
+  "new": "لانجيري بالروب طويل وروب شيفون",
+  "img": "https://media.twistegy.com/50/ffdd32c4ce65c515/sm.webp"
+ },
+ {
+  "id": 558,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "لانجيري قصير",
+  "new": "لانجيري قصير أحمر ستان كلوش",
+  "img": "https://media.twistegy.com/50/5a750f3d30edf249/sm.webp"
+ },
+ {
+  "id": 569,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "لانجيري طويل",
+  "new": "لانجيري طويل ترتر بكسرات",
+  "img": "https://media.twistegy.com/50/ce1e229954fa3204/sm.webp"
+ },
+ {
+  "id": 661,
+  "store": "hoyam",
+  "shop": "Hoyam",
+  "old": "بدله رقص",
+  "new": "بدلة رقص أسود شبك بعملات دهبي",
+  "img": "https://media.twistegy.com/80/999c8512d6fc8134/sm.webp"
+ },
+ {
+  "id": 565,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "لانجيري شيفون طويل",
+  "new": "لانجيري شيفون طويل بيج لامع",
+  "img": "https://media.twistegy.com/50/3cca881a5a516f6a/sm.webp"
+ },
+ {
+  "id": 561,
+  "store": "tm-tm",
+  "shop": "طم طم لانجيري",
+  "old": "لانجيري قصير",
+  "new": "لانجيري قصير لامع كلوش",
+  "img": "https://media.twistegy.com/50/7e8ac0bbe120c5e7/sm.webp"
+ },
+ {
+  "id": 757,
+  "store": "spider",
+  "shop": "Spider",
+  "old": "جاكيت جينز",
+  "new": "جاكيت جينز مغسول بزراير",
+  "img": "https://media.twistegy.com/23/bfd2e423fefb4759/sm.webp"
+ },
+ {
+  "id": 694,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "فستان بناتى",
+  "new": "فستان بناتي أحمر كاروهات بحمالات",
+  "img": "https://media.twistegy.com/24/bfeb3a5f7adfca33/sm.webp"
+ },
+ {
+  "id": 734,
+  "store": "lamsa",
+  "shop": "Lamsa",
+  "old": "ترنج قطيفه",
+  "new": "ترنج قطيفة مضلع بدانتيل",
+  "img": "https://media.twistegy.com/26/1cd02781cd726448/sm.webp"
+ },
+ {
+  "id": 681,
+  "store": "ghost",
+  "shop": "Ghost",
+  "old": "سويتشيرت رجالي",
+  "new": "سويتشيرت رجالي سادة بكتابة خفيفة",
+  "img": "https://media.twistegy.com/64/3a4a6e0093c4c753/sm.webp"
+ },
+ {
+  "id": 742,
+  "store": "zahra",
+  "shop": "زهرة",
+  "old": "دريس شتوي",
+  "new": "دريس شتوي بسوستة وشريط على الكم",
+  "img": "https://media.twistegy.com/42/858517387940a294/sm.webp"
+ },
+ {
+  "id": 678,
+  "store": "ghost",
+  "shop": "Ghost",
+  "old": "جاكيت جلد",
+  "new": "جاكيت جلد أسود قصير",
+  "img": "https://media.twistegy.com/64/593d407b03e10be6/sm.webp"
+ },
+ {
+  "id": 758,
+  "store": "spider",
+  "shop": "Spider",
+  "old": "هودي سوسته",
+  "new": "هودي سوستة بكتابة وفراشة",
+  "img": "https://media.twistegy.com/23/e006c57892387997/sm.webp"
+ },
+ {
+  "id": 716,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "سويت شيرت اولادى",
+  "new": "سويت شيرت أولادي أزرق بكلمة صغيرة",
+  "img": "https://media.twistegy.com/24/7d36eb3dce8c4226/sm.webp"
+ },
+ {
+  "id": 697,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "جاكت بامب",
+  "new": "جاكيت بامب أولادي أزرق في أسود",
+  "img": "https://media.twistegy.com/24/019db1e50ea76e45/sm.webp"
+ },
+ {
+  "id": 719,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "فستان قطيفه",
+  "new": "فستان قطيفة بناتي بحمالات وكرانيش",
+  "img": "https://media.twistegy.com/24/f3925c3f66d9bac3/sm.webp"
+ },
+ {
+  "id": 682,
+  "store": "ghost",
+  "shop": "Ghost",
+  "old": "جاكيت رجالي",
+  "new": "جاكيت رجالي بني كاروهات",
+  "img": "https://media.twistegy.com/64/8d76ae8a9fa019ed/sm.webp"
+ },
+ {
+  "id": 741,
+  "store": "zahra",
+  "shop": "زهرة",
+  "old": "دريس شتوي",
+  "new": "دريس شتوي بياقة قميص",
+  "img": "https://media.twistegy.com/42/e436056fbd2c64fa/sm.webp"
+ },
+ {
+  "id": 722,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "بلوفر اولادى",
+  "new": "بلوفر أولادي كريسماس أسود",
+  "img": "https://media.twistegy.com/24/f3a25b7b35e1bca5/sm.webp"
+ },
+ {
+  "id": 704,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "جاكت فرو",
+  "new": "جاكيت فرو أبيض قصير",
+  "img": "https://media.twistegy.com/24/7805a1e1bb7af7c5/sm.webp"
+ },
+ {
+  "id": 725,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "سويت شيرت",
+  "new": "سويت شيرت أولادي رمادي منقوش",
+  "img": "https://media.twistegy.com/24/a5a010a9e00e735b/sm.webp"
+ },
+ {
+  "id": 721,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "فستان بناتى",
+  "new": "فستان بناتي بينك سالوبيت بجيوب",
+  "img": "https://media.twistegy.com/24/9bdee5ae547ca7dc/sm.webp"
+ },
+ {
+  "id": 700,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "جاكت بناتى",
+  "new": "جاكيت بناتي بني بياقة فرو",
+  "img": "https://media.twistegy.com/24/514e13ff2271f839/sm.webp"
+ },
+ {
+  "id": 695,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "فستان بناتى",
+  "new": "فستان بناتي بينك قطيفة بكابيشو",
+  "img": "https://media.twistegy.com/24/b5e0332948f77197/sm.webp"
+ },
+ {
+  "id": 728,
+  "store": "mr-fashion",
+  "shop": "Mr Fashion",
+  "old": "هودى اوفر سيز",
+  "new": "هودي أوفر سيز بجيب كنغر وكتابة",
+  "img": "https://media.twistegy.com/36/ec2b8704407a5dfd/sm.webp"
+ },
+ {
+  "id": 677,
+  "store": "ghost",
+  "shop": "Ghost",
+  "old": "جاكيت رجالي",
+  "new": "جاكيت رجالي سادة بياقة جلد",
+  "img": "https://media.twistegy.com/64/7a6536052b3ded15/sm.webp"
+ },
+ {
+  "id": 676,
+  "store": "ghost",
+  "shop": "Ghost",
+  "old": "سويتشيرت رجالي",
+  "new": "سويتشيرت رجالي بطبعة ورد",
+  "img": "https://media.twistegy.com/64/c2eb521cba95c661/sm.webp"
+ },
+ {
+  "id": 717,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "جاكت بناتى",
+  "new": "جاكيت بناتي بيبي أبيض منقوش",
+  "img": "https://media.twistegy.com/24/e076bf43c6e6e44b/sm.webp"
+ },
+ {
+  "id": 724,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "بلوفر اولادى",
+  "new": "بلوفر أولادي كريسماس أخضر بابا نويل",
+  "img": "https://media.twistegy.com/24/45e9e366e9cbd444/sm.webp"
+ },
+ {
+  "id": 683,
+  "store": "pim-pim",
+  "shop": "Pim Pim",
+  "old": "سويت شيرت أولادي",
+  "new": "سويت شيرت أولادي مضلع بكتابة",
+  "img": "https://media.twistegy.com/55/73988ff8361ff141/sm.webp"
+ },
+ {
+  "id": 699,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "سلوبيت اولادى",
+  "new": "سلوبيت أولادي أصفر بحمالات",
+  "img": "https://media.twistegy.com/24/8d5f86f845b391f5/sm.webp"
+ },
+ {
+  "id": 698,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "روب قطيفه",
+  "new": "روب قطيفة أطفال رمادي بودان دبدوب",
+  "img": "https://media.twistegy.com/24/cf22cfc636d3342e/sm.webp"
+ },
+ {
+  "id": 759,
+  "store": "hoyam",
+  "shop": "Hoyam",
+  "old": "جلبية قطيفة",
+  "new": "جلبية قطيفة منقوشة بتطريز دهبي",
+  "img": "https://media.twistegy.com/80/1f0f0211411679cf/sm.webp"
+ },
+ {
+  "id": 666,
+  "store": "berry",
+  "shop": "Berry",
+  "old": "چاكت جبردين",
+  "new": "چاكت جبردين بأستك من تحت",
+  "img": "https://media.twistegy.com/72/19a738bc92aa467c/sm.webp"
+ },
+ {
+  "id": 690,
+  "store": "arak-llndarat",
+  "shop": "أراك للنظارات",
+  "old": "نظاره شمس رجالى",
+  "new": "نضارة شمس رجالي مدورة أسود",
+  "img": "https://media.twistegy.com/76/59b97f23f092e881/sm.webp"
+ },
+ {
+  "id": 689,
+  "store": "arak-llndarat",
+  "shop": "أراك للنظارات",
+  "old": "نظاره شمس رجالى",
+  "new": "نضارة شمس رجالي مربعة أسود",
+  "img": "https://media.twistegy.com/76/c7b49491ef2444b2/sm.webp"
+ },
+ {
+  "id": 692,
+  "store": "arak-llndarat",
+  "shop": "أراك للنظارات",
+  "old": "نظاره شمس رجالى",
+  "new": "نضارة شمس رجالي عريضة أسود في دهبي",
+  "img": "https://media.twistegy.com/76/cc96fe12882f449f/sm.webp"
+ },
+ {
+  "id": 751,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "روب قطيفه",
+  "new": "روب قطيفة أولادي كحلي بنجوم حمرا",
+  "img": "https://media.twistegy.com/24/053152da4e8195a0/sm.webp"
+ },
+ {
+  "id": 691,
+  "store": "arak-llndarat",
+  "shop": "أراك للنظارات",
+  "old": "نظاره شمس رجالى",
+  "new": "نضارة شمس رجالي شفاف رمادي",
+  "img": "https://media.twistegy.com/76/7d942153c8c01889/sm.webp"
+ },
+ {
+  "id": 709,
+  "store": "hoyam",
+  "shop": "Hoyam",
+  "old": "جلبية قطيفة",
+  "new": "جلبية قطيفة أبيض بتطريز على الصدر",
+  "img": "https://media.twistegy.com/80/49b02eab1f1644dc/sm.webp"
+ },
+ {
+  "id": 668,
+  "store": "hoyam",
+  "shop": "Hoyam",
+  "old": "لانجيرى طويل",
+  "new": "لانجيري طويل قطيفة بكتف مكشكش",
+  "img": "https://media.twistegy.com/80/02b3a0eb8242b32c/sm.webp"
+ },
+ {
+  "id": 670,
+  "store": "hoyam",
+  "shop": "Hoyam",
+  "old": "لانجيري قصير",
+  "new": "لانجيري قصير بينك بفيونكة",
+  "img": "https://media.twistegy.com/80/72dafb94ae765bf7/sm.webp"
+ },
+ {
+  "id": 665,
+  "store": "hoyam",
+  "shop": "Hoyam",
+  "old": "لانجيرى قصير",
+  "new": "لانجيري قصير أوف شولدر بكرانيش",
+  "img": "https://media.twistegy.com/80/9e4b5d48a18d6c25/sm.webp"
+ },
+ {
+  "id": 664,
+  "store": "hoyam",
+  "shop": "Hoyam",
+  "old": "لانجيري طويل",
+  "new": "لانجيري طويل بصدر دانتيل وديل مايل",
+  "img": "https://media.twistegy.com/80/6f5b938ff6e5b6c4/sm.webp"
+ },
+ {
+  "id": 667,
+  "store": "hoyam",
+  "shop": "Hoyam",
+  "old": "لانجيري قصير",
+  "new": "لانجيري قصير قطيفة بكسرات",
+  "img": "https://media.twistegy.com/80/1b61730f76ee3df2/sm.webp"
+ },
+ {
+  "id": 669,
+  "store": "hoyam",
+  "shop": "Hoyam",
+  "old": "لانجيري طويل",
+  "new": "لانجيري طويل بروب مشجر",
+  "img": "https://media.twistegy.com/80/bf159c24fbf3bedb/sm.webp"
+ },
+ {
+  "id": 783,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "جاكت بناتى",
+  "new": "جاكيت بناتي بينك لامع بكابيشو",
+  "img": "https://media.twistegy.com/24/a8e927e289197554/sm.webp"
+ },
+ {
+  "id": 794,
+  "store": "spider",
+  "shop": "Spider",
+  "old": "هودي سوسته",
+  "new": "هودي سوستة بطبعات على الصدر",
+  "img": "https://media.twistegy.com/23/cfac99d6138e7fb3/sm.webp"
+ },
+ {
+  "id": 860,
+  "store": "dark-store",
+  "shop": "Dark Store",
+  "old": "ترنج سوفت",
+  "new": "ترنج سوفت بجاكيت منقوش",
+  "img": "https://media.twistegy.com/90/3c5e47bf0e993260/sm.webp"
+ },
+ {
+  "id": 834,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "فستان بناتى",
+  "new": "فستان بناتي بينك بياقة مدورة",
+  "img": "https://media.twistegy.com/24/f4a5e86df58531e2/sm.webp"
+ },
+ {
+  "id": 837,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "بلوزه بناتى",
+  "new": "بلوزة بناتي تريكو أبيض برسمة نجمة تلج",
+  "img": "https://media.twistegy.com/24/043e64203b1c8a9c/sm.webp"
+ },
+ {
+  "id": 792,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "سوت اولادى",
+  "new": "سوت أولادي رمادي في أبيض بيبي",
+  "img": "https://media.twistegy.com/24/511f2e59066879bd/sm.webp"
+ },
+ {
+  "id": 764,
+  "store": "lamsa",
+  "shop": "Lamsa",
+  "old": "ترنج بناتي",
+  "new": "ترنج بناتي بكابيشو ونجوم",
+  "img": "https://media.twistegy.com/26/8e4f447e95797e2d/sm.webp"
+ },
+ {
+  "id": 797,
+  "store": "spider",
+  "shop": "Spider",
+  "old": "هودي رجالي",
+  "new": "هودي رجالي رمادي بكتابة خضرا",
+  "img": "https://media.twistegy.com/23/4be69969c578f774/sm.webp"
+ },
+ {
+  "id": 793,
+  "store": "pim-pim",
+  "shop": "Pim Pim",
+  "old": "فستان بناتي 💞",
+  "new": "فستان بناتي لونين بياقة وفيونكة",
+  "img": "https://media.twistegy.com/55/4f190d2918b9f071/sm.webp"
+ },
+ {
+  "id": 778,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "جاكت بامب",
+  "new": "جاكيت بامب منقوش بكابيشو",
+  "img": "https://media.twistegy.com/24/a2962ea495144e10/sm.webp"
+ },
+ {
+  "id": 791,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "سوت بناتى",
+  "new": "سوت بناتي أبيض بفيونكات",
+  "img": "https://media.twistegy.com/24/ba91dd4c107ff81b/sm.webp"
+ },
+ {
+  "id": 789,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "سويت شيرت",
+  "new": "سويت شيرت بناتي بينك بكرانيش",
+  "img": "https://media.twistegy.com/24/20e63937b14f9053/sm.webp"
+ },
+ {
+  "id": 785,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "جاكيت جلد",
+  "new": "جاكيت جلد أسود قميص بزراير",
+  "img": "https://media.twistegy.com/24/4d5b8e770b384b64/sm.webp"
+ },
+ {
+  "id": 840,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "فستان بناتى",
+  "new": "فستان بناتي لبني برسمة أميرة",
+  "img": "https://media.twistegy.com/24/e60fa46d6239b2e7/sm.webp"
+ },
+ {
+  "id": 833,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "جاكت بامب بناتى",
+  "new": "جاكيت بامب بناتي أبيض بكابيشو فرو",
+  "img": "https://media.twistegy.com/24/7fbed38b5da7baa0/sm.webp"
+ },
+ {
+  "id": 788,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "فستان قطيفه",
+  "new": "فستان قطيفة مضلع بيج سالوبيت",
+  "img": "https://media.twistegy.com/24/b367eafbc3bfa45c/sm.webp"
+ },
+ {
+  "id": 784,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "هودى رجالي",
+  "new": "هودي رجالي أخضر بطبعة بيضا",
+  "img": "https://media.twistegy.com/24/bf7578ab50b326b6/sm.webp"
+ },
+ {
+  "id": 836,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "فستان بناتي",
+  "new": "فستان بناتي أسود تل منقط",
+  "img": "https://media.twistegy.com/24/0da1b9c473cc9b5b/sm.webp"
+ },
+ {
+  "id": 787,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "سويت شيرت",
+  "new": "سويت شيرت أطفال رمادي كريسماس",
+  "img": "https://media.twistegy.com/24/7ab703886684fa45/sm.webp"
+ },
+ {
+  "id": 835,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "جاكت بامب بناتى",
+  "new": "جاكيت بامب بناتي بينك بورد ملون",
+  "img": "https://media.twistegy.com/24/9a7a3acc83092eff/sm.webp"
+ },
+ {
+  "id": 849,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "طرحه قطن",
+  "new": "طرحة قطن ملونة أبيض ونبيتي",
+  "img": "https://media.twistegy.com/89/300e9349e171634d/sm.webp"
+ },
+ {
+  "id": 893,
+  "store": "elmatger-kids",
+  "shop": "Elmatger Kids",
+  "old": "دفاية ديربى قطن مضلع",
+  "new": "دفاية ديربي قطن مضلع أزرق",
+  "img": "https://media.twistegy.com/86/02602f143af16030/sm.webp"
+ },
+ {
+  "id": 870,
+  "store": "dark-store",
+  "shop": "Dark Store",
+  "old": "راوند بوكس فيت",
+  "new": "راوند بوكس فيت بينك بكتابة سودا",
+  "img": "https://media.twistegy.com/90/abd610357eac04c0/sm.webp"
+ },
+ {
+  "id": 855,
+  "store": "makhmal",
+  "shop": "MAKHMAL (WOMEN'S BAGS)",
+  "old": "حقيبه يد سبيدي",
+  "new": "حقيبة يد سبيدي بيج بمسامير",
+  "img": "https://media.twistegy.com/88/265402fc238c82ad/sm.webp"
+ },
+ {
+  "id": 865,
+  "store": "dark-store",
+  "shop": "Dark Store",
+  "old": "راوند بوكس فيت",
+  "new": "راوند بوكس فيت رمادي بطبعة على الصدر",
+  "img": "https://media.twistegy.com/90/66fef6cd87d14690/sm.webp"
+ },
+ {
+  "id": 786,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "سلوبيت بناتى",
+  "new": "سلوبيت بناتي برتقالي بكابيشو دبدوب",
+  "img": "https://media.twistegy.com/24/8739d3f9bece5005/sm.webp"
+ },
+ {
+  "id": 760,
+  "store": "hoyam",
+  "shop": "Hoyam",
+  "old": "إسدال حريمي",
+  "new": "إسدال حريمي أسود بشريط أبيض",
+  "img": "https://media.twistegy.com/80/4d010bcc20bdbb90/sm.webp"
+ },
+ {
+  "id": 782,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "سلوبيت اولادى",
+  "new": "سلوبيت أولادي أحمر منقوش",
+  "img": "https://media.twistegy.com/24/0e7c50165cbc0858/sm.webp"
+ },
+ {
+  "id": 852,
+  "store": "makhmal",
+  "shop": "MAKHMAL (WOMEN'S BAGS)",
+  "old": "شنطه LV",
+  "new": "شنطة LV إيد مربعة أزرق",
+  "img": "https://media.twistegy.com/88/fdba2570f2609d3f/sm.webp"
+ },
+ {
+  "id": 822,
+  "store": "loly-accessories",
+  "shop": "Loly Accessories",
+  "old": "سلسله فراشه",
+  "new": "سلسلة فراشة بلولي",
+  "img": "https://media.twistegy.com/79/881d30299dc2e3da/sm.webp"
+ },
+ {
+  "id": 859,
+  "store": "makhmal",
+  "shop": "MAKHMAL (WOMEN'S BAGS)",
+  "old": "حقيبة يد سبيدي",
+  "new": "حقيبة يد سبيدي منقوشة",
+  "img": "https://media.twistegy.com/88/8ebb680ca2c076dd/sm.webp"
+ },
+ {
+  "id": 781,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "سلوبيت اولادى",
+  "new": "سلوبيت أولادي أخضر برسومات كرتون",
+  "img": "https://media.twistegy.com/24/ee2c83aec5c601d7/sm.webp"
+ },
+ {
+  "id": 881,
+  "store": "makhmal",
+  "shop": "MAKHMAL (WOMEN'S BAGS)",
+  "old": "شنطه LV",
+  "new": "شنطة LV كتف بيج",
+  "img": "https://media.twistegy.com/88/993c956ad05ff1b8/sm.webp"
+ },
+ {
+  "id": 762,
+  "store": "hoyam",
+  "shop": "Hoyam",
+  "old": "بجامة قطيفة",
+  "new": "بيجامة قطيفة منقوشة بزراير",
+  "img": "https://media.twistegy.com/80/126e969ed06c98e9/sm.webp"
+ },
+ {
+  "id": 769,
+  "store": "lamsa",
+  "shop": "Lamsa",
+  "old": "إسدال حريمي",
+  "new": "إسدال حريمي قطيفة بتطريز دهبي",
+  "img": "https://media.twistegy.com/26/9754caf96c8a99be/sm.webp"
+ },
+ {
+  "id": 780,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "سلوبيت اولادى",
+  "new": "سلوبيت أولادي كحلي مبطن بسوستة",
+  "img": "https://media.twistegy.com/24/0c66af3dcb855ced/sm.webp"
+ },
+ {
+  "id": 761,
+  "store": "hoyam",
+  "shop": "Hoyam",
+  "old": "إسدال حريمي",
+  "new": "إسدال حريمي أسود بشريط مطرز",
+  "img": "https://media.twistegy.com/80/cc9ac206e1763c5f/sm.webp"
+ },
+ {
+  "id": 772,
+  "store": "lamsa",
+  "shop": "Lamsa",
+  "old": "بيجامه قطيفه",
+  "new": "بيجامة قطيفة ببنطلون كاروهات",
+  "img": "https://media.twistegy.com/26/427a26364bb28dff/sm.webp"
+ },
+ {
+  "id": 768,
+  "store": "lamsa",
+  "shop": "Lamsa",
+  "old": "لانجيري شيفون",
+  "new": "لانجيري شيفون أسود طويل بفصوص",
+  "img": "https://media.twistegy.com/26/869435f00fc32491/sm.webp"
+ },
+ {
+  "id": 841,
+  "store": "makhmal",
+  "shop": "MAKHMAL (WOMEN'S BAGS)",
+  "old": "شنطه جوتشي",
+  "new": "شنطة جوتشي كتف منقوشة بحزام مخطط",
+  "img": "https://media.twistegy.com/88/df8414cb64c4bb90/sm.webp"
+ },
+ {
+  "id": 931,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "جاكت وتر بروف",
+  "new": "جاكيت وتر بروف أولادي أبيض منقوش",
+  "img": "https://media.twistegy.com/24/d74f292d314b5e51/sm.webp"
+ },
+ {
+  "id": 916,
+  "store": "dark-store",
+  "shop": "Dark Store",
+  "old": "سويت شيرت",
+  "new": "سويت شيرت زيتي تاي داي",
+  "img": "https://media.twistegy.com/90/bba7d022f149b9b0/sm.webp"
+ },
+ {
+  "id": 960,
+  "store": "doom",
+  "shop": "Doom",
+  "old": "سوت اولادي",
+  "new": "سوت أولادي هودي بطبعة على الصدر",
+  "img": "https://media.twistegy.com/91/663db8733ff2c698/sm.webp"
+ },
+ {
+  "id": 952,
+  "store": "doom",
+  "shop": "Doom",
+  "old": "ترنج بناتى",
+  "new": "ترنج بناتي بكابيشو وخطوط",
+  "img": "https://media.twistegy.com/91/dc9646ea7454c6ed/sm.webp"
+ },
+ {
+  "id": 958,
+  "store": "doom",
+  "shop": "Doom",
+  "old": "فستان اطفال",
+  "new": "فستان أطفال زيتي بياقة وفيونكة",
+  "img": "https://media.twistegy.com/91/b9cc7a9c0d3a9218/sm.webp"
+ },
+ {
+  "id": 930,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "جاكت بامب اولادى",
+  "new": "جاكيت بامب أولادي أصفر بودان دبدوب",
+  "img": "https://media.twistegy.com/24/a3a4ee5f0319a8c6/sm.webp"
+ },
+ {
+  "id": 959,
+  "store": "doom",
+  "shop": "Doom",
+  "old": "سوت اولادي",
+  "new": "سوت أولادي سويت شيرت تاي داي",
+  "img": "https://media.twistegy.com/91/e6d97ffd0ed4df0d/sm.webp"
+ },
+ {
+  "id": 944,
+  "store": "dark-store",
+  "shop": "Dark Store",
+  "old": "هودي بوكس فيت",
+  "new": "هودي بوكس فيت بني بكتابة",
+  "img": "https://media.twistegy.com/90/146fa7c810bc5052/sm.webp"
+ },
+ {
+  "id": 955,
+  "store": "doom",
+  "shop": "Doom",
+  "old": "ترنج بناتى",
+  "new": "ترنج بناتي بكابيشو ومربعات ملونة",
+  "img": "https://media.twistegy.com/91/0d4abd4743e8ddad/sm.webp"
+ },
+ {
+  "id": 954,
+  "store": "doom",
+  "shop": "Doom",
+  "old": "فستان اطفال",
+  "new": "فستان أطفال أبيض طبقات وبوليرو",
+  "img": "https://media.twistegy.com/91/2cff01f0af9964be/sm.webp"
+ },
+ {
+  "id": 926,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "جاكت بامب",
+  "new": "جاكيت بامب أولادي رمادي بكابيشو",
+  "img": "https://media.twistegy.com/24/02a2970f7c28fdde/sm.webp"
+ },
+ {
+  "id": 918,
+  "store": "dark-store",
+  "shop": "Dark Store",
+  "old": "هودي رجالي",
+  "new": "هودي رجالي زيتي بكتابة",
+  "img": "https://media.twistegy.com/90/c96d7d4ec60e764c/sm.webp"
+ },
+ {
+  "id": 962,
+  "store": "doom",
+  "shop": "Doom",
+  "old": "سوت اولادي",
+  "new": "سوت أولادي بنطلون كارجو",
+  "img": "https://media.twistegy.com/91/5ee0cb7d35f5de23/sm.webp"
+ },
+ {
+  "id": 936,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "جاكت وتر بروف",
+  "new": "جاكيت وتر بروف أولادي أخضر بومبر",
+  "img": "https://media.twistegy.com/24/dd2e717f72999bf1/sm.webp"
+ },
+ {
+  "id": 932,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "بلوفر اولادى",
+  "new": "بلوفر أولادي بياقة برسمة ديناصورات",
+  "img": "https://media.twistegy.com/24/de6c3c628dc69a4d/sm.webp"
+ },
+ {
+  "id": 961,
+  "store": "doom",
+  "shop": "Doom",
+  "old": "سوت اولادي",
+  "new": "سوت أولادي برتقالي سادة",
+  "img": "https://media.twistegy.com/91/c6aeef395be84326/sm.webp"
+ },
+ {
+  "id": 935,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "بلوفر اولادى",
+  "new": "بلوفر أولادي كحلي مخطط",
+  "img": "https://media.twistegy.com/24/58c27cfd02712dbc/sm.webp"
+ },
+ {
+  "id": 909,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "طرح قطن",
+  "new": "طرحة قطن أسود بنقشة أبيض",
+  "img": "https://media.twistegy.com/89/f0fcc08db3ef279e/sm.webp"
+ },
+ {
+  "id": 905,
+  "store": "elmatger-kids",
+  "shop": "Elmatger Kids",
+  "old": "دفاية shein",
+  "new": "دفاية shein لبني بجيب",
+  "img": "https://media.twistegy.com/86/fcd712c047e7b652/sm.webp"
+ },
+ {
+  "id": 894,
+  "store": "elmatger-kids",
+  "shop": "Elmatger Kids",
+  "old": "دفاية ديربى قطن مضلع",
+  "new": "دفاية ديربي قطن مضلع أحمر",
+  "img": "https://media.twistegy.com/86/a81f7ee0ce187de2/sm.webp"
+ },
+ {
+  "id": 904,
+  "store": "elmatger-kids",
+  "shop": "Elmatger Kids",
+  "old": "دفاية shein",
+  "new": "دفاية shein أزرق",
+  "img": "https://media.twistegy.com/86/10fb640f41768c4c/sm.webp"
+ },
+ {
+  "id": 908,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "طرحه قطن",
+  "new": "طرحة قطن بني مموج",
+  "img": "https://media.twistegy.com/89/269b93b89c5cbf6e/sm.webp"
+ },
+ {
+  "id": 903,
+  "store": "elmatger-kids",
+  "shop": "Elmatger Kids",
+  "old": "دفاية shein",
+  "new": "دفاية shein أسود",
+  "img": "https://media.twistegy.com/86/c8ce26a36a6c6ebf/sm.webp"
+ },
+ {
+  "id": 967,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "شال حريمي",
+  "new": "شال حريمي ليوبارد بني",
+  "img": "https://media.twistegy.com/89/da42433545ebc962/sm.webp"
+ },
+ {
+  "id": 899,
+  "store": "elmatger-kids",
+  "shop": "Elmatger Kids",
+  "old": "دفاية shein",
+  "new": "دفاية shein بينك بناتي",
+  "img": "https://media.twistegy.com/86/db989cdaa62dac6d/sm.webp"
+ },
+ {
+  "id": 911,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "طرح قطن",
+  "new": "طرحة قطن رمادي بنقشة نبيتي",
+  "img": "https://media.twistegy.com/89/a5c8fef4553cd732/sm.webp"
+ },
+ {
+  "id": 895,
+  "store": "elmatger-kids",
+  "shop": "Elmatger Kids",
+  "old": "دفاية ديربى قطن مضلع",
+  "new": "دفاية ديربي قطن مضلع كحلي",
+  "img": "https://media.twistegy.com/86/e0c5c389a376297a/sm.webp"
+ },
+ {
+  "id": 907,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "طرح قطن",
+  "new": "طرحة قطن مشجر أسود",
+  "img": "https://media.twistegy.com/89/d29ea87925032c3a/sm.webp"
+ },
+ {
+  "id": 906,
+  "store": "elmatger-kids",
+  "shop": "Elmatger Kids",
+  "old": "دفاية shein",
+  "new": "دفاية shein بيج غامق",
+  "img": "https://media.twistegy.com/86/5be6a2fb7d317c0a/sm.webp"
+ },
+ {
+  "id": 914,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "مجموعه خواتم",
+  "new": "مجموعة خواتم بناتي أرنب وقلوب",
+  "img": "https://media.twistegy.com/89/0d104ee45be3839d/sm.webp"
+ },
+ {
+  "id": 902,
+  "store": "elmatger-kids",
+  "shop": "Elmatger Kids",
+  "old": "دفاية shein",
+  "new": "دفاية shein بني",
+  "img": "https://media.twistegy.com/86/5f6e6d2357bb14ec/sm.webp"
+ },
+ {
+  "id": 951,
+  "store": "doom",
+  "shop": "Doom",
+  "old": "توينز اولادى",
+  "new": "توينز أولادي بقميص كاروهات",
+  "img": "https://media.twistegy.com/91/671bfb5719767988/sm.webp"
+ },
+ {
+  "id": 910,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "طرح قطن",
+  "new": "طرحة قطن أوف وايت بنقشة بيج",
+  "img": "https://media.twistegy.com/89/f9e0955ea1e38b7b/sm.webp"
+ },
+ {
+  "id": 965,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "شال حريمي",
+  "new": "شال حريمي ليوبارد أسود في بيج",
+  "img": "https://media.twistegy.com/89/638c58bdcd636fea/sm.webp"
+ },
+ {
+  "id": 898,
+  "store": "elmatger-kids",
+  "shop": "Elmatger Kids",
+  "old": "دفاية shein",
+  "new": "دفاية shein بيج برسمة صغيرة",
+  "img": "https://media.twistegy.com/86/0dc705eae7852f16/sm.webp"
+ },
+ {
+  "id": 915,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "مجموعه خواتم",
+  "new": "مجموعة خواتم بناتي فراشة ودبدوب",
+  "img": "https://media.twistegy.com/89/35d7a5434b2fa710/sm.webp"
+ },
+ {
+  "id": 963,
+  "store": "makhmal",
+  "shop": "MAKHMAL (WOMEN'S BAGS)",
+  "old": "شنطه جوتشي",
+  "new": "شنطة جوتشي كروس صغيرة",
+  "img": "https://media.twistegy.com/88/f6bc0dfe68a4bff1/sm.webp"
+ },
+ {
+  "id": 966,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "شال حريمي",
+  "new": "شال حريمي ليوبارد زيتي",
+  "img": "https://media.twistegy.com/89/4135bdf34b22c244/sm.webp"
+ },
+ {
+  "id": 928,
+  "store": "karma",
+  "shop": "Karma للبرندات الاوربيه",
+  "old": "فيست كت",
+  "new": "فيست كت رمادي بكتف كحلي",
+  "img": "https://media.twistegy.com/24/fd4aaa9507e83b8f/sm.webp"
+ },
+ {
+  "id": 913,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "مجموعه خواتم",
+  "new": "مجموعة خواتم بناتي ملونة قلوب وورد",
+  "img": "https://media.twistegy.com/89/97a8f5c202f7f666/sm.webp"
+ },
+ {
+  "id": 983,
+  "store": "elmatger-kids",
+  "shop": "Elmatger Kids",
+  "old": "سوت أولادى خروج",
+  "new": "سوت أولادي خروج أخضر بخط أبيض",
+  "img": "https://media.twistegy.com/86/0119f4ad165c172f/sm.webp"
+ },
+ {
+  "id": 1031,
+  "store": "elmatger-kids",
+  "shop": "Elmatger Kids",
+  "old": "سوت بناتى  تطريز دانتيل",
+  "new": "سوت بناتي تطريز دانتيل نبيتي",
+  "img": "https://media.twistegy.com/86/2d31dbb7d59c59e5/sm.webp"
+ },
+ {
+  "id": 990,
+  "store": "elmatger-kids",
+  "shop": "Elmatger Kids",
+  "old": "سوت خروج أولادى",
+  "new": "سوت خروج أولادي بترولي بخط أبيض",
+  "img": "https://media.twistegy.com/86/c7b36c341bf4da4f/sm.webp"
+ },
+ {
+  "id": 986,
+  "store": "elmatger-kids",
+  "shop": "Elmatger Kids",
+  "old": "سوت اولادى خروج",
+  "new": "سوت أولادي خروج رمادي بتطريز أسود",
+  "img": "https://media.twistegy.com/86/e37f0c7ec78c33b0/sm.webp"
+ },
+ {
+  "id": 1034,
+  "store": "elmatger-kids",
+  "shop": "Elmatger Kids",
+  "old": "سوت بناتى وايد ليج",
+  "new": "سوت بناتي وايد ليج أزرق بكابيشو",
+  "img": "https://media.twistegy.com/86/ca7c5e0071f93d6e/sm.webp"
+ },
+ {
+  "id": 982,
+  "store": "elmatger-kids",
+  "shop": "Elmatger Kids",
+  "old": "سوت أولادى خروج",
+  "new": "سوت أولادي خروج أسود بسوستة وخط أبيض",
+  "img": "https://media.twistegy.com/86/57d1ad261f3361a0/sm.webp"
+ },
+ {
+  "id": 993,
+  "store": "elmatger-kids",
+  "shop": "Elmatger Kids",
+  "old": "سوت بناتى 3 قطع",
+  "new": "سوت بناتي 3 قطع فوشيا",
+  "img": "https://media.twistegy.com/86/59620f0b4370da30/sm.webp"
+ },
+ {
+  "id": 1030,
+  "store": "elmatger-kids",
+  "shop": "Elmatger Kids",
+  "old": "طقم سويت شيرت وبنطلون بطبعة ديزي داك",
+  "new": "طقم سويت شيرت وبنطلون بطبعة ديزي داك بيج",
+  "img": "https://media.twistegy.com/86/0deaa8366244196d/sm.webp"
+ },
+ {
+  "id": 978,
+  "store": "elmatger-kids",
+  "shop": "Elmatger Kids",
+  "old": "سوت أولادى خروج",
+  "new": "سوت أولادي خروج كحلي لوس أنجلوس",
+  "img": "https://media.twistegy.com/86/30120b4a947c6aae/sm.webp"
+ },
+ {
+  "id": 989,
+  "store": "elmatger-kids",
+  "shop": "Elmatger Kids",
+  "old": "سوت أولادى خروج",
+  "new": "سوت أولادي خروج أسود بخط على الكم",
+  "img": "https://media.twistegy.com/86/b68c706fac28ea25/sm.webp"
+ },
+ {
+  "id": 985,
+  "store": "elmatger-kids",
+  "shop": "Elmatger Kids",
+  "old": "سوت أولادى خروج",
+  "new": "سوت أولادي خروج أسود بتطريز أبيض",
+  "img": "https://media.twistegy.com/86/d6c726aa4f2c1083/sm.webp"
+ },
+ {
+  "id": 1033,
+  "store": "elmatger-kids",
+  "shop": "Elmatger Kids",
+  "old": "سوت بناتى وايد ليج",
+  "new": "سوت بناتي وايد ليج بينك بكابيشو",
+  "img": "https://media.twistegy.com/86/bf553485c7cca873/sm.webp"
+ },
+ {
+  "id": 981,
+  "store": "elmatger-kids",
+  "shop": "Elmatger Kids",
+  "old": "سوت أولادى خروج",
+  "new": "سوت أولادي خروج بني بكابيشو",
+  "img": "https://media.twistegy.com/86/081f706849b58832/sm.webp"
+ },
+ {
+  "id": 992,
+  "store": "elmatger-kids",
+  "shop": "Elmatger Kids",
+  "old": "سوت بناتى 3 قطع",
+  "new": "سوت بناتي 3 قطع أسود",
+  "img": "https://media.twistegy.com/86/8e18335b0910fc8a/sm.webp"
+ },
+ {
+  "id": 988,
+  "store": "elmatger-kids",
+  "shop": "Elmatger Kids",
+  "old": "سوت أولادى خروج",
+  "new": "سوت أولادي خروج نبيتي بخط أبيض",
+  "img": "https://media.twistegy.com/86/f35d2954c02b192e/sm.webp"
+ },
+ {
+  "id": 984,
+  "store": "elmatger-kids",
+  "shop": "Elmatger Kids",
+  "old": "سوت خروج أولادى",
+  "new": "سوت خروج أولادي بترولي بسوستة",
+  "img": "https://media.twistegy.com/86/3a1d1f50364119ae/sm.webp"
+ },
+ {
+  "id": 995,
+  "store": "elmatger-kids",
+  "shop": "Elmatger Kids",
+  "old": "سوت بناتى 3 قطع",
+  "new": "سوت بناتي 3 قطع تركواز",
+  "img": "https://media.twistegy.com/86/720144d6a606ded2/sm.webp"
+ },
+ {
+  "id": 1032,
+  "store": "elmatger-kids",
+  "shop": "Elmatger Kids",
+  "old": "سوت بناتى تطريز دانتيل",
+  "new": "سوت بناتي تطريز دانتيل بينك",
+  "img": "https://media.twistegy.com/86/98b841c35c06bc90/sm.webp"
+ },
+ {
+  "id": 980,
+  "store": "elmatger-kids",
+  "shop": "Elmatger Kids",
+  "old": "سوت أولادى خروج",
+  "new": "سوت أولادي خروج أخضر بكابيشو",
+  "img": "https://media.twistegy.com/86/2bd872bf63d6e944/sm.webp"
+ },
+ {
+  "id": 991,
+  "store": "elmatger-kids",
+  "shop": "Elmatger Kids",
+  "old": "سوت أولادى خروج",
+  "new": "سوت أولادي خروج رمادي بخط أسود",
+  "img": "https://media.twistegy.com/86/9a439772064a9cf8/sm.webp"
+ },
+ {
+  "id": 1028,
+  "store": "elmatger-kids",
+  "shop": "Elmatger Kids",
+  "old": "طقم سويت شيرت وبنطلون بطبعة ديزي داك",
+  "new": "طقم سويت شيرت وبنطلون بطبعة ديزي داك أسود",
+  "img": "https://media.twistegy.com/86/67ff7acda26db864/sm.webp"
+ },
+ {
+  "id": 987,
+  "store": "elmatger-kids",
+  "shop": "Elmatger Kids",
+  "old": "سوت أولادى خروج",
+  "new": "سوت أولادي خروج أخضر بتطريز أبيض",
+  "img": "https://media.twistegy.com/86/c8a6548e0726b2a7/sm.webp"
+ },
+ {
+  "id": 1035,
+  "store": "elmatger-kids",
+  "shop": "Elmatger Kids",
+  "old": "سوت بناتى وايد ليج",
+  "new": "سوت بناتي وايد ليج بني بكابيشو",
+  "img": "https://media.twistegy.com/86/94d464e8f0eccadf/sm.webp"
+ },
+ {
+  "id": 968,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "شال حريمي",
+  "new": "شال حريمي ليوبارد غامق",
+  "img": "https://media.twistegy.com/89/ae24f18778f99d92/sm.webp"
+ },
+ {
+  "id": 971,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "شال حريمي",
+  "new": "شال حريمي بني منقوش بشراشيب",
+  "img": "https://media.twistegy.com/89/965d264ce6d5793e/sm.webp"
+ },
+ {
+  "id": 1066,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "خاتم حريمي",
+  "new": "خاتم حريمي وردة بفصوص",
+  "img": "https://media.twistegy.com/89/4c589886d1c29182/sm.webp"
+ },
+ {
+  "id": 972,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "شال حريمي",
+  "new": "شال حريمي أسود منقوش بشراشيب",
+  "img": "https://media.twistegy.com/89/9996d42c1aa61c4d/sm.webp"
+ },
+ {
+  "id": 1072,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "سلسله قلب",
+  "new": "سلسلة قلب بلولي في النص",
+  "img": "https://media.twistegy.com/89/7f4f2745b509911d/sm.webp"
+ },
+ {
+  "id": 1079,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "خاتم حريمي",
+  "new": "خاتم حريمي عريض مضلع",
+  "img": "https://media.twistegy.com/89/6b7d563994f214a0/sm.webp"
+ },
+ {
+  "id": 1101,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "سلسله فراشه",
+  "new": "سلسلة فراشة بفص بينك",
+  "img": "https://media.twistegy.com/89/5a65951adfcc7079/sm.webp"
+ },
+ {
+  "id": 1071,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "سلسله ضهر الحيه",
+  "new": "سلسلة ضهر الحية صف واحد",
+  "img": "https://media.twistegy.com/89/fe5b9df31859158c/sm.webp"
+ },
+ {
+  "id": 1078,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "خاتم حريمي",
+  "new": "خاتم حريمي مفتوح بشكل ورق شجر",
+  "img": "https://media.twistegy.com/89/306625e647b8bf92/sm.webp"
+ },
+ {
+  "id": 1052,
+  "store": "makhmal",
+  "shop": "MAKHMAL (WOMEN'S BAGS)",
+  "old": "شنطه جوتشي",
+  "new": "شنطة جوتشي إيد كبيرة سادة",
+  "img": "https://media.twistegy.com/88/52971db95dbe93ff/sm.webp"
+ },
+ {
+  "id": 974,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "طرحه كويتي",
+  "new": "طرحة كويتي سادة خفيفة",
+  "img": "https://media.twistegy.com/89/4cf27ec3a7474009/sm.webp"
+ },
+ {
+  "id": 970,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "شال حريمي",
+  "new": "شال حريمي جملي منقوش بشراشيب",
+  "img": "https://media.twistegy.com/89/cec3033c12e145a8/sm.webp"
+ },
+ {
+  "id": 1077,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "سلسله حريمي",
+  "new": "سلسلة حريمي بوردة سودا واحدة",
+  "img": "https://media.twistegy.com/89/1068a5fedb22a1a2/sm.webp"
+ },
+ {
+  "id": 1099,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "اسوره فراشه",
+  "new": "اسورة فراشة سلسلة رفيعة",
+  "img": "https://media.twistegy.com/89/36f7ed42aa17f684/sm.webp"
+ },
+ {
+  "id": 1073,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "سلسله قلب",
+  "new": "سلسلة قلب أبيض",
+  "img": "https://media.twistegy.com/89/0c729645f5d7a13d/sm.webp"
+ },
+ {
+  "id": 969,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "شال حريمي",
+  "new": "شال حريمي نبيتي منقوش بشراشيب",
+  "img": "https://media.twistegy.com/89/41d15ced96c6bd44/sm.webp"
+ },
+ {
+  "id": 1076,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "سلسله قلب",
+  "new": "سلسلة قلب أسود",
+  "img": "https://media.twistegy.com/89/91a0d055b9999492/sm.webp"
+ },
+ {
+  "id": 1349,
+  "store": "lwgy-astwr",
+  "shop": "لوجي استور",
+  "old": "كوت بناتي 🥹🤍",
+  "new": "كوت بناتي أسود بحزام وزراير دهبي",
+  "img": "https://media.twistegy.com/81/ac6b037c5603a21c/sm.webp"
+ },
+ {
+  "id": 1397,
+  "store": "berry",
+  "shop": "Berry",
+  "old": "سويت شيرت",
+  "new": "سويت شيرت بكابيشو وكتابة ميكي",
+  "img": "https://media.twistegy.com/72/3b1cffe7f8c267d6/sm.webp"
+ },
+ {
+  "id": 1396,
+  "store": "berry",
+  "shop": "Berry",
+  "old": "سوت ميلتون",
+  "new": "سوت ميلتون بكابيشو وكتابة",
+  "img": "https://media.twistegy.com/72/db9d38f9fd2b75d9/sm.webp"
+ },
+ {
+  "id": 1387,
+  "store": "pim-pim",
+  "shop": "Pim Pim",
+  "old": "ترينج أولادي",
+  "new": "ترنج أولادي بسوستة وخطوط جانبية",
+  "img": "https://media.twistegy.com/55/8cda1be42431ac05/sm.webp"
+ },
+ {
+  "id": 1348,
+  "store": "lwgy-astwr",
+  "shop": "لوجي استور",
+  "old": "كوت بناتي 🥹🤍",
+  "new": "كوت بناتي بيج بحزام",
+  "img": "https://media.twistegy.com/81/cdf2811bcba415c8/sm.webp"
+ },
+ {
+  "id": 1395,
+  "store": "berry",
+  "shop": "Berry",
+  "old": "سوت ميلتون",
+  "new": "سوت ميلتون بسوستة وتطريز",
+  "img": "https://media.twistegy.com/72/60dc343e05f5fb25/sm.webp"
+ },
+ {
+  "id": 1413,
+  "store": "volt",
+  "shop": "Volt",
+  "old": "هودي رجالى",
+  "new": "هودي رجالي بسوستة وخطوط على الكم",
+  "img": "https://media.twistegy.com/39/3f3f2ab45f4f5299/sm.webp"
+ },
+ {
+  "id": 1179,
+  "store": "lwgy-astwr",
+  "shop": "لوجي استور",
+  "old": "سوت بناتى",
+  "new": "سوت بناتي بسوستة وبنطلون واسع",
+  "img": "https://media.twistegy.com/81/52f16204b93a1617/sm.webp"
+ },
+ {
+  "id": 1379,
+  "store": "lwgy-astwr",
+  "shop": "لوجي استور",
+  "old": "سويت شيرت اولادي",
+  "new": "سويت شيرت أولادي مضلع بخط على الكم",
+  "img": "https://media.twistegy.com/81/7d0bfd6e6a0f86a5/sm.webp"
+ },
+ {
+  "id": 1390,
+  "store": "pim-pim",
+  "shop": "Pim Pim",
+  "old": "طقم بناتي شيك💕",
+  "new": "طقم بناتي شيك بالطو مبطن",
+  "img": "https://media.twistegy.com/55/2ec6503085b1a392/sm.webp"
+ },
+ {
+  "id": 1378,
+  "store": "lwgy-astwr",
+  "shop": "لوجي استور",
+  "old": "سويت شيرت اولادي",
+  "new": "سويت شيرت أولادي بكتابة وجيب",
+  "img": "https://media.twistegy.com/81/0521049a87524bbf/sm.webp"
+ },
+ {
+  "id": 1380,
+  "store": "lwgy-astwr",
+  "shop": "لوجي استور",
+  "old": "سويت شيرت اولادي",
+  "new": "سويت شيرت أولادي سادة بخط على الكم",
+  "img": "https://media.twistegy.com/81/c5ee9dddd0654637/sm.webp"
+ },
+ {
+  "id": 1376,
+  "store": "lwgy-astwr",
+  "shop": "لوجي استور",
+  "old": "سويت شيرت اولادي",
+  "new": "سويت شيرت أولادي بكم أبيض وكتابة",
+  "img": "https://media.twistegy.com/81/da58ec1a2697cd8d/sm.webp"
+ },
+ {
+  "id": 1263,
+  "store": "rwsha-style",
+  "shop": "روشا ستايل",
+  "old": "عبايه قطيفه",
+  "new": "عباية قطيفة نبيتي سادة بكابيشو",
+  "img": "https://media.twistegy.com/57/b4b88d27c735cdd9/sm.webp"
+ },
+ {
+  "id": 1138,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "سلسله حريمي",
+  "new": "سلسلة حريمي جنزير بدلاية مربعة",
+  "img": "https://media.twistegy.com/89/bc55e0071bc44c66/sm.webp"
+ },
+ {
+  "id": 1223,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "Hair band's",
+  "new": "باندانا شعر رياضية بيضا",
+  "img": "https://media.twistegy.com/89/65c6f5acff58e2c8/sm.webp"
+ },
+ {
+  "id": 1140,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "سلسله حريمي",
+  "new": "سلسلة حريمي جنزير بعملات",
+  "img": "https://media.twistegy.com/89/e25cae1f2c40b9a5/sm.webp"
+ },
+ {
+  "id": 1362,
+  "store": "berry",
+  "shop": "Berry",
+  "old": "چاكت جبردين",
+  "new": "چاكت جبردين بكابيشو لونين",
+  "img": "https://media.twistegy.com/72/53bcbd215507f731/sm.webp"
+ },
+ {
+  "id": 1143,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "سلسله فراشه",
+  "new": "سلسلة فراشات طويلة",
+  "img": "https://media.twistegy.com/89/2cf24bd2e38eb179/sm.webp"
+ },
+ {
+  "id": 1113,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "سلسله فراشه",
+  "new": "سلسلة ضهر الحية بدلاية فراشة بيضا",
+  "img": "https://media.twistegy.com/89/9b6e2c174601940c/sm.webp"
+ },
+ {
+  "id": 1261,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "خاتم حريمي",
+  "new": "خاتم حريمي عريض بصف فصوص",
+  "img": "https://media.twistegy.com/89/6aa968460778e5b4/sm.webp"
+ },
+ {
+  "id": 1272,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "خاتم حريمي",
+  "new": "خاتم حريمي داير بفصوص",
+  "img": "https://media.twistegy.com/89/bae74f16cd83957b/sm.webp"
+ },
+ {
+  "id": 1105,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "سلسله قلب",
+  "new": "سلسلة قلب أبيض صفين",
+  "img": "https://media.twistegy.com/89/670061c2bc7d3114/sm.webp"
+ },
+ {
+  "id": 1127,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "سلسله حريمي",
+  "new": "سلسلة حريمي بورد أسود",
+  "img": "https://media.twistegy.com/89/750b3d533019e121/sm.webp"
+ },
+ {
+  "id": 1386,
+  "store": "la-mode",
+  "shop": "Là môde",
+  "old": "كوتشى فاشون عالى خامه مستوردة مقاس 37 41",
+  "new": "كوتشي فاشون عالي أبيض نعل سميك مقاس 37-41",
+  "img": "https://media.twistegy.com/29/52ac0792b4380c6b/sm.webp"
+ },
+ {
+  "id": 1367,
+  "store": "makhmal",
+  "shop": "MAKHMAL (WOMEN'S BAGS)",
+  "old": "شنطه جلد",
+  "new": "شنطة جلد كتف كبيرة سادة",
+  "img": "https://media.twistegy.com/88/e791d5e1611e3648/sm.webp"
+ },
+ {
+  "id": 1278,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "خاتم حريمي",
+  "new": "خاتم حريمي طبقات بفصوص رفيعة",
+  "img": "https://media.twistegy.com/89/0a4cf2515d08b5d1/sm.webp"
+ },
+ {
+  "id": 1126,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "اسوره فراشه",
+  "new": "اسورة فراشة بفصوص بيضا",
+  "img": "https://media.twistegy.com/89/2222b186dd43508e/sm.webp"
+ },
+ {
+  "id": 1389,
+  "store": "makhmal",
+  "shop": "MAKHMAL (WOMEN'S BAGS)",
+  "old": "شنطه كروس",
+  "new": "شنطة كروس مربعات بإيدين",
+  "img": "https://media.twistegy.com/88/7ca3ddf3153a93f1/sm.webp"
+ },
+ {
+  "id": 1200,
+  "store": "lwgy-astwr",
+  "shop": "لوجي استور",
+  "old": "توينز اولادي🙂‍↔️💙",
+  "new": "توينز أولادي بجاكيت مكتوب عليه",
+  "img": "https://media.twistegy.com/81/5a8d8fa51435ae5f/sm.webp"
+ },
+ {
+  "id": 1248,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "سلسله فراشه",
+  "new": "سلسلة فراشة بفصوص على الصدر",
+  "img": "https://media.twistegy.com/89/c5379ee352aa1c0b/sm.webp"
+ },
+ {
+  "id": 1222,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "Hair bands",
+  "new": "باندانا شعر مطاط بيج منقوشة",
+  "img": "https://media.twistegy.com/89/a3d88954e60edde7/sm.webp"
+ },
+ {
+  "id": 1366,
+  "store": "berry",
+  "shop": "Berry",
+  "old": "چاكت جلد مستورد",
+  "new": "چاكت جلد مستورد أفياتور بياقة فرو",
+  "img": "https://media.twistegy.com/72/ac72541acbf19aee/sm.webp"
+ },
+ {
+  "id": 1125,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "اسوره قلوب",
+  "new": "اسورة قلبين أسود وأبيض",
+  "img": "https://media.twistegy.com/89/8482f0e511e1f4ac/sm.webp"
+ },
+ {
+  "id": 1225,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "Hair band's",
+  "new": "باندانا شعر مطاط أبيض في أسود",
+  "img": "https://media.twistegy.com/89/36381ddea80b4e73/sm.webp"
+ },
+ {
+  "id": 1258,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "خاتم حريمي",
+  "new": "خاتم حريمي عريض بفص كبير",
+  "img": "https://media.twistegy.com/89/fdbc3f33b7c32978/sm.webp"
+ },
+ {
+  "id": 1132,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "سلسله ضهر الحيه",
+  "new": "سلسلة ضهر الحية تلات صفوف",
+  "img": "https://media.twistegy.com/89/a463f9d562dd4884/sm.webp"
+ },
+ {
+  "id": 1128,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "سلسله حريمي",
+  "new": "سلسلة حريمي عريضة بدلاية مربعة",
+  "img": "https://media.twistegy.com/89/223a69ada6ccd6bc/sm.webp"
+ },
+ {
+  "id": 1124,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "اسوره قلوب",
+  "new": "اسورة قلوب بيضا",
+  "img": "https://media.twistegy.com/89/2fcef1dbfb806320/sm.webp"
+ },
+ {
+  "id": 1224,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "Hair band's",
+  "new": "باندانا شعر مطاط ليوبارد",
+  "img": "https://media.twistegy.com/89/beb34e57ec72c22f/sm.webp"
+ },
+ {
+  "id": 1461,
+  "store": "lwgy-astwr",
+  "shop": "لوجي استور",
+  "old": "جاكيت أولادي تريكو بيج بسوستة وكابيشو وخطوط على الكم",
+  "new": "جاكيت أولادي تريكو بسوستة وكابيشو وجيوب",
+  "img": "https://media.twistegy.com/81/0abcb3107de0ac4f/sm.webp"
+ },
+ {
+  "id": 1420,
+  "store": "biba-stock",
+  "shop": "Biba stock",
+  "old": "بلوفر صوف",
+  "new": "بلوفر صوف رمادي رقبة واسعة",
+  "img": "https://media.twistegy.com/98/211baddfba2394a6/sm.webp"
+ },
+ {
+  "id": 1416,
+  "store": "volt",
+  "shop": "Volt",
+  "old": "سوت حريمى",
+  "new": "سوت حريمي ببنطلون واسع ورسمة فراشة",
+  "img": "https://media.twistegy.com/39/88c829a1bd1ee60a/sm.webp"
+ },
+ {
+  "id": 1490,
+  "store": "biba-stock",
+  "shop": "Biba stock",
+  "old": "بلوفر صوف",
+  "new": "بلوفر صوف لبني سادة",
+  "img": "https://media.twistegy.com/98/d7ad138843859b43/sm.webp"
+ },
+ {
+  "id": 1436,
+  "store": "elmatger-kids",
+  "shop": "Elmatger Kids",
+  "old": "سوت أولادى",
+  "new": "سوت أولادي برسمة ديناصور",
+  "img": "https://media.twistegy.com/86/ed74bd9f3d9813ac/sm.webp"
+ },
+ {
+  "id": 1419,
+  "store": "biba-stock",
+  "shop": "Biba stock",
+  "old": "بلوفر صوف",
+  "new": "بلوفر صوف لونين بكم طويل",
+  "img": "https://media.twistegy.com/98/84e8ac82ac8bd40f/sm.webp"
+ },
+ {
+  "id": 1417,
+  "store": "volt",
+  "shop": "Volt",
+  "old": "سوت حريمى",
+  "new": "سوت حريمي رياضي لبني بخطوط بيضا",
+  "img": "https://media.twistegy.com/39/9065716305272f4b/sm.webp"
+ },
+ {
+  "id": 1414,
+  "store": "volt",
+  "shop": "Volt",
+  "old": "سوت حريمى",
+  "new": "سوت رياضي شبابي وحريمي بنقشة",
+  "img": "https://media.twistegy.com/39/8874076624e50e2a/sm.webp"
+ },
+ {
+  "id": 1484,
+  "store": "biba-stock",
+  "shop": "Biba stock",
+  "old": "بلوفر صوف",
+  "new": "بلوفر صوف برتقالي مفتوح بزراير",
+  "img": "https://media.twistegy.com/98/f8e165662a7def8d/sm.webp"
+ },
+ {
+  "id": 1472,
+  "store": "poppi",
+  "shop": "Poppi",
+  "old": "لعبه بيانو",
+  "new": "لعبة بيانو أزرق",
+  "img": "https://media.twistegy.com/99/a3fc611263edaa14/sm.webp"
+ },
+ {
+  "id": 1494,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "طقم سلسله وحلق",
+  "new": "طقم سلسلة وحلق بفص أبيض",
+  "img": "https://media.twistegy.com/89/dae5fa4f20e3ac1e/sm.webp"
+ },
+ {
+  "id": 1505,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "سابو دانتيل بكعب",
+  "new": "سابو دانتيل بكعب رفيع وبوز مدبب",
+  "img": "https://media.twistegy.com/94/cd73058b646e572f/sm.webp"
+ },
+ {
+  "id": 1508,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "شنطة حريمي عملية مقاس 26×28 سم",
+  "new": "شنطة حريمي كتف منقوشة ببكلة مقاس 26×28 سم",
+  "img": "https://media.twistegy.com/94/8ccfe23d1b195dc8/sm.webp"
+ },
+ {
+  "id": 1503,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "كوتشي حريمي بيج، أبيض / أسود وأسود",
+  "new": "كوتشي حريمي أبيض وأسود وبيج نعل عالي",
+  "img": "https://media.twistegy.com/94/db9fad50d7d44c02/sm.webp"
+ },
+ {
+  "id": 1446,
+  "store": "poppi",
+  "shop": "Poppi",
+  "old": "لعبه اطفال",
+  "new": "لعبة أطفال عروستين كاروهات بني",
+  "img": "https://media.twistegy.com/99/e1edfeee3e28a80b/sm.webp"
+ },
+ {
+  "id": 1495,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "طقم سلسله وحلق",
+  "new": "طقم سلسلة وحلق بفص أحمر",
+  "img": "https://media.twistegy.com/89/77dec520178c378d/sm.webp"
+ },
+ {
+  "id": 1468,
+  "store": "poppi",
+  "shop": "Poppi",
+  "old": "لعبه اطفال",
+  "new": "لعبة أطفال مطبخ وأدوات طبخ",
+  "img": "https://media.twistegy.com/99/09cc2223487592cc/sm.webp"
+ },
+ {
+  "id": 1442,
+  "store": "poppi",
+  "shop": "Poppi",
+  "old": "لعبه مطبخ",
+  "new": "لعبة مطبخ حلل وخضار",
+  "img": "https://media.twistegy.com/99/9feda10e35261f18/sm.webp"
+ },
+ {
+  "id": 1438,
+  "store": "poppi",
+  "shop": "Poppi",
+  "old": "لعبه اطفال",
+  "new": "لعبة أطفال بلابل بي بليد",
+  "img": "https://media.twistegy.com/99/32bbc89f5a42a6ab/sm.webp"
+ },
+ {
+  "id": 1449,
+  "store": "poppi",
+  "shop": "Poppi",
+  "old": "لعبه اطفال",
+  "new": "لعبة أطفال عروسة بحمّام أزرق",
+  "img": "https://media.twistegy.com/99/88356646a7e691c6/sm.webp"
+ },
+ {
+  "id": 1434,
+  "store": "poppi",
+  "shop": "Poppi",
+  "old": "لعبه مطبخ",
+  "new": "لعبة مطبخ حلويات وآيس كريم",
+  "img": "https://media.twistegy.com/99/c6d86712b5238e21/sm.webp"
+ },
+ {
+  "id": 1471,
+  "store": "poppi",
+  "shop": "Poppi",
+  "old": "لعبه بيانو",
+  "new": "لعبة بيانو بينك",
+  "img": "https://media.twistegy.com/99/3a56889d4d83ca79/sm.webp"
+ },
+ {
+  "id": 1445,
+  "store": "poppi",
+  "shop": "Poppi",
+  "old": "لعبه اطفال",
+  "new": "لعبة أطفال عروستين تيشيرت أحمر",
+  "img": "https://media.twistegy.com/99/aed449b1fb94f2f1/sm.webp"
+ },
+ {
+  "id": 1504,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "سابو دانتيل بكعب",
+  "new": "سابو دانتيل بكعب أسود",
+  "img": "https://media.twistegy.com/94/5132f56b80979077/sm.webp"
+ },
+ {
+  "id": 1441,
+  "store": "poppi",
+  "shop": "Poppi",
+  "old": "لعبه اطفال",
+  "new": "لعبة أطفال طقم شرطة بخوذة",
+  "img": "https://media.twistegy.com/99/6ed202034ac5dc16/sm.webp"
+ },
+ {
+  "id": 1452,
+  "store": "poppi",
+  "shop": "Poppi",
+  "old": "لعبه اطفال",
+  "new": "لعبة أطفال طقم دكتور سلة خضرا",
+  "img": "https://media.twistegy.com/99/ac6663c7c0bba4ce/sm.webp"
+ },
+ {
+  "id": 1474,
+  "store": "poppi",
+  "shop": "Poppi",
+  "old": "لعبه اطفال",
+  "new": "لعبة أطفال عروسة وعجلة",
+  "img": "https://media.twistegy.com/99/70eff3024f834e35/sm.webp"
+ },
+ {
+  "id": 1433,
+  "store": "poppi",
+  "shop": "Poppi",
+  "old": "عروسه اطفال",
+  "new": "عروسة أطفال بفستان بينك",
+  "img": "https://media.twistegy.com/99/99749c974a57adec/sm.webp"
+ },
+ {
+  "id": 1448,
+  "store": "poppi",
+  "shop": "Poppi",
+  "old": "لعبه اطفال",
+  "new": "لعبة أطفال عروسة بحمّام أحمر",
+  "img": "https://media.twistegy.com/99/7f39e3d42c3f9008/sm.webp"
+ },
+ {
+  "id": 1444,
+  "store": "poppi",
+  "shop": "Poppi",
+  "old": "لعبه اطفال",
+  "new": "لعبة أطفال مسدس طلقات إسفنج",
+  "img": "https://media.twistegy.com/99/fcc367b8a9a6319b/sm.webp"
+ },
+ {
+  "id": 1470,
+  "store": "poppi",
+  "shop": "Poppi",
+  "old": "لعبه اطفال",
+  "new": "لعبة أطفال خرز ملون لعمل أساور",
+  "img": "https://media.twistegy.com/99/00aae130b2411c5e/sm.webp"
+ },
+ {
+  "id": 1440,
+  "store": "poppi",
+  "shop": "Poppi",
+  "old": "لعبه اطفال",
+  "new": "لعبة أطفال طقم نينجا",
+  "img": "https://media.twistegy.com/99/3993f6d1b1c00019/sm.webp"
+ },
+ {
+  "id": 1451,
+  "store": "poppi",
+  "shop": "Poppi",
+  "old": "لعبه اطفال",
+  "new": "لعبة أطفال طقم دكتور سلة برتقالي",
+  "img": "https://media.twistegy.com/99/d65889a59673f709/sm.webp"
+ },
+ {
+  "id": 1425,
+  "store": "la-mode",
+  "shop": "Là môde",
+  "old": "كوتشى فاشون عالى خامه مستوردة مقاس 37 41",
+  "new": "كوتشي فاشون عالي أبيض بخط أسود مقاس 37-41",
+  "img": "https://media.twistegy.com/29/332efb4f256e4eb6/sm.webp"
+ },
+ {
+  "id": 1473,
+  "store": "poppi",
+  "shop": "Poppi",
+  "old": "لعبه اطفال",
+  "new": "لعبة أطفال سبايدر مان بقاذف",
+  "img": "https://media.twistegy.com/99/5f1634f48974208a/sm.webp"
+ },
+ {
+  "id": 1447,
+  "store": "poppi",
+  "shop": "Poppi",
+  "old": "لعبه اطفال",
+  "new": "لعبة أطفال عروستين بنطلون أصفر",
+  "img": "https://media.twistegy.com/99/2b789145e436fdaf/sm.webp"
+ },
+ {
+  "id": 1432,
+  "store": "poppi",
+  "shop": "Poppi",
+  "old": "عروسه اطفال",
+  "new": "عروسة أطفال بفستان أحمر",
+  "img": "https://media.twistegy.com/99/769bdee97c4f9d1a/sm.webp"
+ },
+ {
+  "id": 1469,
+  "store": "poppi",
+  "shop": "Poppi",
+  "old": "لعبه اطفال",
+  "new": "لعبة أطفال خرز نجوم لعمل أساور",
+  "img": "https://media.twistegy.com/99/53de1b004ee89e88/sm.webp"
+ },
+ {
+  "id": 1443,
+  "store": "poppi",
+  "shop": "Poppi",
+  "old": "لعبه مطبخ",
+  "new": "لعبة مطبخ بوتاجاز وحوض",
+  "img": "https://media.twistegy.com/99/a7b19cb9868045f6/sm.webp"
+ },
+ {
+  "id": 1450,
+  "store": "poppi",
+  "shop": "Poppi",
+  "old": "لعبه اطفال",
+  "new": "لعبة أطفال طقم دكتور سلة صفرا",
+  "img": "https://media.twistegy.com/99/dce225ed169cb871/sm.webp"
+ },
+ {
+  "id": 1613,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "كوتشي حريمي بيج، أبيض / أسود وأسود",
+  "new": "كوتشي حريمي بيج وأبيض وأسود مخرم",
+  "img": "https://media.twistegy.com/94/bdf56d92eaa3d287/sm.webp"
+ },
+ {
+  "id": 1587,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "شنطة حريمي عملية مقاس 32×30 سم",
+  "new": "شنطة ضهر حريمي بغطا وسوستتين مقاس 32×30 سم",
+  "img": "https://media.twistegy.com/94/afabf3262003f883/sm.webp"
+ },
+ {
+  "id": 1626,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "كوتشي أطفال أبيض",
+  "new": "كوتشي أطفال أبيض سادة برباط",
+  "img": "https://media.twistegy.com/94/efa7083ae4d563c3/sm.webp"
+ },
+ {
+  "id": 1677,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "حذاء حريمي أسود، بيج وكافيه",
+  "new": "حذاء حريمي جلد مخرم فلات",
+  "img": "https://media.twistegy.com/94/a027d6d710f090ee/sm.webp"
+ },
+ {
+  "id": 1687,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "كوتشي حريمي أبيض، أسود ونبيتي",
+  "new": "كوتشي حريمي أبيض وأسود ونبيتي بخطوط جانبية",
+  "img": "https://media.twistegy.com/94/c92929264192a654/sm.webp"
+ },
+ {
+  "id": 1546,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "شنطة حريمي عملية مقاس 24×35 سم",
+  "new": "شنطة حريمي كتف منقوشة بقفل مقاس 24×35 سم",
+  "img": "https://media.twistegy.com/94/f0cf8d7d63b6e6ea/sm.webp"
+ },
+ {
+  "id": 1629,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "كوتشي أطفال أبيض",
+  "new": "كوتشي أطفال أبيض في أصفر نعل مموج",
+  "img": "https://media.twistegy.com/94/a1d81f90fb1e0eda/sm.webp"
+ },
+ {
+  "id": 1557,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "شنطة حريمي عملية مقاس 24×15 سم",
+  "new": "شنطة حريمي أبيض كابيتونيه مقاس 24×15 سم",
+  "img": "https://media.twistegy.com/94/91fc8be4132d919a/sm.webp"
+ },
+ {
+  "id": 1642,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "كوتشي حريمي شراب رمادي",
+  "new": "كوتشي حريمي شراب رمادي نعل هوا",
+  "img": "https://media.twistegy.com/94/1874c175cb5cc3ca/sm.webp"
+ },
+ {
+  "id": 1542,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "شنطة حريمي عملية مقاس 28×42 سم",
+  "new": "شنطة حريمي كتف كبيرة بني مقاس 28×42 سم",
+  "img": "https://media.twistegy.com/94/f389a9b04668d27b/sm.webp"
+ },
+ {
+  "id": 1616,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "كوتشي حريمي أسود ونبيتي",
+  "new": "كوتشي حريمي أسود ونبيتي شمواه بخطوط",
+  "img": "https://media.twistegy.com/94/ed842ceddae7a705/sm.webp"
+ },
+ {
+  "id": 1553,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "شنطة حريمي عملية مقاس 22×15 سم",
+  "new": "شنطة حريمي وردي مستطيلة مقاس 22×15 سم",
+  "img": "https://media.twistegy.com/94/44caf21ee50413d9/sm.webp"
+ },
+ {
+  "id": 1686,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "كوتشي حريمي أسود وأبيض",
+  "new": "كوتشي حريمي أسود وأبيض بخطوط جانبية",
+  "img": "https://media.twistegy.com/94/d444b160257c93ad/sm.webp"
+ },
+ {
+  "id": 1527,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "شنطة حريمي عملية مقاس 32×28 سم",
+  "new": "شنطة حريمي إيد أسود لامعة مقاس 32×28 سم",
+  "img": "https://media.twistegy.com/94/4ab583dd8f81cc47/sm.webp"
+ },
+ {
+  "id": 1623,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "كوتشي حريمي أبيض، أسود ونبيتي",
+  "new": "كوتشي حريمي أبيض وأسود ونبيتي بخط مايل",
+  "img": "https://media.twistegy.com/94/bd4732f7968094bf/sm.webp"
+ },
+ {
+  "id": 1601,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "شنطة حريمي عملية مقاس 28×42 سم",
+  "new": "شنطة حريمي كتف كبيرة بسوستة مقاس 28×42 سم",
+  "img": "https://media.twistegy.com/94/1637bf07de56297c/sm.webp"
+ },
+ {
+  "id": 1689,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "كوتشي حريمي أسود ونبيتي",
+  "new": "كوتشي حريمي أبيض بخطوط أسود ونبيتي",
+  "img": "https://media.twistegy.com/94/04f552ec5dfd45cc/sm.webp"
+ },
+ {
+  "id": 1538,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "شنطة حريمي عملية مقاس 14×23 سم",
+  "new": "شنطة حريمي إيد نبيتي مستطيلة مقاس 14×23 سم",
+  "img": "https://media.twistegy.com/94/182573feb343970b/sm.webp"
+ },
+ {
+  "id": 1633,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "كوتشي حريمي أسود وأبيض",
+  "new": "كوتشي حريمي أسود وأبيض مخرم برباط",
+  "img": "https://media.twistegy.com/94/719914f750fc445d/sm.webp"
+ },
+ {
+  "id": 1597,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "شنطة حريمي عملية مقاس 14×23 سم",
+  "new": "شنطة حريمي أسود نص دايرة مقاس 14×23 سم",
+  "img": "https://media.twistegy.com/94/13e04a5a37d2f364/sm.webp"
+ },
+ {
+  "id": 1692,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "كوتشي حريمي أسود وأبيض",
+  "new": "كوتشي حريمي أسود وأبيض مفتوح من ورا",
+  "img": "https://media.twistegy.com/94/9fbc7a0917ffbd0f/sm.webp"
+ },
+ {
+  "id": 1593,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "شنطة حريمي عملية مقاس 25×15 سم",
+  "new": "شنطة حريمي إيد بميدالية وحزام مقاس 25×15 سم",
+  "img": "https://media.twistegy.com/94/5d833d587c629bce/sm.webp"
+ },
+ {
+  "id": 1614,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "كوتشي حريمي أبيض وبيج",
+  "new": "كوتشي حريمي أبيض وبيج بخط رفيع",
+  "img": "https://media.twistegy.com/94/257167b2c7941b44/sm.webp"
+ },
+ {
+  "id": 1541,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "شنطة حريمي عملية مقاس 32×28 سم",
+  "new": "شنطة حريمي بيج بإيدين نبيتي مقاس 32×28 سم",
+  "img": "https://media.twistegy.com/94/c78b4144024e88aa/sm.webp"
+ },
+ {
+  "id": 1643,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "كوتشي حريمي شراب رمادي",
+  "new": "كوتشي حريمي شراب رمادي سادة خفيف",
+  "img": "https://media.twistegy.com/94/05630a577196f68f/sm.webp"
+ },
+ {
+  "id": 1552,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "شنطة حريمي عملية مقاس 22×16 سم",
+  "new": "شنطة حريمي بني منقوشة بإيشارب مقاس 22×16 سم",
+  "img": "https://media.twistegy.com/94/b696db7805734b71/sm.webp"
+ },
+ {
+  "id": 1680,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "كوتشي حريمي بيج وأسود",
+  "new": "كوتشي حريمي بيج وأسود مخرم برباط",
+  "img": "https://media.twistegy.com/94/739f21ac7512faa4/sm.webp"
+ },
+ {
+  "id": 1589,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "شنطة حريمي عملية مقاس 26×35 سم",
+  "new": "شنطة ضهر حريمي بدبدوب أبيض وإيد كتف مقاس 26×35 سم",
+  "img": "https://media.twistegy.com/94/193aefa1f0800c35/sm.webp"
+ },
+ {
+  "id": 1526,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "شنطة حريمي عملية مقاس 22×15 سم",
+  "new": "شنطة حريمي كتف لامعة مقاس 22×15 سم",
+  "img": "https://media.twistegy.com/94/072c70aae9f6d85e/sm.webp"
+ },
+ {
+  "id": 1563,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "شنطة حريمي عملية مقاس 19×15 سم",
+  "new": "شنطة حريمي بيضاوي بجيب قدام مقاس 19×15 سم",
+  "img": "https://media.twistegy.com/94/927bee9d0f07048a/sm.webp"
+ },
+ {
+  "id": 1537,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "شنطة حريمي عملية مقاس 19×15 سم",
+  "new": "شنطة حريمي بني مربعة بإيدين مقاس 19×15 سم",
+  "img": "https://media.twistegy.com/94/78cbc4058c1afcdb/sm.webp"
+ },
+ {
+  "id": 1585,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "شنطة حريمي عملية مقاس 26×35 سم",
+  "new": "شنطة ضهر حريمي بسوستتين ودبدوب مقاس 26×35 سم",
+  "img": "https://media.twistegy.com/94/4bb228fba76c0f49/sm.webp"
+ },
+ {
+  "id": 1522,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "شنطة حريمي عملية مقاس 22×16 سم",
+  "new": "شنطة حريمي إيد بإيشارب مقاس 22×16 سم",
+  "img": "https://media.twistegy.com/94/0a2f93b23ff028ae/sm.webp"
+ },
+ {
+  "id": 1533,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "شنطة حريمي عملية مقاس 32×30 سم",
+  "new": "شنطة ضهر حريمي بترولي بجيبين مقاس 32×30 سم",
+  "img": "https://media.twistegy.com/94/9b52909a9d688340/sm.webp"
+ },
+ {
+  "id": 1529,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "شنطة حريمي عملية مقاس 24×35 سم",
+  "new": "شنطة حريمي كتف بيج جلد مقاس 24×35 سم",
+  "img": "https://media.twistegy.com/94/e11cba3178f607bc/sm.webp"
+ },
+ {
+  "id": 1514,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "شنطة حريمي عملية مقاس 25×15 سم",
+  "new": "شنطة حريمي نبيتي بجيوب جنب مقاس 25×15 سم",
+  "img": "https://media.twistegy.com/94/096741cfa7f01436/sm.webp"
+ },
+ {
+  "id": 1588,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "شنطة حريمي عملية مقاس 26×28 سم",
+  "new": "شنطة ضهر حريمي بغطا مقاس 26×28 سم",
+  "img": "https://media.twistegy.com/94/d193ab8bb08d3930/sm.webp"
+ },
+ {
+  "id": 1547,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "شنطة حريمي عملية مقاس 26×35 سم",
+  "new": "شنطة حريمي إيد كابيتونيه مقاس 26×35 سم",
+  "img": "https://media.twistegy.com/94/ac04c2584208c4fc/sm.webp"
+ },
+ {
+  "id": 1521,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "شنطة حريمي عملية مقاس 24×15 سم",
+  "new": "شنطة حريمي إيد بقفل قدام مقاس 24×15 سم",
+  "img": "https://media.twistegy.com/94/ea2f517c19e5fc65/sm.webp"
+ },
+ {
+  "id": 1532,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "شنطة حريمي عملية مقاس 32×30 سم",
+  "new": "شنطة حريمي كتف بيج سادة مقاس 32×30 سم",
+  "img": "https://media.twistegy.com/94/d752924bef156109/sm.webp"
+ },
+ {
+  "id": 1950,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "جاكت قصير جلد",
+  "new": "جاكيت قصير جلد بياقة",
+  "img": "https://media.twistegy.com/94/9b4faf0e247c2f6c/sm.webp"
+ },
+ {
+  "id": 1861,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "فستان قطيفة",
+  "new": "فستان قطيفة حريمي طويل سادة",
+  "img": "https://media.twistegy.com/94/052bc34c8df7bf17/sm.webp"
+ },
+ {
+  "id": 1816,
+  "store": "nerval",
+  "shop": "Nerval",
+  "old": "بنطلون جينز رجالي",
+  "new": "بنطلون جينز رجالي سليم",
+  "img": "https://media.twistegy.com/102/b9d8237d4d9c31f6/sm.webp"
+ },
+ {
+  "id": 1760,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "سوت هاي وسط",
+  "new": "سوت هاي وسط بسوستة وياقة",
+  "img": "https://media.twistegy.com/94/b9048d3d934a465f/sm.webp"
+ },
+ {
+  "id": 1978,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "سوت ميلتون مطبوع",
+  "new": "سوت ميلتون مطبوع بورد على الكم",
+  "img": "https://media.twistegy.com/94/15ecbc0bef593b3f/sm.webp"
+ },
+ {
+  "id": 1735,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "جاكت فرو",
+  "new": "جاكيت فرو حريمي مفتوح",
+  "img": "https://media.twistegy.com/94/bc06810531c04a22/sm.webp"
+ },
+ {
+  "id": 1968,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "دريس قطعتين بالطو جوخ وبيزك ريب",
+  "new": "دريس قطعتين بالطو جوخ بحزام وبيزك ريب",
+  "img": "https://media.twistegy.com/94/18ffce6e420fd356/sm.webp"
+ },
+ {
+  "id": 1737,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "سوت قطعتين",
+  "new": "سوت قطعتين بخطوط على البنطلون",
+  "img": "https://media.twistegy.com/94/4be99e38244c472f/sm.webp"
+ },
+ {
+  "id": 1866,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "سوت ميلتون مطبوع",
+  "new": "سوت ميلتون مطبوع بسوستة وصدر سادة",
+  "img": "https://media.twistegy.com/94/87ec4e58c6567263/sm.webp"
+ },
+ {
+  "id": 1938,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "بالطو طويل بحزام",
+  "new": "بالطو طويل بحزام كلاسيك",
+  "img": "https://media.twistegy.com/94/7fe124635cd7b597/sm.webp"
+ },
+ {
+  "id": 1849,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "دريس شانليا",
+  "new": "دريس شانليا بزراير على الصدر",
+  "img": "https://media.twistegy.com/94/e9fedd5175841dfb/sm.webp"
+ },
+ {
+  "id": 1759,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "سوت قطعتين",
+  "new": "سوت قطعتين هودي بطبعة وبنطلون واسع",
+  "img": "https://media.twistegy.com/94/61f4c01488e9d865/sm.webp"
+ },
+ {
+  "id": 1904,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "بالطو طويل بحزام",
+  "new": "بالطو طويل بحزام ترنش",
+  "img": "https://media.twistegy.com/94/8d1d0d087c2346c8/sm.webp"
+ },
+ {
+  "id": 1851,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "سوت ميلتون مستورد",
+  "new": "سوت ميلتون مستورد منقوش بكابيشو",
+  "img": "https://media.twistegy.com/94/35c8f81d766d585c/sm.webp"
+ },
+ {
+  "id": 1858,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "دريس شانليا",
+  "new": "دريس شانليا سادة واسع",
+  "img": "https://media.twistegy.com/94/bb55f6c5bb7b51d1/sm.webp"
+ },
+ {
+  "id": 1896,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "جاكت قصير جلد",
+  "new": "جاكيت قصير جلد بأستك وجيوب",
+  "img": "https://media.twistegy.com/94/d3665fc213526a23/sm.webp"
+ },
+ {
+  "id": 1732,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "سوت ميلتون",
+  "new": "سوت ميلتون بحزام وخط أبيض",
+  "img": "https://media.twistegy.com/94/a842461f8acad114/sm.webp"
+ },
+ {
+  "id": 1791,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "سوت ميلتون مستورد",
+  "new": "سوت ميلتون مستورد بسوستة منقوش",
+  "img": "https://media.twistegy.com/94/06caa058393d539f/sm.webp"
+ },
+ {
+  "id": 1828,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "سوت قطعتين",
+  "new": "سوت قطعتين بلوزة بحزام وبنطلون واسع",
+  "img": "https://media.twistegy.com/94/541b415c78d2b021/sm.webp"
+ },
+ {
+  "id": 1713,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "هاڤ بوت",
+  "new": "هاف بوت بفرو من فوق",
+  "img": "https://media.twistegy.com/94/a72de0c2aba729bd/sm.webp"
+ },
+ {
+  "id": 1709,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "اسنيكرز مستورد",
+  "new": "اسنيكرز مستورد أبيض في أسود",
+  "img": "https://media.twistegy.com/94/072f83dc059b6dbc/sm.webp"
+ },
+ {
+  "id": 1805,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "مجموعه خواتم",
+  "new": "مجموعة خواتم دهبي بقلب بينك",
+  "img": "https://media.twistegy.com/89/701a895353e67aa0/sm.webp"
+ },
+ {
+  "id": 1705,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "كوتشي حريمي أسود ونبيتي",
+  "new": "كوتشي حريمي أسود ونبيتي من غير رباط",
+  "img": "https://media.twistegy.com/94/cefe71187bc73c5b/sm.webp"
+ },
+ {
+  "id": 1838,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "انسيال بناتي",
+  "new": "انسيال بناتي بدلايات قطة",
+  "img": "https://media.twistegy.com/89/eb1d6519aaba75c1/sm.webp"
+ },
+ {
+  "id": 1710,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "اسنيكرز مستورد",
+  "new": "اسنيكرز مستورد أبيض سادة",
+  "img": "https://media.twistegy.com/94/76bf70e485867276/sm.webp"
+ },
+ {
+  "id": 1701,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "كوتشي حريمي أسود",
+  "new": "كوتشي حريمي أسود مضفر من غير رباط",
+  "img": "https://media.twistegy.com/94/24f52fb6dd064f06/sm.webp"
+ },
+ {
+  "id": 1804,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "مجموعه خواتم",
+  "new": "مجموعة خواتم دهبي أشكال هندسية",
+  "img": "https://media.twistegy.com/89/9e167130438736a7/sm.webp"
+ },
+ {
+  "id": 1837,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "انسيال بناتي",
+  "new": "انسيال بناتي بدلايات أرنب وورد",
+  "img": "https://media.twistegy.com/89/e0baf2a8c5263b8a/sm.webp"
+ },
+ {
+  "id": 1696,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "كوتشي حريمي أبيض وبيج",
+  "new": "كوتشي حريمي أبيض وبيج بخطوط جانبية",
+  "img": "https://media.twistegy.com/94/022682c1e26b134b/sm.webp"
+ },
+ {
+  "id": 1703,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "كوتشي حريمي أسود",
+  "new": "كوتشي حريمي أسود جلد من غير رباط",
+  "img": "https://media.twistegy.com/94/652e30fc6d060965/sm.webp"
+ },
+ {
+  "id": 1803,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "مجموعه خواتم",
+  "new": "مجموعة خواتم تعبان وفيونكة بينك",
+  "img": "https://media.twistegy.com/89/58a4ab5519ea5d5b/sm.webp"
+ },
+ {
+  "id": 1836,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "انسيال بناتي",
+  "new": "انسيال بناتي بدلايات دونات وورد",
+  "img": "https://media.twistegy.com/89/f1e3c153fce818b5/sm.webp"
+ },
+ {
+  "id": 1695,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "كوتشي حريمي بيج وأسود",
+  "new": "كوتشي حريمي بيج وأسود بخطوط جانبية",
+  "img": "https://media.twistegy.com/94/9113daedc7f7e0a7/sm.webp"
+ },
+ {
+  "id": 1806,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "مجموعه خواتم",
+  "new": "مجموعة خواتم دهبي عريضة 6 قطع",
+  "img": "https://media.twistegy.com/89/d2bc8554abfb1397/sm.webp"
+ },
+ {
+  "id": 1857,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "شنطه مستورده",
+  "new": "شنطة مستوردة بوكس لامعة بإيد",
+  "img": "https://media.twistegy.com/94/63b966f7f44de6d0/sm.webp"
+ },
+ {
+  "id": 1716,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "هاف بوت",
+  "new": "هاف بوت بيج برباط وسوستة",
+  "img": "https://media.twistegy.com/94/ed2527c43d349b8e/sm.webp"
+ },
+ {
+  "id": 1719,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "هاف بوت",
+  "new": "هاف بوت بأستك جنب",
+  "img": "https://media.twistegy.com/94/1ee89e2431b6534b/sm.webp"
+ },
+ {
+  "id": 1715,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "هاف بوت",
+  "new": "هاف بوت أسود ببطانة فرو",
+  "img": "https://media.twistegy.com/94/9969612daff27d3f/sm.webp"
+ },
+ {
+  "id": 1722,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "هاف بوت",
+  "new": "هاف بوت أسود شمواه ببطانة فرو",
+  "img": "https://media.twistegy.com/94/6233b87ff6645637/sm.webp"
+ },
+ {
+  "id": 1714,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "هاف بوت",
+  "new": "هاف بوت نبيتي بسلسلة",
+  "img": "https://media.twistegy.com/94/221ee333391a5caf/sm.webp"
+ },
+ {
+  "id": 2061,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "سوت قطعتين",
+  "new": "سوت قطعتين أسود بخط أحمر",
+  "img": "https://media.twistegy.com/94/8745834e39049934/sm.webp"
+ },
+ {
+  "id": 1981,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "دريس قطعتين بالطو جوخ وبيزك ريب",
+  "new": "دريس قطعتين بالطو جوخ سادة وبيزك ريب",
+  "img": "https://media.twistegy.com/94/93285be8e8281c2d/sm.webp"
+ },
+ {
+  "id": 2035,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "سوت مستورد",
+  "new": "سوت مستورد بكابيشو ورسمة فراشات",
+  "img": "https://media.twistegy.com/94/7cb2c466a59a769d/sm.webp"
+ },
+ {
+  "id": 2057,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "سوت هاي وسط",
+  "new": "سوت هاي وسط هودي مفتوح بنجمة",
+  "img": "https://media.twistegy.com/94/196ddb81fd7e9c1f/sm.webp"
+ },
+ {
+  "id": 2053,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "سوت تلت قطع",
+  "new": "سوت تلت قطع بجاكيت كروب وكابيشو",
+  "img": "https://media.twistegy.com/94/f9bd9d1d9c97890c/sm.webp"
+ },
+ {
+  "id": 2056,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "سوت هاي وسط",
+  "new": "سوت هاي وسط هودي بورد على الكم",
+  "img": "https://media.twistegy.com/94/1642ea3be0fe59c6/sm.webp"
+ },
+ {
+  "id": 2063,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "سوت قطعتين",
+  "new": "سوت قطعتين هودي بكابيشو لونين",
+  "img": "https://media.twistegy.com/94/e5d93357ffffea09/sm.webp"
+ },
+ {
+  "id": 2055,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "سوت هودي و سويت بانس",
+  "new": "سوت هودي وسويت بانس بكتابة كبيرة",
+  "img": "https://media.twistegy.com/94/814383d8228e6fef/sm.webp"
+ },
+ {
+  "id": 2062,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "سوت هودي و سويت بانس",
+  "new": "سوت هودي وسويت بانس بياقة وسوستة",
+  "img": "https://media.twistegy.com/94/04c122e844003443/sm.webp"
+ },
+ {
+  "id": 2058,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "سوت مستورد",
+  "new": "سوت مستورد هودي بكتابة برتقالي",
+  "img": "https://media.twistegy.com/94/a1cb0ec3f972768a/sm.webp"
+ },
+ {
+  "id": 2054,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "سوت مستورد",
+  "new": "سوت مستورد بكابيشو وفيونكة على البنطلون",
+  "img": "https://media.twistegy.com/94/74cc125a6054ca40/sm.webp"
+ },
+ {
+  "id": 2029,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "عبايه خليجي",
+  "new": "عباية خليجي بتطريز فصوص بالطول",
+  "img": "https://media.twistegy.com/94/0659bf4e2efc93a4/sm.webp"
+ },
+ {
+  "id": 2065,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "عبايه قطيفه",
+  "new": "عباية قطيفة بتطريز دهبي وكم واسع",
+  "img": "https://media.twistegy.com/94/05cb1b130c4630c1/sm.webp"
+ },
+ {
+  "id": 2072,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "عبايه قطيفه",
+  "new": "عباية قطيفة بشريط رفيع على الصدر",
+  "img": "https://media.twistegy.com/94/a1b3d77694f05baa/sm.webp"
+ },
+ {
+  "id": 2031,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "عبايه خليجي",
+  "new": "عباية خليجي أسود بزراير دهبي",
+  "img": "https://media.twistegy.com/94/001b957e862e7dc1/sm.webp"
+ },
+ {
+  "id": 2068,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "عبايه قطيفه",
+  "new": "عباية قطيفة كروازيه بشريط مطرز",
+  "img": "https://media.twistegy.com/94/e1820e9ddd00f5d4/sm.webp"
+ },
+ {
+  "id": 2034,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "عبايه خليجي",
+  "new": "عباية خليجي أسود بصدر مزخرف",
+  "img": "https://media.twistegy.com/94/19636a9dde4075aa/sm.webp"
+ },
+ {
+  "id": 2071,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "عبايه قطيفه",
+  "new": "عباية قطيفة مضلعة بكم منفوخ وشريط",
+  "img": "https://media.twistegy.com/94/2ac65dccdf934eef/sm.webp"
+ },
+ {
+  "id": 2030,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "عبايه خليجي",
+  "new": "عباية خليجي واسعة سادة",
+  "img": "https://media.twistegy.com/94/63caac8741d7ea7b/sm.webp"
+ },
+ {
+  "id": 2067,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "عبايه قطيفه",
+  "new": "عباية قطيفة بصدر مطرز دهبي وشراشيب",
+  "img": "https://media.twistegy.com/94/6515e983164aa6eb/sm.webp"
+ },
+ {
+  "id": 2033,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "عبايه خليجي",
+  "new": "عباية خليجي أسود بشرايط بيج",
+  "img": "https://media.twistegy.com/94/ec615bd92fa2c78a/sm.webp"
+ },
+ {
+  "id": 2070,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "عبايه قطيفه",
+  "new": "عباية قطيفة بنقشة خطوط دهبي",
+  "img": "https://media.twistegy.com/94/0d7c6c0c478446ae/sm.webp"
+ },
+ {
+  "id": 2066,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "عبايه قطيفه",
+  "new": "عباية قطيفة بكم وصدر مطرز ورد أبيض",
+  "img": "https://media.twistegy.com/94/6fb2c09e99a06662/sm.webp"
+ },
+ {
+  "id": 2073,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "عبايه قطيفه",
+  "new": "عباية قطيفة بصدر مربع مطرز",
+  "img": "https://media.twistegy.com/94/9d1d28d4bae3e2c1/sm.webp"
+ },
+ {
+  "id": 2032,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "عبايه خليجي",
+  "new": "عباية خليجي أسود بكم منقوش واسع",
+  "img": "https://media.twistegy.com/94/ce822726b42e3c68/sm.webp"
+ },
+ {
+  "id": 2069,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "عبايه قطيفه",
+  "new": "عباية قطيفة بصدر دانتيل أبيض وحزام",
+  "img": "https://media.twistegy.com/94/9fd7d49f71ffd176/sm.webp"
+ },
+ {
+  "id": 2005,
+  "store": "elmatger-kids",
+  "shop": "Elmatger Kids",
+  "old": "بيجامات حريمي *الخامه قطيفه هايدي وشين*  يعني دفا وشياكه 😉",
+  "new": "بيجامة حريمي قطيفة ببنطلون منقوش",
+  "img": "https://media.twistegy.com/86/d330f83577b4a041/sm.webp"
+ },
+ {
+  "id": 2012,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "شنطه كروس",
+  "new": "شنطة كروس بغطا مموج",
+  "img": "https://media.twistegy.com/94/b61ae5388baa9235/sm.webp"
+ },
+ {
+  "id": 2019,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "حلق ترند",
+  "new": "حلق ترند دايرة كبيرة",
+  "img": "https://media.twistegy.com/89/9271963afde63e9b/sm.webp"
+ },
+ {
+  "id": 2014,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "شنطه كروس",
+  "new": "شنطة كروس صغيرة بحزام عريض",
+  "img": "https://media.twistegy.com/94/d8991fda784902e8/sm.webp"
+ },
+ {
+  "id": 2007,
+  "store": "elmatger-kids",
+  "shop": "Elmatger Kids",
+  "old": "بيجامات حريمي *الخامه قطيفه هايدي وشين*  يعني دفا وشياكه 😉",
+  "new": "بيجامة حريمي قطيفة بينك مشجرة",
+  "img": "https://media.twistegy.com/86/61d3d09fa8c9b02e/sm.webp"
+ },
+ {
+  "id": 2018,
+  "store": "el-banat-llbanat",
+  "shop": "El Banat llbanat",
+  "old": "حلق ترند",
+  "new": "حلق ترند قلب مفرغ",
+  "img": "https://media.twistegy.com/89/221ab03a0698938f/sm.webp"
+ },
+ {
+  "id": 2003,
+  "store": "elmatger-kids",
+  "shop": "Elmatger Kids",
+  "old": "بيجامات حريمي *الخامه قطيفه هايدي وشين*  يعني دفا وشياكه 😉",
+  "new": "بيجامة حريمي قطيفة ليوبارد بشريط أحمر",
+  "img": "https://media.twistegy.com/86/eaabdf3841edb4c1/sm.webp"
+ },
+ {
+  "id": 2006,
+  "store": "elmatger-kids",
+  "shop": "Elmatger Kids",
+  "old": "بيجامات حريمي *الخامه قطيفه هايدي وشين*  يعني دفا وشياكه 😉",
+  "new": "بيجامة حريمي قطيفة زيتي سادة",
+  "img": "https://media.twistegy.com/86/6cde7a2740f864c9/sm.webp"
+ },
+ {
+  "id": 2013,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "شنطه كروس",
+  "new": "شنطة كروس كتف كبيرة بدبدوب",
+  "img": "https://media.twistegy.com/94/4cc7202be48cfc5f/sm.webp"
+ },
+ {
+  "id": 2024,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "شنطه مستورده",
+  "new": "شنطة مستوردة كتف كبيرة واسعة",
+  "img": "https://media.twistegy.com/94/9225a0152188aa96/sm.webp"
+ },
+ {
+  "id": 2027,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "شنطه كروس",
+  "new": "شنطة كروس مستطيلة بميدالية سحابة",
+  "img": "https://media.twistegy.com/94/6b133083ef7ec5e4/sm.webp"
+ },
+ {
+  "id": 2026,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "شنطه كروس",
+  "new": "شنطة كروس إيد بإيشارب",
+  "img": "https://media.twistegy.com/94/91747721ddd15758/sm.webp"
+ },
+ {
+  "id": 2011,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "شنطه كروس",
+  "new": "شنطة كروس بيج لونين بإيدين",
+  "img": "https://media.twistegy.com/94/d345e2075c90d14d/sm.webp"
+ },
+ {
+  "id": 2025,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "شنطه حريمي",
+  "new": "شنطة حريمي منسوجة بسلسلة وردات",
+  "img": "https://media.twistegy.com/94/a135adfd63fff8e6/sm.webp"
+ },
+ {
+  "id": 2124,
+  "store": "dodo-kids",
+  "shop": "Dodo Kids",
+  "old": "ترنج اولادي ٣ قطع",
+  "new": "ترنج أولادي ٣ قطع بكابيشو",
+  "img": "https://media.twistegy.com/107/b5b96e7834164522/sm.webp"
+ },
+ {
+  "id": 2135,
+  "store": "noor-stor",
+  "shop": "Noor Stor",
+  "old": "سوت قطعتين",
+  "new": "سوت قطعتين هودي وبنطلون واسع",
+  "img": "https://media.twistegy.com/104/c84d6d589d5d0e3e/sm.webp"
+ },
+ {
+  "id": 2134,
+  "store": "noor-stor",
+  "shop": "Noor Stor",
+  "old": "بلوزه تريكو",
+  "new": "بلوزة تريكو قصيرة مخططة",
+  "img": "https://media.twistegy.com/104/928cfcdcb0544fcb/sm.webp"
+ },
+ {
+  "id": 2122,
+  "store": "dodo-kids",
+  "shop": "Dodo Kids",
+  "old": "بلوزه بناتي",
+  "new": "بلوزة بناتي تريكو بينك بزراير وورد",
+  "img": "https://media.twistegy.com/107/32f482b36a6b6b7e/sm.webp"
+ },
+ {
+  "id": 2126,
+  "store": "dodo-kids",
+  "shop": "Dodo Kids",
+  "old": "ترنج بناتي",
+  "new": "ترنج بناتي بكابيشو ورسمة كرتون",
+  "img": "https://media.twistegy.com/107/c48be4b9676a00d8/sm.webp"
+ },
+ {
+  "id": 2133,
+  "store": "noor-stor",
+  "shop": "Noor Stor",
+  "old": "بلوزه تريكو💗",
+  "new": "بلوزة تريكو هاي كول مخططة عريض",
+  "img": "https://media.twistegy.com/104/d044b9ba1db90865/sm.webp"
+ },
+ {
+  "id": 2132,
+  "store": "pim-pim",
+  "shop": "Pim Pim",
+  "old": "طقم بناتي",
+  "new": "طقم بناتي جاكيت بفرو وبنطلون",
+  "img": "https://media.twistegy.com/55/bdb1083b80f0e237/sm.webp"
+ },
+ {
+  "id": 2125,
+  "store": "dodo-kids",
+  "shop": "Dodo Kids",
+  "old": "ترنج اولادي ٣ قطع",
+  "new": "ترنج أولادي ٣ قطع بسوستة وكتابة",
+  "img": "https://media.twistegy.com/107/c5e273d6b077caba/sm.webp"
+ },
+ {
+  "id": 2091,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "عبايه قطيفه",
+  "new": "عباية قطيفة بتطريز ورقة كبيرة",
+  "img": "https://media.twistegy.com/94/eab9f849f8cd0604/sm.webp"
+ },
+ {
+  "id": 2083,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "عبايه قطيفه",
+  "new": "عباية قطيفة بصدر مكشكش وكم واسع",
+  "img": "https://media.twistegy.com/94/a0a03fa36f85683e/sm.webp"
+ },
+ {
+  "id": 2094,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "عبايه قطيفه",
+  "new": "عباية قطيفة بتطريز ورد بطول الصدر",
+  "img": "https://media.twistegy.com/94/da93ab1862fc450c/sm.webp"
+ },
+ {
+  "id": 2079,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "عبايه قطيفه",
+  "new": "عباية قطيفة بتطريز هادي على الصدر",
+  "img": "https://media.twistegy.com/94/f51992e585992f92/sm.webp"
+ },
+ {
+  "id": 2090,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "عبايه قطيفه",
+  "new": "عباية قطيفة بصدر مزخرف وكم دهبي",
+  "img": "https://media.twistegy.com/94/7ef6442b0049b741/sm.webp"
+ },
+ {
+  "id": 2075,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "عبايه قطيفه",
+  "new": "عباية قطيفة بصدر مطرز شكل جاكيت",
+  "img": "https://media.twistegy.com/94/c3295f90e877ecae/sm.webp"
+ },
+ {
+  "id": 2093,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "عبايه قطيفه",
+  "new": "عباية قطيفة بتطريز ورد على الكتف",
+  "img": "https://media.twistegy.com/94/c3238d9d2e3413dc/sm.webp"
+ },
+ {
+  "id": 2085,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "عبايه قطيفه",
+  "new": "عباية قطيفة بصدر فضي وشراشيب",
+  "img": "https://media.twistegy.com/94/113bee3f85aa69e8/sm.webp"
+ },
+ {
+  "id": 2092,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "عبايه قطيفه",
+  "new": "عباية قطيفة بوسط مطرز وكم واسع",
+  "img": "https://media.twistegy.com/94/e2d9a1fe3775f683/sm.webp"
+ },
+ {
+  "id": 2077,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "عبايه قطيفه",
+  "new": "عباية قطيفة بسوستة وتطريز ورق شجر",
+  "img": "https://media.twistegy.com/94/09315847f74d799e/sm.webp"
+ },
+ {
+  "id": 2084,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "عبايه قطيفه",
+  "new": "عباية قطيفة بصدر وكم مطرز تقيل",
+  "img": "https://media.twistegy.com/94/3f087fb383d20a4d/sm.webp"
+ },
+ {
+  "id": 2095,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "عبايه قطيفه",
+  "new": "عباية قطيفة بنص منقوش دهبي",
+  "img": "https://media.twistegy.com/94/08cf8052691758de/sm.webp"
+ },
+ {
+  "id": 2080,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "عبايه قطيفه",
+  "new": "عباية قطيفة بتطريز صدر وجنب",
+  "img": "https://media.twistegy.com/94/17d0ca9a2b6d2b1b/sm.webp"
+ },
+ {
+  "id": 2138,
+  "store": "lamsa",
+  "shop": "Lamsa",
+  "old": "اسدال قطيفه",
+  "new": "اسدال قطيفة تاي داي",
+  "img": "https://media.twistegy.com/26/62ea728de3240114/sm.webp"
+ },
+ {
+  "id": 2136,
+  "store": "lamsa",
+  "shop": "Lamsa",
+  "old": "اسدال قطيفه",
+  "new": "اسدال قطيفة سادة بطرحة منقوشة",
+  "img": "https://media.twistegy.com/26/2218ac8d2f455966/sm.webp"
+ },
+ {
+  "id": 2087,
+  "store": "lwgy-astwr",
+  "shop": "لوجي استور",
+  "old": "طقم بناتي شتوي قطعتين – كارديجان تريكو + جيبة تريكو 💛",
+  "new": "طقم بناتي شتوي كارديجان وجيبة تريكو أصفر",
+  "img": "https://media.twistegy.com/81/007eb55ed98fe6d1/sm.webp"
+ },
+ {
+  "id": 2098,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "شنطه كروس",
+  "new": "شنطة كروس صغيرة بفيونكة",
+  "img": "https://media.twistegy.com/94/7a11517c5a34e959/sm.webp"
+ },
+ {
+  "id": 2109,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "كوتشي حريمي",
+  "new": "كوتشي حريمي برباط عريض منقوش",
+  "img": "https://media.twistegy.com/94/5cee696bed2ff604/sm.webp"
+ },
+ {
+  "id": 2105,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "شنطه حريمي",
+  "new": "شنطة حريمي كلاتش بمسامير دهبي",
+  "img": "https://media.twistegy.com/94/d832ee9feda9cbbb/sm.webp"
+ },
+ {
+  "id": 2097,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "شنطه حريمي",
+  "new": "شنطة حريمي إيد واحدة سادة",
+  "img": "https://media.twistegy.com/94/cce25cc53bc7fea9/sm.webp"
+ },
+ {
+  "id": 2108,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "شنطه كروس",
+  "new": "شنطة كروس سواريه لامعة",
+  "img": "https://media.twistegy.com/94/5846f68ea32749bf/sm.webp"
+ },
+ {
+  "id": 2104,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "شنطه حريمي",
+  "new": "شنطة حريمي كتف كبيرة مضفرة",
+  "img": "https://media.twistegy.com/94/b1ca30fbb0216aa0/sm.webp"
+ },
+ {
+  "id": 2115,
+  "store": "agml-lmsh",
+  "shop": "أجمل لمسه",
+  "old": "استشوار في جي ار",
+  "new": "استشوار في جي ار لبني",
+  "img": "https://media.twistegy.com/106/181896c836f39bd1/sm.webp"
+ },
+ {
+  "id": 2089,
+  "store": "lwgy-astwr",
+  "shop": "لوجي استور",
+  "old": "طقم بناتي شتوي قطعتين – كارديجان تريكو + جيبة تريكو ❤️",
+  "new": "طقم بناتي شتوي كارديجان وجيبة تريكو أحمر بكريز",
+  "img": "https://media.twistegy.com/81/084999ec40d9d17a/sm.webp"
+ },
+ {
+  "id": 2111,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "شنطه مستورده",
+  "new": "شنطة مستوردة كتف بحزام مخطط",
+  "img": "https://media.twistegy.com/94/06cbd7484de56b5b/sm.webp"
+ },
+ {
+  "id": 2096,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "شنطه حريمي",
+  "new": "شنطة حريمي جلد بكبسات فضي",
+  "img": "https://media.twistegy.com/94/4065bfbe27beaa83/sm.webp"
+ },
+ {
+  "id": 2107,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "شنطه كروس",
+  "new": "شنطة كروس أبيض كابيتونيه بسلسلة دهبي",
+  "img": "https://media.twistegy.com/94/6cd97b6a1f7a746f/sm.webp"
+ },
+ {
+  "id": 2088,
+  "store": "lwgy-astwr",
+  "shop": "لوجي استور",
+  "old": "طقم بناتي شتوي قطعتين – كارديجان تريكو + جيبة تريكو 💜",
+  "new": "طقم بناتي شتوي كارديجان وجيبة تريكو بنفسجي كاروهات",
+  "img": "https://media.twistegy.com/81/ec3383266e53ac2a/sm.webp"
+ },
+ {
+  "id": 2099,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "شنطه كروس",
+  "new": "شنطة كروس بيضاوي بجيب قدام",
+  "img": "https://media.twistegy.com/94/5d6007cdf049420d/sm.webp"
+ },
+ {
+  "id": 2106,
+  "store": "ana-store",
+  "shop": "Ana store",
+  "old": "شنطه كروس",
+  "new": "شنطة كروس أسود لامعة بإيدين",
+  "img": "https://media.twistegy.com/94/4c49aa344d253af4/sm.webp"
+ }
+]

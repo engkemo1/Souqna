@@ -82,7 +82,27 @@ class OwnerOrderCard {
     required this.itemsCount,
     this.phone,
     this.city,
+    this.deliveryBy = '',
+    this.next,
+    this.late = false,
+    this.note = '',
+    this.waitingSwap = false,
   });
+
+  /// store | platform | pickup
+  final String deliveryBy;
+
+  /// The next step this shop can take on the order (null = nothing left for the shop).
+  final String? next;
+
+  /// Waiting on the shop for too long.
+  final bool late;
+
+  /// The shop's own private note.
+  final String note;
+
+  /// A piece ran out and the shopper has not chosen a replacement yet.
+  final bool waitingSwap;
 
   final int id;
   final String number;
@@ -104,6 +124,11 @@ class OwnerOrderCard {
         itemsCount: intOf(j['itemsCount']),
         phone: strOf(j['phone']),
         city: strOf(j['city']),
+        deliveryBy: (j['deliveryBy'] ?? '').toString(),
+        next: strOf(j['next']),
+        late: j['late'] == true,
+        note: (j['note'] ?? '').toString(),
+        waitingSwap: j['waitingSwap'] == true,
       );
 }
 
@@ -217,7 +242,11 @@ class OwnerOrderDetail {
     this.trustLabel = '',
     this.buyerConfirmed = false,
     this.canReportMissing = false,
+    this.privateNote = '',
   });
+
+  /// Only the shop sees it.
+  final String privateNote;
 
   /// The shop may mark a piece as sold out (open order, no offer, not a reservation).
   final bool canReportMissing;
@@ -296,6 +325,7 @@ class OwnerOrderDetail {
       trustLabel: j['guard'] is Map ? '${(j['guard'] as Map)['label'] ?? ''}' : '',
       buyerConfirmed: j['guard'] is Map && (j['guard'] as Map)['buyerConfirmed'] == true,
       canReportMissing: j['canReportMissing'] == true,
+      privateNote: (j['privateNote'] ?? '').toString(),
     );
   }
 }
