@@ -103,12 +103,18 @@ class MarketHome {
     required this.departments,
     required this.shelves,
     required this.productCount,
+    this.more = const [],
     this.photoSearch = true,
   });
 
   final List<Store> stores;
   final List<Department> departments;
   final List<Shelf> shelves;
+
+  /// The other departments: shown as small tiles, not as shelves. The website shows the same five shelves.
+  final List<Shelf> more;
+  static const _deptShelves = 5;
+
   final int productCount;
 
   /// Twila (the stylist behind the photo search banner) is on, same switch as the website.
@@ -125,11 +131,16 @@ class MarketHome {
 
   factory MarketHome.fromJson(Map<String, dynamic> j) {
     final shelves = <Shelf>[];
+    final more = <Shelf>[];
     for (final r in _list(j['deptRails'])) {
       final items = _cards(r['items']);
       if (items.isEmpty) continue;
       final name = Bilingual.fromJson(r['name']).pick();
       final best = r['bestSellers'] == true;
+      if (shelves.length >= _deptShelves) {
+        more.add(Shelf(title: name, items: items, href: (r['href'] ?? '').toString()));
+        continue;
+      }
       shelves.add(Shelf(
         title: best ? 'الأكثر طلباً في $name' : name,
         items: items,
@@ -152,6 +163,7 @@ class MarketHome {
       stores: _list(j['stores']).map(Store.tryFromJson).whereType<Store>().toList(),
       departments: _list(j['departments']).map(Department.tryFromJson).whereType<Department>().toList(),
       shelves: all,
+      more: more,
       productCount: products,
       photoSearch: !(j['features'] is Map && (j['features'] as Map)['stylist'] == false),
     );

@@ -26,6 +26,7 @@ const StreetScene = lazy(() => import('../../components/market/StreetScene.jsx')
 const streetFallback = <div aria-hidden="true" className="h-[360px] w-full sm:h-[440px] lg:h-[540px]" style={{ background: 'linear-gradient(180deg,#F6F9FD 0%,#EEF3FA 50%,#F4F7FB 100%)' }} />;
 import { useDepartments } from '../../lib/departments.js';
 import ProductRail from '../../components/market/ProductRail.jsx';
+import MoreDepartments from '../../components/market/MoreDepartments.jsx';
 import RecentlyViewed from '../../components/market/RecentlyViewed.jsx';
 import BuyAgain from '../../components/market/BuyAgain.jsx';
 import SimilarViewed from '../../components/market/SimilarViewed.jsx';
@@ -72,6 +73,8 @@ function LazyMount({ children, minHeight = 340 }) {
   }, [on]);
   return <div ref={ref} style={on ? undefined : { minHeight }}>{on ? children : null}</div>;
 }
+
+const RAILS = 5; // department shelves shown in full (men, women, abayas, kids, bags); the app uses the same number
 
 export default function MarketHome() {
   const { t, tr, lang } = useI18n();
@@ -140,7 +143,7 @@ export default function MarketHome() {
       <div id="products" className="scroll-mt-32" />
       {/* the offers are for everyone, so they open the shelves; they stay below the banner, the street and the shops (at the very top they looked bad) */}
       <ProductRail title={t('market.deals')} items={base?.deals} to="/search?sale=1" />
-      {(base?.deptRails || []).map((r, i) => (
+      {(base?.deptRails || []).slice(0, RAILS).map((r, i) => (
         <Fragment key={r.slug}>
           <div className={i % 2 === 0 ? '' : 'border-y border-line bg-secondary/50'}>
             {(() => {
@@ -153,6 +156,7 @@ export default function MarketHome() {
           {i === 1 && showWearThis && <div className="container hidden sm:my-8 sm:block"><WearThis className="h-full" /></div>}
         </Fragment>
       ))}
+      <MoreDepartments rails={base?.deptRails?.slice(RAILS)} />
       {/* best sellers: hidden until at least 4 products have actually sold (ProductRail renders nothing when empty) */}
       {base?.trending?.length >= 4 && <div className="border-y border-line bg-secondary/50">
         <ProductRail title={t('market.trending')} items={base.trending} to="/search?sort=best" />

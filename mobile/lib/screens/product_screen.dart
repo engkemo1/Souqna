@@ -15,6 +15,7 @@ import '../util/app_links.dart';
 import '../util/color_name.dart';
 import '../util/delivery_days.dart';
 import '../util/format.dart';
+import '../util/my_size.dart';
 import '../util/size_label.dart';
 import '../widgets/app_chrome.dart';
 import '../widgets/app_states.dart';
@@ -73,6 +74,7 @@ class _ProductScreenState extends State<ProductScreen> {
 
   String? _color;
   String? _size;
+  String? _autoSize; // the size they took last time, already picked for them
   int _qty = 1;
   int _photo = 0;
   bool _askSize = false; // tried to buy without a size: the boxes turn red until one is picked
@@ -99,12 +101,15 @@ class _ProductScreenState extends State<ProductScreen> {
     final repo = context.read<Repository>();
     try {
       final p = await repo.product(widget.storeSlug, widget.productSlug);
+      final last = await MySize().of(p.sizeGroup, _sizes(p));
       if (!mounted) return;
       setState(() {
         _product = p;
         _color = _firstColor(p);
         final sizes = _sizes(p);
         _size = sizes.length == 1 && p.canBuy(color: _color, size: sizes.first) ? sizes.first : null;
+        _autoSize = last != null && p.canBuy(color: _color, size: last) ? last : null;
+        _size ??= _autoSize;
       });
       rememberViewed(p.card);
       if (p.attrs.isEmpty || p.department.isEmpty) return;
@@ -220,6 +225,7 @@ class _ProductScreenState extends State<ProductScreen> {
       _scrollTo(_sizesKey);
       return;
     }
+    MySize().remember(p.sizeGroup, _sizes(p), _size).ignore();
     final cart = context.read<CartState>();
     final variant = _variant(p);
     final colorName = _color == null ? '' : _colorName(p, _color!);
@@ -554,6 +560,8 @@ class _ProductScreenState extends State<ProductScreen> {
               ],
             ),
           ],
+          if (_autoSize != null && _size == _autoSize)
+            Padding(padding: const EdgeInsets.only(top: 10), child: Text(mySizeNote(sizeLabel(_size!)), style: const TextStyle(color: kMuted, fontSize: 13, height: 1.4))),
           if (p.buyersFit != null) Padding(padding: const EdgeInsets.only(top: 12), child: _Notice(icon: Icons.straighten_rounded, text: p.buyersFit!, calm: true)),
           const SizedBox(height: 22),
         ],

@@ -10,6 +10,7 @@ import '../state/cart.dart';
 import '../theme.dart';
 import '../util/color_name.dart';
 import '../util/format.dart';
+import '../util/my_size.dart';
 import '../util/size_label.dart';
 import 'app_states.dart';
 import 'net_image.dart';
@@ -47,10 +48,16 @@ class _QuickAddSheetState extends State<_QuickAddSheet> {
   late Future<ProductDetail> _future = _load();
   String? _color;
   String? _size;
+  String? _autoSize; // the size they took last time, already picked for them
   int _qty = 1;
   bool _showErrors = false;
 
-  Future<ProductDetail> _load() => context.read<Repository>().product(widget.storeSlug, widget.product.slug);
+  Future<ProductDetail> _load() async {
+    final p = await context.read<Repository>().product(widget.storeSlug, widget.product.slug);
+    final last = await MySize().of(p.sizeGroup, _sizes(p));
+    if (last != null && p.canBuy(size: last)) _size = _autoSize = last;
+    return p;
+  }
 
   List<String> _colors(ProductDetail p) {
     final values = p.variants.isNotEmpty ? p.variants.map((v) => v.color).whereType<String>() : p.card.colors.map((c) => c.hex);
@@ -111,6 +118,7 @@ class _QuickAddSheetState extends State<_QuickAddSheet> {
       setState(() => _showErrors = true);
       return;
     }
+    MySize().remember(p.sizeGroup, sizes, _size).ignore();
     final cart = context.read<CartState>();
     cart.add(
       storeSlug: widget.storeSlug,
@@ -286,6 +294,8 @@ class _QuickAddSheetState extends State<_QuickAddSheet> {
                       ],
                     ),
                   ],
+                  if (_autoSize != null && _size == _autoSize)
+                    Padding(padding: const EdgeInsets.only(top: 8), child: Text(mySizeNote(sizeLabel(_size!)), style: const TextStyle(color: kMuted, fontSize: 12.5, height: 1.4))),
                   const SizedBox(height: 12),
                   _note(p, colors, sizes, variant, soldOutAll),
                 ],

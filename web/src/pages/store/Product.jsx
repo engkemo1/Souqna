@@ -12,13 +12,14 @@ import { exchangeLabel, exchangeSentence, returnDaysOf } from '../../lib/returns
 import { useFavorites } from '../../lib/cart.jsx';
 import { formatNumber, formatMoney } from '../../lib/format.js';
 import Gallery from '../../components/store/Gallery.jsx';
-import VariantPicker, { resolveVariant } from '../../components/store/VariantPicker.jsx';
+import VariantPicker, { resolveVariant, sizeForColor } from '../../components/store/VariantPicker.jsx';
 import { useAddToCart } from '../../components/store/useAddToCart.js';
 import { px } from '../../lib/pixel.js';
 import ProductCard from '../../components/store/ProductCard.jsx';
 import QuickAddSheet from '../../components/store/QuickAddSheet.jsx';
 import SizeAdvisor, { sizeHint, fitNote } from '../../components/store/SizeAdvisor.jsx';
 import { savedSuggestion } from '../../lib/sizeAdvisor.js';
+import { rememberedSize } from '../../lib/mySize.js';
 import ReviewsSection from '../../components/store/ReviewsSection.jsx';
 import { useBuyer } from '../../lib/buyer.jsx';
 import { api } from '../../lib/api.js';
@@ -171,6 +172,7 @@ export default function Product() {
   })();
   const [color, setColor] = useState(null);
   const [size, setSize] = useState(null);
+  const [auto, setAuto] = useState(null); // the size they took last time, already picked for them
   const [mine, setMine] = useState(null); // the size this shopper probably takes, from measurements they gave once
   const [qty, setQty] = useState(1);
   const [sizeError, setSizeError] = useState(false);
@@ -193,7 +195,9 @@ export default function Product() {
     const byPhoto = p.colors.find((c) => String(c.hex).toUpperCase() === String(p.media?.[0]?.colorHex || '').toUpperCase());
     const first = byLink || (byPhoto && inStock(byPhoto) ? byPhoto : null) || p.colors.find(inStock) || p.colors[0];
     setColor(first?.hex || null);
-    setSize(p.sizes.length === 1 ? p.sizes[0] : null);
+    const last = sizeForColor(p, first?.hex, rememberedSize(p));
+    setSize(last);
+    setAuto(p.sizes.length > 1 ? last : null);
     setQty(1);
     setSizeError(false);
     document.title = `${p.seo?.title || `${tr(p.name)} - ${p.price} ${lang === 'ar' ? 'ج.م' : 'EGP'}`} | ${tr(store.name)}`; // same shape as the server title: Google reads the title after the scripts run
@@ -294,7 +298,7 @@ export default function Product() {
       <div className="container pt-0 sm:pt-4 lg:grid lg:grid-cols-12 lg:items-start lg:gap-10 lg:pt-6 xl:gap-16">
         <div className="lg:sticky lg:top-24 lg:col-span-7">
           <div className="relative">
-            <Gallery media={p.media} name={tr(p.name)} galleryRef={galleryRef} color={p.colors.length > 1 ? color : null} colors={p.colors} onPickColor={(c) => { setColor(c); setSize(p.sizes.length === 1 ? p.sizes[0] : null); }} />
+            <Gallery media={p.media} name={tr(p.name)} galleryRef={galleryRef} color={p.colors.length > 1 ? color : null} colors={p.colors} onPickColor={(c) => { setColor(c); setSize((z) => sizeForColor(p, c, z)); }} />
             {/* phones: the price is on the first screen, over the photo, not only below it */}
             <div className="pointer-events-none absolute bottom-9 start-3 rounded-xl bg-white/95 px-3 py-1.5 shadow-md ring-1 ring-black/5 lg:hidden" aria-hidden="true">
               <Price value={p.price} compareAt={p.compareAt} size="sm" />
@@ -341,9 +345,9 @@ export default function Product() {
           <ProductOffersPanel slug={store.slug} offers={data.offers || []} />
 
           <div className="mt-7">
-            <VariantPicker product={p} color={color} size={size} onColor={(c) => { setColor(c); setSize(p.sizes.length === 1 ? p.sizes[0] : null); }}
+            <VariantPicker product={p} color={color} size={size} onColor={(c) => { setColor(c); setSize((z) => sizeForColor(p, c, z)); }}
               onSize={(s) => { setSize(s); setSizeError(false); }} sizeError={sizeError} shakeKey={shakeKey}
-              advisor={<SizeAdvisor compact product={p} onPick={(s) => { setSize(s); setSizeError(false); }} />} suggested={mine} sizeNote={[fitNote(p, lang), sizeHint(p, size, lang), mine && size !== mine ? (lang === 'ar' ? `مقاسك المقترح حسب قياساتك: ${mine}` : `Your suggested size: ${mine}`) : null].filter(Boolean).join(' ') || null} />
+              advisor={<SizeAdvisor compact product={p} onPick={(s) => { setSize(s); setSizeError(false); }} />} suggested={auto || mine} sizeNote={[auto && size === auto ? (lang === 'ar' ? `اخترنالك ${ageLabel(auto, lang)} زي آخر مرة. لو لحد تاني غيّره.` : `We picked ${auto}, like last time. Buying for someone else? Change it.`) : null, fitNote(p, lang), sizeHint(p, size, lang), !auto && mine && size !== mine ? (lang === 'ar' ? `مقاسك المقترح حسب قياساتك: ${mine}` : `Your suggested size: ${mine}`) : null].filter(Boolean).join(' ') || null} />
           </div>
 
           <AnimatePresence>

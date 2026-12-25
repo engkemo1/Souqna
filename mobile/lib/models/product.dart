@@ -133,6 +133,7 @@ class ProductDetail {
     this.related = const [],
     this.buyersFit,
     this.department = '',
+    this.sizeGroup = '',
     this.attrs = const {},
     this.saleEndsAt,
   });
@@ -165,6 +166,9 @@ class ProductDetail {
 
   /// Section slug, and the product's own details by key (fit, occasion…); see [productSpecs].
   final String department;
+
+  /// Whose size this is (men, women, men-shoes, women-shoes); empty when a size should not be remembered.
+  final String sizeGroup;
   final Map<String, dynamic> attrs;
 
   /// When the timed discount ends.
@@ -194,6 +198,7 @@ class ProductDetail {
         related: related,
         buyersFit: _fitText(j['buyersFit']),
         department: (j['department'] ?? '').toString(),
+        sizeGroup: (j['sizeGroup'] ?? '').toString(),
         attrs: j['attrs'] is Map<String, dynamic> ? j['attrs'] as Map<String, dynamic> : const {},
         saleEndsAt: j['saleEndsAt'] is num ? DateTime.fromMillisecondsSinceEpoch((j['saleEndsAt'] as num).toInt()) : null,
       );

@@ -72,6 +72,8 @@ import { prepareTry, attachTry, tryAlternatives, tryRecord } from '../lib/try-si
 import { storeHours } from '../lib/hours.js';
 import { returningFor, signReturning } from '../lib/returning-buyer.js';
 import { microCache } from '../lib/micro-cache.js';
+import { mixDeals } from '../lib/deals-mix.js';
+import { sizeGroup } from '../lib/size-group.js';
 import { rankedColumns, fillRanks } from '../lib/product-ranks.js';
 import { waAuthReady } from '../lib/wa.js';
 import {
@@ -1188,14 +1190,17 @@ r.get('/marketplace', h((req, res) => {
   const dedupe = (rows, cap) => { const seen = new Set(); const out = []; for (const r0 of rows) { const k = `${r0.store_slug}|${r0.name_ar}|${r0.price}`; if (seen.has(k)) continue; seen.add(k); out.push(r0); if (out.length >= cap) break; } return out; };
   const trendingDedup = dedupe(trendingRows, 12);
   const trending = serializeCards(trendingDedup).map((c, i) => ({ ...c, store: { slug: trendingDedup[i].store_slug, name: bi(trendingDedup[i], 'store_name') } }));
-  const railRows = (sql, params = [], cap = 12) => {
+  const railRows = (sql, params = [], cap = 12, pick = null) => {
     const rs0 = q.all(`SELECT p.*, s.slug AS store_slug, s.name_ar AS store_name_ar, s.name_en AS store_name_en FROM products p JOIN stores s ON s.id=p.store_id
       WHERE p.status='active' AND s.status='active' AND s.hidden=0 AND (p.track_stock=0 OR p.stock>0) AND NOT ${SHABKA_COND} ${NOT_READY} ${sql}`, params); // «صنية شبكة» never shows on the home rails
-    const rs = dedupe(rs0, cap);
+    const rs = pick ? pick(dedupe(rs0, rs0.length)) : dedupe(rs0, cap);
     return serializeCards(rs).map((c, i) => ({ ...c, store: { slug: rs[i].store_slug, name: bi(rs[i], 'store_name') } }));
   };
   const newest = railRows(`ORDER BY ${DEMOTE_LAST}, p.created_at DESC, p.id DESC LIMIT 30`);
-  const deals = railRows(`AND ${onSaleSql('p')} ORDER BY ${DEMOTE_LAST}, (CASE WHEN p.compare_at_price > p.price THEN (p.compare_at_price - p.price) * 1.0 / p.compare_at_price ELSE 0 END) DESC, p.sold_count DESC LIMIT 30`);
+  // the offers shelf: biggest discounts, taken in turns (women, men, kids, shoes, bags) so it does not open with razors and rings
+  const deptNames = new Map(listDepartments().map((d) => [d.slug, `${d.slug} ${d.name?.ar || ''} ${d.name?.en || ''}`]));
+  const deptPath = (slug) => (slug ? [slug, ...deptAncestors(slug)].map((x) => deptNames.get(x) || x) : []);
+  const deals = railRows(`AND ${onSaleSql('p')} AND NOT ${LINGERIE_COND} ORDER BY ${DEMOTE_LAST}, ${WEAK_PHOTO} ASC, (CASE WHEN p.compare_at_price > p.price THEN (p.compare_at_price - p.price) * 1.0 / p.compare_at_price ELSE 0 END) DESC, p.sold_count DESC LIMIT 300`, [], 12, (list) => mixDeals(list, deptPath, 12));
   const deptCounts = q.all("SELECT p.department AS slug, COUNT(*) AS n FROM products p JOIN stores s ON s.id=p.store_id WHERE p.status='active' AND s.status='active' AND s.hidden=0 AND p.department IS NOT NULL GROUP BY p.department");
   const countBy = new Map();
   for (const d of deptCounts) for (const sl of [d.slug, ...deptAncestors(d.slug)]) countBy.set(sl, (countBy.get(sl) || 0) + d.n);
@@ -1491,6 +1496,9 @@ r.get('/stores/:slug/products/:pslug', h((req, res) => {
   }) };
   delete publicProduct.sku;
   delete publicProduct.barcode;
+  const chain = p.department ? [p.department, ...deptAncestors(p.department)] : [];
+  const chainText = chain.map((x) => { const d = listDepartments().find((k) => k.slug === x); return d ? `${d.slug} ${d.name?.ar || ''} ${d.name?.en || ''}` : x; });
+  publicProduct.sizeGroup = sizeGroup(p.name_ar, chainText, product.sizes); // the site and the app remember the shopper's size per group
   res.json({ product: publicProduct, related: withBadges(s.id, related), offers: offers.map(({ imageMediaId, ...o }) => ({ ...o, image: media.get(imageMediaId) || null })) });
 }));
 

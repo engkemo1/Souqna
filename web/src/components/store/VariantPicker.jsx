@@ -23,6 +23,9 @@ export function sizeStock(product, color, size) {
   return v ? (product.trackStock === false ? 99 : v.stock) : 0; // stock tracking off = always available
 }
 
+/** Another colour keeps the chosen size when that colour has it. */
+export const sizeForColor = (product, color, size) => (product.sizes.length === 1 ? product.sizes[0] : size && sizeStock(product, color, size) > 0 ? size : null);
+
 export default function VariantPicker({ product, color, size, onColor: setColor, onSize, sizeError, shakeKey = 0, advisor = null, sizeNote = null, suggested = null }) {
   const { t, tr, lang } = useI18n();
   const colors = product.colors || [];

@@ -8,6 +8,7 @@ import { px } from '../../lib/pixel.js';
 import { trackSiteEvent } from '../../lib/siteTracker.js';
 import { journeyLog } from '../../lib/journey.js';
 import { displaySize } from '../../lib/childSize.js';
+import { rememberSize } from '../../lib/mySize.js';
 
 /** Fly a thumbnail from `fromEl` to the cart icon — a subtle, fast confirmation. */
 function flyToCart(fromEl, src) {
@@ -55,6 +56,7 @@ export function useAddToCart(slug) {
       sizeLabel: size && size !== 'One size' ? displaySize(product, size, lang) : null, // what the shopper sees (never the generic word "أطفال"); `size` stays the real variant value
       qty,
     });
+    rememberSize(product, size);
     trackSiteEvent('add_to_cart');
     journeyLog('cart', tr(product.name), { n: Math.round((Number(product.price) || 0) * qty), p: `/s/${product.store?.slug || product.storeSlug || slug}/p/${product.slug}` });
     px('AddToCart', { content_ids: [String(product.id)], content_type: 'product', content_name: tr(product.name), value: (Number(product.price) || 0) * qty, currency: 'EGP' });

@@ -54,7 +54,7 @@ class _AdminWheelScreenState extends State<AdminWheelScreen> {
         builder: (sheet, setS) => Padding(
           padding: EdgeInsets.fromLTRB(20, 4, 20, MediaQuery.of(sheet).viewInsets.bottom + 20),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(p == null ? 'جايزة جديدة' : 'تعديل الجايزة', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: kNavy)),
+            Text(p == null ? 'جايزة جديدة' : 'تعديل الجايزة', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: kNavy)),
             const SizedBox(height: 12),
             SegmentedButton<String>(
               segments: const [ButtonSegment(value: 'percentage', label: Text('نسبة ٪')), ButtonSegment(value: 'fixed', label: Text('مبلغ')), ButtonSegment(value: 'free_shipping', label: Text('شحن مجاني'))],

@@ -171,7 +171,7 @@ class SearchFilters {
       sizes.length +
       colors.length +
       materials.length +
-      attrs.values.fold(0, (n, v) => n + v.length) +
+      attrs.values.fold<int>(0, (n, v) => n + v.length) +
       [hasPrice, discount > 0, inStock, isNew, rating4, audience.isNotEmpty].where((on) => on).length;
 
   SearchFilters copyWith({

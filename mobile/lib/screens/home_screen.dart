@@ -19,6 +19,7 @@ import '../widgets/department_card.dart';
 import '../util/app_links.dart';
 import '../models/promo.dart';
 import '../widgets/hour_deal_bar.dart';
+import '../widgets/more_departments.dart';
 import '../widgets/promo_banners.dart';
 import '../widgets/service_banners.dart';
 import '../widgets/product_tile.dart';
@@ -210,6 +211,7 @@ class _HomeScreenState extends State<HomeScreen> {
       // 3. Shops and the rest of the shelves.
       ..._stores(home),
       for (final shelf in home.shelves.skip(3)) ..._shelf(shelf),
+      if (home.more.isNotEmpty) MoreDepartments(shelves: home.more, onOpen: (s) => _seeAll(s.title, s.href)),
       const _Keep(key: ValueKey('looks'), child: DayLooks()),
       const _Keep(key: ValueKey('personal'), child: PersonalShelves()),
       // 4. The game and the ads sit lower, so they do not push the products down.
