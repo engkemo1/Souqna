@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Plus, Pencil, Trash2, X, ImagePlus, ChevronDown, ChevronLeft, ArrowUp, ArrowDown, Search, Store } from 'lucide-react';
+import { Plus, Pencil, Trash2, X, ImagePlus, ChevronDown, ChevronLeft, ArrowUp, ArrowDown, Search, Store, Play, Pause } from 'lucide-react';
 import { PROFILES, ATTR_TYPES } from '@souqna/shared/catalog';
 import { PageHeader } from '../../components/dash/Kit.jsx';
 import Button from '../../components/ui/Button.jsx';
@@ -10,6 +10,7 @@ import { ErrorState, EmptyState } from '../../components/ui/States.jsx';
 import Skeleton from '../../components/ui/Skeleton.jsx';
 import { useToast } from '../../components/ui/Toast.jsx';
 import TaxonomyTools from './TaxonomyTools.jsx';
+import { usePicker, PickAll, PickBar, PickBox } from '../../components/dash/Picker.jsx';
 import { adminApi, adminUpload, useAdminApi, fmtNum } from './adminApi.js';
 
 const PRESETS = [
@@ -311,6 +312,17 @@ export default function Departments() {
     const order = sib.map((x) => x.id); [order[i], order[j]] = [order[j], order[i]];
     try { const r = await adminApi('/departments/reorder', { method: 'POST', body: { order } }); setLocal(r.departments); } catch (x) { toast({ tone: 'error', title: x.message }); }
   };
+  // the rows that are open on the screen, in order: «حدد الكل» never touches a closed branch
+  const seen = []; const walk = (list) => list.filter(hasMatch).forEach((d) => { seen.push(d); if (needle || open.has(d.slug)) walk(kids.get(d.slug) || []); });
+  walk(kids.get(null) || []);
+  const pick = usePicker(seen);
+  const patchAll = (body) => async (d) => { const r = await adminApi(`/departments/${d.id}`, { method: 'PATCH', body }); setLocal(r.departments); };
+  const actions = [
+    { key: 'on', label: 'تفعيل', icon: Play, only: (d) => !d.active, run: patchAll({ active: true }), done: 'اتفعّلوا' },
+    { key: 'off', label: 'إيقاف', icon: Pause, only: (d) => d.active, confirm: 'الأقسام دي مش هتظهر للعملاء ولا للمحلات الجديدة لحد ما تفعّلها تاني.', run: patchAll({ active: false }), done: 'اتوقفوا' },
+    { key: 'hide', label: 'إخفاء من القوايم', only: (d) => d.visibility !== 'hidden', run: patchAll({ visibility: 'hidden' }), done: 'اتخفوا' },
+    { key: 'show', label: 'إظهار في القوايم', only: (d) => d.visibility === 'hidden', run: patchAll({ visibility: 'visible' }), done: 'ظهروا' },
+  ];
   const setActive = async (d, active) => {
     try { const r = await adminApi(`/departments/${d.id}`, { method: 'PATCH', body: { active } }); setLocal(r.departments); } catch (x) { toast({ tone: 'error', title: x.message }); }
   };
@@ -320,6 +332,7 @@ export default function Departments() {
     return (
       <li>
         <div className={`flex flex-wrap items-center gap-2 rounded-xl border border-line bg-elevated p-2.5 ${matches(d) ? '' : 'opacity-60'}`} style={{ marginInlineStart: level * 20 }}>
+          <PickBox pick={pick} id={d.id} label={d.name_ar} />
           <button type="button" onClick={() => toggle(d.slug)} disabled={!(kids.get(d.slug) || []).length} aria-label="فتح/قفل" className="grid h-8 w-8 shrink-0 place-items-center rounded-lg hover:bg-fg/[0.06] disabled:opacity-20">{expanded ? <ChevronDown className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}</button>
           {d.image && <img src={d.image} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" />}
           <div className="min-w-0 flex-1">
@@ -360,6 +373,8 @@ export default function Departments() {
         </section>
       )}
       <div className="relative mb-4"><Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" /><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث في الأقسام (عربي / English / مفتاح)" className="ps-9" aria-label="بحث" /></div>
+      <PickBar pick={pick} actions={actions} />
+      <PickAll pick={pick} />
       {loading && !data ? <Skeleton className="h-64 w-full rounded-2xl" /> : !roots.length ? <EmptyState title={needle ? 'مفيش نتيجة' : 'مفيش أقسام'} body={needle ? 'جرّب كلمة تانية.' : 'أضف أول قسم.'} /> : <ul className="space-y-1.5">{roots.map((d) => <Row key={d.id} d={d} level={0} />)}</ul>}
       <TaxonomyTools sections={raw.map((d) => ({ slug: d.slug, active: !!d.active, label: pathOf(d) }))} />
       <DeleteDialog key={del?.id} dept={del} others={all.filter((x) => x.slug !== del?.slug)} onClose={() => setDel(null)} onDone={(l) => { setLocal(l); reload(); }} />

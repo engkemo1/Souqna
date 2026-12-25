@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Plus, Trash2, Clock, ImagePlus, Lock, Type, Image as ImageIcon, Eye, MousePointerClick, Check, Search, X, ShoppingBag } from 'lucide-react';
 import { useApi } from '../../lib/hooks.js';
 import { api } from '../../lib/api.js';
+import { usePicker, PickAll, PickBar, PickBox } from '../../components/dash/Picker.jsx';
 import { useI18n } from '../../lib/i18n.jsx';
 import { formatMoney } from '../../lib/format.js';
 import { PageHeader, ListSkeleton } from '../../components/dash/Kit.jsx';
@@ -116,6 +117,8 @@ export default function Stories() {
   const remove = async (id) => {
     try { mutate(await api(`/owner/stories/${id}`, { method: 'DELETE' })); } catch (e) { toast({ tone: 'error', title: errorMessage(t, e) }); }
   };
+
+  const chosen = usePicker(data?.items);
 
   if (error) return <ErrorState error={error} onRetry={reload} />;
   if (data && data.allowed === false) return (
@@ -253,6 +256,8 @@ export default function Stories() {
       </Sheet>
 
       <h2 className="mb-3 text-sm font-semibold">{ar ? `الستوري الشغال دلوقتي (${items.length}/${max})` : `Active stories (${items.length}/${max})`}</h2>
+      <PickBar pick={chosen} onDone={reload} actions={[{ key: 'del', label: ar ? 'مسح' : 'Delete', icon: Trash2, danger: true, run: (s) => api(`/owner/stories/${s.id}`, { method: 'DELETE' }), done: ar ? 'اتمسحوا' : 'Deleted' }]} />
+      <PickAll pick={chosen} />
       {!data ? <ListSkeleton /> : items.length === 0 ? (
         <p className="rounded-xl border border-dashed border-line p-6 text-center text-sm text-muted">{ar ? 'مفيش ستوري شغال.' : 'No active stories.'}</p>
       ) : (
@@ -267,7 +272,7 @@ export default function Stories() {
                 <p className="text-[11px] text-muted">{[s.products.length ? (ar ? `${s.products.length} منتج` : `${s.products.length} products`) : '', s.cta ? (ar ? 'زرار' : 'button') : ''].filter(Boolean).join(' · ')}</p>
                 <p className="flex items-center gap-3 text-[11px] text-muted"><span className="inline-flex items-center gap-1"><Eye className="h-3 w-3" />{s.views}</span><span className="inline-flex items-center gap-1"><MousePointerClick className="h-3 w-3" />{s.clicks}</span></p>
                 <p className="flex items-center gap-1 text-[11px] text-muted"><Clock className="h-3 w-3" />{left(s.expiresAt, ar)}</p>
-                <button type="button" onClick={() => remove(s.id)} className="inline-flex items-center gap-1 text-xs text-red-600"><Trash2 className="h-3.5 w-3.5" />{ar ? 'مسح' : 'Delete'}</button>
+                <div className="flex items-center justify-between"><button type="button" onClick={() => remove(s.id)} className="inline-flex items-center gap-1 text-xs text-red-600"><Trash2 className="h-3.5 w-3.5" />{ar ? 'مسح' : 'Delete'}</button><PickBox pick={chosen} id={s.id} label={s.caption || (ar ? 'الستوري' : 'story')} /></div>
               </div>
             </div>
           ))}

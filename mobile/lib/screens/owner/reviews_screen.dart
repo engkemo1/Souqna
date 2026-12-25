@@ -9,6 +9,7 @@ import '../../util/format.dart';
 import '../../widgets/app_states.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/net_image.dart';
+import '../../widgets/pick.dart';
 
 /// Customer reviews of the shop's products: answer them publicly or hide a review.
 class OwnerReviewsScreen extends StatefulWidget {
@@ -21,7 +22,7 @@ class OwnerReviewsScreen extends StatefulWidget {
   State<OwnerReviewsScreen> createState() => _OwnerReviewsScreenState();
 }
 
-class _OwnerReviewsScreenState extends State<OwnerReviewsScreen> {
+class _OwnerReviewsScreenState extends State<OwnerReviewsScreen> with PickMany {
   late Future<List<OwnerReview>> _future = context.read<Repository>().ownerReviews();
   late String _filter = widget.initial;
 
@@ -107,7 +108,17 @@ class _OwnerReviewsScreenState extends State<OwnerReviewsScreen> {
                 padding: const EdgeInsetsDirectional.only(end: 8),
                 child: ChoiceChip(label: Text(label), selected: _filter == k, onSelected: (_) => setState(() => _filter = k)),
               );
-          return RefreshIndicator(
+          final repo = context.read<Repository>();
+          return withPickBar<OwnerReview>(
+            items: items,
+            idOf: (r) => r.id,
+            onDone: _reload,
+            actions: [
+              PickAction(label: 'رد واحد', icon: Icons.reply, main: true, only: (r) => r.reply == null, text: 'شكرًا لرأيك، نورتنا.', textHint: 'الرد هيظهر تحت كل تقييم محدد مالوش رد.', run: (r, text) => repo.updateOwnerReview(r.id, reply: text), done: 'اتنشر الرد'),
+              PickAction(label: 'إخفاء', icon: Icons.visibility_off_outlined, only: (r) => !r.hidden, run: (r, _) => repo.updateOwnerReview(r.id, status: 'hidden'), done: 'اتخفوا'),
+              PickAction(label: 'إظهار', icon: Icons.visibility_outlined, only: (r) => r.hidden, run: (r, _) => repo.updateOwnerReview(r.id, status: 'published'), done: 'ظهروا'),
+            ],
+            child: RefreshIndicator(
             onRefresh: _reload,
             child: ListView.separated(
               physics: const AlwaysScrollableScrollPhysics(),
@@ -150,6 +161,8 @@ class _OwnerReviewsScreenState extends State<OwnerReviewsScreen> {
                       children: [
                         Row(
                           children: [
+                            pickBox(r.id),
+                            const SizedBox(width: 4),
                             for (var s = 1; s <= 5; s++)
                               Icon(s <= r.rating ? Icons.star_rounded : Icons.star_outline_rounded, size: 18, color: const Color(0xFFF5A623)),
                             const SizedBox(width: 8),
@@ -193,6 +206,7 @@ class _OwnerReviewsScreenState extends State<OwnerReviewsScreen> {
                   ),
                 );
               },
+            ),
             ),
           );
         },

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Phone, MessageCircle, Shirt } from 'lucide-react';
+import { Phone, MessageCircle, Shirt, ListChecks, Trash2 } from 'lucide-react';
 import { PageHeader, FilterTabs } from '../../components/dash/Kit.jsx';
 import Button from '../../components/ui/Button.jsx';
 import Badge from '../../components/ui/Badge.jsx';
@@ -8,13 +8,14 @@ import { ErrorState, EmptyState } from '../../components/ui/States.jsx';
 import Skeleton from '../../components/ui/Skeleton.jsx';
 import { useToast } from '../../components/ui/Toast.jsx';
 import DeleteButton from './DeleteButton.jsx';
+import { usePicker, PickAll, PickBar, PickBox } from '../../components/dash/Picker.jsx';
 import { adminApi, useAdminApi, fmtNum, fmtDateTime, waLink } from './adminApi.js';
 
 export const CUSTOM_STATUS_AR = { new: 'جديد', contacted: 'اتكلمنا معاه', quoted: 'اتبعت السعر', agreed: 'اتفقنا', in_progress: 'بيتنفّذ', done: 'اتسلّم', cancelled: 'ملغي' };
 const KIND_AR = { graduation: 'دفعة تخرّج', company: 'شركة', restaurant: 'مطعم / كافيه', team: 'فريق / نادي / مدرسة', baby: 'طقم سبوع', dress: 'فستان خاص', suit: 'بدلة', event: 'مناسبة', other: 'أخرى' };
 const TONE = { new: 'warning', contacted: 'info', quoted: 'info', agreed: 'success', in_progress: 'violet', done: 'success', cancelled: 'danger' };
 
-function Row({ r, stores, onChanged }) {
+function Row({ r, pick, stores, onChanged }) {
   const toast = useToast();
   const [price, setPrice] = useState(r.agreed_price ?? '');
   const [deposit, setDeposit] = useState(r.deposit ?? '');
@@ -30,7 +31,8 @@ function Row({ r, stores, onChanged }) {
   return (
     <li className="rounded-2xl border border-line bg-elevated p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="flex items-center gap-2 text-lg font-semibold"><Shirt className="h-4 w-4 text-brand" />{KIND_AR[r.kind] || r.kind}{r.item ? ` · ${r.item}` : ''}{r.qty ? ` · ${fmtNum(r.qty)} قطعة` : ''}</p>
+        <PickBox pick={pick} id={r.id} label={r.number} />
+        <p className="flex min-w-0 flex-1 items-center gap-2 text-lg font-semibold"><Shirt className="h-4 w-4 text-brand" />{KIND_AR[r.kind] || r.kind}{r.item ? ` · ${r.item}` : ''}{r.qty ? ` · ${fmtNum(r.qty)} قطعة` : ''}</p>
         <Badge tone={TONE[r.status]} dot>{CUSTOM_STATUS_AR[r.status]}</Badge>
       </div>
       <p className="mt-1 text-sm text-muted"><span dir="ltr">{r.number}</span> · {fmtDateTime(r.created_at)} · يفضّل {r.contact_pref === 'whatsapp' ? 'واتساب' : 'مكالمة'}</p>
@@ -75,14 +77,21 @@ function Row({ r, stores, onChanged }) {
 export default function CustomRequests() {
   const [status, setStatus] = useState('all');
   const { data, error, loading, reload } = useAdminApi(`/custom-requests?status=${status}`, { every: 60000 });
+  const pick = usePicker(data?.items);
+  const actions = [
+    { key: 'status', label: 'غيّر الحالة', icon: ListChecks, variant: 'primary', ask: { title: 'الحالة الجديدة', options: Object.entries(CUSTOM_STATUS_AR) }, run: (r, status) => adminApi(`/custom-requests/${r.id}`, { method: 'PATCH', body: { status } }), done: 'اتغيّرت الحالة' },
+    { key: 'del', label: 'حذف', icon: Trash2, danger: true, run: (r) => adminApi(`/custom-requests/${r.id}`, { method: 'DELETE' }), done: 'اتحذفوا' },
+  ];
   if (error && !data) return <ErrorState error={error} onRetry={reload} />;
   const c = data?.counts || {};
   return (
     <div>
       <PageHeader title="تصميمات مخصصة" subtitle="طلبات دفعات التخرّج والشركات والمطاعم والفرق. كلّم العميل، اتفق على السعر، وحدّد المحل أو الورشة اللي هتنفّذ." />
       <div className="mb-4"><FilterTabs value={status} onChange={setStatus} options={[{ value: 'all', label: 'الكل', count: c.all || 0 }, ...Object.entries(CUSTOM_STATUS_AR).map(([v, label]) => ({ value: v, label, count: c[v] || 0 }))]} /></div>
+      <PickBar pick={pick} actions={actions} onDone={reload} />
+      <PickAll pick={pick} />
       {loading && !data ? <Skeleton className="h-48 w-full rounded-2xl" /> : !data?.items.length ? <EmptyState icon={Shirt} title="مفيش طلبات" body="لما حد يبعت طلب تصميم من صفحة /custom-design هيظهر هنا." /> : (
-        <ul className="space-y-3">{data.items.map((r) => <Row key={r.id} r={r} stores={data.stores || []} onChanged={reload} />)}</ul>
+        <ul className="space-y-3">{data.items.map((r) => <Row key={r.id} r={r} pick={pick} stores={data.stores || []} onChanged={reload} />)}</ul>
       )}
     </div>
   );

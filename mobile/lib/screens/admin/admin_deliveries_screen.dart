@@ -8,6 +8,7 @@ import '../../util/app_links.dart';
 import '../../util/format.dart';
 import '../../widgets/app_chrome.dart';
 import '../../widgets/app_states.dart';
+import '../../widgets/pick.dart';
 import 'admin_order_sheet.dart';
 
 String _t(Object? v) => v == null ? '' : v.toString();
@@ -49,6 +50,24 @@ bool isLateRun(Map<String, dynamic> o) {
   return created != null && DateTime.now().difference(created).inHours >= 24;
 }
 
+int _runId(List<Map<String, dynamic>> run) => _i(run.first['id']);
+
+/// Every shop of the run is ready, and the customer accepted the delivery fee when the basket has one.
+bool _canPickUp(List<Map<String, dynamic>> run) =>
+    run.every((o) => _t(o['status']) == 'processing') &&
+    (run.first['delivery_group'] == null || (_t(run.first['delivery_fee_status']) == 'confirmed' && _i(run.first['delivery_route_ready_count']) == _i(run.first['delivery_route_count'])));
+
+/// The whole run is on the way. A basket carried by several couriers is handed over once, by the one who collects.
+bool _canHandOver(List<Map<String, dynamic>> run) {
+  final o = run.first;
+  if (!run.every((x) => _t(x['status']) == 'shipped')) return false;
+  if (run.any((x) => x['try_sizes'] is Map && (x['try_sizes'] as Map)['outcome'] == null)) return false;
+  if (_t(o['delivery_mode']) != 'split' || o['delivery_group'] == null) return true;
+  return _t(o['delivery_route_id']) == _t(o['delivery_collection_route_id']) && o['delivery_group_all_shipped'] == true;
+}
+
+num _runCash(List<Map<String, dynamic>> run) => _n(run.first['delivery_group'] == null ? run.first['total'] : run.first['delivery_group_total']);
+
 class _RunsTab extends StatefulWidget {
   const _RunsTab();
 
@@ -56,7 +75,7 @@ class _RunsTab extends StatefulWidget {
   State<_RunsTab> createState() => _RunsTabState();
 }
 
-class _RunsTabState extends State<_RunsTab> {
+class _RunsTabState extends State<_RunsTab> with PickMany {
   late Future<Map<String, dynamic>> _future = _load();
   bool _onlyLate = false;
 
@@ -98,7 +117,39 @@ class _RunsTabState extends State<_RunsTab> {
         final lateCount = list.where((r) => r.any(isLateRun)).length;
         final noCourier = list.where((r) => r.first['delivery_person_id'] == null).length;
         if (_onlyLate) list = list.where((r) => r.any(isLateRun)).toList();
-        return RefreshIndicator(
+        final repo = context.read<AdminRepository>();
+        return withPickBar<List<Map<String, dynamic>>>(
+          items: list,
+          idOf: _runId,
+          onDone: _refresh,
+          actions: [
+            PickAction(
+              label: 'اختار مندوب',
+              icon: Icons.two_wheeler_outlined,
+              main: true,
+              optionsTitle: 'مين هيوصّلهم؟',
+              options: () async => [
+                for (final p in await repo.deliveryPeople())
+                  if (p['active'] == 1 || p['active'] == true) MapEntry('${_i(p['id'])}', _t(p['name'])),
+              ],
+              run: (r, id) => repo.assignDelivery(
+                orderId: _i(r.first['delivery_run_owner_id'] ?? r.first['id']),
+                courierCost: r.first['delivery_courier_cost'] == null ? null : _i(r.first['delivery_courier_cost']),
+                personId: int.tryParse(id ?? ''),
+              ),
+              done: 'اتحدد المندوب',
+            ),
+            PickAction(label: 'استلمناهم', icon: Icons.inventory_2_outlined, only: _canPickUp, confirm: (_) => 'الأوردرات هتنتقل لـ «في الطريق» والعملاء هيتبلّغوا.', run: (r, _) => repo.setOrderStatus(_runId(r), 'shipped'), done: 'بقوا في الطريق'),
+            PickAction(
+              label: 'تم التسليم',
+              icon: Icons.check_circle_outline,
+              only: _canHandOver,
+              confirm: (rs) => 'ده بيأكد إن المندوب سلّم وحصّل ${formatEgp(rs.fold<num>(0, (a, r) => a + _runCash(r)))} من العملاء.',
+              run: (r, _) => repo.setOrderStatus(_runId(r), 'delivered'),
+              done: 'اتسلّموا',
+            ),
+          ],
+          child: RefreshIndicator(
           onRefresh: _refresh,
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
@@ -120,8 +171,9 @@ class _RunsTabState extends State<_RunsTab> {
               if (list.isEmpty)
                 const Padding(padding: EdgeInsets.only(top: 60), child: EmptyView(message: 'مفيش توصيلات جارية.'))
               else
-                for (final r in list) _RunCard(run: r, onAssign: () => _assign(r)),
+                for (final r in list) _RunCard(run: r, box: pickBox(_runId(r)), onAssign: () => _assign(r)),
             ],
+          ),
           ),
         );
       },
@@ -153,9 +205,10 @@ class _Kpi extends StatelessWidget {
 }
 
 class _RunCard extends StatelessWidget {
-  const _RunCard({required this.run, required this.onAssign});
+  const _RunCard({required this.run, required this.box, required this.onAssign});
 
   final List<Map<String, dynamic>> run;
+  final Widget box;
   final VoidCallback onAssign;
 
   @override
@@ -176,6 +229,8 @@ class _RunCard extends StatelessWidget {
           children: [
             Row(
               children: [
+                box,
+                const SizedBox(width: 4),
                 Expanded(child: Text('${_t(first['customer_name'])} · ${_t(first['city'])}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w900, color: kNavy, fontSize: 15))),
                 if (late) Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2), decoration: BoxDecoration(color: kSale, borderRadius: BorderRadius.circular(8)), child: const Text('متأخر', style: TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w800))),
               ],

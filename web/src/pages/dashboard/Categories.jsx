@@ -3,6 +3,7 @@ import { Reorder, useDragControls } from 'framer-motion';
 import { Plus, FolderTree, Pencil, Trash2, GripVertical } from 'lucide-react';
 import { useApi, invalidate } from '../../lib/hooks.js';
 import { api } from '../../lib/api.js';
+import { usePicker, PickAll, PickBar, PickBox } from '../../components/dash/Picker.jsx';
 import { useI18n } from '../../lib/i18n.jsx';
 import { useAuth } from '../../lib/auth.jsx';
 import { PageHeader, ListSkeleton } from '../../components/dash/Kit.jsx';
@@ -16,13 +17,14 @@ import { useToast } from '../../components/ui/Toast.jsx';
 import PageTransition from '../../components/PageTransition.jsx';
 import { SUBSECTION_SUGGESTIONS } from '../../lib/subsections.js';
 
-function CatRow({ c, onEdit, onDelete, onDragEnd, onAddSub, canTop, parent, t, tr }) {
+function CatRow({ c, pick, onEdit, onDelete, onDragEnd, onAddSub, canTop, parent, t, tr }) {
   const locked = false; // صاحب المحل بيتحكم في كل أقسام محله (تعديل، حذف، ترتيب)، ومفيش حاجة بتتأثر عند المنصة
   const controls = useDragControls();
   return (
     <Reorder.Item value={c} dragListener={false} dragControls={controls} onDragEnd={onDragEnd} className="list-none" whileDrag={{ scale: 1.02, boxShadow: '0 20px 40px -20px rgba(0,0,0,.3)' }}>
       <div className={`flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-line bg-elevated p-3 ${c.parentId ? 'ms-8' : ''}`}>
         <button type="button" onPointerDown={(e) => controls.start(e)} aria-label="Reorder" className="grid h-11 w-8 shrink-0 cursor-grab touch-none place-items-center rounded-lg text-muted hover:bg-fg/[0.05]"><GripVertical className="h-5 w-5" /></button>
+        <PickBox pick={pick} id={c.id} label={tr(c.name)} />
         <SmartImage media={c.image} ratio="1 / 1" sizes="64px" className="h-14 w-14 shrink-0 rounded-xl" />
         <div className="min-w-[7rem] flex-1"><p className="truncate font-semibold">{tr(c.name)}{parent && <span className="ms-2 text-xs font-normal text-muted">تحت: {tr(parent.name)}</span>}</p><p className="text-sm text-muted">{t('categories.count', { n: c.count ?? 0 })}</p></div>
         <div className="flex shrink-0 items-center gap-1.5 max-sm:w-full max-sm:justify-end">
@@ -48,6 +50,7 @@ export default function Categories() {
   const [picks, setPicks] = useState([]);
   const items = data?.items || [];
   const canTop = true;
+  const pick = usePicker(items);
   const ref = useRef(items);
   ref.current = items;
 
@@ -97,11 +100,15 @@ export default function Categories() {
         <p className="mt-1 text-muted">الأقسام هي اللي بترتّب منتجاتك في صفحة محلك، والعميل بيدخل عليها يلاقي اللي عايزه أسرع (زي: هوديز، شتوي، أطفال). ده <b className="text-fg">محلك انت</b> وانت بتتحكم فيه بالكامل: ضيف أي قسم، غيّر اسمه، رتّبه بالسحب، أو امسحه، ومحدش تاني بيتأثر.</p>
         <p className="mt-1 text-muted">مسح قسم بيشيله من محلك بس. المنتجات اللي جواه مش بتتمسح، وتقدر ترجّعه في أي وقت بإضافة قسم بنفس الاسم.</p>
       </div>
+      <PickBar pick={pick} className="max-w-3xl" onDone={() => { invalidate(`/stores/${store.slug}`); reload(); }} actions={[
+        { key: 'del', label: t('common.delete'), icon: Trash2, danger: true, confirm: 'هيتمسحوا من محلك بس. المنتجات اللي جواهم مش بتتمسح.', run: (c) => api(`/owner/categories/${c.id}`, { method: 'DELETE' }), done: 'اتمسحوا' },
+      ]} />
+      <PickAll pick={pick} />
       {error ? <ErrorState error={error} onRetry={reload} /> : !data ? <ListSkeleton rows={4} /> : !items.length ? (
         <EmptyState icon={FolderTree} title={t('categories.empty')} body={t('categories.emptyBody')} action={canTop ? <Button icon={Plus} onClick={() => setForm({})}>{t('categories.new')}</Button> : null} />
       ) : (
         <Reorder.Group axis="y" values={items} onReorder={(list) => mutate({ items: list })} className="max-w-3xl space-y-3">
-          {items.map((c) => <CatRow key={c.id} c={c} t={t} tr={tr} onEdit={setForm} onDelete={setDel} onDragEnd={persist} canTop={canTop} onAddSub={(p) => setForm({ parentId: p.id })} parent={c.parentId ? items.find((x) => x.id === c.parentId) : null} />)}
+          {items.map((c) => <CatRow key={c.id} c={c} pick={pick} t={t} tr={tr} onEdit={setForm} onDelete={setDel} onDragEnd={persist} canTop={canTop} onAddSub={(p) => setForm({ parentId: p.id })} parent={c.parentId ? items.find((x) => x.id === c.parentId) : null} />)}
         </Reorder.Group>
       )}
       <Sheet open={!!form} onClose={() => setForm(null)} title={form?.id ? t('common.edit') : t('categories.new')} side="auto" desktop="center" size="md"

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Reorder, useDragControls } from 'framer-motion';
-import { Plus, Images, Pencil, Trash2, GripVertical, Monitor, Smartphone, Wand2 } from 'lucide-react';
+import { Plus, Images, Pencil, Trash2, GripVertical, Monitor, Smartphone, Wand2, Play, Pause } from 'lucide-react';
 import { useApi, invalidate } from '../../lib/hooks.js';
 import { api } from '../../lib/api.js';
+import { usePicker, PickAll, PickBar, PickBox } from '../../components/dash/Picker.jsx';
 import { useI18n } from '../../lib/i18n.jsx';
 import { useAuth } from '../../lib/auth.jsx';
 import { PageHeader, ListSkeleton } from '../../components/dash/Kit.jsx';
@@ -166,7 +167,7 @@ function BannerForm({ open, banner, onClose, onSaved, categories }) {
   );
 }
 
-function Row({ b, onEdit, onDelete, onToggle, onDragEnd, t, tr }) {
+function Row({ b, pick, onEdit, onDelete, onToggle, onDragEnd, t, tr }) {
   const controls = useDragControls();
   return (
     <Reorder.Item value={b} dragListener={false} dragControls={controls} onDragEnd={onDragEnd} className="list-none" whileDrag={{ scale: 1.02, boxShadow: '0 20px 40px -20px rgba(0,0,0,.35)' }}>
@@ -176,12 +177,12 @@ function Row({ b, onEdit, onDelete, onToggle, onDragEnd, t, tr }) {
           <SmartImage media={b.image} ratio="natural" fit="contain" sizes="280px" className="w-full min-w-0 rounded-xl sm:w-64" />
           {b.mobileImage && <SmartImage media={b.mobileImage} ratio="natural" fit="contain" sizes="80px" className="hidden w-[52px] shrink-0 rounded-lg sm:block" />}
         </div>
-        <div className="min-w-0 flex-1 px-1 sm:px-0">
+        <div className="flex min-w-0 flex-1 items-center gap-3"><PickBox pick={pick} id={b.id} label={tr(b.title)} /><div className="min-w-0 flex-1 px-1 sm:px-0">
           <p className="text-xs font-semibold tracking-wider text-muted">{tr(b.eyebrow)}</p>
           <p className="truncate text-[17px] font-semibold">{tr(b.title)}</p>
           <p className="truncate text-sm text-muted">{tr(b.subtitle)}</p>
           {!b.active && <Badge size="sm" className="mt-2">{t('offers.inactive')}</Badge>}
-        </div>
+        </div></div>
         <div className="flex items-center justify-between gap-2 border-t border-line pt-3 sm:border-0 sm:pt-0">
           <Switch checked={b.active} onChange={(v) => onToggle(b, v)} />
           <div className="flex">
@@ -211,13 +212,23 @@ export default function Banners() {
   const persistOrder = async (list) => {
     try { const r = await api('/owner/banners-order', { method: 'PUT', body: { ids: list.map((b) => b.id) } }); refresh(r.items); } catch (e) { toast({ tone: 'error', title: errorMessage(t, e) }); }
   };
-  const toggle = async (b, active) => {
+  const putActive = (b, active) => {
     const { image, mobileImage, ...rest } = b;
+    return api(`/owner/banners/${b.id}`, { method: 'PUT', body: { media_id: image.id, mobile_media_id: mobileImage?.id ?? null, eyebrow_ar: rest.eyebrow.ar, eyebrow_en: rest.eyebrow.en, title_ar: rest.title.ar, title_en: rest.title.en, subtitle_ar: rest.subtitle.ar, subtitle_en: rest.subtitle.en, cta_ar: rest.cta.ar, cta_en: rest.cta.en, link: rest.link, align: rest.align, tone: rest.tone, mirror_rtl: rest.mirrorRtl, fit: rest.fit, focus: rest.focus, height: rest.height, text_color: rest.textColor, font: rest.font, active } });
+  };
+  const toggle = async (b, active) => {
     try {
-      const r = await api(`/owner/banners/${b.id}`, { method: 'PUT', body: { media_id: image.id, mobile_media_id: mobileImage?.id ?? null, eyebrow_ar: rest.eyebrow.ar, eyebrow_en: rest.eyebrow.en, title_ar: rest.title.ar, title_en: rest.title.en, subtitle_ar: rest.subtitle.ar, subtitle_en: rest.subtitle.en, cta_ar: rest.cta.ar, cta_en: rest.cta.en, link: rest.link, align: rest.align, tone: rest.tone, mirror_rtl: rest.mirrorRtl, fit: rest.fit, focus: rest.focus, height: rest.height, text_color: rest.textColor, font: rest.font, active } });
+      const r = await putActive(b, active);
       refresh(r.items);
     } catch (e) { toast({ tone: 'error', title: errorMessage(t, e) }); }
   };
+  const pick = usePicker(items);
+  const L = (a, e) => (lang === 'ar' ? a : e);
+  const actions = [
+    { key: 'on', label: L('تفعيل', 'Show'), icon: Play, only: (b) => !b.active, run: (b) => putActive(b, true), done: L('اتفعّلوا', 'Shown') },
+    { key: 'off', label: L('إيقاف', 'Hide'), icon: Pause, only: (b) => b.active, run: (b) => putActive(b, false), done: L('اتوقفوا', 'Hidden') },
+    { key: 'del', label: t('common.delete'), icon: Trash2, danger: true, run: (b) => api(`/owner/banners/${b.id}`, { method: 'DELETE' }), done: L('اتمسحوا', 'Deleted') },
+  ];
   const remove = async () => {
     try { const r = await api(`/owner/banners/${del.id}`, { method: 'DELETE' }); refresh(r.items); toast({ title: t('banners.deleted') }); } catch (e) { toast({ tone: 'error', title: errorMessage(t, e) }); }
     setDel(null);
@@ -226,12 +237,14 @@ export default function Banners() {
   return (
     <PageTransition>
       <PageHeader title={t('banners.title')} subtitle={t('banners.modes')} actions={<div className="flex flex-wrap gap-2"><Button variant="secondary" icon={Wand2} onClick={() => setStudio(true)}>{lang === 'ar' ? 'استوديو البانرات' : 'Banner studio'}</Button><Button icon={Plus} onClick={() => setForm({ open: true, banner: null })}>{t('banners.new')}</Button></div>} />
+      <PickBar pick={pick} actions={actions} onDone={() => { invalidate(`/stores/${store.slug}`); reload(); }} />
+      <PickAll pick={pick} />
       {error ? <ErrorState error={error} onRetry={reload} /> : !data ? <ListSkeleton rows={3} /> : !items.length ? (
         <EmptyState icon={Images} title={t('banners.empty')} body={t('banners.emptyBody')} action={<div className="flex flex-wrap justify-center gap-2"><Button icon={Wand2} onClick={() => setStudio(true)}>{lang === 'ar' ? 'استوديو البانرات' : 'Banner studio'}</Button><Button variant="secondary" icon={Plus} onClick={() => setForm({ open: true, banner: null })}>{t('banners.new')}</Button></div>} />
       ) : (
         <Reorder.Group axis="y" values={items} onReorder={(list) => mutate({ items: list })} className="space-y-3">
           {items.map((b) => (
-            <Row key={b.id} b={b} t={t} tr={tr} onEdit={(x) => setForm({ open: true, banner: x })} onDelete={setDel} onToggle={toggle} onDragEnd={() => persistOrder(itemsRef.current)} />
+            <Row key={b.id} b={b} pick={pick} t={t} tr={tr} onEdit={(x) => setForm({ open: true, banner: x })} onDelete={setDel} onToggle={toggle} onDragEnd={() => persistOrder(itemsRef.current)} />
           ))}
         </Reorder.Group>
       )}

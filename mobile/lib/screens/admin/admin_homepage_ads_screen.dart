@@ -10,6 +10,7 @@ import '../../widgets/app_chrome.dart';
 import '../../widgets/app_states.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/net_image.dart';
+import '../../widgets/pick.dart';
 
 /// The big banners at the top of the marketplace home: add one with a photo and a title, switch on/off, delete.
 class AdminHomepageAdsScreen extends StatefulWidget {
@@ -19,7 +20,7 @@ class AdminHomepageAdsScreen extends StatefulWidget {
   State<AdminHomepageAdsScreen> createState() => _AdminHomepageAdsScreenState();
 }
 
-class _AdminHomepageAdsScreenState extends State<AdminHomepageAdsScreen> {
+class _AdminHomepageAdsScreenState extends State<AdminHomepageAdsScreen> with PickMany {
   late Future<List<Map<String, dynamic>>> _future = context.read<AdminRepository>().homepageAds();
   bool _busy = false;
 
@@ -93,7 +94,7 @@ class _AdminHomepageAdsScreenState extends State<AdminHomepageAdsScreen> {
     return Scaffold(
       backgroundColor: kBg,
       appBar: navyAppBar(title: 'إعلانات الصفحة الرئيسية'),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: picking ? null : FloatingActionButton.extended(
         backgroundColor: kOrange,
         foregroundColor: Colors.white,
         onPressed: _busy ? null : _add,
@@ -107,7 +108,18 @@ class _AdminHomepageAdsScreenState extends State<AdminHomepageAdsScreen> {
           if (snap.hasError) return ErrorView(message: errorText(snap.error), onRetry: _refresh);
           final items = snap.requireData;
           if (items.isEmpty) return const EmptyState(icon: Icons.campaign_outlined, title: 'مفيش إعلانات', body: 'اضغط «إعلان جديد» وحط صورة وعنوان.');
-          return RefreshIndicator(
+          final repo = context.read<AdminRepository>();
+          int idOf(Map<String, dynamic> a) => (a['id'] as num).toInt();
+          return withPickBar<Map<String, dynamic>>(
+            items: items,
+            idOf: idOf,
+            onDone: _refresh,
+            actions: [
+              PickAction(label: 'تفعيل', icon: Icons.play_arrow_outlined, only: (a) => a['active'] != true, run: (a, _) => repo.setHomepageAdActive(idOf(a), true), done: 'اتفعّلوا'),
+              PickAction(label: 'إيقاف', icon: Icons.pause_outlined, only: (a) => a['active'] == true, run: (a, _) => repo.setHomepageAdActive(idOf(a), false), done: 'اتوقفوا'),
+              PickAction(label: 'حذف', icon: Icons.delete_outline, danger: true, run: (a, _) => repo.deleteHomepageAd(idOf(a)), done: 'اتحذفوا'),
+            ],
+            child: RefreshIndicator(
             onRefresh: _refresh,
             child: ListView.separated(
               physics: const AlwaysScrollableScrollPhysics(),
@@ -124,8 +136,10 @@ class _AdminHomepageAdsScreenState extends State<AdminHomepageAdsScreen> {
                   child: Column(children: [
                     AspectRatio(aspectRatio: 16 / 7, child: img.isEmpty ? Container(color: kSurface) : NetImage(url: resolveMediaUrl(img))),
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(14, 4, 6, 4),
+                      padding: const EdgeInsets.fromLTRB(6, 4, 6, 4),
                       child: Row(children: [
+                        pickBox(idOf(a)),
+                        const SizedBox(width: 4),
                         Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, color: kNavy))),
                         Switch(
                           value: a['active'] == true,
@@ -155,6 +169,7 @@ class _AdminHomepageAdsScreenState extends State<AdminHomepageAdsScreen> {
                   ]),
                 );
               },
+            ),
             ),
           );
         },

@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Star, EyeOff, Eye } from 'lucide-react';
+import { Star, EyeOff, Eye, Reply } from 'lucide-react';
 import { useApi, invalidate } from '../../lib/hooks.js';
 import { api } from '../../lib/api.js';
+import { usePicker, PickAll, PickBar, PickBox } from '../../components/dash/Picker.jsx';
 import { useI18n } from '../../lib/i18n.jsx';
 import { PageHeader, Panel, FilterTabs } from '../../components/dash/Kit.jsx';
 import { Stars } from '../../components/store/ReviewsSection.jsx';
@@ -40,6 +41,14 @@ export default function Reviews() {
   const all = data?.items || [];
   const tests = { all: () => true, noreply: (r) => !r.reply && r.status === 'published', low: (r) => r.rating <= 3 && r.status === 'published', hidden: (r) => r.status === 'hidden' };
   const list = all.filter(tests[filter] || tests.all);
+  const pick = usePicker(list);
+  const patchAll = (body) => (r) => api(`/owner/reviews/${r.id}`, { method: 'PATCH', body });
+  const afterAll = () => { invalidate('/owner/reviews'); reload(); };
+  const actions = [
+    { key: 'reply', label: L('رد واحد', 'One reply'), icon: Reply, variant: 'primary', only: (r) => !r.reply, ask: { title: L('الرد', 'Reply'), text: msgs?.review?.[0]?.text || '', hint: L('الرد هيظهر تحت كل تقييم محدد مالوش رد.', 'Shown under every selected review that has no reply yet.') }, run: (r, reply) => api(`/owner/reviews/${r.id}`, { method: 'PATCH', body: { reply } }), done: L('اتنشر الرد', 'Reply posted') },
+    { key: 'hide', label: t('rev.dash.hide'), icon: EyeOff, only: (r) => r.status === 'published', run: patchAll({ status: 'hidden' }), done: L('اتخفوا', 'Hidden') },
+    { key: 'show', label: t('rev.dash.show'), icon: Eye, only: (r) => r.status !== 'published', run: patchAll({ status: 'published' }), done: L('ظهروا', 'Shown') },
+  ];
   const count = (k) => all.filter(tests[k]).length;
   const live = all.filter((r) => r.status === 'published');
   const avg = live.length ? live.reduce((a, r) => a + r.rating, 0) / live.length : 0;
@@ -55,12 +64,14 @@ export default function Reviews() {
         <FilterTabs className="mb-4" value={filter} onChange={(v) => setParams(v === 'all' ? {} : { filter: v }, { replace: true })} options={[
           { value: 'all', label: t('common.all'), count: all.length }, { value: 'noreply', label: L('من غير رد', 'No reply'), count: count('noreply') }, { value: 'low', label: L('٣ نجوم أو أقل', '3 stars or less'), count: count('low') }, ...(count('hidden') ? [{ value: 'hidden', label: L('مخفي', 'Hidden'), count: count('hidden') }] : []),
         ]} />
+        <PickBar pick={pick} actions={actions} onDone={afterAll} />
+        <PickAll pick={pick} />
         {!list.length && <p className="py-10 text-center text-sm text-muted">{L('مفيش تقييمات في الفلتر ده.', 'No reviews in this filter.')}</p>}
         <ul className="space-y-3">
           {list.map((r) => (
             <li key={r.id}><Panel>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2"><Stars value={r.rating} /><span className="font-semibold">{r.name}</span><span className="text-sm text-muted">· {tr(r.product.name)}</span>{r.status === 'hidden' && <Badge tone="neutral">{t('rev.dash.hidden')}</Badge>}</div>
+                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2"><PickBox pick={pick} id={r.id} label={r.name} /><Stars value={r.rating} /><span className="font-semibold">{r.name}</span><span className="text-sm text-muted">· {tr(r.product.name)}</span>{r.status === 'hidden' && <Badge tone="neutral">{t('rev.dash.hidden')}</Badge>}</div>
                 <Button size="xs" variant="outline" icon={r.status === 'published' ? EyeOff : Eye} loading={busy === r.id} onClick={() => toggle(r)}>{r.status === 'published' ? t('rev.dash.hide') : t('rev.dash.show')}</Button>
               </div>
               {r.comment && <p className="mt-2 whitespace-pre-line text-[15px]">{r.comment}</p>}

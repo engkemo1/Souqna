@@ -8,6 +8,7 @@ import '../../theme.dart';
 import '../../widgets/app_chrome.dart';
 import '../../widgets/app_states.dart';
 import '../../widgets/net_image.dart';
+import '../../widgets/pick.dart';
 
 /// The platform's section tree: shop-owner requests, add / edit / reorder / delete, show or hide.
 class AdminDepartmentsScreen extends StatefulWidget {
@@ -17,7 +18,7 @@ class AdminDepartmentsScreen extends StatefulWidget {
   State<AdminDepartmentsScreen> createState() => _AdminDepartmentsScreenState();
 }
 
-class _AdminDepartmentsScreenState extends State<AdminDepartmentsScreen> {
+class _AdminDepartmentsScreenState extends State<AdminDepartmentsScreen> with PickMany {
   List<Map<String, dynamic>> _all = [];
   List<Map<String, dynamic>> _requests = [];
   final Set<String> _open = {};
@@ -228,6 +229,16 @@ class _AdminDepartmentsScreenState extends State<AdminDepartmentsScreen> {
     );
   }
 
+  /// The rows open on the screen: «حدد الكل» never touches a closed branch.
+  List<Map<String, dynamic>> _shown(String? parent) => [
+        for (final d in _kids(parent).where(_matches)) ...[
+          d,
+          if (_q.isNotEmpty || _open.contains('${d['slug']}')) ..._shown('${d['slug']}'),
+        ],
+      ];
+
+  int _id(Map<String, dynamic> d) => (d['id'] as num).toInt();
+
   List<Widget> _rows(String? parent, int level) {
     final out = <Widget>[];
     for (final d in _kids(parent).where(_matches)) {
@@ -242,8 +253,8 @@ class _AdminDepartmentsScreenState extends State<AdminDepartmentsScreen> {
           ListTile(
             contentPadding: const EdgeInsetsDirectional.only(start: 6, end: 8),
             leading: kids.isEmpty
-                ? const SizedBox(width: 40)
-                : IconButton(icon: Icon(expanded ? Icons.expand_more_rounded : Icons.chevron_left_rounded), onPressed: () => setState(() => expanded ? _open.remove(slug) : _open.add(slug))),
+                ? pickBox(_id(d))
+                : Row(mainAxisSize: MainAxisSize.min, children: [pickBox(_id(d)), IconButton(visualDensity: VisualDensity.compact, icon: Icon(expanded ? Icons.expand_more_rounded : Icons.chevron_left_rounded), onPressed: () => setState(() => expanded ? _open.remove(slug) : _open.add(slug)))]),
             title: Text(_nm(d), style: TextStyle(fontWeight: level == 0 ? FontWeight.w900 : FontWeight.w700, color: active ? kNavy : kMuted)),
             subtitle: Text('${_count(d)} منتج · ${d['stores_count'] ?? 0} محل${d['visibility'] == 'hidden' ? ' · مخفي' : ''}', style: const TextStyle(fontSize: 12, color: kMuted)),
             trailing: Switch(value: active, activeThumbColor: kOrange, onChanged: (v) => _toggle(d, v)),
@@ -272,12 +283,22 @@ class _AdminDepartmentsScreenState extends State<AdminDepartmentsScreen> {
     return Scaffold(
       backgroundColor: kBg,
       appBar: navyAppBar(title: 'الأقسام', subtitle: 'شجرة أقسام المنصة'),
-      floatingActionButton: FloatingActionButton.extended(onPressed: () => _edit(null), backgroundColor: kOrange, foregroundColor: Colors.white, icon: const Icon(Icons.add_rounded), label: const Text('قسم جديد')),
+      floatingActionButton: picking ? null : FloatingActionButton.extended(onPressed: () => _edit(null), backgroundColor: kOrange, foregroundColor: Colors.white, icon: const Icon(Icons.add_rounded), label: const Text('قسم جديد')),
       body: _loading
           ? const LoadingView()
           : _error != null && _all.isEmpty
               ? ErrorView(message: errorText(_error), onRetry: _load)
-              : RefreshIndicator(
+              : withPickBar<Map<String, dynamic>>(
+                  items: _shown(null),
+                  idOf: _id,
+                  onDone: _load,
+                  actions: [
+                    PickAction(label: 'تفعيل', icon: Icons.play_arrow_outlined, only: (d) => d['active'] != true, run: (d, _) => _repo.setDepartmentActive(_id(d), true), done: 'اتفعّلوا'),
+                    PickAction(label: 'إيقاف', icon: Icons.pause_outlined, only: (d) => d['active'] == true, confirm: (_) => 'الأقسام دي مش هتظهر للعملاء ولا للمحلات الجديدة لحد ما تفعّلها تاني.', run: (d, _) => _repo.setDepartmentActive(_id(d), false), done: 'اتوقفوا'),
+                    PickAction(label: 'إخفاء من القوايم', icon: Icons.visibility_off_outlined, only: (d) => d['visibility'] != 'hidden', run: (d, _) => _repo.saveDepartment(_id(d), {'visibility': 'hidden'}), done: 'اتخفوا'),
+                    PickAction(label: 'إظهار في القوايم', icon: Icons.visibility_outlined, only: (d) => d['visibility'] == 'hidden', run: (d, _) => _repo.saveDepartment(_id(d), {'visibility': 'visible'}), done: 'ظهروا'),
+                  ],
+                  child: RefreshIndicator(
                   onRefresh: _load,
                   child: ListView(
                     physics: const AlwaysScrollableScrollPhysics(),
@@ -291,6 +312,7 @@ class _AdminDepartmentsScreenState extends State<AdminDepartmentsScreen> {
                       const SizedBox(height: 12),
                       ..._rows(null, 0),
                     ],
+                  ),
                   ),
                 ),
     );

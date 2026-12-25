@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Trash2, Search, X, Image as ImageIcon, Type, BadgeCheck } from 'lucide-react';
+import { Trash2, Search, X, Image as ImageIcon, Type, BadgeCheck, Check, Ban } from 'lucide-react';
 import { PageHeader, Panel } from '../../components/dash/Kit.jsx';
 import { ErrorState } from '../../components/ui/States.jsx';
 import Skeleton from '../../components/ui/Skeleton.jsx';
 import SmartImage from '../../components/ui/SmartImage.jsx';
 import { useToast } from '../../components/ui/Toast.jsx';
 import { cx } from '../../components/ui/cx.js';
+import { usePicker, PickAll, PickBar, PickBox } from '../../components/dash/Picker.jsx';
 import { adminApi, adminKey, adminSession, useAdminApi, fmtNum } from './adminApi.js';
 
 const BGS = ['#1B1B1B', '#7C3AED', '#DB2777', '#EA580C', '#059669', '#2563EB'];
@@ -206,6 +207,9 @@ export default function AdminStories() {
   const [busy, setBusy] = useState('');
   const stores = data?.stores || [];
   const shown = useMemo(() => stores.filter((s) => !term.trim() || `${s.name.ar} ${s.name.en} ${s.slug}`.toLowerCase().includes(term.trim().toLowerCase())), [stores, term]);
+  const shops = usePicker(shown);
+  const live = usePicker(data?.items);
+  const allow = (enabled) => (s) => adminApi(`/stories/stores/${s.slug}`, { method: 'PUT', body: { enabled } });
   const enabledCount = stores.filter((s) => s.enabled).length;
   if (error && !data) return <ErrorState error={error} onRetry={reload} />;
 
@@ -230,10 +234,16 @@ export default function AdminStories() {
           <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
           <input value={term} onChange={(e) => setTerm(e.target.value)} placeholder="دوّر على محل" className="w-full rounded-xl border border-line bg-canvas py-2.5 pe-3 ps-9 text-sm" />
         </div>
+        <PickBar pick={shops} onDone={reload} actions={[
+          { key: 'on', label: 'اسمح بالستوري', icon: Check, only: (s) => !s.enabled, run: allow(true), done: 'اتفعّلت لهم' },
+          { key: 'off', label: 'اقفلها', icon: Ban, only: (s) => s.enabled, run: allow(false), done: 'اتقفلت لهم' },
+        ]} />
+        <PickAll pick={shops} className="!mb-1" />
         {loading && !data ? <Skeleton className="h-48 w-full rounded-xl" /> : (
           <ul className="divide-y divide-line">
             {shown.map((s) => (
               <li key={s.id} className="flex items-center gap-3 py-3">
+                <PickBox pick={shops} id={s.id} label={s.name.ar} />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold">{s.name.ar}</p>
                   <p className="text-xs text-muted">{s.active ? `${fmtNum(s.active)} ستوري شغال دلوقتي` : 'مفيش ستوري شغال'}</p>
@@ -251,6 +261,8 @@ export default function AdminStories() {
       </Panel>
 
       <Panel className="mt-6" title={`الستوري الشغال دلوقتي (${fmtNum(data?.items?.length || 0)})`} subtitle="لو في محتوى مش مناسب امسحه من هنا.">
+        <PickBar pick={live} onDone={reload} actions={[{ key: 'del', label: 'مسح', icon: Trash2, danger: true, run: (s) => adminApi(`/stories/${s.id}`, { method: 'DELETE' }), done: 'اتمسحوا' }]} />
+        <PickAll pick={live} />
         {!data?.items?.length ? <p className="py-6 text-center text-sm text-muted">مفيش ستوري شغال.</p> : (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
             {data.items.map((s) => (
@@ -261,7 +273,7 @@ export default function AdminStories() {
                     ? <div className="flex aspect-[9/16] w-full items-center justify-center p-3 text-center" style={{ backgroundColor: s.bg || '#1B1B1B' }}><span className="line-clamp-6 text-sm font-extrabold text-white" dir="auto">{s.caption}</span></div>
                     : <SmartImage media={s.image} ratio="9 / 16" sizes="200px" className="w-full" />}
                 <div className="space-y-1 p-2">
-                  <p className="flex items-center gap-1 truncate text-xs font-semibold">{s.platform && <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-sky-500" />}<span className="truncate">{s.store.name}</span></p>
+                  <p className="flex items-center gap-1 truncate text-xs font-semibold"><PickBox pick={live} id={s.id} label={s.store.name} />{s.platform && <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-sky-500" />}<span className="truncate">{s.store.name}</span></p>
                   <p className="text-[11px] text-muted">{fmtNum(s.views || 0)} مشاهدة · {fmtNum(s.clicks || 0)} ضغطة</p>
                   {s.kind !== 'text' && s.caption && <p className="line-clamp-2 text-xs">{s.caption}</p>}
                   <button type="button" disabled={busy === `d${s.id}`} onClick={() => call(`d${s.id}`, `/stories/${s.id}`, undefined, 'اتمسح')} className="inline-flex items-center gap-1 text-xs text-red-600"><Trash2 className="h-3.5 w-3.5" />مسح</button>

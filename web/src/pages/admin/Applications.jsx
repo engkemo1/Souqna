@@ -5,6 +5,7 @@ import Button from '../../components/ui/Button.jsx';
 import { ErrorState, EmptyState } from '../../components/ui/States.jsx';
 import Skeleton from '../../components/ui/Skeleton.jsx';
 import { useToast } from '../../components/ui/Toast.jsx';
+import { usePicker, PickAll, PickBar, PickBox } from '../../components/dash/Picker.jsx';
 import { adminApi, useAdminApi, fmtDateTime } from './adminApi.js';
 
 /*
@@ -16,7 +17,7 @@ import { adminApi, useAdminApi, fmtDateTime } from './adminApi.js';
 const errMsg = (x) => x?.message || 'حصل خطأ';
 const wa = (phone) => `https://wa.me/20${String(phone || '').replace(/^0/, '')}?text=${encodeURIComponent('أهلاً، معاك فريق Twist بخصوص طلب انضمام محلك.')}`;
 
-function Card({ a, onDone }) {
+function Card({ a, pick, onDone }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const act = async (kind) => {
@@ -37,7 +38,8 @@ function Card({ a, onDone }) {
   return (
     <div className="rounded-2xl border border-line bg-white p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
+        <PickBox pick={pick} id={a.id} label={a.name} />
+        <div className="min-w-0 flex-1">
           <p className="text-lg font-bold">{a.name}</p>
           <p className="mt-0.5 flex items-center gap-1.5 text-sm text-muted"><UserRound className="h-3.5 w-3.5" />{a.owner} · {fmtDateTime(a.appliedAt)}</p>
         </div>
@@ -64,14 +66,20 @@ export default function AdminApplications() {
   const [tab, setTab] = useState('pending');
   const { data, error, loading, reload } = useAdminApi(`/applications?status=${tab}`, { every: 30000 });
   const c = data?.counts || {};
+  const pick = usePicker(data?.items);
+  const actions = [
+    { key: 'yes', label: 'قبول وتفعيل', icon: CheckCircle2, variant: 'primary', confirm: 'المحلات دي هتظهر للزباين، وكل صاحب محل هيوصله إشعار.', run: (a) => adminApi(`/applications/${a.id}/approve`, { method: 'POST', body: {} }), done: 'اتفعّلوا وأصحابهم اتبلّغوا' },
+    { key: 'no', label: 'رفض', icon: XCircle, danger: true, only: (a) => a.status !== 'rejected', ask: { title: 'سبب الرفض', text: 'محتاجين بيانات أوضح عن المحل. كلّمنا على واتساب.', hint: 'نفس السبب هيظهر لكل المحلات المحددة.' }, run: (a, reason) => adminApi(`/applications/${a.id}/reject`, { method: 'POST', body: { reason } }), done: 'اترفضوا وأصحابهم اتبلّغوا' },
+  ];
   return (
     <div className="space-y-5">
       <PageHeader title="طلبات الانضمام" subtitle="المحلات اللي سجّلت بنفسها. راجع الطلب وفعّله بضغطة، وصاحب المحل بيوصله إشعار." />
       <FilterTabs value={tab} onChange={setTab} options={[{ value: 'pending', label: `في الانتظار${c.pending ? ` (${c.pending})` : ''}` }, { value: 'rejected', label: `المرفوضة${c.rejected ? ` (${c.rejected})` : ''}` }]} />
+      <PickBar pick={pick} actions={actions} onDone={reload} />
       {error ? <ErrorState error={error} onRetry={reload} />
         : loading ? <Skeleton className="h-40 w-full" />
         : !data?.items?.length ? <EmptyState title={tab === 'pending' ? 'مفيش طلبات جديدة' : 'مفيش طلبات مرفوضة'} />
-        : <Panel title={`${data.items.length} طلب`}><div className="space-y-3">{data.items.map((a) => <Card key={a.id} a={a} onDone={reload} />)}</div></Panel>}
+        : <Panel title={`${data.items.length} طلب`}><PickAll pick={pick} /><div className="space-y-3">{data.items.map((a) => <Card key={a.id} a={a} pick={pick} onDone={reload} />)}</div></Panel>}
     </div>
   );
 }

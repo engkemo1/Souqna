@@ -8,6 +8,7 @@ import '../../theme.dart';
 import '../../util/format.dart';
 import '../../widgets/app_states.dart';
 import '../../widgets/empty_state.dart';
+import '../../widgets/pick.dart';
 
 /// Platform coupons funded by Twist: see usage and switch them on or off. Tap + to make a new one.
 class AdminCouponsScreen extends StatefulWidget {
@@ -17,7 +18,7 @@ class AdminCouponsScreen extends StatefulWidget {
   State<AdminCouponsScreen> createState() => _AdminCouponsScreenState();
 }
 
-class _AdminCouponsScreenState extends State<AdminCouponsScreen> {
+class _AdminCouponsScreenState extends State<AdminCouponsScreen> with PickMany {
   String _term = '';
   late Future<List<AdminCoupon>> _future = context.read<AdminRepository>().coupons();
 
@@ -53,7 +54,7 @@ class _AdminCouponsScreenState extends State<AdminCouponsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: navyAppBar(title: 'كوبونات تويست'),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: picking ? null : FloatingActionButton.extended(
         backgroundColor: kOrange,
         foregroundColor: Colors.white,
         onPressed: _create,
@@ -70,7 +71,17 @@ class _AdminCouponsScreenState extends State<AdminCouponsScreen> {
           if (all.isEmpty) {
             return const EmptyState(icon: Icons.local_offer_outlined, title: 'مفيش كوبونات', body: 'اضغط «كوبون جديد» وابدأ.');
           }
-          return RefreshIndicator(
+          final repo = context.read<AdminRepository>();
+          return withPickBar<AdminCoupon>(
+            items: items,
+            idOf: (c) => c.id,
+            onDone: _refresh,
+            actions: [
+              PickAction(label: 'تفعيل', icon: Icons.play_arrow_outlined, only: (c) => !c.active, run: (c, _) => repo.setCouponActive(c, true), done: 'اتفعّلوا'),
+              PickAction(label: 'إيقاف', icon: Icons.pause_outlined, only: (c) => c.active, run: (c, _) => repo.setCouponActive(c, false), done: 'اتوقفوا'),
+              PickAction(label: 'حذف', icon: Icons.delete_outline, danger: true, confirm: (_) => 'اللي اتستخدم قبل كده هيتوقف ويفضل في السجل، والباقي هيتحذف نهائي.', run: (c, _) async => repo.adminCall('DELETE', '/coupons/${c.id}'), done: 'اتحذفوا'),
+            ],
+            child: RefreshIndicator(
             onRefresh: _refresh,
             child: ListView.separated(
               physics: const AlwaysScrollableScrollPhysics(),
@@ -87,10 +98,12 @@ class _AdminCouponsScreenState extends State<AdminCouponsScreen> {
                 i -= 1;
                 final c = items[i];
                 return Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: kLine)),
+                  padding: const EdgeInsetsDirectional.fromSTEB(6, 14, 14, 14),
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: picked.contains(c.id) ? kOrange : kLine)),
                   child: Row(
                     children: [
+                      pickBox(c.id),
+                      const SizedBox(width: 4),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -107,6 +120,7 @@ class _AdminCouponsScreenState extends State<AdminCouponsScreen> {
                   ),
                 );
               },
+            ),
             ),
           );
         },

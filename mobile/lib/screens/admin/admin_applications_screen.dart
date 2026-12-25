@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../data/admin_repository.dart';
 import '../../theme.dart';
 import '../../widgets/app_states.dart';
+import '../../widgets/pick.dart';
 
 Map<String, dynamic> _m(Object? v) => v is Map ? Map<String, dynamic>.from(v) : <String, dynamic>{};
 List<Map<String, dynamic>> _l(Object? v) => v is List ? v.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() : [];
@@ -45,7 +46,7 @@ class _List extends StatefulWidget {
   State<_List> createState() => _ListState();
 }
 
-class _ListState extends State<_List> with AutomaticKeepAliveClientMixin {
+class _ListState extends State<_List> with AutomaticKeepAliveClientMixin, PickMany {
   late Future<Map<String, dynamic>> _future = _load();
 
   @override
@@ -109,6 +110,7 @@ class _ListState extends State<_List> with AutomaticKeepAliveClientMixin {
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    final repo = context.read<AdminRepository>();
     return RefreshIndicator(
       onRefresh: _reload,
       child: FutureBuilder<Map<String, dynamic>>(
@@ -120,11 +122,21 @@ class _ListState extends State<_List> with AutomaticKeepAliveClientMixin {
           if (items.isEmpty) {
             return ListView(children: [Padding(padding: const EdgeInsets.all(48), child: Text(widget.status == 'pending' ? 'مفيش طلبات جديدة' : 'مفيش طلبات مرفوضة', textAlign: TextAlign.center, style: const TextStyle(color: kMuted)))]);
           }
-          return ListView.separated(
+          return withPickBar<Map<String, dynamic>>(
+            items: items,
+            idOf: (a) => a['id'] as int,
+            onDone: _reload,
+            actions: [
+              PickAction(label: 'قبول وتفعيل', icon: Icons.check_circle_outline, main: true, confirm: (_) => 'المحلات دي هتظهر للزباين، وكل صاحب محل هيوصله إشعار.', run: (a, _) => repo.approveApplication(a['id'] as int), done: 'اتفعّلوا وأصحابهم اتبلّغوا'),
+              if (widget.status != 'rejected')
+                PickAction(label: 'رفض', icon: Icons.close, danger: true, text: 'محتاجين بيانات أوضح عن المحل. كلّمنا على واتساب.', textHint: 'نفس السبب هيظهر لكل المحلات المحددة.', run: (a, reason) => repo.rejectApplication(a['id'] as int, reason ?? ''), done: 'اترفضوا وأصحابهم اتبلّغوا'),
+            ],
+            child: ListView.separated(
             padding: const EdgeInsets.all(14),
             itemCount: items.length,
             separatorBuilder: (_, __) => const SizedBox(height: 12),
-            itemBuilder: (_, i) => _Card(a: items[i], onApprove: () => _approve(items[i]), onReject: () => _reject(items[i])),
+            itemBuilder: (_, i) => _Card(a: items[i], box: pickBox(items[i]['id'] as int), onApprove: () => _approve(items[i]), onReject: () => _reject(items[i])),
+            ),
           );
         },
       ),
@@ -133,8 +145,9 @@ class _ListState extends State<_List> with AutomaticKeepAliveClientMixin {
 }
 
 class _Card extends StatelessWidget {
-  const _Card({required this.a, required this.onApprove, required this.onReject});
+  const _Card({required this.a, required this.box, required this.onApprove, required this.onReject});
   final Map<String, dynamic> a;
+  final Widget box;
   final VoidCallback onApprove;
   final VoidCallback onReject;
 
@@ -156,6 +169,8 @@ class _Card extends StatelessWidget {
         children: [
           Row(
             children: [
+              box,
+              const SizedBox(width: 4),
               Expanded(child: Text(_t(a['name']), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),

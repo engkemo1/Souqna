@@ -10,6 +10,7 @@ import '../../widgets/app_chrome.dart';
 import '../../widgets/app_states.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/net_image.dart';
+import '../../widgets/pick.dart';
 
 /// The store's sections (categories): add, rename, delete. Official sections can be hidden but not renamed.
 class OwnerCategoriesScreen extends StatefulWidget {
@@ -19,7 +20,7 @@ class OwnerCategoriesScreen extends StatefulWidget {
   State<OwnerCategoriesScreen> createState() => _OwnerCategoriesScreenState();
 }
 
-class _OwnerCategoriesScreenState extends State<OwnerCategoriesScreen> {
+class _OwnerCategoriesScreenState extends State<OwnerCategoriesScreen> with PickMany {
   late Future<List<Map<String, dynamic>>> _future = context.read<Repository>().ownerCategories();
 
   Future<void> _refresh() async {
@@ -160,7 +161,7 @@ class _OwnerCategoriesScreenState extends State<OwnerCategoriesScreen> {
     return Scaffold(
       backgroundColor: kBg,
       appBar: navyAppBar(title: 'الأقسام', actions: [IconButton(tooltip: 'طلب قسم جديد من Twist', onPressed: _requests, icon: const Icon(Icons.add_comment_outlined))]),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: picking ? null : FloatingActionButton.extended(
         backgroundColor: kOrange,
         foregroundColor: Colors.white,
         onPressed: () => _edit(),
@@ -177,9 +178,11 @@ class _OwnerCategoriesScreenState extends State<OwnerCategoriesScreen> {
           final tops = all.where((c) => c['parentId'] == null).toList();
           Widget row(Map<String, dynamic> c, {bool sub = false}) => Container(
                 margin: EdgeInsets.only(bottom: 8, right: sub ? 22 : 0),
-                padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+                padding: const EdgeInsets.fromLTRB(6, 6, 6, 6),
                 decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: kLine)),
                 child: Row(children: [
+                  pickBox((c['id'] as num).toInt()),
+                  const SizedBox(width: 4),
                   if (MediaImage.fromJson(c['image']) != null)
                     Padding(
                       padding: const EdgeInsetsDirectional.only(end: 10),
@@ -196,7 +199,15 @@ class _OwnerCategoriesScreenState extends State<OwnerCategoriesScreen> {
                   IconButton(icon: const Icon(LucideIcons.trash2, size: 18, color: kSale), onPressed: () => _delete(c)),
                 ]),
               );
-          return RefreshIndicator(
+          final repo = context.read<Repository>();
+          return withPickBar<Map<String, dynamic>>(
+            items: all,
+            idOf: (c) => (c['id'] as num).toInt(),
+            onDone: _refresh,
+            actions: [
+              PickAction(label: 'مسح', icon: Icons.delete_outline, danger: true, confirm: (_) => 'هيتمسحوا من محلك بس. المنتجات اللي جواهم مش بتتمسح.', run: (c, _) => repo.deleteOwnerCategory((c['id'] as num).toInt()), done: 'اتمسحوا'),
+            ],
+            child: RefreshIndicator(
             onRefresh: _refresh,
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
@@ -207,6 +218,7 @@ class _OwnerCategoriesScreenState extends State<OwnerCategoriesScreen> {
                   for (final s in all.where((c) => c['parentId'] == t['id'])) row(s, sub: true),
                 ],
               ],
+            ),
             ),
           );
         },

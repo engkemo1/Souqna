@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Plus, Pencil, Trash2, Ticket } from 'lucide-react';
+import { Plus, Pencil, Trash2, Ticket, Play, Pause } from 'lucide-react';
 import { PageHeader } from '../../components/dash/Kit.jsx';
 import Button from '../../components/ui/Button.jsx';
 import Badge from '../../components/ui/Badge.jsx';
@@ -9,12 +9,14 @@ import { ErrorState, EmptyState } from '../../components/ui/States.jsx';
 import Skeleton from '../../components/ui/Skeleton.jsx';
 import { useToast } from '../../components/ui/Toast.jsx';
 import { adminApi, useAdminApi, fmtNum, fmtMoney } from './adminApi.js';
+import { usePicker, PickAll, PickBar, PickBox } from '../../components/dash/Picker.jsx';
 import { CommissionImpact } from './economics.jsx';
 
 const EMPTY = { code: '', type: 'percentage', value: 10, max_discount: '', min_subtotal: 0, first_order_only: false, per_phone_limit: 1, title_ar: '', title_en: '', starts_at: '', ends_at: '', usage_limit: '', promoted: false, active: true };
 const TYPE_AR = { percentage: 'نسبة %', fixed: 'مبلغ ثابت', free_shipping: 'شحن مجاني' };
 const describe = (c) => (c.type === 'percentage' ? `خصم ${c.value}%${c.max_discount ? ` (حتى ${fmtMoney(c.max_discount)})` : ''}` : c.type === 'fixed' ? `خصم ${fmtMoney(c.value)}` : 'شحن مجاني');
 const num = (v) => (v === '' || v == null ? null : Number(v));
+const toBody = (f) => ({ code: f.code, type: f.type, value: Number(f.value) || 0, max_discount: num(f.max_discount), min_subtotal: Number(f.min_subtotal) || 0, first_order_only: !!f.first_order_only, per_phone_limit: Number(f.per_phone_limit) || 1, title_ar: f.title_ar, title_en: f.title_en, starts_at: f.starts_at || null, ends_at: f.ends_at || null, usage_limit: num(f.usage_limit), promoted: !!f.promoted, active: !!f.active });
 
 function CouponSheet({ coupon, onClose, onSaved }) {
   const toast = useToast();
@@ -27,7 +29,7 @@ function CouponSheet({ coupon, onClose, onSaved }) {
   const open = !!coupon;
   const save = async (e) => {
     e?.preventDefault(); setBusy(true); setErrs({});
-    const body = { code: f.code, type: f.type, value: Number(f.value) || 0, max_discount: num(f.max_discount), min_subtotal: Number(f.min_subtotal) || 0, first_order_only: f.first_order_only, per_phone_limit: Number(f.per_phone_limit) || 1, title_ar: f.title_ar, title_en: f.title_en, starts_at: f.starts_at || null, ends_at: f.ends_at || null, usage_limit: num(f.usage_limit), promoted: f.promoted, active: f.active };
+    const body = toBody(f);
     try {
       await (isNew ? adminApi('/coupons', { method: 'POST', body }) : adminApi(`/coupons/${coupon.id}`, { method: 'PUT', body }));
       toast({ title: isNew ? 'اتضاف الكوبون' : 'اتحفظ' }); onSaved(); onClose();
@@ -75,17 +77,27 @@ export default function Coupons() {
     if (!window.confirm(`حذف كوبون "${c.code}"؟`)) return;
     try { const r = await adminApi(`/coupons/${c.id}`, { method: 'DELETE' }); toast({ title: r.deactivated ? 'اتوقف (مستخدم قبل كده، فاتحفظ في السجل)' : 'اتحذف' }); reload(); } catch (x) { toast({ tone: 'error', title: x.message }); }
   };
-  if (error && !data) return <ErrorState error={error} onRetry={reload} />;
   const list = data?.items || [];
+  const pick = usePicker(list);
+  const setActive = (active) => (c) => adminApi(`/coupons/${c.id}`, { method: 'PUT', body: toBody({ ...c, active }) });
+  const actions = [
+    { key: 'on', label: 'تفعيل', icon: Play, only: (c) => !c.active, run: setActive(true), done: 'اتفعّلوا' },
+    { key: 'off', label: 'إيقاف', icon: Pause, only: (c) => c.active, run: setActive(false), done: 'اتوقفوا' },
+    { key: 'del', label: 'حذف', icon: Trash2, danger: true, confirm: 'اللي اتستخدم قبل كده هيتوقف ويفضل في السجل، والباقي هيتحذف نهائي.', run: (c) => adminApi(`/coupons/${c.id}`, { method: 'DELETE' }), done: 'اتحذفوا' },
+  ];
+  if (error && !data) return <ErrorState error={error} onRetry={reload} />;
   return (
     <div>
       <PageHeader title="الكوبونات" subtitle="أكواد خصم من Twist بتشتغل على كل المحلات (كوبونات المحل الواحد بيعملها صاحب المحل من لوحته)" actions={<Button icon={Plus} onClick={() => setEdit('new')}>كوبون جديد</Button>} />
+      <PickBar pick={pick} actions={actions} onDone={reload} />
+      <PickAll pick={pick} />
       {loading && !data ? <Skeleton className="h-64 w-full rounded-2xl" /> : !list.length ? <EmptyState icon={Ticket} title="مفيش كوبونات" body="أضف أول كوبون، مثلاً خصم أول طلب." /> : (
         <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {list.map((c) => (
             <li key={c.id} className="flex flex-col rounded-2xl border border-line bg-elevated p-4">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0"><p className="font-mono text-lg font-bold" dir="ltr">{c.code}</p><p className="truncate text-[13px] text-muted">{c.title_ar}</p></div>
+              <div className="flex items-start gap-2">
+                <PickBox pick={pick} id={c.id} label={c.code} />
+                <div className="min-w-0 flex-1"><p className="text-right font-mono text-lg font-bold" dir="ltr">{c.code}</p><p className="truncate text-[13px] text-muted">{c.title_ar}</p></div>
                 <div className="flex flex-col items-end gap-1">{!c.active && <Badge tone="danger" size="sm">متوقف</Badge>}{c.promoted && c.active && <Badge tone="info" size="sm">معروض</Badge>}</div>
               </div>
               <p className="mt-2 text-sm font-semibold">{describe(c)}</p>

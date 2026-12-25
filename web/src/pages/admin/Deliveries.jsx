@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { ATTEMPT_REASONS } from '../../lib/orderReasons.js';
 import DeleteButton from './DeleteButton.jsx';
-import { Phone, MessageCircle, MapPin, PackageCheck, PackageOpen, Banknote } from 'lucide-react';
+import { Phone, MessageCircle, MapPin, PackageCheck, PackageOpen, Banknote, Bike } from 'lucide-react';
 import { PageHeader, KpiCard } from '../../components/dash/Kit.jsx';
 import Button from '../../components/ui/Button.jsx';
 import { Field, Input, Select } from '../../components/ui/Field.jsx';
 import { ErrorState, EmptyState } from '../../components/ui/States.jsx';
 import Skeleton from '../../components/ui/Skeleton.jsx';
 import { useToast } from '../../components/ui/Toast.jsx';
+import { usePicker, PickAll, PickBar, PickBox } from '../../components/dash/Picker.jsx';
 import { adminApi, useAdminApi, fmtMoney, fmtNum, fmtDateTime, ORDER_STATUS_AR, waLink } from './adminApi.js';
 import SmartImage from '../../components/ui/SmartImage.jsx';
 import ZoomImage from '../../components/admin/ZoomImage.jsx';
@@ -26,9 +27,7 @@ export default function Deliveries() {
   const toast = useToast();
   const [busy, setBusy] = useState(null);
   const [runDraft, setRunDraft] = useState({});
-  const [picked, setPicked] = useState([]);
   const [etaEdit, setEtaEdit] = useState(null);
-  const [confirmMerge, setConfirmMerge] = useState(false);
   const [fCity, setFCity] = useState('');
   const [fPerson, setFPerson] = useState('');
   const [failEdit, setFailEdit] = useState(null);
@@ -46,13 +45,6 @@ export default function Deliveries() {
     setBusy(`sponsor:${o.id}`);
     try { await adminApi(`/orders/${o.id}/delivery-sponsor`, { method: 'PATCH', body: { collected } }); toast({ title: collected ? 'اتسجل تحصيل مساهمة المحل' : 'اتسجل إن المساهمة لسه متحصلتش' }); reload(); }
     catch (x) { toast({ tone: 'error', title: x.message }); }
-    setBusy(null);
-  };
-  const togglePick = (id) => { setConfirmMerge(false); setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id])); };
-  const merge = async () => {
-    setBusy('merge');
-    try { await adminApi('/orders/merge', { method: 'POST', body: { ids: picked } }); toast({ title: 'اتدمجت في توصيلة واحدة. حدّد رسوم الشحن للتوصيلة الجديدة.' }); setPicked([]); setConfirmMerge(false); reload(); }
-    catch (x) { toast({ tone: 'error', title: x.code === 'different_customers' ? 'الأوردرات دي لعملاء مختلفين' : x.code === 'order_not_mergeable' ? 'في أوردر المندوب استلمه خلاص. مينفعش يتدمج.' : x.message }); }
     setBusy(null);
   };
   const unmerge = async (o) => {
@@ -136,7 +128,6 @@ export default function Deliveries() {
       'من فضلك أكد استلام المهمة.',
     ].join('\n');
   };
-  if (error && !data) return <ErrorState error={error} onRetry={reload} />;
   const orders = data?.orders || [];
   const sum = (st) => orders.filter((o) => o.status === st).reduce((s, o) => s + o.total, 0);
   const ageHours = (o) => { const v = o.handoff_at || o.created_at; const d = new Date(String(v || '').includes('T') ? v : `${String(v || '').replace(' ', 'T')}Z`); return Number.isNaN(d.getTime()) ? 0 : (Date.now() - d.getTime()) / 3600e3; };
@@ -145,6 +136,25 @@ export default function Deliveries() {
   const cities = [...new Set(orders.map((o) => o.city).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ar'));
   const visible = orders.filter((o) => (!fCity || o.city === fCity) && (!fPerson || String(o.delivery_person_id || 0) === fPerson))
     .sort((a, b) => Number(isLate(b)) - Number(isLate(a)) || String(a.city || '').localeCompare(String(b.city || ''), 'ar') || a.id - b.id);
+  // --- the selection: a courier for many orders at once, then «استلمناه» and «تم التسليم» for the whole round
+  const canPickUp = (o) => o.status === 'processing' && (!o.delivery_group || (o.delivery_route_ready_count === o.delivery_route_count && o.delivery_fee_status === 'confirmed'));
+  const canHandOver = (o) => o.status === 'shipped' && !(o.try_sizes && !o.try_sizes.outcome) && (!o.delivery_group || (o.delivery_mode === 'split' ? runKey(o) === o.delivery_collection_route_id && o.delivery_group_all_shipped : o.delivery_route_shipped_count === o.delivery_route_count));
+  const shownOrder = GROUPS.flatMap((g) => visible.filter((o) => o.status === g.key));
+  const pick = usePicker(shownOrder);
+  const step = (status) => (o) => adminApi(`/orders/${o.id}/status`, { method: 'PATCH', body: { status } });
+  const cashOf = (list) => { const seen = new Set(); return list.reduce((a, o) => { const k = o.delivery_group || `o${o.id}`; if (seen.has(k)) return a; seen.add(k); return a + ((o.delivery_group ? o.delivery_group_total : o.total) || 0); }, 0); };
+  const bulk = [
+    { key: 'courier', label: 'اختار مندوب', icon: Bike, variant: 'primary', group: runKey, done: 'اتحدد المندوب',
+      ask: { title: 'مين هيوصّلهم؟', empty: 'مفيش مناديب شغّالين. ضيف مندوب الأول.', options: (peopleData?.items || []).filter((x) => x.active).map((x) => [x.id, x.name]) },
+      run: (o, id) => adminApi('/delivery-runs', { method: 'PATCH', body: { orderId: o.id, courierCost: o.delivery_courier_cost ?? null, deliveryPersonId: Number(id) } }) },
+    { key: 'next', label: 'استلمناهم من المحل', icon: PackageOpen, only: canPickUp, group: runKey, confirm: 'الأوردرات هتنتقل لـ «في الطريق» والعملاء هيتبلّغوا.', run: step('shipped'), done: 'بقوا في الطريق' },
+    { key: 'done', label: 'تم التسليم', only: canHandOver, group: (o) => o.delivery_group || runKey(o), confirm: (list) => `ده بيأكد إن المندوب سلّم وحصّل ${fmtMoney(cashOf(list))} من العملاء.`, run: step('delivered'), done: 'اتسلّموا' },
+    { key: 'merge', label: 'دمج في توصيلة واحدة (نفس العميل)', together: true, min: 2, only: (o) => ['pending', 'confirmed', 'processing'].includes(o.status),
+      confirm: 'هيبقوا مندوب واحد وشحن واحد وتحصيل واحد من العميل. حدّد رسوم الشحن للتوصيلة الجديدة بعد الدمج.',
+      explain: (x) => (x.code === 'different_customers' ? 'الأوردرات دي لعملاء مختلفين' : x.code === 'order_not_mergeable' ? 'في أوردر المندوب استلمه خلاص، مينفعش يتدمج' : ''),
+      run: (list) => adminApi('/orders/merge', { method: 'POST', body: { ids: list.map((o) => o.id) } }), done: 'اتدمجوا' },
+  ];
+  if (error && !data) return <ErrorState error={error} onRetry={reload} />;
   // today's round per courier: what to pay the shops, what to collect, one WhatsApp with everything
   const live = orders.filter((o) => ['processing', 'shipped'].includes(o.status));
   const rounds = [...new Set(live.map((o) => o.delivery_person_id || 0))].map((pid) => {
@@ -196,7 +206,7 @@ export default function Deliveries() {
             <li key={n} className="flex gap-3"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-brand text-sm font-bold text-white">{n}</span><div><p className="font-semibold">{t}</p><p className="mt-0.5 text-[13px] leading-5 text-muted">{d}</p></div></li>
           ))}
         </ol>
-        <p className="mt-4 text-[13px] leading-6 text-muted"><strong className="text-fg">عميل طلب أكتر من أوردر؟</strong> علّم عليهم من المربع الصغير جنب الرقم واضغط «دمج»: مندوب واحد وشحن واحد. <strong className="text-fg">متأخر؟</strong> الأوردر بيطلع الأول وعليه علامة حمرا. <strong className="text-fg">«تدفع للمحل»</strong> هو صافي المحل، و<strong className="text-fg">«تاخد من العميل»</strong> هو الإجمالي بالشحن.</p>
+        <p className="mt-4 text-[13px] leading-6 text-muted"><strong className="text-fg">عميل طلب أكتر من أوردر؟</strong> علّم عليهم من المربع جنب الرقم، ومن «المزيد» اضغط «دمج»: مندوب واحد وشحن واحد. <strong className="text-fg">جولة كاملة؟</strong> حدد أوردراتها واختار المندوب أو سجّل الاستلام والتسليم لها مرة واحدة. <strong className="text-fg">متأخر؟</strong> الأوردر بيطلع الأول وعليه علامة حمرا. <strong className="text-fg">«تدفع للمحل»</strong> هو صافي المحل، و<strong className="text-fg">«تاخد من العميل»</strong> هو الإجمالي بالشحن.</p>
       </section>
       <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <KpiCard label="جاهز للاستلام" value={orders.filter((o) => o.status === 'processing').length} icon={PackageOpen} tone="brand" format={fmtNum} loading={loading && !data} />
@@ -233,19 +243,9 @@ export default function Deliveries() {
         </div>
       )}
       {loading && !data ? <Skeleton className="h-64 w-full rounded-2xl" /> : !orders.length ? <EmptyState icon={PackageCheck} title="مفيش توصيلات مفتوحة" body="طلبات سلة Twist أو الطلبات اللي يحولها محل هتظهر هنا، وهيوصلك تنبيه لما محل يجهز طلبه للاستلام." /> : (
-        <div className="space-y-8">
-          {picked.length > 0 && (
-            <div className="sticky top-2 z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand/30 bg-white p-3 shadow-lg">
-              <p className="text-sm font-semibold">{picked.length < 2 ? 'حدد أوردر تاني لنفس العميل عشان تدمجهم' : `دمج ${fmtNum(picked.length)} أوردر في توصيلة واحدة`}</p>
-              <div className="flex gap-2">
-                {picked.length >= 2 && (confirmMerge
-                  ? <Button size="sm" variant="brand" loading={busy === 'merge'} onClick={merge}>أكّد الدمج</Button>
-                  : <Button size="sm" variant="brand" onClick={() => setConfirmMerge(true)}>دمج</Button>)}
-                <Button size="sm" variant="outline" onClick={() => { setPicked([]); setConfirmMerge(false); }}>إلغاء التحديد</Button>
-              </div>
-              {confirmMerge && <p className="basis-full text-xs text-muted">هيبقوا مندوب واحد وشحن واحد وتحصيل واحد من العميل. رسوم الشحن بترجع «Twist هتحددها» وتحددها مرة واحدة للتوصيلة. لازم يكونوا لنفس العميل والمندوب لسه ماستلمهمش.</p>}
-            </div>
-          )}
+        <div className="space-y-6">
+          <PickBar pick={pick} actions={bulk} onDone={reload} className="!mb-0" />
+          <PickAll pick={pick} className="!mb-0" />
           {GROUPS.map((g) => {
             const list = visible.filter((o) => o.status === g.key);
             if (!list.length) return null;
@@ -255,7 +255,7 @@ export default function Deliveries() {
                 <ul className="grid gap-3 lg:grid-cols-2">
                   {list.map((o) => (
                     <li key={o.id} className="rounded-2xl border border-line bg-elevated p-4">
-                      <div className="flex items-center justify-between gap-2"><label className="flex items-center gap-2 font-mono text-sm font-semibold" dir="ltr">{['pending', 'confirmed', 'processing'].includes(o.status) && <input type="checkbox" aria-label="حدد للدمج" checked={picked.includes(o.id)} onChange={() => togglePick(o.id)} />}#{o.number}</label><span className="flex items-center gap-1.5">{isLate(o) && <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-bold text-red-700">متأخر {Math.floor(ageHours(o))} ساعة</span>}{o.delivery_group_count > 1 && <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-semibold text-muted">{fmtNum(o.delivery_group_count)} محلات</span>}</span></div>
+                      <div className="flex items-center justify-between gap-2"><span className="flex items-center gap-2"><PickBox pick={pick} id={o.id} label={o.number} /><span className="font-mono text-sm font-semibold" dir="ltr">#{o.number}</span></span><span className="flex items-center gap-1.5">{isLate(o) && <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-bold text-red-700">متأخر {Math.floor(ageHours(o))} ساعة</span>}{o.delivery_group_count > 1 && <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-semibold text-muted">{fmtNum(o.delivery_group_count)} محلات</span>}</span></div>
                       <div className="mt-2 rounded-lg bg-secondary px-3 py-2 text-sm">
                         {etaEdit?.id === o.id ? (
                           <div className="space-y-2">

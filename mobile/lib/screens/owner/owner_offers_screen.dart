@@ -8,6 +8,7 @@ import '../../util/format.dart';
 import '../../widgets/app_chrome.dart';
 import '../../widgets/app_states.dart';
 import '../../widgets/empty_state.dart';
+import '../../widgets/pick.dart';
 
 /// The store's own coupons: create, edit, switch on/off, delete.
 class OwnerOffersScreen extends StatefulWidget {
@@ -17,7 +18,7 @@ class OwnerOffersScreen extends StatefulWidget {
   State<OwnerOffersScreen> createState() => _OwnerOffersScreenState();
 }
 
-class _OwnerOffersScreenState extends State<OwnerOffersScreen> {
+class _OwnerOffersScreenState extends State<OwnerOffersScreen> with PickMany {
   late Future<List<Map<String, dynamic>>> _future = context.read<Repository>().ownerOffers();
 
   Future<void> _refresh() async {
@@ -52,7 +53,7 @@ class _OwnerOffersScreenState extends State<OwnerOffersScreen> {
     return Scaffold(
       backgroundColor: kBg,
       appBar: navyAppBar(title: 'العروض والكوبونات'),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: picking ? null : FloatingActionButton.extended(
         backgroundColor: kOrange,
         foregroundColor: Colors.white,
         onPressed: () => _create(),
@@ -66,7 +67,18 @@ class _OwnerOffersScreenState extends State<OwnerOffersScreen> {
           if (snap.hasError) return ErrorView(message: errorText(snap.error), onRetry: _refresh);
           final items = snap.requireData;
           if (items.isEmpty) return const EmptyState(icon: Icons.local_offer_outlined, title: 'مفيش كوبونات', body: 'اعمل كوبون خصم لعملاءك واضغط «كوبون جديد».');
-          return RefreshIndicator(
+          final repo = context.read<Repository>();
+          int idOf(Map<String, dynamic> o) => (o['id'] as num).toInt();
+          return withPickBar<Map<String, dynamic>>(
+            items: items,
+            idOf: idOf,
+            onDone: _refresh,
+            actions: [
+              PickAction(label: 'تفعيل', icon: Icons.play_arrow_outlined, only: (o) => o['active'] != true, run: (o, _) => repo.setOwnerOfferActive(idOf(o), true), done: 'اتفعّلوا'),
+              PickAction(label: 'إيقاف', icon: Icons.pause_outlined, only: (o) => o['active'] == true, run: (o, _) => repo.setOwnerOfferActive(idOf(o), false), done: 'اتوقفوا'),
+              PickAction(label: 'مسح', icon: Icons.delete_outline, danger: true, run: (o, _) => repo.deleteOwnerOffer(idOf(o)), done: 'اتمسحوا'),
+            ],
+            child: RefreshIndicator(
             onRefresh: _refresh,
             child: ListView.separated(
               physics: const AlwaysScrollableScrollPhysics(),
@@ -78,20 +90,22 @@ class _OwnerOffersScreenState extends State<OwnerOffersScreen> {
                 final title = o['title'] is Map ? ((o['title'] as Map)['ar'] ?? '').toString() : '';
                 final on = o['active'] == true;
                 return Container(
-                  padding: const EdgeInsets.all(14),
+                  padding: const EdgeInsetsDirectional.fromSTEB(6, 12, 8, 12),
                   decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: kLine)),
                   child: Row(
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                        decoration: BoxDecoration(color: const Color(0xFFFFF4EC), borderRadius: BorderRadius.circular(12), border: Border.all(color: kOrange)),
-                        child: Text('${o['code']}', style: const TextStyle(fontWeight: FontWeight.w900, color: kNavy, letterSpacing: 1.2)),
-                      ),
-                      const SizedBox(width: 12),
+                      pickBox(idOf(o)),
+                      const SizedBox(width: 6),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                              decoration: BoxDecoration(color: const Color(0xFFFFF4EC), borderRadius: BorderRadius.circular(12), border: Border.all(color: kOrange)),
+                              child: Text('${o['code']}', style: const TextStyle(fontWeight: FontWeight.w900, color: kNavy, letterSpacing: 1.2)),
+                            ),
+                            const SizedBox(height: 6),
                             Text(_label(o), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: kNavy)),
                             if (title.isNotEmpty) Text(title, style: const TextStyle(color: kMuted, fontSize: 12.5)),
                             Text('اتستخدم ${o['usageCount'] ?? 0} مرة${o['minSubtotal'] != null && (o['minSubtotal'] as num) > 0 ? ' · من ${o['minSubtotal']} ج.م' : ''}', style: const TextStyle(color: kMuted, fontSize: 12)),
@@ -145,6 +159,7 @@ class _OwnerOffersScreenState extends State<OwnerOffersScreen> {
                   ),
                 );
               },
+            ),
             ),
           );
         },

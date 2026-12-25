@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { History, Plus, Pencil, Copy, Play, Pause, Trash2, Eye, Package, Settings2, Layers, TicketPercent, Flame, CalendarClock, Hourglass, FileText, Percent } from 'lucide-react';
 import { api } from '../../lib/api.js';
+import { usePicker, PickAll, PickBar, PickBox } from '../../components/dash/Picker.jsx';
 import { useApi, invalidate } from '../../lib/hooks.js';
 import { useI18n } from '../../lib/i18n.jsx';
 import { formatMoney } from '../../lib/format.js';
@@ -52,6 +53,14 @@ export default function Promotions() {
   ].map(([value, label, count]) => ({ value, label, count }));
 
   const items = list.data?.items || [];
+  const pick = usePicker(items);
+  const setOne = (status) => (o) => api(`/owner/promotions/${o.id}/status`, { method: 'PATCH', body: { status } });
+  const why = (e) => e.issues?.[0]?.[lang === 'ar' ? 'ar' : 'en'];
+  const actions = [
+    { key: 'on', label: p('تفعيل', 'Activate'), icon: Play, only: (o) => o.status !== 'active', run: setOne('active'), explain: why, done: p('اتفعّلوا', 'Activated') },
+    { key: 'off', label: p('إيقاف', 'Pause'), icon: Pause, only: (o) => o.status === 'active', run: setOne('paused'), done: p('اتوقفوا', 'Paused') },
+    { key: 'del', label: p('حذف', 'Delete'), icon: Trash2, danger: true, run: (o) => api(`/owner/promotions/${o.id}`, { method: 'DELETE' }), done: p('اتمسحوا', 'Deleted') },
+  ];
   return (
     <PageTransition>
       <PageHeader
@@ -99,6 +108,8 @@ export default function Promotions() {
         <SearchInput value={term} onChange={setTerm} placeholder={p('ابحث باسم العرض', 'Search offers')} className="sm:w-72" />
       </div>
 
+      <PickBar pick={pick} actions={actions} onDone={refresh} />
+      <PickAll pick={pick} />
       {list.error ? <ErrorState error={list.error} onRetry={list.reload} /> : list.loading && !list.data ? <ListSkeleton rows={3} /> : !items.length ? (
         <EmptyState icon={TicketPercent} title={p('لا توجد عروض هنا بعد', 'No offers here yet')} body={p('ابدأ بإنشاء أول عرض لمتجرك', 'Create your first offer')}
           action={<Button to="/dashboard/promotions/new"><Plus className="h-4 w-4" />{p('عرض جديد', 'New offer')}</Button>} />
@@ -108,8 +119,9 @@ export default function Promotions() {
             <article key={o.id} className="overflow-hidden rounded-2xl border border-line bg-elevated">
               <Link to={`/dashboard/promotions/${o.id}`} className="block"><OfferVisual offer={o} ratio="16 / 8" compact /></Link>
               <div className="space-y-3 p-4">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
+                <div className="flex items-start gap-2">
+                  <PickBox pick={pick} id={o.id} label={tr(o.name)} />
+                  <div className="min-w-0 flex-1">
                     <h3 className="truncate font-semibold">{tr(o.name)}</h3>
                     <p className="mt-0.5 line-clamp-2 text-[13px] text-muted">{o.text ? [tr(o.text.headline), tr(o.text.conditions)].filter(Boolean).join(' — ') : ''}</p>
                   </div>

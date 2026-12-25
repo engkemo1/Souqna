@@ -10,6 +10,7 @@ import '../../widgets/app_chrome.dart';
 import '../../widgets/app_states.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/net_image.dart';
+import '../../widgets/pick.dart';
 
 String _t(Map b, String k, [String lang = 'ar']) => b[k] is Map ? ((b[k] as Map)[lang] ?? '').toString() : '';
 int? _mid(Map b, String k) => b[k] is Map && (b[k] as Map)['id'] is num ? ((b[k] as Map)['id'] as num).toInt() : null;
@@ -29,7 +30,7 @@ class OwnerBannersScreen extends StatefulWidget {
   State<OwnerBannersScreen> createState() => _OwnerBannersScreenState();
 }
 
-class _OwnerBannersScreenState extends State<OwnerBannersScreen> {
+class _OwnerBannersScreenState extends State<OwnerBannersScreen> with PickMany {
   late Future<List<Map<String, dynamic>>> _future = context.read<Repository>().ownerBanners();
   List<Map<String, dynamic>> _items = [];
 
@@ -89,7 +90,7 @@ class _OwnerBannersScreenState extends State<OwnerBannersScreen> {
     return Scaffold(
       backgroundColor: kBg,
       appBar: navyAppBar(title: 'البانرات'),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: picking ? null : FloatingActionButton.extended(
         backgroundColor: kOrange,
         foregroundColor: Colors.white,
         onPressed: () => _open(),
@@ -103,7 +104,18 @@ class _OwnerBannersScreenState extends State<OwnerBannersScreen> {
           if (snap.hasError) return ErrorView(message: errorText(snap.error), onRetry: _refresh);
           _items = [...snap.requireData];
           if (_items.isEmpty) return const EmptyState(icon: Icons.image_outlined, title: 'مفيش بانرات', body: 'البانر صورة كبيرة بتظهر أول صفحة محلك. اضغط «بانر جديد».');
-          return RefreshIndicator(
+          final repo = context.read<Repository>();
+          int idOf(Map<String, dynamic> b) => (b['id'] as num).toInt();
+          return withPickBar<Map<String, dynamic>>(
+            items: _items,
+            idOf: idOf,
+            onDone: _refresh,
+            actions: [
+              PickAction(label: 'تفعيل', icon: Icons.play_arrow_outlined, only: (b) => b['active'] != true, run: (b, _) => repo.setOwnerBannerActive(b, true), done: 'اتفعّلوا'),
+              PickAction(label: 'إيقاف', icon: Icons.pause_outlined, only: (b) => b['active'] == true, run: (b, _) => repo.setOwnerBannerActive(b, false), done: 'اتوقفوا'),
+              PickAction(label: 'مسح', icon: Icons.delete_outline, danger: true, run: (b, _) => repo.deleteOwnerBanner(idOf(b)), done: 'اتمسحوا'),
+            ],
+            child: RefreshIndicator(
             onRefresh: _refresh,
             child: ReorderableListView.builder(
               physics: const AlwaysScrollableScrollPhysics(),
@@ -129,6 +141,8 @@ class _OwnerBannersScreenState extends State<OwnerBannersScreen> {
                       padding: const EdgeInsets.fromLTRB(4, 2, 6, 2),
                       child: Row(children: [
                         ReorderableDragStartListener(index: i, child: const Padding(padding: EdgeInsets.all(10), child: Icon(Icons.drag_indicator, color: kMuted))),
+                        pickBox(idOf(b)),
+                        const SizedBox(width: 4),
                         Expanded(child: Text(_t(b, 'title').isEmpty ? 'بانر ${i + 1}' : _t(b, 'title'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, color: kNavy))),
                         Switch(
                           value: active,
@@ -149,6 +163,7 @@ class _OwnerBannersScreenState extends State<OwnerBannersScreen> {
                   ]),
                 );
               },
+            ),
             ),
           );
         },

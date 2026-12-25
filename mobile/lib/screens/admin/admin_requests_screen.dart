@@ -9,6 +9,7 @@ import '../../util/app_links.dart';
 import '../../util/format.dart';
 import '../../widgets/app_states.dart';
 import '../../widgets/empty_state.dart';
+import '../../widgets/pick.dart';
 
 /// Requests that come from the shopper app: custom design / manufacturing, and "can't find it, source it".
 class AdminRequestsScreen extends StatelessWidget {
@@ -45,7 +46,7 @@ class _RequestsList extends StatefulWidget {
   State<_RequestsList> createState() => _RequestsListState();
 }
 
-class _RequestsListState extends State<_RequestsList> with AutomaticKeepAliveClientMixin {
+class _RequestsListState extends State<_RequestsList> with AutomaticKeepAliveClientMixin, PickMany {
   String _term = '';
   late Future<List<AdminRequest>> _future = context.read<AdminRepository>().requests(sourcing: widget.sourcing);
 
@@ -84,7 +85,16 @@ class _RequestsListState extends State<_RequestsList> with AutomaticKeepAliveCli
         final all = snap.requireData;
         final items = _term.isEmpty ? all : all.where((r) => '${r.name} ${r.phone} ${r.title}'.toLowerCase().contains(_term)).toList();
         if (all.isEmpty) return const EmptyState(icon: Icons.inbox_outlined, title: 'مفيش طلبات لسه');
-        return RefreshIndicator(
+        final repo = context.read<AdminRepository>();
+        return withPickBar<AdminRequest>(
+          items: items,
+          idOf: (r) => r.id,
+          onDone: _refresh,
+          actions: [
+            PickAction(label: 'غيّر الحالة', icon: Icons.checklist, main: true, optionsTitle: 'الحالة الجديدة', options: () async => _labels.entries.toList(), run: (r, status) => repo.updateRequest(r, status: status), done: 'اتغيّرت الحالة'),
+            PickAction(label: 'حذف', icon: Icons.delete_outline, danger: true, run: (r, _) async => repo.adminCall('DELETE', '${r.sourcing ? '/sourcing' : '/custom-requests'}/${r.id}'), done: 'اتحذفوا'),
+          ],
+          child: RefreshIndicator(
           onRefresh: _refresh,
           child: ListView.separated(
             physics: const AlwaysScrollableScrollPhysics(),
@@ -113,6 +123,8 @@ class _RequestsListState extends State<_RequestsList> with AutomaticKeepAliveCli
                   children: [
                     Row(
                       children: [
+                        pickBox(r.id),
+                        const SizedBox(width: 4),
                         Expanded(child: Text(r.title.isEmpty ? 'طلب' : r.title, style: const TextStyle(fontWeight: FontWeight.w800, color: kNavy, fontSize: 15))),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -151,6 +163,7 @@ class _RequestsListState extends State<_RequestsList> with AutomaticKeepAliveCli
                 ),
               );
             },
+          ),
           ),
         );
       },

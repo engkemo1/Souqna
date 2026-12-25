@@ -7,6 +7,7 @@ import '../../util/app_links.dart';
 import '../../util/format.dart';
 import '../../widgets/app_chrome.dart';
 import '../../widgets/app_states.dart';
+import '../../widgets/pick.dart';
 
 String _t(Object? v) => v == null ? '' : v.toString();
 
@@ -34,7 +35,7 @@ class AdminServicesScreen extends StatefulWidget {
   State<AdminServicesScreen> createState() => _AdminServicesScreenState();
 }
 
-class _AdminServicesScreenState extends State<AdminServicesScreen> {
+class _AdminServicesScreenState extends State<AdminServicesScreen> with PickMany {
   late Future<Map<String, dynamic>> _future = _load();
   String _status = 'all';
 
@@ -108,7 +109,23 @@ class _AdminServicesScreenState extends State<AdminServicesScreen> {
   Widget _list(Map<String, dynamic> data) {
     final raw = data['items'];
     final items = raw is List ? raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() : <Map<String, dynamic>>[];
-    return RefreshIndicator(
+    final repo = context.read<AdminRepository>();
+    return withPickBar<Map<String, dynamic>>(
+      items: items,
+      idOf: (r) => (r['id'] as num).toInt(),
+      onDone: _refresh,
+      actions: [
+        PickAction(
+          label: 'غيّر الحالة',
+          icon: Icons.checklist,
+          main: true,
+          optionsTitle: 'الحالة الجديدة',
+          options: () async => _statuses.entries.where((e) => e.key != 'all').toList(),
+          run: (r, status) => repo.updateService((r['id'] as num).toInt(), status: status),
+          done: 'اتغيّرت الحالة',
+        ),
+      ],
+      child: RefreshIndicator(
       onRefresh: _refresh,
       child: items.isEmpty
           ? scrollableState(context, const EmptyView(message: 'مفيش طلبات خدمات هنا.'))
@@ -123,6 +140,8 @@ class _AdminServicesScreenState extends State<AdminServicesScreen> {
                   margin: const EdgeInsets.only(bottom: 10),
                   decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: kLine)),
                   child: ListTile(
+                    contentPadding: const EdgeInsetsDirectional.only(start: 6, end: 14),
+                    leading: pickBox((r['id'] as num).toInt()),
                     onTap: () => _open(r),
                     title: Text(_t(r['store_name']), style: const TextStyle(fontWeight: FontWeight.w800, color: kNavy)),
                     subtitle: Text('${_types[_t(r['type'])] ?? _t(r['type'])} · ${formatDateTime(serverTimeIso(_t(r['created_at'])))}'),
@@ -135,6 +154,7 @@ class _AdminServicesScreenState extends State<AdminServicesScreen> {
                 );
               },
             ),
+      ),
     );
   }
 }

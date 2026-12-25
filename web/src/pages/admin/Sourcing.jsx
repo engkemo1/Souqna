@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Phone, MessageCircle, PackagePlus, ExternalLink, FileText, Copy, Send, Search } from 'lucide-react';
+import { Phone, MessageCircle, PackagePlus, ExternalLink, FileText, Copy, Send, Search, ListChecks, Trash2 } from 'lucide-react';
 import { PageHeader, FilterTabs } from '../../components/dash/Kit.jsx';
 import Button from '../../components/ui/Button.jsx';
 import Badge from '../../components/ui/Badge.jsx';
@@ -9,6 +9,7 @@ import { ErrorState, EmptyState } from '../../components/ui/States.jsx';
 import Skeleton from '../../components/ui/Skeleton.jsx';
 import { useToast } from '../../components/ui/Toast.jsx';
 import DeleteButton from './DeleteButton.jsx';
+import { usePicker, PickAll, PickBar, PickBox } from '../../components/dash/Picker.jsx';
 import { adminApi, useAdminApi, fmtNum, fmtDateTime, waLink } from './adminApi.js';
 
 export const SRC_STATUS_AR = { new: 'جديد', quoted: 'اتبعت السعر', approved: 'العميل وافق', ordered: 'اتطلب', arrived: 'وصل (للمعاينة)', delivered: 'اتسلّم', cancelled: 'ملغي' };
@@ -163,7 +164,7 @@ function DetailsSheet({ r, onClose, trackLink, askReady, onChanged }) {
   );
 }
 
-function Row({ r, onChanged, askReady }) {
+function Row({ r, pick, onChanged, askReady }) {
   const toast = useToast();
   const [price, setPrice] = useState(r.quote_price ?? '');
   const [note, setNote] = useState(r.admin_note || '');
@@ -179,7 +180,8 @@ function Row({ r, onChanged, askReady }) {
   return (
     <li className="rounded-2xl border border-line bg-elevated p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <button type="button" onClick={() => setOpen(true)} className="flex items-center gap-2 text-start text-lg font-semibold hover:text-brand"><PackagePlus className="h-4 w-4 text-brand" />{r.title}</button>
+        <PickBox pick={pick} id={r.id} label={r.title} />
+        <button type="button" onClick={() => setOpen(true)} className="flex min-w-0 flex-1 items-center gap-2 text-start text-lg font-semibold hover:text-brand"><PackagePlus className="h-4 w-4 text-brand" />{r.title}</button>
         <Badge tone={TONE[r.status]} dot>{SRC_STATUS_AR[r.status]}</Badge>
       </div>
       <p className="mt-1 text-sm text-muted"><span dir="ltr">{r.number}</span> · {fmtDateTime(r.created_at)}{r.source === 'moda' ? ' · من المساعد الذكي' : r.source === 'search' ? ' · من البحث' : ''}</p>
@@ -219,14 +221,21 @@ function Row({ r, onChanged, askReady }) {
 export default function Sourcing() {
   const [status, setStatus] = useState('all');
   const { data, error, loading, reload } = useAdminApi(`/sourcing?status=${status}`, { every: 60000 });
+  const pick = usePicker(data?.items);
+  const actions = [
+    { key: 'status', label: 'غيّر الحالة', icon: ListChecks, variant: 'primary', ask: { title: 'الحالة الجديدة', options: Object.entries(SRC_STATUS_AR) }, run: (r, status) => adminApi(`/sourcing/${r.id}`, { method: 'PATCH', body: { status } }), done: 'اتغيّرت الحالة' },
+    { key: 'del', label: 'حذف', icon: Trash2, danger: true, run: (r) => adminApi(`/sourcing/${r.id}`, { method: 'DELETE' }), done: 'اتحذفوا' },
+  ];
   if (error && !data) return <ErrorState error={error} onRetry={reload} />;
   const c = data?.counts || {};
   return (
     <div>
       <PageHeader title="طلبات من برّه بنها" subtitle="حاجات الزباين مش لاقيينها في المحلات. ابعتلهم السعر، جيبها، وهو يعاينها قبل ما يستلم ويدفع." />
       <div className="mb-4"><FilterTabs value={status} onChange={setStatus} options={[{ value: 'all', label: 'الكل', count: c.all || 0 }, ...Object.entries(SRC_STATUS_AR).map(([v, label]) => ({ value: v, label, count: c[v] || 0 }))]} /></div>
+      <PickBar pick={pick} actions={actions} onDone={reload} />
+      <PickAll pick={pick} />
       {loading && !data ? <Skeleton className="h-48 w-full rounded-2xl" /> : !data?.items.length ? <EmptyState icon={PackagePlus} title="مفيش طلبات" body="لما عميل يطلب حاجة مش موجودة في بنها هتظهر هنا." /> : (
-        <ul className="space-y-3">{data.items.map((r) => <Row key={r.id} r={r} onChanged={reload} askReady={!!data?.askReady} />)}</ul>
+        <ul className="space-y-3">{data.items.map((r) => <Row key={r.id} r={r} pick={pick} onChanged={reload} askReady={!!data?.askReady} />)}</ul>
       )}
     </div>
   );

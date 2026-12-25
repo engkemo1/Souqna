@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Plus, TicketPercent, Truck, Percent, Banknote, Copy, Pencil, Trash2, Sparkles } from 'lucide-react';
+import { Plus, TicketPercent, Truck, Percent, Banknote, Copy, Pencil, Trash2, Sparkles, Play, Pause } from 'lucide-react';
 import { useApi, invalidate } from '../../lib/hooks.js';
 import { api } from '../../lib/api.js';
+import { usePicker, PickAll, PickBar, PickBox } from '../../components/dash/Picker.jsx';
 import { useI18n } from '../../lib/i18n.jsx';
 import { formatMoney, formatDate, formatNumber } from '../../lib/format.js';
 import { PageHeader, ListSkeleton } from '../../components/dash/Kit.jsx';
@@ -112,12 +113,22 @@ export default function Offers() {
     try { await api(`/owner/offers/${del.id}`, { method: 'DELETE' }); mutate((d) => ({ items: d.items.filter((x) => x.id !== del.id) })); toast({ title: t('offers.deleted') }); } catch (e) { toast({ tone: 'error', title: errorMessage(t, e) }); }
     setDel(null);
   };
+  const pick = usePicker(data?.items);
+  const L = (a, e) => (lang === 'ar' ? a : e);
+  const setOn = (active) => (o) => api(`/owner/offers/${o.id}`, { method: 'PATCH', body: { active } });
+  const actions = [
+    { key: 'on', label: L('تفعيل', 'Activate'), icon: Play, only: (o) => !o.active, run: setOn(true), done: L('اتفعّلوا', 'Activated') },
+    { key: 'off', label: L('إيقاف', 'Pause'), icon: Pause, only: (o) => o.active, run: setOn(false), done: L('اتوقفوا', 'Paused') },
+    { key: 'del', label: t('common.delete'), icon: Trash2, danger: true, run: (o) => api(`/owner/offers/${o.id}`, { method: 'DELETE' }), done: L('اتمسحوا', 'Deleted') },
+  ];
   const valueLabel = (o) => (o.type === 'percentage' ? `${o.value}%` : o.type === 'fixed' ? formatMoney(o.value, lang) : t('offers.type.free_shipping'));
   const stateTone = { active: 'success', inactive: 'neutral', expired: 'danger', scheduled: 'info' };
 
   return (
     <PageTransition>
       <PageHeader title={t('offers.title')} actions={<Button icon={Plus} onClick={() => { setEdit(null); setFormOpen(true); }}>{t('offers.new')}</Button>} />
+      <PickBar pick={pick} actions={actions} onDone={() => { invalidate('/stores/'); reload(); }} />
+      <PickAll pick={pick} />
       {error ? <ErrorState error={error} onRetry={reload} /> : !data ? <ListSkeleton rows={4} /> : !data.items.length ? (
         <EmptyState icon={TicketPercent} title={t('offers.empty')} body={t('offers.emptyBody')} action={<Button icon={Plus} onClick={() => setFormOpen(true)}>{t('offers.new')}</Button>} />
       ) : (
@@ -129,7 +140,8 @@ export default function Offers() {
               <motion.div key={o.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04 }}
                 className={cx('relative overflow-hidden rounded-2xl border border-line bg-elevated', st !== 'active' && 'opacity-80')}>
                 <div className="flex items-start justify-between gap-3 p-5 pb-4">
-                  <div className="flex items-center gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <PickBox pick={pick} id={o.id} label={tr(o.title)} />
                     <span className={cx('grid h-11 w-11 place-items-center rounded-xl', st === 'active' ? 'bg-primary text-on-primary' : 'bg-fg/[0.06] text-muted')}><Icon className="h-5 w-5" /></span>
                     <div><p className="text-xl font-semibold tabular">{o.type === 'free_shipping' ? valueLabel(o) : t('offers.off', { v: valueLabel(o) })}</p><p className="text-sm text-muted">{tr(o.title)}</p></div>
                   </div>
