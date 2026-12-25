@@ -11,6 +11,7 @@ import Button from '../ui/Button.jsx';
 import { cx } from '../ui/cx.js';
 import { SALES_WHATSAPP } from '../../config/contact.js';
 import ReviewForm from './ReviewForm.jsx';
+import FitAsk from './FitAsk.jsx';
 
 const STEPS = [
   { key: 'pending', icon: ClipboardCheck },
@@ -21,7 +22,7 @@ const STEPS = [
 ];
 const stamp = (iso, lang) => {
   if (!iso) return '';
-  try { return new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(iso.replace(' ', 'T') + 'Z')); } catch { return iso; }
+  try { return new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(iso.replace(' ', 'T') + 'Z')); } catch { return iso; }
 };
 
 /** "Reserve & try in store": what the shopper needs — is it ready, until when, where is the shop. */
@@ -32,7 +33,7 @@ function ReservationView({ o }) {
   const phone = o.store.phone;
   const map = mapsLink(o.store);
   const reason = [...o.events].reverse().find((e) => e.reason)?.reason;
-  const until = o.reserveUntil ? new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG' : 'en-GB', { weekday: 'long', hour: 'numeric', minute: '2-digit' }).format(new Date(o.reserveUntil)) : '';
+  const until = o.reserveUntil ? new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { weekday: 'long', hour: 'numeric', minute: '2-digit' }).format(new Date(o.reserveUntil)) : '';
   const box = {
     pending: ['bg-amber-50 text-amber-900', Clock, L('مستنيين المحل يأكد إن القطعة موجودة', 'Waiting for the shop to confirm the piece'), L(`أول ما يأكد هيشيلها لك ${o.store.reserveHours || 24} ساعة. متنزلش قبل التأكيد. لو مأكدش لحد ${until} الطلب بيتلغى لوحده.`, `Once confirmed it is held for you ${o.store.reserveHours || 24} h. Don't go before the confirmation. If not confirmed by ${until}, the request is cancelled.`)],
     confirmed: ['bg-emerald-50 text-emerald-900', Check, L('القطعة جاهزة ومستنياك ✓', 'Your piece is ready ✓'), L(`عدّي قيسها قبل ${until}، ولو عجبتك ادفع في المحل.`, `Try it on before ${until}; pay in the shop if you like it.`)],
@@ -65,6 +66,7 @@ function ReservationView({ o }) {
               <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{tr(it.name)}</p><p className="text-xs text-muted">{[colorName(it.color) && `${lang === 'ar' ? 'اللون' : 'Colour'}: ${colorName(it.color)}`, ageLabel(it.size, lang), `× ${it.qty}`].filter(Boolean).join(' · ')}</p>
                 {o.status === 'delivered' && o.token && it.productId && <div className="mt-1"><ReviewForm token={o.token} item={it} /></div>}</div>
               {it.isGift ? <span className="text-sm font-bold text-success">{lang === 'ar' ? 'هدية مجانًا' : 'Free gift'}</span> : it.promoDiscount > 0 ? <span className="flex flex-col items-end leading-tight"><s className="text-xs text-muted tabular">{formatMoney(it.price * it.qty, lang)}</s><span className="text-sm font-semibold text-success tabular">{formatMoney(it.price * it.qty - it.promoDiscount, lang)}</span></span> : <span className="text-sm font-semibold tabular">{formatMoney(it.price * it.qty, lang)}</span>}
+              {it.askFit && o.token && <FitAsk token={o.token} item={it} />}
             </li>
           ))}
         </ul>
@@ -117,7 +119,7 @@ function DeliveryView({ o }) {
         {!cancelled && o.expectedDelivery && (() => {
           const L = (a, e) => (lang === 'ar' ? a : e);
           const d = new Date(`${o.expectedDelivery}T12:00:00Z`);
-          const nice = new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG' : 'en-GB', { timeZone: 'Africa/Cairo', weekday: 'long', day: 'numeric', month: 'long' }).format(d);
+          const nice = new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { timeZone: 'Africa/Cairo', weekday: 'long', day: 'numeric', month: 'long' }).format(d);
           const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date());
           const tomorrow = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date(Date.now() + 24 * 3600e3));
           const word = o.expectedDelivery <= today ? L('النهارده', 'today') : o.expectedDelivery === tomorrow ? L('بكرة', 'tomorrow') : nice;
@@ -160,6 +162,7 @@ function DeliveryView({ o }) {
               <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{tr(it.name)}</p><p className="text-xs text-muted">{[colorName(it.color) && `${lang === 'ar' ? 'اللون' : 'Colour'}: ${colorName(it.color)}`, ageLabel(it.size, lang), `× ${it.qty}`].filter(Boolean).join(' · ')}</p>
                 {o.status === 'delivered' && o.token && it.productId && <div className="mt-1"><ReviewForm token={o.token} item={it} /></div>}</div>
               {it.isGift ? <span className="text-sm font-bold text-success">{lang === 'ar' ? 'هدية مجانًا' : 'Free gift'}</span> : it.promoDiscount > 0 ? <span className="flex flex-col items-end leading-tight"><s className="text-xs text-muted tabular">{formatMoney(it.price * it.qty, lang)}</s><span className="text-sm font-semibold text-success tabular">{formatMoney(it.price * it.qty - it.promoDiscount, lang)}</span></span> : <span className="text-sm font-semibold tabular">{formatMoney(it.price * it.qty, lang)}</span>}
+              {it.askFit && o.token && <FitAsk token={o.token} item={it} />}
             </li>
           ))}
         </ul>

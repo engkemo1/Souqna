@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { ShoppingCart, MessageCircle, Phone, MapPin, Bell, Copy, Check, Gift, Radio, TrendingDown, X, Send, Smartphone } from 'lucide-react';
 import { Panel } from '../../components/dash/Kit.jsx';
 import Sheet from '../../components/ui/Sheet.jsx';
@@ -7,7 +8,7 @@ import { ErrorState } from '../../components/ui/States.jsx';
 import { useToast } from '../../components/ui/Toast.jsx';
 import { adminApi, useAdminApi, fmtNum, fmtMoney, waLink } from './adminApi.js';
 import { CommissionImpact } from './economics.jsx';
-import { pageLabel } from './Visitors.jsx';
+import { pageLabel } from './visitorParts.jsx';
 import ExtrasSection from './VisitorsExtras.jsx';
 import { arPlace, RichText, Code } from './visitorText.jsx';
 
@@ -90,7 +91,7 @@ const TEMPLATES = (kind) => {
 };
 const fill = (text, v) => text.replaceAll('{name}', (v.name || '').split(' ')[0] || 'يا فندم').replaceAll('{items}', v.items || 'منتجاتك').replaceAll('{total}', String(v.cart_value || ''));
 
-function OfferSheet({ v, onClose, onSent }) {
+export function OfferSheet({ v, onClose, onSent }) {
   const toast = useToast();
   const [kind, setKind] = useState('percentage');
   const [value, setValue] = useState(10);
@@ -124,6 +125,7 @@ function OfferSheet({ v, onClose, onSent }) {
       {res ? (
         <div className="space-y-3">
           {res.code && <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900">اتعمل كود <b dir="ltr" className="tabular">{res.code}</b> — لزائر واحد ولمرة واحدة، صالح لحد {res.expires}.</p>}
+          {res.on_site && <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900">العرض مستنيه على الموقع: هيظهرله كارت أول ما يفتح Twist تاني، حتى لو مش مفعّل الإشعارات.</p>}
           {res.pushed && <p className="rounded-xl bg-sky-50 p-3 text-sm text-sky-900">✅ وصله إشعار على موبايله.</p>}
           {res.wa_sent === true && <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900">✅ اتبعتت على واتساب من رقم الشركة.</p>}
           {res.wa_sent === false && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-900">مقدرناش نبعت من رقم الشركة: {res.wa_error}. تقدر تبعتها يدوي من الزرار اللي تحت.</p>}
@@ -168,7 +170,7 @@ function OfferSheet({ v, onClose, onSent }) {
           )}
           {v.push_devices > 0
             ? <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={push} onChange={(e) => setPush(e.target.checked)} className="h-4 w-4" /><Smartphone className="h-4 w-4 text-muted" />ابعتله إشعار على موبايله كمان (هو مفعّل الإشعارات)</label>
-            : <p className="text-xs text-muted">مفيش إشعار: الزائر مفعّلش الإشعارات ومش مسجل دخول، فالإرسال هيبقى واتساب أو نسخ.</p>}
+            : <p className="text-xs text-muted">الزائر مش مفعّل الإشعارات: العرض هيظهرله كارت على الموقع أول ما يرجع، وتقدر كمان تبعته واتساب أو تنسخه.</p>}
           <button type="button" disabled={busy || message.trim().length < 3} onClick={send} className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-brand px-6 text-sm font-bold text-white disabled:opacity-50"><Send className="h-4 w-4" />{busy ? 'بجهّز…' : kind === 'none' ? 'جهّز الرسالة' : 'اعمل الكود وجهّز الرسالة'}</button>
         </div>
       )}
@@ -183,9 +185,11 @@ function CartRow({ v, onOffer }) {
   const state = v.offer_used ? 'اشترى بالعرض 🎉' : v.offer_at ? `اتبعتله عرض ${ago(v.offer_at)}` : v.opted_out ? 'موقّف الرسايل' : '';
   return (
     <li className="flex w-[210px] shrink-0 snap-start flex-col rounded-2xl border border-line bg-elevated p-3">
+      <Link to={`/admin/visitors?visit=${v.id}`} className="block min-w-0 hover:opacity-80" aria-label={`افتح زيارة ${v.name || 'الزائر'}`}>
       <p className="flex items-baseline justify-between gap-2"><span className="truncate text-sm font-bold">{v.name || `زائر #${short(v.vid)}`}</span><span className="shrink-0 text-[11px] text-muted">{ago(v.last_seen)}</span></p>
       <p className="text-base font-bold tabular text-amber-700">{fmtMoney(v.cart_value)}</p>
       <p className="truncate text-xs text-muted" title={v.items}>{v.items || '—'}</p>
+      </Link>
       <div className="mt-2 flex items-center gap-2">
         {!v.opted_out && <button type="button" onClick={onOffer} title={v.offer_at ? 'ابعت عرض تاني' : 'ابعت عرض'} aria-label={`ابعت عرض لـ ${v.name || 'الزائر'}`} className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand text-white"><Gift className="h-4 w-4" /></button>}
         {wa && <a href={wa} target="_blank" rel="noreferrer" title="واتساب" aria-label={`واتساب ${v.name || ''}`} className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#25D366] text-white"><MessageCircle className="h-4 w-4" /></a>}
@@ -253,7 +257,7 @@ export function Insights({ range, onSearch, onOpen }) {
   const { data, error, loading, reload } = useAdminApi(`/visitors/insights?range=${range}`, { every: 60000 });
   if (error && !data) return <ErrorState error={error} onRetry={reload} />;
   if (loading && !data) return <div className="space-y-4">{Array.from({ length: 3 }, (_, i) => <Skeleton key={i} className="h-40 w-full rounded-2xl" />)}</div>;
-  const { funnel, abandoned, products, paths, govs, heat, bounced } = data;
+  const { funnel, products, paths, govs, heat, bounced } = data;
   const top = funnel.steps[0]?.n || 0;
   const notCarted = products.filter((p) => p.viewers >= 2 && p.rate < 15).slice(0, 8);
   const gmax = Math.max(1, ...govs.map((g) => g.n));
@@ -278,10 +282,6 @@ export function Insights({ range, onSearch, onOpen }) {
             )}
           </>
         )}
-      </Panel>
-
-      <Panel title="سلات متروكة" subtitle="مين سايب إيه وبكام، وابعتله عرض يكمّل">
-        <Abandoned ab={abandoned} reload={reload} onOpen={onOpen} />
       </Panel>
 
       <ExtrasSection range={range} onOpen={onOpen} onSearch={onSearch} />

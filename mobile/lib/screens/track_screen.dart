@@ -9,9 +9,11 @@ import '../models/tracking.dart';
 import '../theme.dart';
 import '../util/format.dart';
 import '../widgets/app_states.dart';
+import '../widgets/fit_ask.dart';
 import '../widgets/order_item_photo.dart';
 import '../widgets/order_reason.dart';
 import '../widgets/review_sheet.dart';
+import '../widgets/swap_card.dart';
 
 String _two(int n) => n.toString().padLeft(2, '0');
 
@@ -149,7 +151,21 @@ class _TrackScreenState extends State<TrackScreen> {
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                if (order.canConfirm || (order.buyerConfirmed && !order.isCancelled && order.status != 'delivered')) _confirmBox(order),
+                for (final s in order.swaps)
+                  SwapCard(
+                    key: ValueKey(s.id),
+                    swap: s,
+                    token: widget.token,
+                    basketCount: order.basketCount,
+                    onDone: (updated) {
+                      if (updated == null) {
+                        _refresh();
+                      } else {
+                        setState(() => _future = Future.value(updated));
+                      }
+                    },
+                  ),
+                if (order.swaps.isEmpty && (order.canConfirm || (order.buyerConfirmed && !order.isCancelled && order.status != 'delivered'))) _confirmBox(order),
                 _header(order),
                 const SizedBox(height: 12),
                 _card(_timeline(order)),
@@ -364,6 +380,7 @@ class _TrackScreenState extends State<TrackScreen> {
                                 icon: const Icon(Icons.star_outline_rounded, size: 19),
                                 label: const Text('قيّم المنتج'),
                               ),
+                      if (it.askFit && it.productId != null) FitAsk(key: ValueKey('fit-${it.productId}-${it.size}'), token: widget.token, productId: it.productId!, initial: it.fit),
                     ],
                   ),
                 ),

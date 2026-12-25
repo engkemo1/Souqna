@@ -19,6 +19,16 @@ const _editFields = <(String, String)>[
   ('notes', 'ملاحظات'),
 ];
 
+const _attemptReasons = <String, String>{
+  'no_answer': 'العميل مردّش',
+  'not_home': 'العميل مش موجود',
+  'refused': 'رفض الاستلام',
+  'postponed': 'العميل طلب يأجّل',
+  'wrong_address': 'العنوان مش واضح',
+  'courier_issue': 'مشكلة عند المندوب',
+  'other': 'سبب تاني',
+};
+
 /// The admin's own controls on an order, like the website's: change status to anything (with a note), bring back a cancelled order,
 /// edit customer details, record a return, add a team note, block the customer, and delete the order.
 class AdminOrderControls extends StatefulWidget {
@@ -391,41 +401,72 @@ class _AdminOrderControlsState extends State<AdminOrderControls> {
     }
   }
 
+  /// The courier went and came back: the order returns to «جاري التجهيز» with the reason counted.
+  Future<void> _attemptFailed() async {
+    final code = await pickOrderReason(context, _attemptReasons, title: 'التوصيل فشل ليه؟');
+    if (code == null || !mounted) return;
+    await _run(() => _repo.adminCall('POST', '/orders/${widget.orderId}/attempt-failed', body: {'code': code}), 'اتسجّلت محاولة فاشلة والطلب رجع للتجهيز');
+  }
+
+  Widget _tile(IconData icon, String label, VoidCallback onTap, {Color color = kNavy}) => Material(
+        color: color == kNavy ? kSurface : color.withValues(alpha: .08),
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: _busy ? null : onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+            child: Column(children: [
+              Icon(icon, size: 21, color: color),
+              const SizedBox(height: 4),
+              Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 11.5, color: color)),
+            ]),
+          ),
+        ),
+      );
+
+  /// Same-sized icon tiles, three in a row.
+  Widget _group(String title, List<Widget> tiles) => tiles.isEmpty
+      ? const SizedBox.shrink()
+      : Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(title, style: const TextStyle(color: kMuted, fontSize: 12, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 6),
+            LayoutBuilder(builder: (_, box) => Wrap(spacing: 8, runSpacing: 8, children: [for (final t in tiles) SizedBox(width: (box.maxWidth - 16) / 3, child: t)])),
+          ]),
+        );
+
   @override
   Widget build(BuildContext context) {
     final cancelled = widget.status == 'cancelled';
+    final delivered = widget.status == 'delivered';
+    final open = !cancelled && !delivered;
     final canReturn = const ['shipped', 'delivered'].contains(widget.status);
-    return Container(
-      margin: const EdgeInsets.only(top: 14),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: const Color(0xFFFFF8F2), border: Border.all(color: const Color(0xFFF8C9A8)), borderRadius: BorderRadius.circular(14)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const Text('تحكم الأدمن', style: TextStyle(fontWeight: FontWeight.w800, color: kNavy)),
-        if (widget.status == 'delivered') const Padding(padding: EdgeInsets.only(top: 4), child: Text('الطلب اتسلّم: لو في مرتجع سجّله بدل الإلغاء.', style: TextStyle(color: kMuted, fontSize: 12))),
-        const SizedBox(height: 10),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          if (cancelled)
-            FilledButton.icon(onPressed: _busy ? null : _reopen, icon: const Icon(Icons.undo, size: 18), label: const Text('رجّع الطلب شغّال'))
-          else
-            FilledButton.icon(onPressed: _busy ? null : _changeStatus, icon: const Icon(Icons.swap_horiz, size: 18), label: const Text('غيّر الحالة')),
-          if (!cancelled && _t(widget.order['status']) != 'delivered') OutlinedButton.icon(onPressed: _busy ? null : _editItems, icon: const Icon(Icons.shopping_bag_outlined, size: 18), label: const Text('عدّل المنتجات والكميات')),
-          if (!cancelled) OutlinedButton.icon(onPressed: _busy ? null : _editDetails, icon: const Icon(Icons.edit_outlined, size: 18), label: const Text('عدّل البيانات')),
-          if (!cancelled && canReturn) OutlinedButton.icon(onPressed: _busy ? null : _return, icon: const Icon(Icons.assignment_return_outlined, size: 18), label: const Text('سجّل مرتجع')),
-          if (!cancelled && widget.status != 'delivered') ...[
-            OutlinedButton.icon(onPressed: _busy ? null : _shipping, icon: const Icon(Icons.local_shipping_outlined, size: 18), label: const Text('سعر الشحن')),
-            OutlinedButton.icon(onPressed: _busy ? null : _eta, icon: const Icon(Icons.event_outlined, size: 18), label: const Text('موعد التوصيل')),
-            if (_t(widget.order['expected_delivery']).isNotEmpty) OutlinedButton.icon(onPressed: _busy ? null : _etaClear, icon: const Icon(Icons.event_available_outlined, size: 18), label: const Text('رجّع الموعد العادي')),
-            OutlinedButton.icon(onPressed: _busy ? null : _notifyPrice, icon: const Icon(Icons.notifications_active_outlined, size: 18), label: const Text('ابعت السعر للعميل')),
-          ],
-          if (_t(widget.order['delivery_by']) == 'platform' && const ['pending', 'confirmed', 'processing'].contains(widget.status)) ...[
-            OutlinedButton.icon(onPressed: _busy ? null : _merge, icon: const Icon(Icons.call_merge, size: 18), label: const Text('ادمج طلبات')),
-            OutlinedButton.icon(onPressed: _busy ? null : _unmerge, icon: const Icon(Icons.call_split, size: 18), label: const Text('فك الدمج')),
-          ],
-          OutlinedButton.icon(onPressed: _busy ? null : _note, icon: const Icon(Icons.sticky_note_2_outlined, size: 18), label: const Text('ملاحظة للفريق')),
-          OutlinedButton.icon(style: OutlinedButton.styleFrom(foregroundColor: kSale), onPressed: _busy ? null : _block, icon: const Icon(Icons.block, size: 18), label: const Text('بلوك العميل')),
-          if (widget.status != 'delivered') OutlinedButton.icon(style: OutlinedButton.styleFrom(foregroundColor: kSale), onPressed: _busy ? null : _delete, icon: const Icon(Icons.delete_outline, size: 18), label: const Text('حذف الأوردر')),
-        ]),
+    final canMerge = _t(widget.order['delivery_by']) == 'platform' && const ['pending', 'confirmed', 'processing'].contains(widget.status);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (delivered) const Padding(padding: EdgeInsets.only(top: 10), child: Text('الطلب اتسلّم: لو في مرتجع سجّله بدل الإلغاء.', style: TextStyle(color: kMuted, fontSize: 12))),
+      _group('الطلب', [
+        if (cancelled) _tile(Icons.undo_rounded, 'رجّعه شغّال', _reopen, color: kOk) else _tile(Icons.swap_horiz_rounded, 'غيّر الحالة', _changeStatus, color: kOrangeInk),
+        if (open) _tile(Icons.shopping_bag_outlined, 'المنتجات', _editItems),
+        if (!cancelled) _tile(Icons.edit_outlined, 'البيانات', _editDetails),
+        if (canReturn) _tile(Icons.assignment_return_outlined, 'مرتجع', _return),
+        _tile(Icons.sticky_note_2_outlined, 'ملاحظة', _note),
       ]),
-    );
+      if (open)
+        _group('التوصيل', [
+          _tile(Icons.local_shipping_outlined, 'سعر الشحن', _shipping),
+          _tile(Icons.notifications_active_outlined, 'ابعت السعر', _notifyPrice),
+          _tile(Icons.event_outlined, 'الموعد', _eta),
+          if (_t(widget.order['expected_delivery']).isNotEmpty) _tile(Icons.event_available_outlined, 'الموعد العادي', _etaClear),
+          if (widget.status == 'shipped') _tile(Icons.wrong_location_outlined, 'التوصيل فشل', _attemptFailed, color: kSale),
+          if (canMerge) _tile(Icons.call_merge_rounded, 'ادمج طلبات', _merge),
+          if (canMerge && _t(widget.order['delivery_group']).isNotEmpty) _tile(Icons.call_split_rounded, 'فك الدمج', _unmerge),
+        ]),
+      _group('حذر', [
+        _tile(Icons.block_rounded, 'بلوك العميل', _block, color: kSale),
+        if (!delivered) _tile(Icons.delete_outline_rounded, 'احذف الطلب', _delete, color: kSale),
+      ]),
+    ]);
   }
 }

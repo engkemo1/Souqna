@@ -7,9 +7,12 @@
  *
  * Safe by construction: only GET, only 200 responses, never when an auth / admin / buyer header is present, bounded size.
  */
+import { randomUUID } from 'node:crypto';
+
 const store = new Map();
 const MAX_ENTRIES = 800;
 const MAX_BYTES = 600_000; // never keep one huge answer
+const WARM = randomUUID(); // only our own warm-up round may ask for a fresh answer while the stored one is still good
 
 export function microCache(ttlSeconds = 15) {
   const ttl = ttlSeconds * 1000;
@@ -19,7 +22,7 @@ export function microCache(ttlSeconds = 15) {
     const key = req.originalUrl;
     const hit = store.get(key);
     const now = Date.now();
-    if (hit && hit.exp > now) {
+    if (hit && hit.exp > now && req.headers['x-warm'] !== WARM) {
       res.set('X-Cache', 'HIT');
       if (hit.cc) res.set('Cache-Control', hit.cc);
       return res.status(200).type('application/json').send(hit.body);
@@ -47,12 +50,12 @@ export const clearMicroCache = () => store.clear();
 
 /**
  * Keeps the busiest answers permanently warm: every `everyMs` the server asks itself for them (same URL the website uses),
- * so a visitor never has to wait for the heavy home-page queries — they always find a fresh stored answer.
+ * and replaces the stored one before it runs out, so a visitor never has to wait for the heavy home-page queries.
  */
-export function prewarm(port, paths, everyMs = 20_000) {
+export function prewarm(port, paths, everyMs = 30_000) {
   const run = async () => {
     for (const p of paths) {
-      try { const r = await fetch(`http://127.0.0.1:${port}/api${p}`, { headers: { 'accept-encoding': 'identity' } }); await r.arrayBuffer(); } catch { /* next round */ }
+      try { const r = await fetch(`http://127.0.0.1:${port}/api${p}`, { headers: { 'accept-encoding': 'identity', 'x-warm': WARM } }); await r.arrayBuffer(); } catch { /* next round */ }
       await new Promise((ok) => setTimeout(ok, 50)); // let real visitors in between
     }
   };

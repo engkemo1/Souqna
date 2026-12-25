@@ -44,6 +44,14 @@ export default function ServiceBanners() {
   const [i, setI] = useState(0);
   const [paused, setPaused] = useState(false);
   const n = slides.length;
+  // Pictures load when their turn comes: the first one at once, its neighbours a moment later. Before, all of them (≈500 KB) were fetched together with the page and slowed the first screen.
+  const [ready, setReady] = useState(() => new Set([0]));
+  useEffect(() => {
+    const add = (...k) => setReady((r) => (k.every((x) => r.has(x)) ? r : new Set([...r, ...k])));
+    add(i);
+    const id = setTimeout(() => add((i + 1) % n, (i - 1 + n) % n), 2500);
+    return () => clearTimeout(id);
+  }, [i, n]);
   const go = useCallback((d) => setI((x) => (x + d + n) % n), [n]);
   const calm = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   useEffect(() => {
@@ -68,7 +76,7 @@ export default function ServiceBanners() {
           {slides.map((s, idx) => (
             <div key={s.k} aria-hidden={idx !== i} style={{ background: s.tone }}
               className={`absolute inset-0 text-white transition-all duration-700 ease-out ${idx === i ? 'z-10 translate-x-0 opacity-100' : 'pointer-events-none z-0 opacity-0 ' + (idx < i ? '-translate-x-6' : 'translate-x-6')}`}>
-              {s.img && s.full ? (
+              {!ready.has(idx) ? null : s.img && s.full ? (
                 <>
                   <img src={s.img} alt="" aria-hidden="true" decoding="async" loading="lazy" className="absolute inset-0 h-full w-full scale-125 object-cover opacity-80 blur-2xl" />
                   <img src={s.img} alt={s.title} width="1200" height="600" decoding="async" fetchpriority={idx === 0 ? 'high' : undefined} className="absolute inset-0 h-full w-full object-cover" />

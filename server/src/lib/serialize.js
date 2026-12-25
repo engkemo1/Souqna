@@ -6,6 +6,7 @@ import { mediaMap, getMedia, serializeMedia } from './media.js';
 import { sameDayActive, cairoNow } from './sameDay.js';
 import { storeHours } from './hours.js';
 import { cardPricing } from './sale-campaigns.js';
+import { buyersFit } from './fit-votes.js';
 import { storeNearBanha } from './banhaZone.js';
 
 export const bi = (row, field) => ({ ar: row[`${field}_ar`] ?? '', en: row[`${field}_en`] ?? '' });
@@ -148,6 +149,7 @@ export function serializeProductDetail(p) {
     material: p.material_ar || null,
     trySizes: !!p.try_sizes,
     sizeFit: p.size_fit || null,
+    buyersFit: buyersFit(p.id), // what people who received it said (null until enough of them agree)
     sizeFitAi: !p.size_fit && p.size_fit_ai_on && p.size_fit_ai ? { fit: p.size_fit_ai, note: p.size_fit_ai_note || null, stretch: !!p.size_fit_ai_stretch } : null,
     sku: p.sku,
     barcode: p.barcode || null,

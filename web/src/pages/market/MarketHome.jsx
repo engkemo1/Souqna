@@ -46,7 +46,7 @@ const HERO_PROMPTS = [
 function HeroStats({ stats = {}, lang }) {
   const { t } = useI18n();
   const items = [
-    [Package, stats.products ? `+${new Intl.NumberFormat(lang === 'ar' ? 'ar-EG' : 'en-US').format(stats.products)}` : '—', t('market.stat.products')],
+    [Package, stats.products ? `+${new Intl.NumberFormat(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-US').format(stats.products)}` : '—', t('market.stat.products')],
     [Banknote, lang === 'ar' ? 'عند الاستلام' : 'On delivery', lang === 'ar' ? 'ادفع بعد ما تجرّب' : 'Pay after you try'],
     [Truck, lang === 'ar' ? 'نفس اليوم' : 'Same day', lang === 'ar' ? 'توصيل داخل بنها' : 'Delivery in Banha'],
   ];
@@ -117,6 +117,9 @@ export default function MarketHome() {
       <StoriesBar />
       <FeaturedSlot placement="market_top" />
 
+      {/* products come before the banners and the street: the offers shelf is the first thing after the hero (the app's home has the same order) */}
+      <ProductRail title={t('market.deals')} items={base?.deals} to="/search?sale=1" />
+
       <div className="container mt-4 sm:mt-6"><ServiceBanners /></div>
 
       {/* Hero */}
@@ -136,7 +139,7 @@ export default function MarketHome() {
       <div id="stores" className="scroll-mt-32"><StoreStrip stores={base?.stores || []} /></div>
       </div>
 
-      {/* product shelves — order: men → women → kids → cosmetics (each turns into its own best-sellers shelf once it has 10 sold products) → offers → best sellers (only if any sold) → new arrivals */}
+      {/* product shelves — order: men → women → kids → cosmetics (each turns into its own best-sellers shelf once it has 10 sold products) → best sellers (only if any sold) → new arrivals */}
       <div id="products" className="scroll-mt-32" />
       {(base?.deptRails || []).map((r, i) => (
         <Fragment key={r.slug}>
@@ -151,7 +154,6 @@ export default function MarketHome() {
           {i === 1 && showWearThis && <div className="container hidden sm:my-8 sm:block"><WearThis className="h-full" /></div>}
         </Fragment>
       ))}
-      <ProductRail title={t('market.deals')} items={base?.deals} to="/search?sale=1" />
       {/* best sellers: hidden until at least 4 products have actually sold (ProductRail renders nothing when empty) */}
       {base?.trending?.length >= 4 && <div className="border-y border-line bg-secondary/50">
         <ProductRail title={t('market.trending')} items={base.trending} to="/search?sort=best" />

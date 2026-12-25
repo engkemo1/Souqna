@@ -115,7 +115,7 @@ class _AdminCampaignsScreenState extends State<AdminCampaignsScreen> {
                     Text('${c['kind'] == 'shipping' ? 'شحن مجاني' : 'خصم ${c['percent']}٪'} · ${'${c['startsAt'] ?? ''}'.split(' ').first} ← ${'${c['endsAt'] ?? ''}'.split(' ').first}', style: const TextStyle(color: kMuted, fontSize: 12.5)),
                     const SizedBox(height: 8),
                     Row(children: [
-                      if (status != 'active') FilledButton(onPressed: status == 'ended' ? null : () => _set(c, 'active', 'تشغيل الحملة؟'), child: const Text('شغّل')),
+                      if (status != 'active') FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(0, 44)), onPressed: status == 'ended' ? null : () => _set(c, 'active', 'تشغيل الحملة؟'), child: const Text('شغّل')),
                       if (status == 'active') OutlinedButton(onPressed: () => _set(c, 'ended', 'إنهاء الحملة دلوقتي؟'), child: const Text('إنهاء')),
                       if (status != 'ended') ...[const SizedBox(width: 8), OutlinedButton(onPressed: () => _edit(c), child: const Text('تعديل'))],
                       if (status == 'ended') ...[const SizedBox(width: 8), OutlinedButton(onPressed: () => _edit(c), child: const Text('التقرير'))],

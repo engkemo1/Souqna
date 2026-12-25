@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS site_hours (day TEXT NOT NULL, hour INTEGER NOT NULL,
 export const SOURCES = ['whatsapp', 'instagram', 'facebook', 'tiktok', 'youtube', 'google', 'direct', 'other'];
 const CAMP_RE = /^[a-z0-9_-]{1,40}$/;
 export const cairoDay = () => cairoNow().date;
-const BOT = /bot|crawl|spider|slurp|headless|lighthouse|preview|facebookexternalhit|whatsapp\/|telegram|python|curl|wget/i;
+export const BOT = /bot|crawl|spider|slurp|headless|lighthouse|preview|facebookexternalhit|whatsapp\/|telegram|python|curl|wget/i;
 
 /** Add n days to a YYYY-MM-DD string (calendar arithmetic, no timezone involved). */
 export function shiftDay(day, n) {

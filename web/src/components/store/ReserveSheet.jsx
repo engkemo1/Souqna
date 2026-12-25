@@ -13,6 +13,7 @@ import { rememberOrder } from '../../lib/recentOrders.js';
 import { errorMessage, fieldErrors } from '../ui/States.jsx';
 import { useApi } from '../../lib/hooks.js';
 import WhatsAppSignIn from '../market/WhatsAppSignIn.jsx';
+import { cleanPhone, typePhone } from '../../lib/phone.js';
 
 const KEY = 'souqna.reserve.contact';
 const loadContact = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; } };
@@ -49,12 +50,12 @@ export default function ReserveSheet({ open, onClose, store, product, variant, c
     setErrors({}); setMsg(''); setDone(null); setBranch('');
   }, [open, buyer]);
 
-  const until = (iso) => new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG' : 'en-GB', { weekday: 'long', hour: 'numeric', minute: '2-digit' }).format(new Date(iso));
+  const until = (iso) => new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { weekday: 'long', hour: 'numeric', minute: '2-digit' }).format(new Date(iso));
 
   const submit = async (e) => {
     e.preventDefault(); setBusy(true); setErrors({}); setMsg('');
     try {
-      const r = await api(`/stores/${store.slug}/reserve`, { method: 'POST', body: { name: f.name, phone: (lockedPhone || f.phone).replace(/\D/g, '').replace(/^20/, '0'), items: [{ productId: product.id, variantId: variant?.id ?? null, qty }], ...(branch ? { branch } : {}) } });
+      const r = await api(`/stores/${store.slug}/reserve`, { method: 'POST', body: { name: f.name, phone: cleanPhone(lockedPhone || f.phone), items: [{ productId: product.id, variantId: variant?.id ?? null, qty }], ...(branch ? { branch } : {}) } });
       try { localStorage.setItem(KEY, JSON.stringify({ name: f.name, phone: f.phone })); } catch { /* private mode */ }
       rememberOrder({ number: r.reservation.number, token: r.reservation.trackToken, store: tr(store.name) });
       setDone(r);
@@ -63,7 +64,7 @@ export default function ReserveSheet({ open, onClose, store, product, variant, c
       setMsg({
         too_many_reservations: L('عندك حجوزات مستنياك في المحل ده بالفعل.', 'You already have reservations waiting at this store.'),
         reserve_off: L('المحل ده مش بيستقبل حجوزات دلوقتي.', 'This store is not taking reservations right now.'),
-        reserve_blocked: L(`الحجز موقوف على الرقم ده لحد ${x.fields?.until ? new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'long' }).format(new Date(x.fields.until)) : 'فترة'}، لأنه اتحجز قبل كده مرتين ومحدش عدّى. تقدر تطلب بالتوصيل عادي.`, 'Reservations are paused for this number because it did not show up twice. You can still order for delivery.'),
+        reserve_blocked: L(`الحجز موقوف على الرقم ده لحد ${x.fields?.until ? new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'long' }).format(new Date(x.fields.until)) : 'فترة'}، لأنه اتحجز قبل كده مرتين ومحدش عدّى. تقدر تطلب بالتوصيل عادي.`, 'Reservations are paused for this number because it did not show up twice. You can still order for delivery.'),
         verify_phone: L('أكّد رقمك بالكود الأول.', 'Confirm your number with the code first.'),
         cart_changed: L('القطعة دي خلصت أو المقاس مش متاح. اختار مقاس تاني.', 'This piece or size is no longer available.'),
       }[x.code] || (x.fields ? '' : errorMessage(t, x)));
@@ -121,7 +122,7 @@ export default function ReserveSheet({ open, onClose, store, product, variant, c
         </div>
         <Field label={t('acc.name')} error={errors.name}><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required minLength={2} autoComplete="name" /></Field>
         <Field label={t('acc.phone')} error={errors.phone} hint={L('المحل هيكلمك عليه لو حاجة اتغيّرت.', 'The shop calls you on it if anything changes.')}>
-          <Input dir="ltr" inputMode="tel" value={lockedPhone || f.phone} readOnly={!!lockedPhone} onChange={(e) => setF({ ...f, phone: e.target.value })} placeholder="01XXXXXXXXX" className="text-start" required autoComplete="tel" />
+          <Input dir="ltr" inputMode="tel" value={lockedPhone || f.phone} readOnly={!!lockedPhone} onChange={(e) => setF({ ...f, phone: typePhone(e.target.value) })} placeholder="01XXXXXXXXX" className="text-start" required autoComplete="tel" />
         </Field>
         {branches.length > 0 && (
           <fieldset className="space-y-2">

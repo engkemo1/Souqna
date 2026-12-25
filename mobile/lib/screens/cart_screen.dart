@@ -6,7 +6,9 @@ import '../data/repository.dart';
 import '../models/order.dart';
 import '../state/cart.dart';
 import '../theme.dart';
+import '../util/color_name.dart';
 import '../util/format.dart';
+import '../util/size_label.dart';
 import '../widgets/app_chrome.dart';
 import '../widgets/app_states.dart';
 import '../widgets/empty_state.dart';
@@ -176,7 +178,7 @@ class _CartScreenState extends State<CartScreen> {
                   children: [
                     const Text('سلة Twist', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: kNavy)),
                     Text(
-                      groups.length > 1 ? '${cart.count} قطعة من ${groups.length} محلات' : '${cart.count} قطعة من ${groups.first.name}',
+                      groups.length > 1 ? '${cart.count} قطعة من ${shopsText(groups.length)}' : '${cart.count} قطعة من ${groups.first.name}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(color: kMuted, fontSize: 12.5),
@@ -331,7 +333,7 @@ class _CartScreenState extends State<CartScreen> {
     final problem = match?.error;
     final cap = match != null && match.available > 0 ? match.available.clamp(1, CartState.maxQty).toInt() : CartState.maxQty;
     final dot = _hex(line.color);
-    final colorLabel = (line.colorName ?? '').isNotEmpty ? line.colorName! : ((line.color ?? '').startsWith('#') ? '' : (line.color ?? ''));
+    final colorLabel = (line.colorName ?? '').isNotEmpty ? line.colorName! : ((line.color ?? '').startsWith('#') ? colorNameOf(line.color) : (line.color ?? ''));
     final hasVariant = dot != null || colorLabel.isNotEmpty || line.size != null;
     return Padding(
       padding: const EdgeInsets.all(12),
@@ -372,7 +374,7 @@ class _CartScreenState extends State<CartScreen> {
                           ),
                         Flexible(
                           child: Text(
-                            [if (colorLabel.isNotEmpty) colorLabel, if (line.size != null) 'مقاس ${line.size}'].join(' · '),
+                            [if (colorLabel.isNotEmpty) colorLabel, if (line.size != null) 'مقاس ${sizeLabel(line.size!)}'].join(' · '),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(color: kMuted, fontSize: 12.5),
@@ -495,7 +497,7 @@ class _CartScreenState extends State<CartScreen> {
                 child: FilledButton(
                   style: FilledButton.styleFrom(minimumSize: const Size(0, 52), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
                   onPressed: blocked ? null : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CheckoutScreen())),
-                  child: Text(stores > 1 ? 'كمّل الطلب من $stores محلات' : 'كمّل الطلب', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                  child: Text(stores > 1 ? 'كمّل الطلب من ${shopsText(stores)}' : 'كمّل الطلب', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
                 ),
               ),
             ],

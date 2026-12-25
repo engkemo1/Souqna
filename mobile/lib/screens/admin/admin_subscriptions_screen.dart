@@ -221,7 +221,7 @@ class _AdminSubscriptionsScreenState extends State<AdminSubscriptionsScreen> {
                         ),
                       ),
                       if (late && (s.phone ?? '').isNotEmpty)
-                        FilledButton.tonalIcon(
+                        FilledButton.tonalIcon(style: FilledButton.styleFrom(minimumSize: const Size(0, 44)), 
                           onPressed: () => openAppLink(context, 'https://wa.me/${_wa(s.phone!)}?text=${Uri.encodeComponent(_message(all, s))}', external: true),
                           icon: const Icon(Icons.chat_outlined, size: 18, color: Color(0xFF1FA855)),
                           label: const Text('فكّره'),

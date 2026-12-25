@@ -1,5 +1,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import os from 'node:os';
+import path from 'node:path';
+import { randomUUID } from 'node:crypto';
+
+process.env.DB_FILE = path.join(os.tmpdir(), `souqna-growth-${randomUUID()}.db`); // never the real database
+process.env.JWT_SECRET = `growth-${randomUUID()}`;
+
+/** An order row with the columns the test cares about; everything else the table insists on is filled in. */
+let shop = 0, seq = 0;
+async function order(cols) {
+  const { insert, q } = await import('../src/db/index.js');
+  if (!shop) {
+    const owner = insert('users', { name: 'O', email: `${randomUUID()}@example.test`, password_hash: 'x' });
+    shop = insert('stores', { owner_id: owner, slug: `g-${randomUUID().slice(0, 6)}`, code: 'GR', name_ar: 'محل', name_en: 'Shop' });
+  }
+  const { ago, ...rest } = cols;
+  const at = ago ? { created_at: q.val("SELECT datetime('now', ?)", [ago]) } : {};
+  return insert('orders', { store_id: shop, number: `GR-${++seq}`, customer_name: 'C', subtotal: 0, total: rest.subtotal || 0, ...rest, ...at });
+}
 
 const cl = (g, code, phone, o = {}) => g.claimReferral(code, phone, { ...o, vt: g.recordVisit(code, o).vt }); // a friend who really opened the link
 const ph = (n) => `0111000${String(n).padStart(4, '0')}`;
@@ -26,7 +45,7 @@ test('growth: referral — invitee coupon, reward only after delivery, caps and 
   assert.equal(g.joinReferral(ph(1), { ip: 'x' }).code, a.code, 'stable per number');
   assert.throws(() => cl(g, 'TZZZZZ', ph(2), { ip: 'y' }), (e) => e.code === 'referral_code_invalid');
   assert.throws(() => cl(g, a.code, ph(1), { ip: 'y' }), (e) => e.code === 'referral_self');
-  q.run("INSERT INTO orders (phone,status) VALUES (?, 'delivered')", [ph(3)]);
+  await order({ phone: ph(3), status: 'delivered' });
   assert.throws(() => cl(g, a.code, ph(3), { ip: 'y' }), (e) => e.code === 'referral_not_new');
 
   const f = cl(g, a.code.toLowerCase(), ph(2), { ip: 'y' });
@@ -36,7 +55,7 @@ test('growth: referral — invitee coupon, reward only after delivery, caps and 
   assert.equal(q.val('SELECT COUNT(*) FROM platform_coupons'), 1);
 
   // order placed but not delivered → no reward yet
-  q.run("INSERT INTO orders (phone,status,coupon_code,platform_discount) VALUES (?, 'pending', ?, 40)", [ph(2), f.code]);
+  await order({ phone: ph(2), status: 'pending', coupon_code: f.code, platform_discount: 40 });
   assert.equal(g.referralStatus(a.token).rewarded, 0);
   q.run("UPDATE orders SET status='delivered' WHERE coupon_code=?", [f.code]);
   const st = g.referralStatus(a.token);
@@ -64,13 +83,13 @@ test('growth: referral — invitee coupon, reward only after delivery, caps and 
 test('growth: cashback only for new delivered orders, capped, once', async () => {
   const { q } = await import('../src/db/index.js');
   const g = await import('../src/lib/growth.js');
-  q.run("INSERT INTO orders (phone,status,subtotal,created_at) VALUES (?, 'delivered', 1000, datetime('now','-1 day'))", [ph(10)]); // before it was on → never earns
+  await order({ phone: ph(10), status: 'delivered', subtotal: 1000, ago: '-1 day' }); // before it was on → never earns
   assert.ok(g.saveSection('cashback', { on: true, pct: 5, cap: 30, min: 300 }).ok);
   q.run("UPDATE app_settings SET value=value"); // no-op
   const since = g.getConfig().cashback.since;
   assert.ok(since);
-  const mk = (sub, status = 'delivered', pd = 0) => q.run("INSERT INTO orders (phone,status,subtotal,platform_discount,created_at) VALUES (?,?,?,?,datetime('now','+1 minute'))", [ph(11), status, sub, pd]).lastInsertRowid;
-  mk(1000); mk(200); mk(1000, 'pending'); mk(1000, 'delivered', 50);
+  const mk = (sub, status = 'delivered', pd = 0) => order({ phone: ph(11), status, subtotal: sub, platform_discount: pd, ago: '+1 minute' });
+  await mk(1000); await mk(200); await mk(1000, 'pending'); await mk(1000, 'delivered', 50);
   g.processRewards(); g.processRewards();
   const cps = q.all("SELECT * FROM platform_coupons WHERE code LIKE 'TWCASH%'");
   assert.equal(cps.length, 1);
@@ -93,10 +112,10 @@ test('growth: hour deal is time-boxed and capped; win-back sends once per window
   assert.equal(g.activeHourDeal(), null, 'expired deals disappear');
   assert.equal(q.get('SELECT active FROM platform_coupons WHERE code=?', [d2.code]).active, 0, '…and the coupon stops working');
 
-  q.run("INSERT INTO buyers (phone) VALUES (?)", [ph(20)]);
-  q.run("INSERT INTO orders (phone,status,subtotal,created_at) VALUES (?, 'delivered', 500, datetime('now','-100 days'))", [ph(20)]);
-  q.run("INSERT INTO buyers (phone) VALUES (?)", [ph(21)]);
-  q.run("INSERT INTO orders (phone,status,subtotal,created_at) VALUES (?, 'delivered', 500, datetime('now','-10 days'))", [ph(21)]);
+  q.run("INSERT INTO buyers (name, phone, password_hash) VALUES ('B', ?, 'x')", [ph(20)]);
+  await order({ phone: ph(20), status: 'delivered', subtotal: 500, ago: '-100 days' });
+  q.run("INSERT INTO buyers (name, phone, password_hash) VALUES ('B', ?, 'x')", [ph(21)]);
+  await order({ phone: ph(21), status: 'delivered', subtotal: 500, ago: '-10 days' });
   assert.equal(g.sweepDormant(), 0, 'off by default');
   assert.ok(g.saveSection('dormant', { on: true, days: 90, value: 50, perDay: 5 }).ok);
   assert.equal(g.sweepDormant(), 1, 'only the shopper silent for 90+ days');
@@ -114,9 +133,9 @@ test('growth: referral for the inviter only (friend gets no coupon, matched by p
   const f = cl(g, a.code, ph(41), { ip: 'p' });
   assert.equal(f.code, ''); assert.equal(q.val("SELECT COUNT(*) FROM platform_coupons"), before, 'no coupon for the friend');
   assert.equal(cl(g, a.code, ph(41), { ip: 'p' }).already, true);
-  q.run("INSERT INTO orders (phone,status,subtotal,created_at) VALUES (?, 'delivered', 100, datetime('now','+1 minute'))", [ph(41)]);
+  await order({ phone: ph(41), status: 'delivered', subtotal: 100, ago: '+1 minute' });
   assert.equal(g.referralStatus(a.token).rewarded, 0, 'order under the minimum does not count');
-  q.run("INSERT INTO orders (phone,status,subtotal,created_at) VALUES (?, 'pending', 500, datetime('now','+1 minute'))", [ph(41)]);
+  await order({ phone: ph(41), status: 'pending', subtotal: 500, ago: '+1 minute' });
   assert.equal(g.referralStatus(a.token).rewarded, 0, 'not delivered yet');
   q.run("UPDATE orders SET status='delivered' WHERE phone=? AND subtotal=500", [ph(41)]);
   const st = g.referralStatus(a.token);
@@ -132,7 +151,7 @@ test('growth: bonus every Nth successful invite, and a bonus-only setup (per-inv
   const a = g.joinReferral(ph(60), { ip: 'm' });
   for (let i = 0; i < 3; i++) {
     cl(g, a.code, ph(61 + i), { ip: 'm' + i });
-    q.run("INSERT INTO orders (phone,status,subtotal,created_at) VALUES (?, 'delivered', 400, datetime('now','+1 minute'))", [ph(61 + i)]);
+    await order({ phone: ph(61 + i), status: 'delivered', subtotal: 400, ago: '+1 minute' });
     const st = g.referralStatus(a.token);
     assert.equal(st.rewarded, i + 1);
     assert.equal(st.rewards.length, i < 2 ? 0 : 1, 'nothing per invite, the bonus only on the 3rd');
@@ -164,7 +183,7 @@ test('growth: my credits lists only the shopper’s own unused, valid coupons', 
   const { q } = await import('../src/db/index.js');
   const g = await import('../src/lib/growth.js');
   assert.ok(g.saveSection('cashback', { on: true, pct: 5, cap: 50, min: 100 }).ok);
-  q.run("INSERT INTO orders (phone,status,subtotal,created_at) VALUES (?, 'delivered', 800, datetime('now','+1 minute'))", [ph(90)]);
+  await order({ phone: ph(90), status: 'delivered', subtotal: 800, ago: '+1 minute' });
   g.processRewards();
   const mine = g.myCredits(ph(90));
   assert.equal(mine.length, 1); assert.equal(mine[0].kind, 'cashback'); assert.equal(mine[0].value, 40);

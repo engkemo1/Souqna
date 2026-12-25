@@ -14,6 +14,8 @@ import { randomBytes } from 'node:crypto';
 import { h, notFound, badRequest, AppError } from '../lib/errors.js';
 import { adminSetStatus } from './admin-orders.js';
 import { confirmByBuyer } from '../lib/order-guard.js';
+import { swapsOut, answerSwap } from '../lib/order-swap.js';
+import { saveFit, myFit, fitCounts, FITS } from '../lib/fit-votes.js';
 import { clampInt, nowIso } from '../lib/util.js';
 import { checkRateLimit, recordRateLimitHit } from '../lib/rate-limit.js';
 import { areaIsReal } from '../lib/areaCheck.js';
@@ -24,11 +26,13 @@ import { storeOffers, productOffers, offerBadges, countView } from '../lib/promo
 const WEAK_PHOTO = `(CASE WHEN COALESCE((SELECT m.quality FROM product_media pm JOIN media m ON m.id=pm.media_id WHERE pm.product_id=p.id AND pm.is_primary=1 LIMIT 1), 100) < 50 THEN 1 ELSE 0 END)`;
 import { sameDaySql, cairoNow } from '../lib/sameDay.js';
 import { buyerFromReq, assertCustomerAllowed } from '../lib/buyers.js';
-import { recordSiteVisit, recordConversion, cairoDay } from '../lib/traffic.js';
+import { recordSiteVisit, recordConversion, cairoDay, BOT } from '../lib/traffic.js';
 import { recordJourney } from '../lib/journeys.js';
+import { normPhone } from '../lib/phone.js';
 import { subscribeVisitor } from '../lib/journey-offers.js';
+import { messageFor, answerMessage, saveWaOptin } from '../lib/site-messages.js';
 import { wheelConfig, spinWheel, wheelNeedsLogin } from '../lib/wheel.js';
-import { logSearch, trackEvent } from '../lib/insights.js';
+import { logSearch, undoMiss, trackEvent } from '../lib/insights.js';
 import { buildQuery, matchProducts, prepareRow, vocabFrom, suggestCorrection, setExtraGroups } from '../lib/search-text.js';
 import { ensureSearchAltColumns, startSearchAltJobs } from '../lib/search-alt.js';
 import { synonymGroups, synonymVersion } from '../lib/search-synonyms.js';
@@ -68,6 +72,7 @@ import { prepareTry, attachTry, tryAlternatives, tryRecord } from '../lib/try-si
 import { storeHours } from '../lib/hours.js';
 import { returningFor, signReturning } from '../lib/returning-buyer.js';
 import { microCache } from '../lib/micro-cache.js';
+import { rankedColumns, fillRanks } from '../lib/product-ranks.js';
 import { waAuthReady } from '../lib/wa.js';
 import {
   serializeStore, serializeCards, serializeProductDetail, serializeCategory, serializeBanner, serializeOffer, bi,
@@ -79,7 +84,7 @@ const r = Router();
 // Public, user-independent GETs are answered from memory for a few seconds (see lib/micro-cache.js): the first visitor
 // computes, the next thousands get the stored answer. Admin edits appear within the TTL.
 {
-  const mc = microCache(15); const mcShort = microCache(8); const mcHome = microCache(30); // 30s > the 20s warm-up round, so the home answers are always fresh in memory
+  const mc = microCache(15); const mcShort = microCache(8); const mcHome = microCache(75); // the warm-up replaces these every 30s; 75s is only the safety net, so nobody ever finds them expired
   for (const p of ['/marketplace', '/departments']) r.get(p, mcHome, (_req, _res, next) => next());
   for (const p of ['/departments/:slug', '/homepage-ads', '/featured', '/stories', '/stylist/prompts', '/look-of-day', '/marketplace/free-shipping', '/marketplace/delivery-areas', '/promo', '/search/popular', '/stores/:slug', '/stores/:slug/home']) r.get(p, mc, (_req, _res, next) => next());
   r.get('/stores/:slug/products', mcShort, (_req, _res, next) => next());
@@ -348,16 +353,14 @@ const SOLD_OUT_LAST = '(CASE WHEN p.track_stock=1 AND p.stock<=0 THEN 1 ELSE 0 E
 // pages (حريمي included) and in every other sort, so nothing is hidden; it just isn't what a shopper meets first.
 // Matches the product name or its store category (normalised: لانجري / لانجيري / lingerie).
 const LINGERIE_WORDS = ['لانجري', 'لانجيري', 'رقص']; // + dance wear (بدلة رقص…)
-const LINGERIE_COND = `(${LINGERIE_WORDS.map((w) => `${NORM("COALESCE(p.name_ar,'')")} LIKE '%${w}%'`).join(' OR ')} OR LOWER(COALESCE(p.name_en,'')) LIKE '%lingerie%' OR LOWER(COALESCE(p.name_en,'')) LIKE '%bodysuit%' OR EXISTS (SELECT 1 FROM categories lc WHERE lc.id=p.category_id AND (${LINGERIE_WORDS.map((w) => `${NORM("COALESCE(lc.name_ar,'')")} LIKE '%${w}%'`).join(' OR ')})))`;
-const LINGERIE_LAST = `(CASE WHEN ${LINGERIE_COND} THEN 1 ELSE 0 END) ASC`;
+const LINGERIE_RAW = `(${LINGERIE_WORDS.map((w) => `${NORM("COALESCE(p.name_ar,'')")} LIKE '%${w}%'`).join(' OR ')} OR LOWER(COALESCE(p.name_en,'')) LIKE '%lingerie%' OR LOWER(COALESCE(p.name_en,'')) LIKE '%bodysuit%' OR EXISTS (SELECT 1 FROM categories lc WHERE lc.id=p.category_id AND (${LINGERIE_WORDS.map((w) => `${NORM("COALESCE(lc.name_ar,'')")} LIKE '%${w}%'`).join(' OR ')})))`;
 // «صنية شبكة» (shabka trays): always at the very END of the home page, search and section listings — even when brand new.
 const SHABKA_HAS = (col) => `(${NORM(`COALESCE(${col},'')`)} LIKE '%شبك%' AND (${NORM(`COALESCE(${col},'')`)} LIKE '%صني%' OR ${NORM(`COALESCE(${col},'')`)} LIKE '%صين%' OR ${NORM(`COALESCE(${col},'')`)} LIKE '%صواني%'))`;
-const SHABKA_COND = `(${SHABKA_HAS('p.name_ar')} OR EXISTS (SELECT 1 FROM categories sc WHERE sc.id=p.category_id AND ${SHABKA_HAS('sc.name_ar')}))`;
+const SHABKA_RAW = `(${SHABKA_HAS('p.name_ar')} OR EXISTS (SELECT 1 FROM categories sc WHERE sc.id=p.category_id AND ${SHABKA_HAS('sc.name_ar')}))`;
 // Flower bouquets («بوكيه ورد» / bouquet / «باقة ورد») sink to the end of the home rails, search and section listings — they stay visible, just never first.
 // Deliberately NOT matching a bare «ورد» (a rose-print dress is not a bouquet) or «بوكس» (a box).
 const BOUQUET_HAS = (col) => { const t = `(' ' || ${NORM(`COALESCE(${col},'')`)} || ' ')`; return `(${t} LIKE '% بوكي%' OR ${t} LIKE '% باقه ورد%' OR ${t} LIKE '% باقات ورد%' OR ${t} LIKE '%bouquet%')`; };
-const BOUQUET_COND = `(${BOUQUET_HAS('p.name_ar')} OR ${BOUQUET_HAS('p.name_en')} OR EXISTS (SELECT 1 FROM categories bc WHERE bc.id=p.category_id AND ${BOUQUET_HAS('bc.name_ar')}))`;
-const DEMOTE_LAST = `(CASE WHEN ${SHABKA_COND} THEN 1 ELSE 0 END) ASC, (CASE WHEN ${BOUQUET_COND} THEN 1 ELSE 0 END) ASC, ${LINGERIE_LAST}`;
+const BOUQUET_RAW = `(${BOUQUET_HAS('p.name_ar')} OR ${BOUQUET_HAS('p.name_en')} OR EXISTS (SELECT 1 FROM categories bc WHERE bc.id=p.category_id AND ${BOUQUET_HAS('bc.name_ar')}))`;
 // Everyday casual wear (t-shirts, pants, jeans, sweatshirts, hoodies, jackets, shorts, knitwear, tracksuits…) comes first in the default order of
 // search and section listings (حريمي / رجالي / أطفال). Nothing is hidden: dresses, abayas, shoes, bags… follow right after it.
 // A product counts as casual by its explicit type (moda_key) or by words in its Arabic / English name; sleepwear and lingerie never do.
@@ -387,7 +390,7 @@ const DRESS_OUT_COND = (() => {
   const ar = NORM("COALESCE(p.name_ar,'')"); const en = "(' ' || LOWER(COALESCE(p.name_ar,'')) || ' ' || LOWER(COALESCE(p.name_en,'')) || ' ')";
   const isDress = `(COALESCE(p.moda_key,'')='dress' OR ${ar} LIKE '%فستان%' OR ${ar} LIKE '%فساتين%' OR ${ar} LIKE '%دريس%' OR ${en} LIKE '%dress%' OR ${en} LIKE '%gown%')`;
   const notThese = `${ar} NOT LIKE '%نوم%' AND ${ar} NOT LIKE '%بيجام%' AND ${ar} NOT LIKE '%لانجري%' AND ${ar} NOT LIKE '%لانجيري%' AND ${ar} NOT LIKE '%عباي%' AND ${ar} NOT LIKE '%ابايه%' AND ${en} NOT LIKE '%nightgown%' AND ${en} NOT LIKE '%pajama%' AND ${en} NOT LIKE '%lingerie%' AND ${en} NOT LIKE '%abaya%'`;
-  return `(${isDress} AND ${notThese} AND NOT ${LINGERIE_COND})`;
+  return `(${isDress} AND ${notThese} AND NOT ${LINGERIE_RAW})`;
 })();
 // Evening / occasion dresses (سهرة، سواريه، زفاف، خطوبة، عروس، كوكتيل) come right AFTER the casual wear and everyday dresses, before abayas and everything else.
 const EVENING_COND = (() => {
@@ -397,18 +400,18 @@ const EVENING_COND = (() => {
 })();
 const EVERYDAY_DRESS_COND = `(${DRESS_OUT_COND} AND NOT ${EVENING_COND})`;
 let CASUAL_NOT_AND_HIT = '0';
-const CASUAL_FIRST = (() => {
+const CASUAL_RAW = (() => {
   const ar = NORM("COALESCE(p.name_ar,'')"); const en = "(' ' || LOWER(COALESCE(p.name_ar,'')) || ' ' || LOWER(COALESCE(p.name_en,'')) || ' ')"; // shops often write the English name in either field
   const hit = `(${SUIT_COND} OR p.moda_key IN (${CASUAL_KEYS.map((k) => `'${k}'`).join(',')}) OR ${CASUAL_AR.map((w) => `${ar} LIKE '%${normText(w)}%'`).join(' OR ')} OR ${CASUAL_AR_WORD.map((w) => `(' ' || ${ar} || ' ') LIKE '% ${normText(w)} %'`).join(' OR ')} OR ${CASUAL_EN.map((w) => `${en} LIKE '%${w}%'`).join(' OR ')})`;
   const not = `${ar} NOT LIKE '%كوتشي%' AND ${ar} NOT LIKE '%كوتش%' AND ${ar} NOT LIKE '%حذاء%' AND ${ar} NOT LIKE '%احذيه%' AND ${ar} NOT LIKE '%جزمه%' AND ${ar} NOT LIKE '%جزم%' AND ${ar} NOT LIKE '%صندل%' AND ${ar} NOT LIKE '%شبشب%' AND ${ar} NOT LIKE '%سنيكر%' AND ${ar} NOT LIKE '%بوت%' AND ${ar} NOT LIKE '%كروكس%' AND ${ar} NOT LIKE '%شحاطه%' AND ${ar} NOT LIKE '%سليبر%' AND ${en} NOT LIKE '%sneaker%' AND ${en} NOT LIKE '%shoe%' AND ${ar} NOT LIKE '%نوم%' AND ${ar} NOT LIKE '%بيجام%' AND ${ar} NOT LIKE '%فستان%' AND ${ar} NOT LIKE '%دريس%' AND ${ar} NOT LIKE '%عباي%' AND ${ar} NOT LIKE '%ابايه%' AND ${ar} NOT LIKE '%جيبه%' AND ${CASUAL_EN.length ? NOT_CASUAL_EN.map((w) => `${en} NOT LIKE '%${w}%'`).join(' AND ') : '1'}`;
   CASUAL_NOT_AND_HIT = `(${not} AND (${hit} OR ${TRACKSUIT_COND}))`; // tracksuits are casual wear too (their own type in the rotation) // tracksuits are listed after the dresses and abayas
-  return `(CASE WHEN (${CASUAL_NOT_AND_HIT} OR ${EVERYDAY_DRESS_COND}) THEN 0 WHEN ${EVENING_COND} THEN 1 ELSE 2 END) ASC`;
+  return `(CASE WHEN (${CASUAL_NOT_AND_HIT} OR ${EVERYDAY_DRESS_COND}) THEN 0 WHEN ${EVENING_COND} THEN 1 ELSE 2 END)`;
 })();
 
 // Casual first, but not one kind on top and not the same order every visit: every casual TYPE (tops, bottoms, sweats, jackets, tracksuits, …) takes turns,
 // then everything else (abayas, dresses, shoes…) takes turns per category in a shuffled order that changes daily (stable all day, so paging never repeats).
 // Inside a type the featured / good-photo products come first. This is only the order of equals: text relevance, sold-out and demotions still rule.
-const TYPE_GROUP = (() => {
+const TYPE_RAW = (() => {
   const ar = NORM("COALESCE(p.name_ar,'')"); const en = "(' ' || LOWER(COALESCE(p.name_ar,'')) || ' ' || LOWER(COALESCE(p.name_en,'')) || ' ')";
   const has = (arW, enW) => `(${[...arW.map((w) => `${ar} LIKE '%${normText(w)}%'`), ...enW.map((w) => `${en} LIKE '%${w}%'`)].join(' OR ')})`;
   const byKey = (keys) => `p.moda_key IN (${keys.map((k) => `'${k}'`).join(',')})`;
@@ -423,10 +426,10 @@ const TYPE_GROUP = (() => {
   ELSE 'c' || COALESCE(p.category_id, 0) END)`;
 })();
 // after the casual wear and the going-out dresses (which rank with it): abayas, then tracksuits, then everything else
-const AFTER_CASUAL = (() => {
+const AFTER_CASUAL_RAW = (() => {
   const ar = NORM("COALESCE(p.name_ar,'')"); const en = "(' ' || LOWER(COALESCE(p.name_ar,'')) || ' ' || LOWER(COALESCE(p.name_en,'')) || ' ')";
   const abaya = `(${['عباي', 'عبايه', 'ابايه', 'ابايا'].map((w) => `${ar} LIKE '%${normText(w)}%'`).join(' OR ')} OR ${en} LIKE '%abaya%' OR ${en} LIKE '%abayah%')`;
-  return `(CASE WHEN ${abaya} THEN 2 ELSE 4 END) ASC`;
+  return `(CASE WHEN ${abaya} THEN 2 ELSE 4 END)`;
 })();
 const DAILY_HASH = () => `((p.id * 7919 + ${Math.floor(Date.now() / 86400000)}) * 2654435761 % 1000003)`;
 const SHUFFLED_FAIRLY = () => `ROW_NUMBER() OVER (PARTITION BY ${TYPE_GROUP} ORDER BY p.featured DESC, ${WEAK_PHOTO} ASC, ${DAILY_HASH()}), ${DAILY_HASH()}`;
@@ -434,7 +437,15 @@ const SHUFFLED_FAIRLY = () => `ROW_NUMBER() OVER (PARTITION BY ${TYPE_GROUP} ORD
 // العطور: صف مستقل في الرئيسية (بعد مستحضرات التجميل). بنعرفها بالقسم (perfumes…) أو باسم المنتج، لأن القسم القديم «عطور ومكياج» فيه الاتنين.
 const PERFUME_WORDS = ['عطر', 'عطور', 'برفيوم', 'برفان', 'بارفان', 'بيرفيوم', 'بخور', 'perfume', 'parfum', 'cologne', 'eau de', 'body mist', 'بودي ميست', 'بودي سبراي'];
 const PERFUME_HAS = (col) => `(${PERFUME_WORDS.map((w) => `${NORM(`COALESCE(${col},'')`)} LIKE '%${normText(w)}%'`).join(' OR ')})`;
-const PERFUME_NAME_COND = `(${PERFUME_HAS('p.name_ar')} OR LOWER(COALESCE(p.name_en,'')) LIKE '%perfume%' OR LOWER(COALESCE(p.name_en,'')) LIKE '%parfum%' OR LOWER(COALESCE(p.name_en,'')) LIKE '%eau de%')`;
+const PERFUME_RAW = `(${PERFUME_HAS('p.name_ar')} OR LOWER(COALESCE(p.name_en,'')) LIKE '%perfume%' OR LOWER(COALESCE(p.name_en,'')) LIKE '%parfum%' OR LOWER(COALESCE(p.name_en,'')) LIKE '%eau de%')`;
+// abayas + prayer dresses (إسدالات) share one shelf; an abaya filed in another women's section still belongs on the abayas shelf, not the women's one
+const ABAYA_RAW = `(${['عباي', 'ابايه', 'ابايا', 'اسدال', 'إسدال'].map((w) => `${NORM("COALESCE(p.name_ar,'')")} LIKE '%${normText(w)}%'`).join(' OR ')} OR LOWER(COALESCE(p.name_en,'')) LIKE '%abaya%' OR LOWER(COALESCE(p.name_en,'')) LIKE '%prayer dress%' OR LOWER(COALESCE(p.name_en,'')) LIKE '%isdal%')`;
+
+// Every question above is a chain of text comparisons per product: the answers are kept with the product (lib/product-ranks.js) instead of asked again on each request.
+const RANK = rankedColumns({ shabka: SHABKA_RAW, bouquet: BOUQUET_RAW, lingerie: LINGERIE_RAW, perfume: PERFUME_RAW, abaya: ABAYA_RAW, casual: CASUAL_RAW, type_group: TYPE_RAW, after_casual: AFTER_CASUAL_RAW });
+const SHABKA_COND = RANK.shabka; const LINGERIE_COND = RANK.lingerie; const PERFUME_NAME_COND = RANK.perfume; const ABAYA_NAME = RANK.abaya; const TYPE_GROUP = RANK.type_group;
+const CASUAL_FIRST = `${RANK.casual} ASC`; const AFTER_CASUAL = `${RANK.after_casual} ASC`;
+const DEMOTE_LAST = `${RANK.shabka} ASC, ${RANK.bouquet} ASC, ${RANK.lingerie} ASC`;
 
 const AUD_DEPT = { men: 'men', women: 'women', kids: 'kids', boys: 'kids', girls: 'kids' };
 
@@ -468,6 +479,7 @@ r.get('/compare', h((req, res) => {
 }));
 
 r.get('/search', h((req, res) => {
+  fillRanks();
   const { q: term = '', department = '', store = '', sort = 'relevance', min, max, page = '1', sale, new: isNew, in_stock: inStock, rating, ids, sizes, colors } = req.query;
   const where = ["p.status='active'", "s.status='active'", 's.hidden=0']; const params = [];
   if (ids) {
@@ -655,7 +667,7 @@ r.get('/search', h((req, res) => {
   const facetSizes = sizeFacets([...(q.all(`SELECT DISTINCT v.size AS size, p.id AS pid, CASE WHEN p.department IN (${kidDepts.map(() => '?').join(',') || "''"}) THEN 1 ELSE 0 END AS kid, CASE WHEN p.department LIKE '%shoes%' THEN 1 ELSE 0 END AS shoe FROM variants v JOIN products p ON p.id=v.product_id JOIN stores s ON s.id=p.store_id WHERE ${preVariant.where.join(' AND ')} AND v.stock>0 AND v.size IS NOT NULL AND v.size<>'' LIMIT 60000`, [...kidDepts, ...preVariant.params])), ...babyNoSize, ...textRowsF]).slice(0, 60);
   const colorMap = new Map();
   for (const row of q.all(`SELECT p.colors_json AS cj ${fromV} LIMIT 600`, preVariant.params)) {
-    for (const c of json(row.cj, [])) { const hex = String(c.hex || '').toUpperCase(); if (hex) { const e = colorMap.get(hex) || { hex, name: c.name || null, n: 0 }; e.n++; colorMap.set(hex, e); } }
+    for (const c of json(row.cj, [])) { const hex = String(c.hex || '').toUpperCase(); if (hex) { const e = colorMap.get(hex) || { hex, name: c.name_ar || c.name || null, n: 0 }; e.n++; colorMap.set(hex, e); } }
   }
   const facetColors = [...colorMap.values()].sort((a, b) => b.n - a.n).slice(0, 16);
   // الخامات: عدد المنتجات لكل خامة (جوه نفس القسم والفئة) في استعلام واحد
@@ -676,7 +688,8 @@ r.get('/search', h((req, res) => {
       : d.options.map((o) => ({ ...o, n: byV.get(o.v) || 0 })).filter((o) => o.n > 0 || (attrSel.get(d.key) || []).includes(o.v));
     return { key: d.key, name: { ar: d.ar, en: d.en }, type: d.type, options, selected: attrSel.get(d.key) || [] };
   }).filter((f) => f.options.length);
-  if (term && !ids && pg === 1 && !department && !store && !min && !max && !sale && !isNew && !inStock && !rating && !sizes && !colors && req.query.live !== '1' && req.query.prefix !== '1') logSearch(term, total > 0 && (!plan || plan.level <= 2)); // plain text searches only; feeds admin → تحليلات السوق
+  if (term && !ids && pg === 1 && !department && !store && !min && !max && !sale && !isNew && !inStock && !rating && !sizes && !colors && req.query.live !== '1' && req.query.prefix !== '1') logSearch(term, total > 0 && (!plan || plan.level <= 2));
+  else if (term && !ids && pg === 1 && !department && !store && req.query.prefix === '1' && req.query.live !== '1' && total > 0) undoMiss(term); // plain text searches only; feeds admin → تحليلات السوق
   // "did you mean": when the words didn't match as typed (nothing, or only a loose match) offer the corrected spelling if it really finds products
   let didYouMean;
   if (term && !ids && plan && (plan.level >= 3 || total === 0)) {
@@ -1123,6 +1136,7 @@ r.get('/look-of-day', h(async (_req, res) => {
 const MARKET_STORE_KEYS = ['id', 'slug', 'name', 'tagline', 'category', 'departments', 'city', 'logo', 'logoInitials', 'logoColor', 'cover', 'rating', 'ratingCount', 'featured', 'offerBadge', 'shippingFee', 'freeShippingOver', 'productCount', 'sameDay', 'sameDayUntil', 'deliveryMode', 'returnDays'];
 const slimStore = (st) => { const o = {}; for (const k of MARKET_STORE_KEYS) o[k] = st[k]; const c = st.theme?.cssVars?.['--c-primary']; if (c) o.theme = { cssVars: { '--c-primary': c } }; return o; };
 r.get('/marketplace', h((req, res) => {
+  fillRanks();
   const { q: term = '', category = '', sort = 'featured' } = req.query;
   // a shop with no products yet (a test / just-created store) is not shown on the public pages until it has something to sell
   const where = ["s.status='active'", 's.hidden=0', "((SELECT COUNT(*) FROM products px WHERE px.store_id=s.id AND px.status='active') > 0)"];
@@ -1229,7 +1243,6 @@ r.get('/marketplace', h((req, res) => {
   const BEST_MIN = 10;
   // Per shelf: until it has 10 products that actually sold, show its regular products (newest first);
   // once it has 10 sellers, it turns into "الأكثر طلباً في <القسم>" (best sellers of that shelf only).
-  const ABAYA_NAME = `(${['عباي', 'ابايه', 'ابايا', 'اسدال', 'إسدال'].map((w) => `${NORM("COALESCE(p.name_ar,'')")} LIKE '%${normText(w)}%'`).join(' OR ')} OR LOWER(COALESCE(p.name_en,'')) LIKE '%abaya%' OR LOWER(COALESCE(p.name_en,'')) LIKE '%prayer dress%' OR LOWER(COALESCE(p.name_en,'')) LIKE '%isdal%')`; // abayas + prayer dresses (إسدالات) share one shelf; an abaya filed in another women's section still belongs on the abayas shelf, not the women's one
   const abayaSet = new Set(abayaRow ? deptSubtree('women_abaya') : []); // العبايات لو ليها صفها الخاص مايتكررش في صف حريمي
   const hijabSet = new Set(hijabRow ? deptSubtree('women_hijab') : []); // الطرح لو ليه صفه الخاص مايتكررش في صف حريمي
   const shoeGroups = DEPT_GROUPS.filter((g) => g.shoes);
@@ -1516,9 +1529,7 @@ r.get('/stores/:slug/products/:pslug/reviews', h((req, res) => {
   let rows = q.all(`SELECT * FROM reviews WHERE product_id=? AND status='published'${stars ? ' AND rating=?' : ''} ORDER BY ${ORDER[sortKey] || ORDER.helpful} LIMIT ${topic ? 300 : 40}`, stars ? [p.id, stars] : [p.id]);
   if (topic) rows = rows.filter((x) => mentions(x.comment, topic)).slice(0, 40);
   const topics = topicsOf(q.all("SELECT comment, rating FROM reviews WHERE product_id=? AND status='published' AND comment IS NOT NULL AND comment <> '' LIMIT 500", [p.id]));
-  const fitRows = q.all("SELECT fit, COUNT(*) AS n FROM reviews WHERE product_id=? AND status='published' AND fit IS NOT NULL GROUP BY fit", [p.id]);
-  const fit = { small: 0, true: 0, large: 0 };
-  for (const f of fitRows) if (f.fit in fit) fit[f.fit] = f.n;
+  const fit = fitCounts(p.id); // one-tap answers + the ones inside reviews; null while there are too few
   const dist = [0, 0, 0, 0, 0];
   for (const d of q.all("SELECT rating, COUNT(*) AS n FROM reviews WHERE product_id=? AND status='published' GROUP BY rating", [p.id])) dist[d.rating - 1] = d.n;
   const count = dist.reduce((a, b) => a + b, 0);
@@ -1530,7 +1541,7 @@ r.get('/stores/:slug/products/:pslug/reviews', h((req, res) => {
   const withPhotos = q.all("SELECT * FROM reviews WHERE product_id=? AND status='published' AND media_ids <> '[]' ORDER BY helpful DESC, id DESC LIMIT 8", [p.id]);
   const gallery = reviewOut(withPhotos).flatMap((r) => r.photos.map((ph) => ({ reviewId: r.id, photo: ph }))).slice(0, 8);
   cache(res, 15);
-  res.json({ productId: p.id, topics, highlights: { positive: outP, critical: outC && (!outP || outC.id !== outP.id) ? outC : null }, gallery, summary: { avg, count, dist, fit: fit.small + fit.true + fit.large >= 3 ? fit : null }, items: reviewOut(rows) });
+  res.json({ productId: p.id, topics, highlights: { positive: outP, critical: outC && (!outP || outC.id !== outP.id) ? outC : null }, gallery, summary: { avg, count, dist, fit }, items: reviewOut(rows) });
 }));
 
 /**
@@ -1609,6 +1620,7 @@ r.post('/track/:token/review', reviewPhotos.array('photos', 3), h(async (req, re
   const name = String(o.customer_name || '').trim().split(/\s+/)[0] || 'عميل';
   tx(() => {
     insert('reviews', { store_id: o.store_id, product_id: b.productId, order_id: o.id, name, rating: b.rating, comment: b.comment || null, fit: b.fit || null, media_ids: JSON.stringify(ids), status: 'published', created_at: nowIso() });
+    if (b.fit) saveFit(o.id, b.productId, q.val('SELECT size FROM order_items WHERE order_id=? AND product_id=? ORDER BY id LIMIT 1', [o.id, b.productId]), b.fit); // the newest answer wins
     recomputeRatings(b.productId, o.store_id);
   });
   notifyStore(o.store_id, b.rating <= 2
@@ -1631,6 +1643,23 @@ r.post('/site/journey/push', h((req, res) => {
   subscribeVisitor(b.vid, b.subscription);
   res.status(201).json({ ok: true });
 }));
+/* The personal card for visitors without notifications. POST keeps the visitor id out of URLs and logs. */
+const vidBody = z.string().regex(/^[A-Za-z0-9_-]{12,40}$/);
+r.post('/site/journey/message', h((req, res) => {
+  checkRateLimit(`public:site-msg:${req.ip}`, { max: 120, windowMs: 10 * 60e3, code: 'rate_limited', message: 'Too many requests. Please wait a few minutes.' });
+  const { vid, has_cart: hasCart } = z.object({ vid: vidBody, has_cart: z.boolean().default(true) }).parse(req.body);
+  res.set('Cache-Control', 'no-store'); res.json({ message: messageFor(vid, { buyer: buyerFromReq(req), hasCart }) });
+}));
+r.post('/site/journey/message/:id', h((req, res) => {
+  checkRateLimit(`public:site-msg:${req.ip}`, { max: 120, windowMs: 10 * 60e3, code: 'rate_limited', message: 'Too many requests. Please wait a few minutes.' });
+  const { vid, action } = z.object({ vid: vidBody, action: z.enum(['click', 'close']) }).parse(req.body);
+  res.json({ ok: answerMessage(vid, req.params.id, action, { buyer: buyerFromReq(req) }) });
+}));
+r.post('/site/journey/whatsapp', h((req, res) => {
+  checkRateLimit(`public:wa-optin:${req.ip}`, { max: 10, windowMs: 60 * 60e3, code: 'rate_limited', message: 'Too many requests. Please try again later.' });
+  const b = z.object({ vid: vidBody, phone: z.string().max(20), name: z.string().trim().max(40).default(''), consent: z.literal(true) }).parse(req.body);
+  res.status(201).json(saveWaOptin(b.vid, b));
+}));
 r.post('/site/journey', h((req, res) => {
   recordJourney(req.body, { ip: req.get('cf-connecting-ip') || req.ip || '', ua: req.get('user-agent') || '', buyerId: buyerFromReq(req)?.id ?? null });
   res.status(204).end();
@@ -1648,7 +1677,11 @@ r.post('/site/event', h((req, res) => {
   res.status(204).end();
 }));
 
+/** Crawlers run the page's scripts too: Google alone used to add thousands of «visits» to the shops while the site-wide counter ignored it. */
+const isBot = (req) => BOT.test(String(req.get('user-agent') || ''));
+
 r.post('/stores/:slug/visit', h((req, res) => {
+  if (isBot(req)) return res.status(204).end();
   const s = loadStore(req.params.slug);
   const day = cairoDay();
   q.run('INSERT INTO store_visits (store_id, day, visits) VALUES (?,?,1) ON CONFLICT(store_id, day) DO UPDATE SET visits=visits+1', [s.id, day]);
@@ -1656,6 +1689,7 @@ r.post('/stores/:slug/visit', h((req, res) => {
 }));
 
 r.post('/stores/:slug/page-view', h((req, res) => {
+  if (isBot(req)) return res.status(204).end();
   const s = loadStore(req.params.slug);
   const body = z.object({ path: z.string().trim().min(1).max(1500) }).parse(req.body); // Arabic product links are percent-encoded (9 chars per letter), so allow long raw paths
   let path = body.path.split(/[?#]/, 1)[0];
@@ -1676,6 +1710,10 @@ r.post('/stores/:slug/page-view', h((req, res) => {
 }));
 
 const giftChoices = z.record(z.string(), z.coerce.number().int()).optional().nullable();
+/** a mobile number however it was typed (Arabic digits, +20, spaces) → 01XXXXXXXXX */
+/** Optional phone on a price request: tidied when it is a number, left alone when it is a Google account key («g_…») or missing. */
+const anyPhone = (v) => (typeof v === 'string' && !/^g_/i.test(v) ? normPhone(v) : v);
+const egMobile = z.string().trim().max(30).transform(normPhone).refine((p) => /^01[0125][0-9]{8}$/.test(p), 'phone_invalid');
 const cartItems = z.array(z.object({ productId: z.coerce.number().int(), variantId: z.coerce.number().int().nullable().optional(), qty: z.coerce.number().int().min(1).max(20), color: z.string().trim().max(20).nullable().optional(), size: z.string().trim().max(40).nullable().optional(), tryVariantId: z.coerce.number().int().positive().nullable().optional() })).min(1).max(50);
 
 /** "Send me two sizes": which basket lines can have a second size sent along to try, and which sizes. Public product data only. */
@@ -1690,7 +1728,7 @@ r.post('/marketplace/try-options', h((req, res) => {
     const r1 = st && it.variantId && (it.qty || 1) === 1 ? tryAlternatives(st.id, it.productId, it.variantId) : { eligible: false, alts: [] };
     items.push({ slug: it.slug, productId: it.productId, variantId: it.variantId ?? null, eligible: r1.eligible, alts: r1.alts, mainSize: r1.mainSize || null });
   }
-  const phone = /^01[0125][0-9]{8}$/.test(body.phone || '') ? body.phone : null;
+  const phone = /^01[0125][0-9]{8}$/.test(normPhone(body.phone || '')) ? normPhone(body.phone) : null;
   res.json({ items, blockedUntil: phone ? tryRecord(phone).blockedUntil : null });
 }));
 
@@ -1709,7 +1747,7 @@ r.post('/marketplace/final-sale', h((req, res) => {
 r.post('/stores/:slug/quote', h((req, res) => {
   const s = loadStore(req.params.slug);
   const body = z.object({ items: cartItems, coupon: z.string().max(40).optional().nullable(), phone: z.string().max(20).optional().nullable(), gifts: giftChoices }).parse(req.body);
-  const qt = quote(s, body.items, body.coupon, { phone: body.phone, giftChoices: body.gifts });
+  const qt = quote(s, body.items, body.coupon, { phone: anyPhone(body.phone), giftChoices: body.gifts });
   const media = mediaMap(qt.lines.map((l) => l.mediaId));
   res.json({ ...qt, lines: qt.lines.map((l) => ({ ...l, image: media.get(l.mediaId) || null })) });
 }));
@@ -1718,7 +1756,7 @@ r.post('/stores/:slug/quote', h((req, res) => {
 r.post('/marketplace/returning', h((req, res) => {
   checkRateLimit(`public:returning:${req.ip}`, { max: 30, windowMs: 600e3, code: 'rate_limited', message: 'Too many requests.' });
   const body = z.object({ phone: z.string().trim().max(20), token: z.string().max(600).optional() }).parse(req.body);
-  res.json(returningFor(body.phone, body.token));
+  res.json(returningFor(normPhone(body.phone), body.token));
 }));
 
 /** Which stores in a shopper's basket are no longer open (closed, suspended or removed), so the checkout can drop them instead of getting stuck. */
@@ -1758,7 +1796,7 @@ r.post('/marketplace/delivery-fee', h((req, res) => {
   const body = z.object({ governorate: z.string().trim().min(2).max(40), city: z.string().trim().min(2).max(60), phone: z.string().max(20).optional().nullable(), shipments: z.enum(['together', 'split']).optional(), stores: z.array(z.object({ slug: z.string().trim().min(1).max(80), items: cartItems, coupon: z.string().trim().max(40).optional().nullable(), gifts: giftChoices })).min(1).max(20) }).parse(req.body);
   if (new Set(body.stores.map((s) => s.slug)).size !== body.stores.length) throw badRequest('duplicate_store', 'A store can only appear once.');
   const stores = body.stores.map((s) => loadStore(s.slug));
-  const storeQuotes = body.stores.map(({ items, coupon, gifts }, i) => quote(stores[i], items, coupon, { phone: body.phone, giftChoices: gifts }));
+  const storeQuotes = body.stores.map(({ items, coupon, gifts }, i) => quote(stores[i], items, coupon, { phone: anyPhone(body.phone), giftChoices: gifts }));
   const entries = body.stores.map((s, i) => ({ slug: s.slug, storeId: storeQuotes[i].storeId, qt: storeQuotes[i], days: daysOf(stores[i]) }));
   const feeOf = (g) => (g.needsFee && !g.platformFree ? g.split.customerFee : 0);
   const sum = (gs) => ({ fee: gs.reduce((a, g) => a + feeOf(g), 0), pending: gs.some((g) => g.pendingFee) });
@@ -1817,7 +1855,7 @@ const commentField = z.string().max(500, 'comment_too_long').optional().default(
 
 const orderSchema = z.object({
   name: z.string().trim().min(2, 'name_required').max(80),
-  phone: z.string().trim().regex(/^01[0125][0-9]{8}$/, 'phone_invalid'),
+  phone: egMobile,
   governorate: z.string().trim().min(2, 'governorate_required').max(40),
   city: z.string().trim().min(2, 'city_required').max(60),
   address: z.string().trim().min(6, 'address_required').max(240),
@@ -1884,7 +1922,7 @@ r.post('/stores/:slug/orders', h((req, res) => {
       const existing = q.get('SELECT id, number, total, track_token FROM orders WHERE store_id=? AND idempotency_key=?', [s.id, body.idempotencyKey]);
       if (existing) return { number: existing.number, total: existing.total, trackToken: existing.track_token, orderId: existing.id, duplicate: true };
     }
-    const qt = quote(s, body.items, body.coupon, { phone: body.phone, giftChoices: body.gifts });
+    const qt = quote(s, body.items, body.coupon, { phone: anyPhone(body.phone), giftChoices: body.gifts });
     if (body.coupon && qt.couponError) throw new AppError(409, qt.couponError, 'This coupon can no longer be applied.'); // never charge more than the customer was shown
     if (qt.hasErrors) throw new AppError(409, 'cart_changed', 'Some items in your cart are no longer available.', { lines: qt.lines });
     const tryReq = prepareTry(s, body.items, body.phone); // a second size to try at the door (shop opted in per product)
@@ -1940,7 +1978,7 @@ r.post('/stores/:slug/orders', h((req, res) => {
  * and comes back automatically if the time runs out (lib/reserve.js). */
 const reserveSchema = z.object({
   name: z.string().trim().min(2, 'name_required').max(80),
-  phone: z.string().trim().regex(/^01[0125][0-9]{8}$/, 'phone_invalid'),
+  phone: egMobile,
   notes: z.string().trim().max(300).optional().default(''),
   branch: z.string().trim().max(60).optional().default(''), // which branch the shopper will come to (only when the store has branches)
   items: z.array(z.object({ productId: z.coerce.number().int(), variantId: z.coerce.number().int().nullable().optional(), qty: z.coerce.number().int().min(1).max(3) })).min(1).max(3),
@@ -2134,7 +2172,6 @@ function trackGuard(req) {
   return bucket;
 }
 const trackMiss = (_req, bucket) => { recordRateLimitHit(bucket); throw notFound('Order'); };
-const normPhone = (v) => { const d = String(v || '').replace(/\D/g, ''); return d.startsWith('20') && d.length === 12 ? `0${d.slice(2)}` : d; };
 
 /** Normal promise: delivered by the next day (Cairo time). Admin can push one order / basket later and say why. */
 const cairoDate = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
@@ -2162,7 +2199,7 @@ export { etaFields as _etaFields }; // for tests
 /** The reasons a shopper can pick when cancelling (never «no answer», «fake»...). */
 const SHOPPER_REASONS = ['customer_changed', 'shipping_cost', 'late', 'wrong_size', 'found_cheaper', 'duplicate', 'other'];
 
-function trackPayload(o) {
+function trackPayload(o, { full = false } = {}) {
   const s = q.get('SELECT name_ar, name_en, slug, phone, address_ar, address_en, map_url, lat, lng, reserve_hours FROM stores WHERE id=?', [o.store_id]);
   const bsRow = q.get('SELECT branches_json, map_url, lat, lng, phone, whatsapp FROM stores WHERE id=?', [o.store_id]);
   const items = q.all('SELECT * FROM order_items WHERE order_id=?', [o.id]);
@@ -2180,11 +2217,12 @@ function trackPayload(o) {
     subtotal: o.subtotal, discount: o.discount, promoDiscount: o.promo_discount || 0, promotions: orderPromotions(o.id), shipping: o.shipping, shippingFree: !!o.shipping_free, total: o.total, payment: o.payment_method,
     deliveryGroup: o.delivery_group || null, canCancel: ['pending', 'confirmed'].includes(o.status), canEdit: ['pending', 'confirmed', 'processing'].includes(o.status),
     buyerConfirmed: !!o.buyer_confirmed_at, canConfirm: !o.buyer_confirmed_at && o.delivery_by !== 'pickup' && ['pending', 'confirmed', 'processing'].includes(o.status),
+    swaps: swapsOut(o, { options: full }), // pieces that turned out to be sold out and wait for the shopper's choice
     ...etaFields(o),
     deliveryGroupCount: basket?.count ? basket.count : null, deliveryGroupShipping: basket?.count ? (feeState?.delivery_fee_status === 'rejected' ? 0 : basket.shipping) : null, deliveryGroupTotal: basket?.count ? (feeState?.delivery_fee_status === 'rejected' ? basket.items_total : basket.total) : null,
     deliveryFeeStatus: feeState?.delivery_fee_status || o.delivery_fee_status || 'confirmed', deliveryFeeQuote: feeState?.delivery_fee_quote ?? o.delivery_fee_quote ?? null,
     store: { name: { ar: s?.name_ar, en: s?.name_en }, slug: s?.slug, phone: s?.phone || null, ...(o.delivery_by === 'pickup' ? (() => { const bn = /^الفرع: (.+?)(?: — |$)/.exec(o.notes || '')?.[1]; const br = bn ? branchOf(bsRow, bn) : null; const p = pickupInfo({ ...(bsRow || {}), address_ar: s?.address_ar, address_en: s?.address_en }, br); return { address: br ? p.address : { ar: s?.address_ar || '', en: s?.address_en || '' }, mapUrl: p.mapUrl, lat: p.lat, lng: p.lng, reserveHours: s?.reserve_hours || 24, ...(br && p.phone ? { phone: p.phone } : {}) }; })() : {}) },
-    items: items.filter((i) => i.qty > 0 || !i.try_role).map((i) => ({ tryRole: i.try_role || null, tryResult: i.try_result || null, isGift: !!i.is_gift, promoDiscount: i.promo_discount || 0, productId: i.product_id, reviewed: i.product_id ? !!q.get('SELECT 1 AS x FROM reviews WHERE order_id=? AND product_id=?', [o.id, i.product_id]) : true, name: bi(i, 'name'), price: i.price, qty: i.qty, color: i.color, size: i.size, image: media.get(i.media_id) || null })),
+    items: items.filter((i) => i.qty > 0 || !i.try_role).map((i) => ({ tryRole: i.try_role || null, tryResult: i.try_result || null, isGift: !!i.is_gift, promoDiscount: i.promo_discount || 0, productId: i.product_id, reviewed: i.product_id ? !!q.get('SELECT 1 AS x FROM reviews WHERE order_id=? AND product_id=?', [o.id, i.product_id]) : true, askFit: o.status === 'delivered' && !!i.size && !!i.product_id && !i.is_gift && i.qty > (i.returned_qty || 0), fit: i.product_id && o.status === 'delivered' ? myFit(o.id, i.product_id) : null, name: bi(i, 'name'), price: i.price, qty: i.qty, color: i.color, size: i.size, image: media.get(i.media_id) || null })),
     events,
   };
 }
@@ -2195,7 +2233,7 @@ r.get('/track/:token', h((req, res) => {
   const tok = (/^[A-Za-z0-9_-]+/.exec(String(req.params.token || '')) || [''])[0];
   const o = /^[A-Za-z0-9_-]{10,40}$/.test(tok) ? q.get('SELECT * FROM orders WHERE track_token=?', [tok]) : null;
   if (!o) trackMiss(req, recent);
-  res.json({ order: trackPayload(o) });
+  res.json({ order: trackPayload(o, { full: true }) });
 }));
 
 r.post('/track/:token/delivery-fee', h((req, res) => {
@@ -2241,7 +2279,37 @@ r.post('/track/:token/confirm', h((req, res) => {
   const o = trackOrderByToken(req);
   if (!o) trackMiss(req, bucket);
   if (!confirmByBuyer(o)) throw new AppError(409, 'cannot_confirm', 'This order can no longer be confirmed here.');
-  res.json({ order: trackPayload(q.get('SELECT * FROM orders WHERE id=?', [o.id])) });
+  res.json({ order: trackPayload(q.get('SELECT * FROM orders WHERE id=?', [o.id]), { full: true }) });
+}));
+
+/** A piece of the order is sold out: the shopper takes a replacement from the same shop, or carries on without it. */
+r.post('/track/:token/swap', h((req, res) => {
+  const bucket = trackGuard(req);
+  const o = trackOrderByToken(req);
+  if (!o) trackMiss(req, bucket);
+  const b = z.discriminatedUnion('action', [
+    z.object({ action: z.literal('remove'), swapId: z.number().int().positive() }),
+    z.object({ action: z.literal('swap'), swapId: z.number().int().positive(), productId: z.number().int().positive(), variantId: z.number().int().positive().nullable().optional(), expectedTotal: z.number().int().min(0).optional() }),
+  ]).parse(req.body);
+  const out = answerSwap(o, b, (id) => adminSetStatus(id, 'cancelled', 'القطعة خلصت والعميل ماخدش بديل', 'customer', 'out_of_stock'));
+  if (out.cancelled) {
+    notifyStore(o.store_id, { title: `الطلب ${o.number} اتلغى ❌`, body: `القطعة خلصت و${o.customer_name || 'العميل'} ماخدش بديل. مفيش حاجة تعملها.`, url: `/dashboard/orders/${o.id}`, tag: `cancel-${o.id}` });
+    notifyAdminFcm({ title: `الطلب ${o.number} اتلغى ❌`, body: `القطعة خلصت و${o.customer_name || 'العميل'} ماخدش بديل · ${o.total} ج.م`, url: `/admin/orders/${o.id}`, tag: `a-swap-${o.id}` });
+  }
+  res.json({ order: trackPayload(q.get('SELECT * FROM orders WHERE id=?', [o.id]), { full: true }) });
+}));
+
+/** «المقاس طلع إيه؟» one tap, changeable. Only for a sized piece the shopper really received. */
+r.post('/track/:token/fit', h((req, res) => {
+  const bucket = trackGuard(req);
+  const o = trackOrderByToken(req);
+  if (!o) trackMiss(req, bucket);
+  const b = z.object({ productId: z.number().int().positive(), fit: z.enum(FITS) }).parse(req.body);
+  if (o.status !== 'delivered') throw new AppError(409, 'review_not_delivered', 'You can answer once the order is delivered.');
+  const line = q.get('SELECT size FROM order_items WHERE order_id=? AND product_id=? AND size IS NOT NULL ORDER BY id LIMIT 1', [o.id, b.productId]);
+  if (!line) throw notFound('Product');
+  saveFit(o.id, b.productId, line.size, b.fit);
+  res.json({ ok: true, fit: b.fit });
 }));
 
 /** The customer cancels their own order, only while the shop has not started preparing it (pending / confirmed). Stock goes back and a basket's delivery fee is recalculated. */

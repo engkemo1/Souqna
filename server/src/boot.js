@@ -11,17 +11,40 @@ import http from 'node:http';
 import { config } from './config.js';
 import { formatStartupSummary } from './env.js';
 
+const HOLD_MS = 40_000; // longest a shopper's request waits for the app to finish starting
+const HOLD_MAX = 1000;
+
 export function createWarmupServer() {
-  return http.createServer((req, res) => {
+  const held = [];
+  const unavailable = (res) => {
+    if (res.headersSent || res.destroyed) return;
+    res.writeHead(503, { 'Content-Type': 'application/json', 'Retry-After': '3' });
+    res.end(JSON.stringify({ ok: false, status: 'starting', message: 'Service is initializing' }));
+  };
+  const server = http.createServer((req, res) => {
     const url = (req.url || '/').split('?')[0];
     if (url === '/api/health') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ ok: true, status: 'starting' }));
       return;
     }
-    res.writeHead(503, { 'Content-Type': 'application/json', 'Retry-After': '3' });
-    res.end(JSON.stringify({ ok: false, status: 'starting', message: 'Service is initializing' }));
+    // The readiness probe must tell the truth. Everything else belongs to a real visitor who arrived during a deploy: the request waits here
+    // and is answered by the app a few seconds later, instead of showing an error (these 503s were the most common problem in «رحلة الزوار»).
+    if (url === '/api/ready' || held.length >= HOLD_MAX) { unavailable(res); return; }
+    const item = { req, res, timer: null };
+    const drop = () => { clearTimeout(item.timer); const i = held.indexOf(item); if (i >= 0) held.splice(i, 1); };
+    item.timer = setTimeout(() => { drop(); unavailable(res); }, HOLD_MS);
+    item.timer.unref?.();
+    res.once('close', drop);
+    held.push(item);
   });
+  /** hand every waiting request to the finished app (called once by startServer) */
+  server.releaseHeld = (handler) => {
+    const list = held.splice(0);
+    for (const { req, res, timer } of list) { clearTimeout(timer); if (!res.destroyed) handler(req, res); }
+    return list.length;
+  };
+  return server;
 }
 
 async function boot() {

@@ -52,15 +52,28 @@ class _AdminOrderExtrasState extends State<AdminOrderExtras> {
     }
   }
 
-  Widget _box(String title, List<Widget> children) => Container(
-        margin: const EdgeInsets.only(top: 14),
-        padding: const EdgeInsets.all(12),
+  /// A section that opens on tap, so the sheet stays short. [hint] is what matters when it is closed.
+  Widget _box(String title, List<Widget> children, {String hint = '', IconData icon = Icons.info_outline, bool open = false}) => Container(
+        margin: const EdgeInsets.only(top: 8),
+        clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: kLine)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(title, style: const TextStyle(fontWeight: FontWeight.w800, color: kNavy)),
-          const SizedBox(height: 8),
-          ...children,
-        ]),
+        child: Theme(
+          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+          child: Material(
+            color: Colors.transparent,
+            child: ExpansionTile(
+              key: PageStorageKey('order-${widget.orderId}-$title'),
+              initiallyExpanded: open,
+              dense: true,
+              leading: Icon(icon, size: 20, color: kNavy),
+              title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800, color: kNavy, fontSize: 13.5)),
+              subtitle: hint.isEmpty ? null : Text(hint, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kMuted, fontSize: 12)),
+              childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+              expandedCrossAxisAlignment: CrossAxisAlignment.start,
+              children: children,
+            ),
+          ),
+        ),
       );
 
   String _eventText(String note) {
@@ -94,15 +107,15 @@ class _AdminOrderExtrasState extends State<AdminOrderExtras> {
           if (storePhone.isNotEmpty) OutlinedButton.icon(style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF1FA855)), onPressed: () => openAppLink(context, '${_wa(storePhone)}?text=${Uri.encodeComponent('بخصوص الطلب ${_t(o['number'])}')}', external: true), icon: const Icon(Icons.chat_outlined, size: 17), label: const Text('واتساب')),
           if (storeMap.isNotEmpty) OutlinedButton.icon(onPressed: () => openAppLink(context, storeMap, external: true), icon: const Icon(Icons.map_outlined, size: 17), label: const Text('الخريطة')),
         ]),
-      ]),
+      ], icon: Icons.storefront_outlined, hint: _t(o['store_name'])),
       if (basket.isNotEmpty)
         _box('سلة متعددة المحلات', [
           Text('${_n(basket['count']).round()} محلات · الشحن ${formatEgp(_n(basket['shipping']))} · الإجمالي ${formatEgp(_n(basket['total']))}', style: const TextStyle(fontWeight: FontWeight.w600)),
-        ]),
+        ], icon: Icons.shopping_basket_outlined, open: true),
       if (notes.isNotEmpty)
         _box('تعليمات المحلات', [
           for (final n in notes) Padding(padding: const EdgeInsets.only(bottom: 4), child: Text('${_t(n['store_name'])} (${_t(n['number'])}): ${_t(n['note'])}', style: const TextStyle(fontSize: 13))),
-        ]),
+        ], icon: Icons.sticky_note_2_outlined, open: true),
       if (payout.isNotEmpty)
         _box('حساب المحل', [
           Row(children: [const Text('عمولة تويست', style: TextStyle(color: kMuted)), const Spacer(), Text('${_n(payout['rate'])}٪ · ${formatEgp(_n(payout['commission']))}')]),
@@ -117,7 +130,10 @@ class _AdminOrderExtrasState extends State<AdminOrderExtras> {
             OutlinedButton(onPressed: _busy ? null : () => _run(() => _repo.adminCall('POST', '/orders/${widget.orderId}/shop-payout', body: {'paid': false}), 'اتلغى تسجيل الدفع'), child: const Text('إلغاء تسجيل الدفع')),
           ] else if (status != 'cancelled')
             FilledButton(onPressed: _busy ? null : () => _run(() => _repo.adminCall('POST', '/orders/${widget.orderId}/shop-payout', body: {'paid': true}), 'اتسجّل إن المحل اتدفع له'), child: Text('اتدفع للمحل (${formatEgp(_n(payout['due']))})')),
-        ]),
+        ],
+            icon: Icons.account_balance_wallet_outlined,
+            hint: payout['applies'] != true ? 'استلام من المحل' : (_t(payout['paidAt']).isNotEmpty ? 'اتدفع للمحل' : 'المستحق ${formatEgp(_n(payout['due']))}'),
+            open: _n(payout['owedBack']) > 0),
       if (events.isNotEmpty)
         _box('سجل الطلب', [
           for (final e in events)
@@ -128,7 +144,7 @@ class _AdminOrderExtrasState extends State<AdminOrderExtras> {
                 Expanded(child: Text('${adminStatusLabels[_t(e['status'])] ?? _t(e['status'])}${_t(e['note']).isEmpty ? '' : ' — ${_eventText(_t(e['note']))}'}', style: const TextStyle(fontSize: 12.5))),
               ]),
             ),
-        ]),
+        ], icon: Icons.history_rounded, hint: '${events.length} حركة'),
       if (inGroup && platform)
         Padding(padding: const EdgeInsets.only(top: 14), child: Text('توصيل سلة Twist موحّد لكل المحلات.', style: TextStyle(color: kNavy.withValues(alpha: 0.8), fontWeight: FontWeight.w600)))
       else if (canSwitch)

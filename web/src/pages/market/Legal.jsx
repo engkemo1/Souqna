@@ -14,7 +14,7 @@ export default function Legal() {
   const { t, lang } = useI18n();
   if (!LEGAL[doc]) return <Navigate to="/legal/privacy" replace />;
   const d = LEGAL[doc][lang === 'en' ? 'en' : 'ar'];
-  const date = new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : 'ar-EG', { dateStyle: 'long' }).format(new Date(LEGAL_UPDATED));
+  const date = new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : 'ar-EG-u-nu-latn', { dateStyle: 'long' }).format(new Date(LEGAL_UPDATED));
   return (
     <div className="min-h-screen bg-bg">
       <MarketHeader />

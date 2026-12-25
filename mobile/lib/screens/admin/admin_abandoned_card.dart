@@ -9,6 +9,7 @@ import '../../theme.dart';
 import '../../util/app_links.dart';
 import '../../util/format.dart';
 import '../../widgets/app_states.dart';
+import 'admin_visit_sheet.dart';
 import 'admin_visitors_screen.dart';
 
 num _n(Object? v) => v is num ? v : (num.tryParse('${v ?? ''}') ?? 0);
@@ -166,11 +167,17 @@ class _AdminAbandonedCardState extends State<AdminAbandonedCard> {
     final first = name.trim().split(' ').first;
     final wa = 'أهلاً ${first.isEmpty ? 'يا فندم' : first} 👋 سلتك على Twist لسه فيها: ${itemsText.isEmpty ? 'منتجاتك' : itemsText} (إجمالي ${value.round()} ج.م). محتاج مساعدة تكمّل طلبك؟\nكمّل طلبك من هنا: https://twistegy.com/market-cart?src=whatsapp&camp=cart_recovery';
     final state = used ? 'اشترى بالعرض 🎉' : (stopped ? 'موقّف الرسايل' : (sent ? 'اتبعتله عرض ${_ago(_t(v['offer_at']))}' : ''));
-    return Container(
+    return SizedBox(
       width: 200,
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: kLine)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      child: Material(
+        color: Colors.white,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: const BorderSide(color: kLine)),
+        child: InkWell(
+          onTap: () => showVisitSheet(context, _t(v['id']), onChanged: _load),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Expanded(child: Text(name.isEmpty ? 'زائر مجهول' : name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, color: kNavy, fontSize: 13.5))),
           const SizedBox(width: 6),
@@ -205,7 +212,10 @@ class _AdminAbandonedCardState extends State<AdminAbandonedCard> {
             Expanded(child: Text(state, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10.5, height: 1.3, fontWeight: FontWeight.w700, color: used ? kOk : (stopped ? kSale : const Color(0xFF1A56C4))))),
           ],
         ]),
-      ]),
+            ]),
+          ),
+        ),
+      ),
     );
   }
 }

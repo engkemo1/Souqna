@@ -303,7 +303,7 @@ class _AdminDeliveryRatesScreenState extends State<AdminDeliveryRatesScreen> {
       );
 
   Widget _saveRow(String label, VoidCallback? onTap, {bool loading = false, Widget? extra}) => Row(children: [
-        FilledButton(onPressed: onTap, child: loading ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white)) : Text(label)),
+        FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(0, 44)), onPressed: onTap, child: loading ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white)) : Text(label)),
         if (extra != null) ...[const Spacer(), Flexible(child: extra)],
       ]);
 }

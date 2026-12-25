@@ -336,6 +336,7 @@ export function journeyApiError(method, path, status, code, message) {
   try {
     const p = String(path || '').split('?')[0];
     if (/^\/(owner|admin|site)(\/|$)/.test(p)) return;
+    if (/\/(page-view|visit|view)$/.test(p)) return; // our own counters: the visitor never sees them fail, so they are not «مشكلة عند العميل»
     if (!status && (document.visibilityState === 'hidden' || navigator.onLine === false)) return; // a request cut off because the visitor left the page or lost signal is not a site fault
     journeyError('api', `${method} ${p} → ${status || 'no connection'}${code ? ` ${code}` : ''}${message && status ? ` — ${String(message).slice(0, 80)}` : ''}`);
   } catch { /* ignore */ }

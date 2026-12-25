@@ -621,7 +621,7 @@ class _OwnerProductEditorScreenState extends State<OwnerProductEditorScreen> {
           if (_s(a['name_en']).isNotEmpty) Text(_s(a['name_en']), style: const TextStyle(fontSize: 12, color: kMuted)),
           const SizedBox(height: 8),
           Row(children: [
-            FilledButton(onPressed: _applyAi, child: const Text('استخدمه')),
+            FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(0, 44)), onPressed: _applyAi, child: const Text('استخدمه')),
             const SizedBox(width: 8),
             TextButton(onPressed: () => setState(() => _aiSug = null), child: const Text('تجاهل')),
           ]),
@@ -1067,7 +1067,7 @@ class _OwnerProductEditorScreenState extends State<OwnerProductEditorScreen> {
             Row(children: [
               Expanded(child: TextField(controller: _customSize, maxLength: 12, onSubmitted: (_) => _addCustomSize(), decoration: const InputDecoration(labelText: 'مقاس تاني (مثال 50 مل أو 3-4Y)', counterText: ''))),
               const SizedBox(width: 8),
-              FilledButton(onPressed: _addCustomSize, child: const Text('ضيف')),
+              FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(0, 44)), onPressed: _addCustomSize, child: const Text('ضيف')),
             ]),
           ]),
           _card('الألوان', hint: 'اضغط اللون عشان تضيفه. اللي بتكتبه بالاسم بياخد لون مناسب وتقدر تظبطه.', [
@@ -1091,7 +1091,7 @@ class _OwnerProductEditorScreenState extends State<OwnerProductEditorScreen> {
             Row(children: [
               Expanded(child: TextField(controller: _typedColor, onSubmitted: (_) => _addTypedColors(), decoration: const InputDecoration(labelText: 'اكتب ألوان تانية، افصل بفاصلة: هافان، موف'))),
               const SizedBox(width: 8),
-              FilledButton(onPressed: _addTypedColors, child: const Text('ضيف')),
+              FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(0, 44)), onPressed: _addTypedColors, child: const Text('ضيف')),
             ]),
             if (_colors.isNotEmpty) ...[
               const SizedBox(height: 12),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../api/api_client.dart';
 import '../models/address.dart';
 import '../models/bilingual.dart';
@@ -9,10 +11,12 @@ import '../models/promo.dart';
 import '../models/owner.dart';
 import '../models/owner_catalog.dart';
 import '../models/product.dart';
+import '../models/search.dart';
 import '../models/store.dart';
 import '../models/story.dart';
 import '../models/tracking.dart';
 import '../models/visual.dart';
+import '../util/home_cache.dart';
 
 Map<String, dynamic> _map(Object? v) =>
     v is Map<String, dynamic> ? v : <String, dynamic>{};
@@ -36,18 +40,90 @@ class Repository {
 
   final ApiClient _api;
 
+  final _kept = <String, ({DateTime until, Future<dynamic> answer})>{};
+
+  /// A public page of data that several screens ask for, or that the shopper comes back to: answered from memory for [keep],
+  /// and two screens asking at the same moment share one request. Prices and stock are checked again by the server at checkout.
+  Future<Map<String, dynamic>> _keptGet(String path, {Map<String, String>? query, Duration keep = const Duration(minutes: 2)}) {
+    final key = '$path?${query ?? ''}';
+    final now = DateTime.now();
+    final hit = _kept[key];
+    if (hit != null && hit.until.isAfter(now)) return hit.answer.then(_map);
+    if (_kept.length >= 60) {
+      _kept.removeWhere((_, v) => !v.until.isAfter(now));
+      if (_kept.length >= 60) _kept.remove(_kept.keys.first);
+    }
+    final answer = _api.get(path, query: query);
+    _kept[key] = (until: now.add(keep), answer: answer);
+    answer.then<void>((_) {}, onError: (Object _) {
+      if (identical(_kept[key]?.answer, answer)) _kept.remove(key); // a failure is never remembered
+    });
+    return answer.then(_map);
+  }
+
+  /// Pull to refresh, a new order or a review: the next request goes to the server.
+  void forget() => _kept.clear();
+
   // ---------- shopper ----------
 
   Future<List<Store>> marketplaceStores() async {
-    final j = _map(await _api.get('/marketplace'));
+    final j = await _keptGet('/marketplace');
     return _list(j['stores']).map(Store.tryFromJson).whereType<Store>().toList();
   }
 
   /// Home page: stores, departments and the product shelves in one call.
   Future<MarketHome> marketHome() async {
-    final j = _map(await _api.get('/marketplace', query: {'q': '', 'category': 'all', 'sort': 'featured'}));
-    return MarketHome.fromJson(j);
+    final j = await _keptGet('/marketplace', query: {'q': '', 'category': 'all', 'sort': 'featured'});
+    final home = MarketHome.fromJson(j);
+    if (home.shelves.isNotEmpty) unawaited(HomeCache.save(j));
+    return home;
   }
+
+  /// The home page of the last visit (kept on the phone), or null.
+  Future<MarketHome?> cachedMarketHome() async {
+    final j = await HomeCache.read();
+    if (j == null) return null;
+    try {
+      return MarketHome.fromJson(j);
+    } catch (_) {
+      return null; // saved by another version of the app
+    }
+  }
+
+  /// Every section shoppers can open (`GET /departments`).
+  Future<List<Department>> departments() async =>
+      _list((await _keptGet('/departments', keep: const Duration(minutes: 10)))['departments']).map(Department.tryFromJson).whereType<Department>().toList();
+
+  /// Names, sections and shops for a half-typed word.
+  Future<SearchSuggestions> searchSuggestions(String term) async =>
+      SearchSuggestions.fromJson(_map(await _api.get('/search/suggest', query: {'q': term})));
+
+  /// What people searched for most in the last two weeks.
+  Future<List<String>> popularSearches() async {
+    final items = (await _keptGet('/search/popular', keep: const Duration(minutes: 10)))['items'];
+    return items is List ? items.whereType<String>().toList() : const [];
+  }
+
+  /// The search page: results plus the filters they can be narrowed by, spelling help and the matching shop.
+  Future<SearchPage> searchPage({
+    String query = '',
+    String? department,
+    bool sale = false,
+    String sort = 'relevance',
+    int page = 1,
+    SearchFilters filters = const SearchFilters(),
+    bool prefix = false,
+  }) async =>
+      SearchPage.fromJson(await _keptGet('/search', query: {
+        'page': '$page',
+        'limit': '24',
+        'sort': sort,
+        if (query.isNotEmpty) 'q': query,
+        if (department != null && department.isNotEmpty) 'department': department,
+        if (sale) 'sale': '1',
+        if (prefix) 'prefix': '1',
+        ...filters.toQuery(),
+      }));
 
   /// The running «عرض الساعة», or null.
   Future<HourDeal?> hourDeal() async {
@@ -86,29 +162,29 @@ class Repository {
 
   /// Today's complete outfits (empty when the admin has none).
   Future<List<DayLook>> dayLooks() async =>
-      _list(_map(await _api.get('/look-of-day'))['entries']).map(DayLook.tryFromJson).whereType<DayLook>().toList();
+      _list((await _keptGet('/look-of-day', keep: const Duration(minutes: 10)))['entries']).map(DayLook.tryFromJson).whereType<DayLook>().toList();
 
   /// Products from the same sections as [ids].
   Future<List<ProductCard>> similar(List<int> ids, {String? notStore}) async {
-    final j = _map(await _api.get('/similar', query: {'ids': ids.take(10).join(','), if (notStore != null) 'notStore': notStore}));
+    final j = await _keptGet('/similar', query: {'ids': ids.take(10).join(','), if (notStore != null) 'notStore': notStore}, keep: const Duration(minutes: 5));
     return _list(j['items']).map(ProductCard.tryFromJson).whereType<ProductCard>().toList();
   }
 
   /// Stories of Twist and of the shops (photo and text slides).
   Future<List<StoryGroup>> stories() async {
-    final j = _map(await _api.get('/stories'));
+    final j = await _keptGet('/stories');
     return _list(j['items']).map(StoryGroup.tryFromJson).whereType<StoryGroup>().toList();
   }
 
   /// Admin-managed banners of the home page: the ads section.
   Future<List<AdBanner>> homepageAds() async {
-    final j = _map(await _api.get('/homepage-ads'));
+    final j = await _keptGet('/homepage-ads', keep: const Duration(minutes: 5));
     return _list(j['items']).map(AdBanner.tryFromJson).whereType<AdBanner>().toList();
   }
 
   /// Admin-managed featured banners for a placement such as `market_top`.
   Future<List<AdBanner>> featured(String placement) async {
-    final j = _map(await _api.get('/featured', query: {'placement': placement, 'device': 'mobile'}));
+    final j = await _keptGet('/featured', query: {'placement': placement, 'device': 'mobile'}, keep: const Duration(minutes: 5));
     return _list(j['items']).map(AdBanner.tryFromJson).whereType<AdBanner>().toList();
   }
 
@@ -134,7 +210,7 @@ class Repository {
 
   /// A photo for each department (slug -> image URL), used for the round pictures.
   Future<Map<String, String>> departmentCovers() async {
-    final j = _map(await _api.get('/departments/covers'));
+    final j = await _keptGet('/departments/covers', keep: const Duration(minutes: 10));
     final out = <String, String>{};
     final covers = j['covers'];
     if (covers is Map) {
@@ -161,7 +237,7 @@ class Repository {
     if (department != null && department.isNotEmpty) q['department'] = department;
     if (store != null && store.isNotEmpty) q['store'] = store;
     if (sale) q['sale'] = '1';
-    final j = _map(await _api.get('/search', query: q));
+    final j = await _keptGet('/search', query: q);
     return ProductPage(
       items: _list(j['items']).map(ProductCard.tryFromJson).whereType<ProductCard>().toList(),
       total: intOf(j['total']),
@@ -177,7 +253,7 @@ class Repository {
   }
 
   Future<StoreHome> storeHome(String slug) async {
-    final j = _map(await _api.get('/stores/$slug'));
+    final j = await _keptGet('/stores/$slug', keep: const Duration(minutes: 5));
     final store = Store.tryFromJson(_map(j['store']));
     if (store == null) throw ApiException(404, 'not_found', 'المحل ده مش متاح حالياً.');
     final categories = _list(j['categories']).map(StoreCategory.tryFromJson).whereType<StoreCategory>().toList();
@@ -194,7 +270,7 @@ class Repository {
     final query = <String, String>{'page': '$page', 'limit': '24', 'sort': sort};
     if (category != null && category.isNotEmpty) query['category'] = category;
     if (search != null && search.isNotEmpty) query['q'] = search;
-    final j = _map(await _api.get('/stores/$slug/products', query: query));
+    final j = await _keptGet('/stores/$slug/products', query: query);
     return ProductPage(
       items: _list(j['items']).map(ProductCard.tryFromJson).whereType<ProductCard>().toList(),
       total: intOf(j['total']),
@@ -204,7 +280,7 @@ class Repository {
   }
 
   Future<ProductDetail> product(String storeSlug, String productSlug) async {
-    final j = _map(await _api.get('/stores/$storeSlug/products/$productSlug'));
+    final j = await _keptGet('/stores/$storeSlug/products/$productSlug', keep: const Duration(minutes: 1));
     final related = (j['related'] is List ? j['related'] as List : const [])
         .whereType<Map>()
         .map((e) => ProductCard.fromJson(Map<String, dynamic>.from(e)))
@@ -212,8 +288,24 @@ class Repository {
     return ProductDetail.fromJson(_map(j['product']), related: related);
   }
 
+  Future<List<Map<String, dynamic>>>? _sections; // big and rarely changes: asked for once while the app is open
+
+  /// How the details of a section's products are called («القصّة», «المناسبة»…).
+  Future<List<Map<String, dynamic>>> specDefinitions(String department) async {
+    try {
+      final all = await (_sections ??= departmentsWithAttrs());
+      return [
+        for (final d in all)
+          if (d['slug'] == department) ..._list(d['attrs']),
+      ];
+    } catch (_) {
+      _sections = null; // try again with the next product
+      rethrow;
+    }
+  }
+
   Future<ReviewSummary> reviews(String storeSlug, String productSlug) async =>
-      ReviewSummary.fromJson(_map(await _api.get('/stores/$storeSlug/products/$productSlug/reviews')));
+      ReviewSummary.fromJson(await _keptGet('/stores/$storeSlug/products/$productSlug/reviews'));
 
   Future<Quote> quote(String slug, List<Map<String, dynamic>> items, {String? coupon}) async {
     final body = <String, dynamic>{'items': items};
@@ -223,6 +315,7 @@ class Repository {
 
   Future<PlacedOrder> placeOrder(String slug, Map<String, dynamic> body) async {
     final j = _map(await _api.post('/stores/$slug/orders', body));
+    forget(); // the stock changed
     return PlacedOrder.fromJson(_map(j['order']));
   }
 
@@ -263,6 +356,7 @@ class Repository {
   /// Places one order per store in a single request (POST /marketplace/orders).
   Future<List<PlacedOrder>> placeMarketOrder(Map<String, dynamic> body) async {
     final j = _map(await _api.post('/marketplace/orders', body));
+    forget(); // the stock changed
     return _list(j['orders']).map(PlacedOrder.fromJson).toList();
   }
 
@@ -300,6 +394,21 @@ class Repository {
     return TrackedOrder.fromJson(_map(j['order']));
   }
 
+  /// The shopper's answer about a sold-out piece: [option] = take it instead, null = carry on without the piece.
+  Future<TrackedOrder> answerSwap(String token, int swapId, {SwapOption? option}) async {
+    final j = _map(await _api.post('/track/$token/swap', <String, dynamic>{
+      'swapId': swapId,
+      'action': option == null ? 'remove' : 'swap',
+      if (option != null) ...{'productId': option.productId, 'variantId': option.variantId, 'expectedTotal': option.total},
+    }));
+    return TrackedOrder.fromJson(_map(j['order']));
+  }
+
+  /// «المقاس طلع إيه؟»: small | true | large.
+  Future<void> sendFit(String token, int productId, String fit) async {
+    await _api.post('/track/$token/fit', <String, dynamic>{'productId': productId, 'fit': fit});
+  }
+
   /// The shopper cancels their own order. Returns the refreshed tracking view.
   Future<TrackedOrder> cancelOrder(String token, {String? reason}) async {
     final j = _map(await _api.post('/track/$token/cancel', <String, dynamic>{if (reason != null) 'reason': reason}));
@@ -321,6 +430,7 @@ class Repository {
       files: [for (var i = 0; i < photos.length; i++) MapEntry('review-${i + 1}.jpg', photos[i])],
       fields: {'productId': '$productId', 'rating': '$rating', 'comment': comment, if (fit != null) 'fit': fit},
     );
+    forget();
   }
 
   // ---------- owner ----------
@@ -541,6 +651,16 @@ class Repository {
     return _map(await _api.patch('/owner/orders/$id/items', {
       'items': [for (final e in qtys.entries) {'id': e.key, 'qty': e.value}],
     }));
+  }
+
+  /// «القطعة خلصت» (true) or «لقيتها» (false). The shopper chooses the replacement on their order page.
+  Future<void> setPieceMissing(int orderId, int itemId, bool missing) async {
+    final path = '/owner/orders/$orderId/items/$itemId/missing';
+    if (missing) {
+      await _api.post(path, <String, dynamic>{});
+    } else {
+      await _api.delete(path);
+    }
   }
 
   /// Hands the delivery of the order to the platform's couriers.

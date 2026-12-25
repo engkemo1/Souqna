@@ -1,410 +1,478 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/admin_repository.dart';
+import '../../models/media.dart';
 import '../../theme.dart';
 import '../../util/format.dart';
 import '../../widgets/app_chrome.dart';
 import '../../widgets/app_states.dart';
+import '../../widgets/net_image.dart';
 import 'admin_product_edit_screen.dart';
-import 'admin_store_edit_screen.dart';
+import 'admin_product_preview.dart';
 
 String _t(Object? v) => v == null ? '' : v.toString();
 int _i(Object? v) => v is num ? v.toInt() : (int.tryParse(_t(v)) ?? 0);
+Map<String, dynamic> _m(Object? v) => v is Map ? Map<String, dynamic>.from(v) : <String, dynamic>{};
+List<Map<String, dynamic>> _l(Object? v) => v is List ? [for (final e in v) if (e is Map) Map<String, dynamic>.from(e)] : const [];
 
-/// Step 1: pick a store (searchable). Step 2: its products, with quick editing.
-class AdminProductsScreen extends StatefulWidget {
-  const AdminProductsScreen({super.key});
+const _tabs = <String, String>{'all': 'الكل', 'issues': 'فيها مشاكل', 'unreviewed': 'لسه ما اتراجعتش', 'approved': 'معتمدة', 'flagged': 'موقوفة ومسودات'};
+const _statuses = <String, String>{'all': 'كل الحالات', 'active': 'ظاهرة', 'out_of_stock': 'مخزونها خلص', 'draft': 'مسودة', 'archived': 'مؤرشفة'};
+const _sorts = <String, String>{'newest': 'الأحدث', 'oldest': 'الأقدم', 'issues_desc': 'الأكثر مشاكل', 'quality_asc': 'أضعف صور', 'price_asc': 'الأرخص', 'price_desc': 'الأغلى'};
 
-  @override
-  State<AdminProductsScreen> createState() => _AdminProductsScreenState();
-}
-
-class _AdminProductsScreenState extends State<AdminProductsScreen> {
-  late Future<List<Map<String, dynamic>>> _future = _load();
-  String _term = '';
-
-  Future<List<Map<String, dynamic>>> _load() => context.read<AdminRepository>().adminStoreList();
-
-  Future<void> _refresh() async {
-    final next = _load();
-    setState(() => _future = next);
-    try {
-      await next;
-    } catch (_) {}
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: navyAppBar(title: 'المنتجات', subtitle: 'اختار المحل'),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
-            child: TextField(
-              onChanged: (v) => setState(() => _term = v.trim()),
-              decoration: const InputDecoration(hintText: 'ابحث باسم المحل', prefixIcon: Icon(Icons.search)),
-            ),
-          ),
-          Expanded(
-            child: RefreshIndicator(
-              onRefresh: _refresh,
-              child: FutureBuilder<List<Map<String, dynamic>>>(
-                future: _future,
-                builder: (context, snap) {
-                  if (snap.connectionState != ConnectionState.done) return scrollableState(context, const LoadingView());
-                  if (snap.hasError) return scrollableState(context, ErrorView(message: errorText(snap.error), onRetry: _refresh));
-                  final stores = snap.requireData.where((s) => _term.isEmpty || _t(s['name_ar']).contains(_term) || _t(s['slug']).contains(_term.toLowerCase())).toList();
-                  if (stores.isEmpty) return scrollableState(context, const EmptyView(message: 'مفيش محلات بالاسم ده.'));
-                  return ListView.builder(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(12, 6, 12, 24),
-                    itemCount: stores.length,
-                    itemBuilder: (context, i) {
-                      final s = stores[i];
-                      final active = _t(s['status']) == 'active';
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 8),
-                        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: kLine)),
-                        child: ListTile(
-                          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AdminStoreProductsScreen(slug: _t(s['slug']), name: _t(s['name_ar'])))),
-                          leading: CircleAvatar(backgroundColor: kNavy, child: Text(_t(s['name_ar']).isEmpty ? '؟' : _t(s['name_ar']).characters.first, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800))),
-                          title: Text(_t(s['name_ar']), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, color: kNavy)),
-                          subtitle: Text('${_i(s['products_count'])} منتج${active ? '' : ' · غير نشط'}', style: TextStyle(color: active ? kMuted : kSale, fontSize: 12.5)),
-                          trailing: IconButton(
-                            tooltip: 'تعديل بيانات المحل',
-                            icon: const Icon(Icons.edit_outlined, color: kNavy),
-                            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AdminStoreEditScreen(slug: _t(s['slug'])))).then((_) => _refresh()),
-                          ),
-                        ),
-                      );
-                    },
-                  );
-                },
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-const _statuses = <String, String>{'active': 'نشط', 'draft': 'مسودة', 'archived': 'مؤرشف'};
-
-/// All products of one store: search, status filter, tap to edit price / stock / status / featured.
-class AdminStoreProductsScreen extends StatefulWidget {
+/// One shop's products: the same screen with the shop already chosen.
+class AdminStoreProductsScreen extends StatelessWidget {
   const AdminStoreProductsScreen({super.key, required this.slug, required this.name});
 
   final String slug;
   final String name;
 
   @override
-  State<AdminStoreProductsScreen> createState() => _AdminStoreProductsScreenState();
+  Widget build(BuildContext context) => AdminProductsScreen(store: slug, storeName: name);
 }
 
-class _AdminStoreProductsScreenState extends State<AdminStoreProductsScreen> {
-  late Future<List<Map<String, dynamic>>> _future = _load();
-  String _term = '';
+/// «المنتجات والمعاينة»: every product of every shop with its photo, filters, preview, review and bulk actions in one place.
+class AdminProductsScreen extends StatefulWidget {
+  const AdminProductsScreen({super.key, this.initialTab = 'all', this.store = '', this.storeName = ''});
+
+  final String initialTab;
+  final String store;
+  final String storeName;
+
+  @override
+  State<AdminProductsScreen> createState() => _AdminProductsScreenState();
+}
+
+class _AdminProductsScreenState extends State<AdminProductsScreen> {
+  final _items = <Map<String, dynamic>>[];
+  final _search = TextEditingController();
+  final _scroll = ScrollController();
+  final _sel = <int>{};
+  late String _tab = widget.initialTab;
+  late String _store = widget.store;
   String _status = 'all';
+  String _issue = '';
+  String _sort = 'newest';
+  String _term = '';
+  Map<String, dynamic> _counts = {};
+  Map<String, dynamic> _issueCounts = {};
+  List<Map<String, dynamic>> _stores = [];
+  List<Map<String, dynamic>> _issueTypes = [];
+  int _page = 0;
+  int _pages = 1;
+  int _total = 0;
+  int _gen = 0;
+  bool _loading = false;
+  bool _bulkBusy = false;
+  Object? _error;
+  Timer? _debounce;
 
-  Future<List<Map<String, dynamic>>> _load() => context.read<AdminRepository>().storeProducts(widget.slug);
-
-  Future<void> _refresh() async {
-    final next = _load();
-    setState(() => _future = next);
-    try {
-      await next;
-    } catch (_) {}
-  }
-
-  Future<void> _pin(Map<String, dynamic> p) async {
-    final on = p['featured'] != true;
-    try {
-      await context.read<AdminRepository>().pinStoreProduct(widget.slug, _i(p['id']), on);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(on ? 'اتثبّت في أول صفحة المحل' : 'اتشال التثبيت')));
-      _refresh();
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errorText(e))));
-    }
-  }
-
-  Future<void> _edit(Map<String, dynamic> p) async {
-    final changed = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => AdminProductEditScreen(productId: _i(p['id']))));
-    if (changed == true) _refresh();
-  }
+  int get _filterCount => [_store.isNotEmpty && widget.store.isEmpty, _status != 'all', _issue.isNotEmpty, _sort != 'newest'].where((e) => e).length;
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: navyAppBar(title: widget.name.isEmpty ? 'المنتجات' : widget.name, subtitle: 'المنتجات'),
-      body: FutureBuilder<List<Map<String, dynamic>>>(
-        future: _future,
-        builder: (context, snap) {
-          if (snap.connectionState != ConnectionState.done) return const LoadingView();
-          if (snap.hasError) return ErrorView(message: errorText(snap.error), onRetry: _refresh);
-          final all = snap.requireData;
-          final items = all.where((p) {
-            if (_status != 'all' && _t(p['status']) != _status) return false;
-            return _term.isEmpty || _t(p['name_ar']).contains(_term) || _t(p['name_en']).toLowerCase().contains(_term.toLowerCase());
-          }).toList();
-          final out = all.where((p) => _i(p['stock']) <= 0 && _t(p['status']) == 'active').length;
-          return Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
-                child: TextField(
-                  onChanged: (v) => setState(() => _term = v.trim()),
-                  decoration: InputDecoration(hintText: 'ابحث في ${all.length} منتج', prefixIcon: const Icon(Icons.search)),
-                ),
-              ),
-              SizedBox(
-                height: 48,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  children: [
-                    for (final e in {'all': 'الكل', ..._statuses}.entries)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-                        child: ChoiceChip(
-                          label: Text(e.key == 'all' ? 'الكل (${all.length})' : '${e.value} (${all.where((p) => _t(p['status']) == e.key).length})'),
-                          selected: _status == e.key,
-                          onSelected: (_) => setState(() => _status = e.key),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              if (out > 0)
-                Container(
-                  width: double.infinity,
-                  margin: const EdgeInsets.fromLTRB(12, 0, 12, 6),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  decoration: BoxDecoration(color: const Color(0xFFFDECEC), borderRadius: BorderRadius.circular(12)),
-                  child: Text('$out منتج نشط مخزونه خلص', style: const TextStyle(color: kSale, fontWeight: FontWeight.w700, fontSize: 12.5)),
-                ),
-              Expanded(
-                child: RefreshIndicator(
-                  onRefresh: _refresh,
-                  child: items.isEmpty
-                      ? scrollableState(context, const EmptyView(message: 'مفيش منتجات بالفلتر ده.'))
-                      : ListView.builder(
-                          physics: const AlwaysScrollableScrollPhysics(),
-                          padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
-                          itemCount: items.length,
-                          itemBuilder: (context, i) => _ProductRow(product: items[i], onTap: () => _edit(items[i]), onPin: () => _pin(items[i])),
-                        ),
-                ),
-              ),
-            ],
-          );
-        },
-      ),
-    );
+  void initState() {
+    super.initState();
+    _scroll.addListener(() {
+      if (_scroll.hasClients && _scroll.position.pixels > _scroll.position.maxScrollExtent - 600 && !_loading && _page < _pages && _error == null) _load();
+    });
+    _load(reset: true);
   }
-}
-
-class _ProductRow extends StatelessWidget {
-  const _ProductRow({required this.product, required this.onTap, required this.onPin});
-
-  final Map<String, dynamic> product;
-  final VoidCallback onTap;
-  final VoidCallback onPin;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = product;
-    final stock = _i(p['stock']);
-    final status = _t(p['status']);
-    final hasVariants = _i(p['variants']) > 0;
-    final stockColor = stock <= 0 ? kSale : (stock <= 5 ? kOrangeInk : kOk);
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: kLine)),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        if (p['featured'] == true) const Padding(padding: EdgeInsetsDirectional.only(end: 4), child: Icon(Icons.star_rounded, size: 17, color: kOrange)),
-                        Expanded(child: Text(_t(p['name_ar']), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, color: kNavy, height: 1.3))),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 4,
-                      children: [
-                        _chip(stock <= 0 ? 'خلص' : (hasVariants ? 'المخزون $stock (متغيّرات)' : 'المخزون $stock'), stockColor),
-                        if (status != 'active') _chip(_statuses[status] ?? status, kMuted),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 10),
-              Text(formatEgp(_i(p['price'])), style: const TextStyle(fontWeight: FontWeight.w900, color: kNavy)),
-              IconButton(visualDensity: VisualDensity.compact, tooltip: p['featured'] == true ? 'شيل التثبيت' : 'ثبّت في أول المحل', onPressed: onPin, icon: Icon(p['featured'] == true ? Icons.push_pin : Icons.push_pin_outlined, size: 20, color: p['featured'] == true ? kOrange : kMuted)),
-              const Icon(Icons.edit_outlined, size: 18, color: kMuted),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _chip(String text, Color c) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-        decoration: BoxDecoration(color: c.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(8)),
-        child: Text(text, style: TextStyle(color: c, fontSize: 11.5, fontWeight: FontWeight.w700)),
-      );
-}
-
-class _ProductEditor extends StatefulWidget {
-  const _ProductEditor({required this.slug, required this.product});
-
-  final String slug;
-  final Map<String, dynamic> product;
-
-  @override
-  State<_ProductEditor> createState() => _ProductEditorState();
-}
-
-class _ProductEditorState extends State<_ProductEditor> {
-  final _form = GlobalKey<FormState>();
-  late final _price = TextEditingController(text: '${_i(widget.product['price'])}');
-  late final _stock = TextEditingController(text: '${_i(widget.product['stock'])}');
-  late String _status = _statuses.containsKey(_t(widget.product['status'])) ? _t(widget.product['status']) : 'active';
-  late bool _featured = widget.product['featured'] == true;
-  bool _busy = false;
-  String? _error;
-
-  bool get _hasVariants => _i(widget.product['variants']) > 0;
 
   @override
   void dispose() {
-    _price.dispose();
-    _stock.dispose();
+    _debounce?.cancel();
+    _search.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
-  Future<void> _save() async {
-    if (!_form.currentState!.validate()) return;
-    final p = widget.product;
-    final body = <String, dynamic>{};
-    final price = int.parse(_price.text.trim());
-    if (price != _i(p['price'])) body['price'] = price;
-    if (!_hasVariants) {
-      final stock = int.parse(_stock.text.trim());
-      if (stock != _i(p['stock'])) body['stock'] = stock;
-    }
-    if (_status != _t(p['status'])) body['status'] = _status;
-    if (_featured != (p['featured'] == true)) body['featured'] = _featured;
-    if (body.isEmpty) {
-      Navigator.pop(context, false);
-      return;
-    }
+  void _toast(String m) => ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(m)));
+
+  Map<String, String> _query({int page = 1}) => {
+        'tab': _tab,
+        'page': '$page',
+        'limit': '20',
+        'status': _status,
+        'sort': _sort,
+        if (_store.isNotEmpty) 'store': _store,
+        if (_issue.isNotEmpty) 'issue': _issue,
+        if (_term.isNotEmpty) 'q': _term,
+      };
+
+  Future<void> _load({bool reset = false}) async {
+    if (!reset && _loading) return;
+    final gen = ++_gen;
     setState(() {
-      _busy = true;
+      _loading = true;
       _error = null;
+      if (reset) {
+        _items.clear();
+        _sel.clear();
+        _page = 0;
+        _pages = 1;
+      }
     });
     try {
-      await context.read<AdminRepository>().updateStoreProduct(widget.slug, _i(p['id']), body);
-      if (!mounted) return;
-      Navigator.pop(context, true);
-    } catch (e) {
-      if (!mounted) return;
+      final r = _m(await context.read<AdminRepository>().adminCall('GET', '/products', query: _query(page: _page + 1)));
+      if (!mounted || gen != _gen) return;
       setState(() {
-        _busy = false;
-        _error = errorText(e);
+        _items.addAll(_l(r['items']));
+        _counts = _m(r['counts']);
+        _issueCounts = _m(r['issueCounts']);
+        _issueTypes = _l(r['issueTypes']);
+        _stores = _l(r['stores']).where((s) => _i(s['total_products']) > 0).toList();
+        _total = _i(r['total']);
+        _page = _i(r['page']);
+        _pages = _i(r['pages']);
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted || gen != _gen) return;
+      setState(() {
+        _error = e;
+        _loading = false;
       });
     }
   }
 
-  String? _digits(String? v, {required int min, required int max, required String label}) {
-    final n = int.tryParse((v ?? '').trim());
-    if (n == null) return 'اكتب $label';
-    if (n < min || n > max) return '$label لازم بين $min و$max';
-    return null;
+  void _toggle(int id) => setState(() {
+        if (!_sel.remove(id)) _sel.add(id);
+      });
+
+  /// Every product the current filter matches, not only the ones already on screen.
+  Future<void> _selectAll() async {
+    setState(() => _bulkBusy = true);
+    try {
+      final r = _m(await context.read<AdminRepository>().adminCall('GET', '/products', query: {..._query(), 'ids_only': '1'}));
+      if (!mounted) return;
+      setState(() => _sel.addAll([for (final id in (r['ids'] as List? ?? const [])) _i(id)]));
+    } catch (e) {
+      if (mounted) _toast(errorText(e));
+    } finally {
+      if (mounted) setState(() => _bulkBusy = false);
+    }
+  }
+
+  Future<void> _bulk(String action, String title, String done, {String? status, int chunk = 200, bool danger = false}) async {
+    final n = _sel.length;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: Text(title),
+        content: Text('هيتطبّق على $n منتج.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('رجوع')),
+          FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(96, 44), backgroundColor: danger ? kSale : null), onPressed: () => Navigator.pop(d, true), child: const Text('تمام')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final repo = context.read<AdminRepository>();
+    final ids = _sel.toList();
+    setState(() => _bulkBusy = true);
+    try {
+      // the server takes a limited number per call
+      for (var i = 0; i < ids.length; i += chunk) {
+        await repo.bulkProducts(ids.sublist(i, i + chunk > ids.length ? ids.length : i + chunk), action, status: status);
+      }
+      if (!mounted) return;
+      _toast('$done ($n)');
+      await _load(reset: true);
+    } catch (e) {
+      if (mounted) _toast(errorText(e));
+    } finally {
+      if (mounted) setState(() => _bulkBusy = false);
+    }
+  }
+
+  Future<void> _bulkMenu() async {
+    final pick = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (s) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Padding(padding: const EdgeInsets.only(bottom: 4), child: Text('${_sel.length} منتج متحدد', style: const TextStyle(fontWeight: FontWeight.w800))),
+          for (final a in const [
+            ('approve', Icons.check_circle_outline, 'اعتماد'),
+            ('show', Icons.visibility_outlined, 'إظهار للعملاء'),
+            ('hide', Icons.visibility_off_outlined, 'إخفاء (مسودة)'),
+            ('suggested', Icons.swap_horiz_rounded, 'نقل للقسم المقترح'),
+            ('fix', Icons.auto_fix_high_outlined, 'إصلاح ذكي'),
+            ('nophoto', Icons.hide_image_outlined, 'إخفاء اللي من غير صور'),
+            ('archive', Icons.archive_outlined, 'أرشفة'),
+          ])
+            ListTile(leading: Icon(a.$2), title: Text(a.$3), onTap: () => Navigator.pop(s, a.$1)),
+        ]),
+      ),
+    );
+    if (pick == null || !mounted) return;
+    switch (pick) {
+      case 'approve':
+        await _bulk('approve', 'تعتمد المنتجات دي؟', 'اتعتمدوا');
+      case 'show':
+        await _bulk('set_status', 'تظهرهم للعملاء؟', 'ظهروا', status: 'active');
+      case 'hide':
+        await _bulk('set_status', 'تخفيهم عن العملاء؟', 'اتخفّوا', status: 'draft');
+      case 'suggested':
+        await _bulk('apply_suggested_department', 'تنقلهم للقسم المقترح؟', 'اتنقل اللي ليه قسم مقترح');
+      case 'fix':
+        await _bulk('smart_fix', 'إصلاح ذكي للاسم والقسم والبيانات؟', 'اتصلّحوا', chunk: 20);
+      case 'nophoto':
+        await _bulk('draft_no_photo', 'تخفي اللي من غير صور بس؟', 'اتخفى اللي من غير صور');
+      case 'archive':
+        await _bulk('set_status', 'تأرشفهم؟', 'اتأرشفوا', status: 'archived', danger: true);
+    }
+  }
+
+  Future<void> _filters() async {
+    var store = _store;
+    var status = _status;
+    var issue = _issue;
+    var sort = _sort;
+    final apply = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (s) => StatefulBuilder(builder: (s, setS) {
+        Widget title(String t) => Padding(padding: const EdgeInsets.only(top: 14, bottom: 6), child: Text(t, style: const TextStyle(fontWeight: FontWeight.w800, color: kNavy)));
+        Widget chips(Map<String, String> options, String value, void Function(String) pick) => Wrap(spacing: 8, runSpacing: 2, children: [
+              for (final e in options.entries) ChoiceChip(showCheckmark: false, label: Text(e.value), selected: value == e.key, onSelected: (_) => setS(() => pick(e.key))),
+            ]);
+        return SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(s).height * 0.8),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(18, 0, 18, 16),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+                const Text('فلترة وترتيب', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17, color: kNavy)),
+                if (widget.store.isEmpty) ...[
+                  title('المحل'),
+                  DropdownButtonFormField<String>(
+                    initialValue: _stores.any((x) => _t(x['slug']) == store) ? store : '',
+                    isExpanded: true,
+                    items: [
+                      const DropdownMenuItem(value: '', child: Text('كل المحلات')),
+                      for (final x in _stores) DropdownMenuItem(value: _t(x['slug']), child: Text('${_t(x['name_ar'])} (${_i(x['total_products'])})', overflow: TextOverflow.ellipsis)),
+                    ],
+                    onChanged: (v) => setS(() => store = v ?? ''),
+                  ),
+                ],
+                title('الحالة'),
+                chips(_statuses, status, (v) => status = v),
+                title('نوع المشكلة'),
+                chips({'': 'الكل', for (final x in _issueTypes) _t(x['code']): '${_t(x['label'])} (${_i(_issueCounts[_t(x['code'])])})'}, issue, (v) => issue = v),
+                title('الترتيب'),
+                chips(_sorts, sort, (v) => sort = v),
+                const SizedBox(height: 18),
+                Row(children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () {
+                        store = widget.store;
+                        status = 'all';
+                        issue = '';
+                        sort = 'newest';
+                        Navigator.pop(s, true);
+                      },
+                      child: const Text('مسح الفلاتر'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(flex: 2, child: FilledButton(onPressed: () => Navigator.pop(s, true), child: const Text('اعرض'))),
+                ]),
+              ]),
+            ),
+          ),
+        );
+      }),
+    );
+    if (apply != true || !mounted) return;
+    _store = store;
+    _status = status;
+    _issue = issue;
+    _sort = sort;
+    _load(reset: true);
+  }
+
+  /// Opens the preview on this product; swiping there goes through the same list.
+  Future<void> _preview(int index) async {
+    final changed = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => AdminProductPreview(items: List.of(_items), index: index)));
+    if (changed == true && mounted) _load(reset: true);
+  }
+
+  Future<void> _edit(Map<String, dynamic> p) async {
+    final changed = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => AdminProductEditScreen(productId: _i(p['id']))));
+    if (changed == true && mounted) _load(reset: true);
+  }
+
+  Widget _tag(String text, Color c) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+        decoration: BoxDecoration(color: c.withValues(alpha: .11), borderRadius: BorderRadius.circular(20)),
+        child: Text(text, style: TextStyle(color: c, fontSize: 10.5, fontWeight: FontWeight.w800)),
+      );
+
+  Widget _row(int index) {
+    final p = _items[index];
+    final id = _i(p['id']);
+    final picked = _sel.contains(id);
+    final mod = _m(p['moderation']);
+    final issues = _l(mod['issues']);
+    final compare = _i(p['compare_at_price']);
+    final price = _i(p['price']);
+    final stock = _i(p['stock']);
+    final tracked = p['track_stock'] == true;
+    final status = _t(p['status']);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: picked ? const Color(0xFFFFF4EC) : Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: picked ? kOrange : kLine, width: picked ? 1.6 : 1)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => _sel.isEmpty ? _preview(index) : _toggle(id),
+          onLongPress: () => _toggle(id),
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: Row(children: [
+              Stack(children: [
+                ClipRRect(borderRadius: BorderRadius.circular(12), child: SizedBox(width: 62, height: 78, child: NetImage(url: MediaImage.fromJson(p['image'])?.url(preferred: 'thumb')))),
+                if (_sel.isNotEmpty) PositionedDirectional(top: 3, start: 3, child: Icon(picked ? Icons.check_circle : Icons.circle_outlined, size: 22, color: picked ? kOrange : Colors.white)),
+                if (p['featured'] == true) const PositionedDirectional(bottom: 3, end: 3, child: Icon(Icons.push_pin, size: 15, color: kOrange)),
+              ]),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(_t(p['name_ar']), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, color: kNavy, fontSize: 13.5)),
+                  Text(
+                    [if (widget.store.isEmpty) _t(_m(p['store'])['name_ar']), _t(p['department_label'])].where((e) => e.isNotEmpty).join(' · '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: kMuted, fontSize: 11.5),
+                  ),
+                  const SizedBox(height: 3),
+                  Row(children: [
+                    Text(formatEgp(price), style: const TextStyle(fontWeight: FontWeight.w900, color: kNavy, fontSize: 13.5)),
+                    if (compare > price) Padding(padding: const EdgeInsetsDirectional.only(start: 6), child: Text(formatEgp(compare), style: const TextStyle(color: kMuted, fontSize: 11.5, decoration: TextDecoration.lineThrough))),
+                  ]),
+                  const SizedBox(height: 4),
+                  Wrap(spacing: 5, runSpacing: 4, children: [
+                    if (status == 'draft') _tag('مسودة', kMuted),
+                    if (status == 'archived') _tag('مؤرشف', kMuted),
+                    if (tracked) _tag(stock <= 0 ? 'خلص' : 'المخزون $stock', stock <= 0 ? kSale : (stock <= 5 ? kOrangeInk : kOk)),
+                    if (issues.isNotEmpty) _tag(issues.length == 1 ? _t(issues.first['label']) : '${issues.length} مشاكل', kSale) else if (mod['reviewStatus'] == 'approved') _tag('معتمد', kOk),
+                  ]),
+                ]),
+              ),
+              if (_sel.isEmpty) IconButton(tooltip: 'تعديل', onPressed: () => _edit(p), icon: const Icon(Icons.edit_outlined, size: 20, color: kMuted)),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _list() {
+    if (_items.isEmpty) {
+      if (_loading) return scrollableState(context, const LoadingView());
+      if (_error != null) return scrollableState(context, ErrorView(message: errorText(_error), onRetry: () => _load(reset: true)));
+      return scrollableState(context, EmptyView(message: _tab == 'issues' ? 'مفيش منتجات فيها مشاكل. كله تمام.' : 'مفيش منتجات بالفلتر ده.', icon: Icons.inventory_2_outlined));
+    }
+    return ListView.builder(
+      controller: _scroll,
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 30),
+      itemCount: _items.length + 1,
+      itemBuilder: (context, i) {
+        if (i < _items.length) return _row(i);
+        if (_loading) return const Padding(padding: EdgeInsets.all(16), child: LoadingView());
+        if (_error != null) return ErrorView(message: errorText(_error), onRetry: _load);
+        return const SizedBox(height: 12);
+      },
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final inset = MediaQuery.of(context).viewInsets.bottom;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + inset),
-      child: Form(
-        key: _form,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(_t(widget.product['name_ar']), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: kNavy)),
-              const SizedBox(height: 14),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: TextFormField(
-                      controller: _price,
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                      decoration: const InputDecoration(labelText: 'السعر (ج.م)'),
-                      validator: (v) => _digits(v, min: 1, max: 1000000, label: 'السعر'),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: TextFormField(
-                      controller: _stock,
-                      enabled: !_hasVariants,
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                      decoration: InputDecoration(labelText: 'المخزون', helperText: _hasVariants ? 'بيتعدّل لكل متغيّر من المحل' : null),
-                      validator: (v) => _hasVariants ? null : _digits(v, min: 0, max: 100000, label: 'المخزون'),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              const Text('الحالة', style: TextStyle(fontWeight: FontWeight.w800, color: kNavy)),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                children: [
-                  for (final e in _statuses.entries)
-                    ChoiceChip(label: Text(e.value), selected: _status == e.key, onSelected: (_) => setState(() => _status = e.key)),
-                ],
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                value: _featured,
-                onChanged: (v) => setState(() => _featured = v),
-                title: const Text('منتج مميّز', style: TextStyle(fontWeight: FontWeight.w700, color: kNavy)),
-                subtitle: const Text('بيظهر الأول في صفحة المحل'),
-              ),
-              if (_error != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(_error!, style: const TextStyle(color: kSale, fontWeight: FontWeight.w700))),
-              FilledButton(
-                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
-                onPressed: _busy ? null : _save,
-                child: _busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white)) : const Text('حفظ', style: TextStyle(fontWeight: FontWeight.w900)),
-              ),
-            ],
-          ),
+    final storeName = widget.storeName.isNotEmpty ? widget.storeName : _t(_stores.firstWhere((s) => _t(s['slug']) == _store, orElse: () => const {})['name_ar']);
+    return PopScope(
+      canPop: _sel.isEmpty,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) setState(_sel.clear);
+      },
+      child: Scaffold(
+        backgroundColor: kBg,
+        appBar: navyAppBar(
+          title: _sel.isEmpty ? 'المنتجات والمعاينة' : '${_sel.length} متحدد',
+          subtitle: _sel.isEmpty ? [if (storeName.isNotEmpty) storeName, '$_total منتج'].join(' · ') : 'اضغط على منتج تاني عشان تحدده',
         ),
+        bottomNavigationBar: _sel.isEmpty
+            ? null
+            : SafeArea(
+                child: Container(
+                  padding: const EdgeInsets.fromLTRB(8, 8, 12, 8),
+                  decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: kLine))),
+                  child: Row(children: [
+                    IconButton(tooltip: 'إلغاء التحديد', onPressed: () => setState(_sel.clear), icon: const Icon(Icons.close)),
+                    TextButton(onPressed: _bulkBusy ? null : _selectAll, child: Text('كل الـ $_total')),
+                    const Spacer(),
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(minimumSize: const Size(130, 46)),
+                      onPressed: _bulkBusy ? null : _bulkMenu,
+                      icon: _bulkBusy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.bolt_rounded, size: 18),
+                      label: const Text('اعمل إيه؟'),
+                    ),
+                  ]),
+                ),
+              ),
+        body: Column(children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 2),
+            child: Row(children: [
+              Expanded(
+                child: TextField(
+                  controller: _search,
+                  decoration: const InputDecoration(hintText: 'اسم، محل، باركود، أو #رقم', prefixIcon: Icon(Icons.search), isDense: true),
+                  onChanged: (v) {
+                    _debounce?.cancel();
+                    _debounce = Timer(const Duration(milliseconds: 450), () {
+                      _term = v.trim();
+                      _load(reset: true);
+                    });
+                  },
+                ),
+              ),
+              const SizedBox(width: 6),
+              Badge(
+                isLabelVisible: _filterCount > 0,
+                label: Text('$_filterCount'),
+                child: IconButton.filledTonal(tooltip: 'فلترة وترتيب', onPressed: _filters, icon: const Icon(Icons.tune_rounded)),
+              ),
+            ]),
+          ),
+          SizedBox(
+            height: 48,
+            child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 8), children: [
+              for (final e in _tabs.entries)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+                  child: ChoiceChip(
+                    showCheckmark: false,
+                    label: Text(_counts[e.key] == null ? e.value : '${e.value} (${_i(_counts[e.key])})'),
+                    selected: _tab == e.key,
+                    onSelected: (_) {
+                      _tab = e.key;
+                      _load(reset: true);
+                    },
+                  ),
+                ),
+            ]),
+          ),
+          Expanded(child: RefreshIndicator(onRefresh: () => _load(reset: true), child: _list())),
+        ]),
       ),
     );
   }

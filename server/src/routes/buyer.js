@@ -14,9 +14,9 @@ import { config } from '../config.js';
 import { waAuthReady, sendAuthCode } from '../lib/wa.js';
 import { saveSnapshot, clearSnapshot } from '../lib/abandoned.js';
 import { isOptedOut, setOptOut } from '../lib/optout.js';
+import { normPhone, latinDigits } from '../lib/phone.js';
 
 const r = Router();
-const normPhone = (v) => { const d = String(v || '').replace(/\D/g, ''); return d.startsWith('20') && d.length === 12 ? `0${d.slice(2)}` : d; };
 
 function throttle(key, max = 10) {
   checkRateLimit(`buyer:${key}`, { max, windowMs: 10 * 60e3 });
@@ -99,7 +99,7 @@ r.post('/otp/send', h(async (req, res) => {
 }));
 
 r.post('/otp/verify', h(async (req, res) => {
-  const b = z.object({ phone: phoneSchema, code: z.string().trim().regex(/^\d{6}$/, 'code_invalid'), name: z.string().trim().min(2, 'required').max(60).optional() }).parse(req.body);
+  const b = z.object({ phone: phoneSchema, code: z.string().trim().transform(latinDigits).refine((c) => /^\d{6}$/.test(c), 'code_invalid'), name: z.string().trim().min(2, 'required').max(60).optional() }).parse(req.body);
   throttle(`otpv:${req.ip}`, 20);
   const row = q.get('SELECT * FROM wa_otps WHERE phone=?', [b.phone]);
   if (!row || row.expires_at < Date.now()) throw new AppError(400, 'otp_expired', 'The code expired. Ask for a new one.', { code: 'otp_expired' });

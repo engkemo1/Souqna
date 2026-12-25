@@ -140,7 +140,10 @@ class OwnerOrdersPage {
 }
 
 class OrderItemLine {
-  const OrderItemLine({required this.name, required this.qty, required this.price, this.color, this.size, this.image, this.id = 0, this.returnedQty = 0, this.isGift = false});
+  const OrderItemLine({required this.name, required this.qty, required this.price, this.color, this.size, this.image, this.id = 0, this.returnedQty = 0, this.isGift = false, this.missing = false});
+
+  /// Reported as sold out; the shopper has not chosen a replacement yet.
+  final bool missing;
 
   final int id;
   final int returnedQty;
@@ -163,6 +166,7 @@ class OrderItemLine {
         id: intOf(j['id']),
         returnedQty: intOf(j['returnedQty']),
         isGift: j['isGift'] == true,
+        missing: j['missing'] == true,
       );
 }
 
@@ -212,7 +216,11 @@ class OwnerOrderDetail {
     this.trustLevel = '',
     this.trustLabel = '',
     this.buyerConfirmed = false,
+    this.canReportMissing = false,
   });
+
+  /// The shop may mark a piece as sold out (open order, no offer, not a reservation).
+  final bool canReportMissing;
 
   /// green | yellow | red, from the number's past orders on Twist ('' = not known).
   final String trustLevel;
@@ -287,6 +295,7 @@ class OwnerOrderDetail {
       trustLevel: j['guard'] is Map ? '${(j['guard'] as Map)['level'] ?? ''}' : '',
       trustLabel: j['guard'] is Map ? '${(j['guard'] as Map)['label'] ?? ''}' : '',
       buyerConfirmed: j['guard'] is Map && (j['guard'] as Map)['buyerConfirmed'] == true,
+      canReportMissing: j['canReportMissing'] == true,
     );
   }
 }

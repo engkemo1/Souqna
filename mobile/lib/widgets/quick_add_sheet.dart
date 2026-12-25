@@ -8,19 +8,12 @@ import '../screens/cart_screen.dart';
 import '../screens/product_screen.dart';
 import '../state/cart.dart';
 import '../theme.dart';
+import '../util/color_name.dart';
 import '../util/format.dart';
+import '../util/size_label.dart';
 import 'app_states.dart';
 import 'net_image.dart';
-
-Color? _hex(String value) {
-  try {
-    final h = value.replaceAll('#', '').trim();
-    if (h.length != 6) return null;
-    return Color(int.parse('FF$h', radix: 16));
-  } catch (_) {
-    return null;
-  }
-}
+import 'product_options.dart';
 
 /// Quick order: pick colour and size, then drop the piece in the basket without leaving the list.
 Future<void> showQuickAdd(BuildContext context, ProductCard product, {String? storeSlug, String? storeName}) {
@@ -71,7 +64,7 @@ class _QuickAddSheetState extends State<_QuickAddSheet> {
     for (final c in p.card.colors) {
       if (c.hex.toLowerCase() == value.toLowerCase() && (c.name ?? '').isNotEmpty) return c.name!;
     }
-    return value.startsWith('#') ? '' : value;
+    return value.startsWith('#') ? colorNameOf(value) : value;
   }
 
   ProductVariant? _variant(ProductDetail p) {
@@ -83,15 +76,11 @@ class _QuickAddSheetState extends State<_QuickAddSheet> {
   }
 
   bool _sizeSoldOut(ProductDetail p, String size) {
-    if (!p.trackStock || p.variants.isEmpty) return false;
-    final m = p.variants.where((v) => v.size == size && (_color == null || v.color == _color));
-    return m.isNotEmpty && m.every((v) => v.stock <= 0);
+    return !p.canBuy(color: _color, size: size);
   }
 
   bool _colorSoldOut(ProductDetail p, String color) {
-    if (!p.trackStock || p.variants.isEmpty) return false;
-    final m = p.variants.where((v) => v.color == color);
-    return m.isNotEmpty && m.every((v) => v.stock <= 0);
+    return !p.canBuy(color: color);
   }
 
   String? _pickedColorName(ProductDetail p, ProductVariant? variant) {
@@ -118,7 +107,7 @@ class _QuickAddSheetState extends State<_QuickAddSheet> {
       return;
     }
     final variant = _variant(p);
-    if (p.variants.isNotEmpty && variant == null) {
+    if (!p.canBuy(color: _color, size: _size)) {
       setState(() => _showErrors = true);
       return;
     }
@@ -247,23 +236,15 @@ class _QuickAddSheetState extends State<_QuickAddSheet> {
                       runSpacing: 8,
                       children: [
                         for (final c in colors)
-                          GestureDetector(
-                            onTap: _colorSoldOut(p, c)
-                                ? null
-                                : () => setState(() {
-                                      _color = c;
-                                      if (_size != null && _sizeSoldOut(p, _size!)) _size = null;
-                                    }),
-                            child: Opacity(
-                              opacity: _colorSoldOut(p, c) ? 0.35 : 1,
-                              child: Container(
-                                width: 36,
-                                height: 36,
-                                padding: const EdgeInsets.all(3),
-                                decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: _color == c ? kOrange : kLine, width: _color == c ? 2.5 : 1.5)),
-                                child: DecoratedBox(decoration: BoxDecoration(shape: BoxShape.circle, color: _hex(c) ?? kLine, border: Border.all(color: const Color(0x14000000)))),
-                              ),
-                            ),
+                          ColorChoice(
+                            value: c,
+                            name: _colorName(p, c),
+                            selected: _color == c,
+                            soldOut: _colorSoldOut(p, c),
+                            onTap: () => setState(() {
+                              _color = c;
+                              if (_size != null && _sizeSoldOut(p, _size!)) _size = null;
+                            }),
                           ),
                       ],
                     ),
@@ -272,7 +253,7 @@ class _QuickAddSheetState extends State<_QuickAddSheet> {
                     const SizedBox(height: 14),
                     Row(children: [
                       const Text('المقاس', style: TextStyle(fontWeight: FontWeight.w800, color: kNavy, fontSize: 14)),
-                      if (_size != null) Text('  ·  $_size', style: const TextStyle(color: kMuted, fontSize: 13)),
+                      if (_size != null) Text('  ·  ${sizeLabel(_size!)}', style: const TextStyle(color: kMuted, fontSize: 13)),
                     ]),
                     const SizedBox(height: 8),
                     Wrap(
@@ -292,7 +273,7 @@ class _QuickAddSheetState extends State<_QuickAddSheet> {
                                 border: Border.all(color: _size == s ? kNavy : kLine, width: 1.4),
                               ),
                               child: Text(
-                                s,
+                                sizeLabel(s),
                                 style: TextStyle(
                                   fontWeight: FontWeight.w800,
                                   fontSize: 13.5,
@@ -370,7 +351,7 @@ class _QuickAddSheetState extends State<_QuickAddSheet> {
       final need = [if (colors.isNotEmpty && _color == null) 'اللون', if (sizes.isNotEmpty && _size == null) 'المقاس'].join(' و');
       text = 'اختار $need الأول';
       bad = _showErrors;
-    } else if (p.variants.isNotEmpty && variant == null) {
+    } else if (!p.canBuy(color: _color, size: _size)) {
       text = 'الاختيار ده مش متاح، جرّب لون أو مقاس تاني';
       bad = true;
     } else if (variant != null && p.trackStock && variant.stock > 0 && variant.stock <= 5) {

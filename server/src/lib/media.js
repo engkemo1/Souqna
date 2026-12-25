@@ -45,9 +45,11 @@ const ORIGINAL_JPEG = { quality: 90, mozjpeg: true, chromaSubsampling: '4:4:4' }
 // smears thin coloured lines — stripes, prints, stitching).
 export const MID_JPEG = { quality: 100, chromaSubsampling: '4:4:4' };
 
+// A photo's address never changes: browsers, the app and Cloudflare may keep it for a year instead of asking again every few hours.
+const FOREVER = { 'cache-control': 'public, max-age=31536000, immutable' };
 /** Write / delete one stored file of a media row, on R2 or on the local disk. */
 export async function writeMediaFile(m, file, buf) {
-  if (m.remote) return r2Put(`${m.store_id}/${m.key}/${file}`, buf);
+  if (m.remote) return r2Put(`${m.store_id}/${m.key}/${file}`, buf, FOREVER);
   await fs.mkdir(mediaDirFor(m.store_id, m.key), { recursive: true });
   return fs.writeFile(path.join(mediaDirFor(m.store_id, m.key), file), buf);
 }
@@ -65,7 +67,7 @@ async function publishToR2(storeId, key, dir) {
     const files = await fs.readdir(dir);
     // all renditions go up in parallel (they used to go one by one)
     const results = await Promise.allSettled(files.map(async (f) => {
-      await r2Put(`${storeId}/${key}/${f}`, await fs.readFile(path.join(dir, f)));
+      await r2Put(`${storeId}/${key}/${f}`, await fs.readFile(path.join(dir, f)), FOREVER);
       uploaded.push(f);
     }));
     const failed = results.find((r) => r.status === 'rejected');

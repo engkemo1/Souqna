@@ -9,10 +9,12 @@ import { EmptyState, ErrorState } from '../../components/ui/States.jsx';
 import Button from '../../components/ui/Button.jsx';
 import { useMarketFavorites } from '../../lib/cart.jsx';
 import { useApi } from '../../lib/hooks.js';
+import { useTitle } from '../../lib/useTitle.js';
 import { useI18n } from '../../lib/i18n.jsx';
 
 export default function MarketFavorites() {
   const { lang } = useI18n();
+  useTitle(lang === 'ar' ? 'المفضلة' : 'Favourites');
   const ar = lang === 'ar';
   const { ids, count, clear } = useMarketFavorites();
   const [quick, setQuick] = useState(null);

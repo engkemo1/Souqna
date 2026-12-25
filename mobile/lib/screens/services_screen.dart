@@ -5,6 +5,7 @@ import '../config/contact.dart';
 import '../theme.dart';
 import '../util/app_links.dart';
 import '../widgets/app_chrome.dart';
+import '../widgets/cart_button.dart';
 import 'twila_screen.dart';
 
 /// "خدمات تويست": every service is a picture card (the same art as the website) with a real button on top.
@@ -27,7 +28,7 @@ class ServicesScreen extends StatelessWidget {
     final cardW = (w - 16 * 2 - 12) / 2;
     return Scaffold(
       backgroundColor: kBg,
-      appBar: tabAppBar(),
+      appBar: brandAppBar(title: const Text('خدماتنا'), actions: const [CartButton()]),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 18, 16, 120),
         children: [

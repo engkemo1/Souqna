@@ -10,6 +10,7 @@ import '../../theme.dart';
 import '../../util/app_links.dart';
 import '../../util/format.dart';
 import '../../widgets/app_states.dart';
+import '../../widgets/missing_piece.dart';
 import '../../widgets/order_tile.dart';
 import '../../widgets/order_item_photo.dart';
 import '../../widgets/order_reason.dart';
@@ -415,6 +416,16 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                               children: [
                                 Text('${item.qty} × ${item.name.pick()}'),
                                 OrderVariantLine(color: item.color, size: item.size),
+                                MissingPiece(
+                                  name: item.name.pick(),
+                                  missing: item.missing,
+                                  canReport: o.canReportMissing && !_acting,
+                                  send: (missing) => context.read<Repository>().setPieceMissing(o.id, item.id, missing),
+                                  onDone: () {
+                                    _changed = true;
+                                    _reload();
+                                  },
+                                ),
                               ],
                             ),
                           ),
@@ -422,7 +433,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                         ],
                       ),
                     ),
-                  if (_canEditLines(o)) Padding(padding: const EdgeInsets.only(top: 8), child: OutlinedButton(onPressed: _acting ? null : () => _editLines(o), child: const Text('تعديل الكميات (قطعة مش متوفرة؟)'))),
+                  if (_canEditLines(o)) Padding(padding: const EdgeInsets.only(top: 8), child: OutlinedButton(onPressed: _acting ? null : () => _editLines(o), child: const Text('تعديل الكميات'))),
                   if (const ['shipped', 'delivered'].contains(o.status) && o.items.any((i) => i.qty - i.returnedQty > 0)) Padding(padding: const EdgeInsets.only(top: 8), child: OutlinedButton(onPressed: _acting ? null : () => _returns(o), child: const Text('تسجيل مرتجع'))),
                   const Divider(height: 20),
                   if (o.subtotal != null) _row('المجموع الفرعي', formatEgp(o.subtotal!)),

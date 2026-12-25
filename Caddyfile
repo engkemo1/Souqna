@@ -52,11 +52,14 @@ twistegy.com, www.twistegy.com {
             dial_timeout  5s
         }
 
-        # Health: Caddy uses /api/ready to decide if the upstream is healthy
-        health_uri      /api/ready
-        health_interval 20s
-        health_timeout  5s
-        health_status   200
+        # A deploy replaces the only app container, so for a few seconds nothing answers. Keep the visitor's request
+        # waiting and try again (it was never delivered, so an order cannot be sent twice) instead of showing 502.
+        lb_try_duration 40s
+        lb_try_interval 300ms
+
+        # No active health check on purpose: with ONE app there is nowhere else to send people, so one slow or failed
+        # check only made Caddy answer 503 to every visitor for up to 20 more seconds after the app was already back.
+        # Docker still watches /api/ready (docker-compose.yml).
     }
 
     # ---- Logging ----

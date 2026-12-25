@@ -214,7 +214,7 @@ class _RunCard extends StatelessWidget {
                 Icon(Icons.two_wheeler_outlined, size: 20, color: courier.isEmpty ? kSale : kNavy),
                 const SizedBox(width: 8),
                 Expanded(child: Text(courier.isEmpty ? 'مفيش مندوب' : courier, style: TextStyle(fontWeight: FontWeight.w800, color: courier.isEmpty ? kSale : kNavy))),
-                FilledButton.tonal(onPressed: onAssign, child: Text(courier.isEmpty ? 'تعيين مندوب' : 'تغيير')),
+                FilledButton.tonal(style: FilledButton.styleFrom(minimumSize: const Size(0, 44)), onPressed: onAssign, child: Text(courier.isEmpty ? 'تعيين مندوب' : 'تغيير')),
               ],
             ),
           ],

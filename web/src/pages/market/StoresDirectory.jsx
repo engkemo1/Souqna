@@ -32,7 +32,7 @@ export default function StoresDirectory() {
           {/* one title, one search box, one sort — everything else (back link, badge, offers button, repeated captions) was noise */}
           <div className="flex items-end justify-between gap-3">
             <h1 className="font-display text-2xl font-black leading-tight sm:text-4xl">{lang === 'ar' ? 'كل المحلات' : 'All stores'}</h1>
-            {data?.stores?.length ? <span className="pb-1 text-sm font-medium text-muted">{lang === 'ar' ? `${new Intl.NumberFormat('ar-EG').format(data.stores.length)} محل` : `${data.stores.length} stores`}</span> : null}
+            {data?.stores?.length ? <span className="pb-1 text-sm font-medium text-muted">{lang === 'ar' ? `${new Intl.NumberFormat('ar-EG-u-nu-latn').format(data.stores.length)} محل` : `${data.stores.length} stores`}</span> : null}
           </div>
           <div className="mb-5 mt-4 flex gap-2">
             <div className="relative min-w-0 flex-1 sm:max-w-md">

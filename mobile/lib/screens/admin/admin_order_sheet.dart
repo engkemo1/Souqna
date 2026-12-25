@@ -6,6 +6,7 @@ import '../../theme.dart';
 import '../../util/app_links.dart';
 import '../../util/format.dart';
 import '../../widgets/app_states.dart';
+import '../../widgets/missing_piece.dart';
 import '../../widgets/order_item_photo.dart';
 import '../../widgets/order_reason.dart';
 import 'admin_order_controls.dart';
@@ -106,7 +107,7 @@ class AdminOrderTile extends StatelessWidget {
   }
 }
 
-Future<void> showAdminOrderSheet(BuildContext context, AdminOrder o) {
+Future<void> showAdminOrderSheet(BuildContext context, AdminOrder o, {VoidCallback? onChanged}) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -114,7 +115,7 @@ Future<void> showAdminOrderSheet(BuildContext context, AdminOrder o) {
     backgroundColor: Colors.white,
     builder: (_) => ConstrainedBox(
       constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.88),
-      child: _OrderDetail(order: o),
+      child: _OrderDetail(order: o, onChanged: onChanged),
     ),
   );
 }
@@ -123,9 +124,10 @@ String _txt(Object? v) => v == null ? '' : v.toString();
 num _num(Object? v) => v is num ? v : (num.tryParse(_txt(v)) ?? 0);
 
 class _OrderDetail extends StatefulWidget {
-  const _OrderDetail({required this.order});
+  const _OrderDetail({required this.order, this.onChanged});
 
   final AdminOrder order;
+  final VoidCallback? onChanged;
 
   @override
   State<_OrderDetail> createState() => _OrderDetailState();
@@ -145,7 +147,10 @@ class _OrderDetailState extends State<_OrderDetail> {
       _error = null;
     });
     try {
-      await context.read<AdminRepository>().setOrderStatus(widget.order.id, next);
+      final repo = context.read<AdminRepository>();
+      // Twist's own deliveries go through the delivery step; everything else is a plain status change
+      await (widget.order.platformDelivery && const ['shipped', 'delivered'].contains(next) ? repo.setOrderStatus(widget.order.id, next) : repo.adminSetOrderStatus(widget.order.id, next));
+      widget.onChanged?.call();
       if (!mounted) return;
       setState(() {
         _status = next;
@@ -182,7 +187,7 @@ class _OrderDetailState extends State<_OrderDetail> {
   Widget build(BuildContext context) {
     final o = widget.order;
     final status = _status ?? o.status;
-    final next = !o.platformDelivery ? null : (status == 'processing' ? 'shipped' : (status == 'shipped' ? 'delivered' : null));
+    const ladder = {'pending': ('confirmed', 'أكّد الطلب'), 'confirmed': ('processing', 'ابدأ التجهيز'), 'processing': ('shipped', 'خرج للتوصيل'), 'shipped': ('delivered', 'تم التسليم للعميل')};
     return SafeArea(
       child: FutureBuilder<Map<String, dynamic>>(
         future: _future,
@@ -191,15 +196,18 @@ class _OrderDetailState extends State<_OrderDetail> {
           final raw = data?['order'];
           final od = raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
           final items = data?['items'] is List ? (data!['items'] as List).whereType<Map>().toList() : <Map>[];
+          final live = _status ?? (_txt(od['status']).isEmpty ? status : _txt(od['status']));
+          final step = ladder[live];
           final note = [od['notes'], od['note'], od['customer_note']].map(_txt).firstWhere((e) => e.isNotEmpty, orElse: () => '');
-          return ListView(
+          return Column(mainAxisSize: MainAxisSize.min, children: [
+            Flexible(child: ListView(
             shrinkWrap: true,
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
             children: [
               Row(
                 children: [
                   Expanded(child: Text('طلب ${o.number}', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: kNavy))),
-                  AdminStatusPill(status),
+                  AdminStatusPill(live),
                 ],
               ),
               const SizedBox(height: 10),
@@ -270,6 +278,18 @@ class _OrderDetailState extends State<_OrderDetail> {
                             children: [
                               Text(_txt(it['name_ar']) + (it['is_gift'] == 1 || it['is_gift'] == true ? ' 🎁' : ''), style: const TextStyle(fontWeight: FontWeight.w700, color: kNavy, fontSize: 13.5)),
                               OrderVariantLine(color: _txt(it['color']), colorName: _txt(it['color_name']), size: _txt(it['size'])),
+                              MissingPiece(
+                                name: _txt(it['name_ar']),
+                                missing: it['missing'] == true,
+                                canReport: data?['can_report_missing'] == true,
+                                send: (missing) => context.read<AdminRepository>().setPieceMissing(o.id, _num(it['id']).toInt(), missing),
+                                onDone: () {
+                                  widget.onChanged?.call();
+                                  setState(() {
+                                    _future = _load();
+                                  });
+                                },
+                              ),
                             ],
                           ),
                         ),
@@ -295,6 +315,7 @@ class _OrderDetailState extends State<_OrderDetail> {
                   orderId: o.id,
                   data: data,
                   onChanged: () => setState(() {
+                    widget.onChanged?.call();
                     _status = null;
                     _future = _load();
                   }),
@@ -308,27 +329,29 @@ class _OrderDetailState extends State<_OrderDetail> {
                   items: items,
                   status: _txt(od['status']).isEmpty ? status : _txt(od['status']),
                   onChanged: () => setState(() {
+                    widget.onChanged?.call();
                     _status = null;
                     _future = _load();
                   }),
-                  onDeleted: () => Navigator.of(context).pop(),
+                  onDeleted: () {
+                    widget.onChanged?.call();
+                    Navigator.of(context).pop();
+                  },
                 ),
-              if (_error != null) ...[
-                const SizedBox(height: 10),
-                Text(_error!, style: const TextStyle(color: kSale, fontWeight: FontWeight.w700)),
-              ],
-              if (next != null) ...[
-                const SizedBox(height: 14),
-                FilledButton(
-                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50), backgroundColor: next == 'delivered' ? kOk : kOrange),
-                  onPressed: _busy ? null : () => _move(next),
-                  child: _busy
-                      ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
-                      : Text(next == 'delivered' ? 'تم التسليم للعميل' : 'خرج للتوصيل', style: const TextStyle(fontWeight: FontWeight.w900)),
-                ),
-              ],
             ],
-          );
+          )),
+            if (_error != null) Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 4), child: Text(_error!, style: const TextStyle(color: kSale, fontWeight: FontWeight.w700))),
+            if (step != null && snap.connectionState == ConnectionState.done && !snap.hasError)
+              Container(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+                decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: kLine))),
+                child: FilledButton(
+                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50), backgroundColor: step.$1 == 'delivered' ? kOk : kOrange),
+                  onPressed: _busy ? null : () => _move(step.$1),
+                  child: _busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white)) : Text(step.$2, style: const TextStyle(fontWeight: FontWeight.w900)),
+                ),
+              ),
+          ]);
         },
       ),
     );

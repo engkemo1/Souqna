@@ -193,7 +193,7 @@ class _CustomersTabState extends State<_CustomersTab> with AutomaticKeepAliveCli
                         TextButton(onPressed: () => setState(() => _sel.clear()), child: const Text('إلغاء', style: TextStyle(color: Colors.white70))),
                         const Spacer(),
                         FilledButton.icon(
-                          style: FilledButton.styleFrom(backgroundColor: kOrange),
+                          style: FilledButton.styleFrom(minimumSize: const Size(0, 44), backgroundColor: kOrange),
                           onPressed: () => _bulkCoupon(items.where((x) => _sel.contains('${x['phone']}')).toList()),
                           icon: const Icon(Icons.card_giftcard_rounded, size: 18),
                           label: const Text('ابعت كوبون'),
@@ -371,7 +371,7 @@ class _CustomerSheetState extends State<_CustomerSheet> {
                     decoration: BoxDecoration(color: const Color(0xFFFDECEC), borderRadius: BorderRadius.circular(12)),
                     child: Row(children: [
                       Expanded(child: Text('محظور${'${d['reason'] ?? ''}'.isNotEmpty ? ': ${d['reason']}' : ''}', style: const TextStyle(color: kSale, fontWeight: FontWeight.w700))),
-                      FilledButton(onPressed: _busy ? null : () => _save(blocked: false, ok: 'اتشال الحظر'), child: const Text('شيل الحظر')),
+                      FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(0, 44)), onPressed: _busy ? null : () => _save(blocked: false, ok: 'اتشال الحظر'), child: const Text('شيل الحظر')),
                     ]),
                   )
                 else ...[
@@ -462,7 +462,7 @@ class _BulkCouponSheetState extends State<_BulkCouponSheet> {
               title: Text('${p['name']}'),
               subtitle: Text('${p['phone']}', textDirection: TextDirection.ltr),
               trailing: FilledButton.icon(
-                style: FilledButton.styleFrom(backgroundColor: _sent.contains('${p['phone']}') ? kOk : const Color(0xFF25D366)),
+                style: FilledButton.styleFrom(minimumSize: const Size(0, 44), backgroundColor: _sent.contains('${p['phone']}') ? kOk : const Color(0xFF25D366)),
                 onPressed: needsCode
                     ? null
                     : () {

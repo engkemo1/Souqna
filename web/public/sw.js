@@ -7,6 +7,7 @@ const ASSET_CACHE = 'bo-assets-v1';
 const SHELL_CACHE = 'bo-shell-v1';
 const KEEP = [VERSION, IMAGE_CACHE, ASSET_CACHE, SHELL_CACHE];
 const MAX_CACHED_IMAGES = 180;
+let savedImages = 0;
 const MAX_CACHED_ASSETS = 400;
 const OFFLINE = '/offline.html';
 const POS_SHELL = '/pos';
@@ -90,7 +91,7 @@ self.addEventListener('fetch', (e) => {
       if (response.ok || response.type === 'opaque') {
         try {
           await cache.put(req, response.clone());
-          await trim(cache, MAX_CACHED_IMAGES);
+          if (++savedImages % 25 === 0) await trim(cache, MAX_CACHED_IMAGES); // listing the whole cache after every single photo slowed long pages down
         } catch { /* keep the network response usable if storage is unavailable */ }
       }
       return response;

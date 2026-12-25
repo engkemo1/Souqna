@@ -144,7 +144,7 @@ class _RequestsListState extends State<_RequestsList> with AutomaticKeepAliveCli
                           tooltip: 'واتساب',
                         ),
                         const Spacer(),
-                        FilledButton.tonal(onPressed: () => _edit(r), child: const Text('تحديث')),
+                        FilledButton.tonal(style: FilledButton.styleFrom(minimumSize: const Size(0, 44)), onPressed: () => _edit(r), child: const Text('تحديث')),
                       ],
                     ),
                   ],

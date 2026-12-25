@@ -19,6 +19,21 @@ class Store {
     this.productCount,
     this.shippingFee,
     this.freeShippingOver,
+    this.returnDays = 3,
+    this.deliveryDays = 1,
+    this.nearBanha = true,
+    this.logoInitials = '',
+    this.logoColor = '',
+    this.description = const Bilingual(ar: '', en: ''),
+    this.address = const Bilingual(ar: '', en: ''),
+    this.offerBadge = '',
+    this.mapUrl = '',
+    this.instagram = '',
+    this.facebook = '',
+    this.tiktok = '',
+    this.sameDay = false,
+    this.sameDayUntil = '',
+    this.hours,
   });
 
   final int id;
@@ -34,6 +49,27 @@ class Store {
   final int? productCount;
   final num? shippingFee;
   final num? freeShippingOver;
+
+  /// The shop's own exchange period in days (0 = no exchange) and promised delivery time.
+  final int returnDays;
+  final int deliveryDays;
+  final bool nearBanha;
+
+  /// Shown on [logoColor] (`#RRGGBB`) when the shop has no logo picture.
+  final String logoInitials;
+  final String logoColor;
+  final Bilingual description;
+  final Bilingual address;
+  final String offerBadge;
+  final String mapUrl;
+  final String instagram;
+  final String facebook;
+  final String tiktok;
+
+  /// The shop delivers today for orders placed before [sameDayUntil] (`HH:MM`).
+  final bool sameDay;
+  final String sameDayUntil;
+  final StoreHours? hours;
 
   /// Returns null for malformed entries instead of throwing, so one bad store never breaks a list.
   static Store? tryFromJson(Map<String, dynamic> j) {
@@ -55,7 +91,90 @@ class Store {
         productCount: j['productCount'] is num ? (j['productCount'] as num).toInt() : null,
         shippingFee: j['shippingFee'] is num ? j['shippingFee'] as num : null,
         freeShippingOver: j['freeShippingOver'] is num ? j['freeShippingOver'] as num : null,
+        returnDays: j['returnDays'] is num ? (j['returnDays'] as num).toInt() : 3,
+        deliveryDays: j['deliveryDays'] is num ? (j['deliveryDays'] as num).toInt() : 1,
+        nearBanha: j['nearBanha'] != false,
+        logoInitials: (j['logoInitials'] ?? '').toString(),
+        logoColor: (j['logoColor'] ?? '').toString(),
+        description: Bilingual.fromJson(j['description']),
+        address: Bilingual.fromJson(j['address']),
+        offerBadge: j['offerBadge'] == null ? '' : Bilingual.fromJson(j['offerBadge']).pick(),
+        mapUrl: (j['mapUrl'] ?? '').toString(),
+        instagram: (j['instagram'] ?? '').toString(),
+        facebook: (j['facebook'] ?? '').toString(),
+        tiktok: (j['tiktok'] ?? '').toString(),
+        sameDay: j['sameDay'] == true,
+        sameDayUntil: (j['sameDayUntil'] ?? '').toString(),
+        hours: StoreHours.fromJson(j['hours']),
       );
+}
+
+/// The shop's weekly opening times (for information only: ordering is always possible).
+class StoreHours {
+  const StoreHours(this.days, this.holidays);
+
+  /// Sunday first; an empty list is a day off. Each shift is minutes from midnight, and one that ends before it starts runs past midnight.
+  final List<List<(int, int)>> days;
+
+  /// Closed date ranges, `YYYY-MM-DD` both ends included.
+  final List<(String, String)> holidays;
+
+  static int? _minutes(Object? v) {
+    final m = RegExp(r'^(\d{1,2}):(\d{2})$').firstMatch('${v ?? ''}');
+    return m == null ? null : int.parse(m[1]!) * 60 + int.parse(m[2]!);
+  }
+
+  static StoreHours? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final list = json['days'];
+    if (list is List && list.length == 7) {
+      final days = <List<(int, int)>>[];
+      for (final d in list) {
+        final shifts = <(int, int)>[];
+        if (d is Map && d['closed'] != true && d['shifts'] is List) {
+          for (final s in d['shifts'] as List) {
+            final a = s is Map ? _minutes(s['open']) : null;
+            final b = s is Map ? _minutes(s['close']) : null;
+            if (a != null && b != null) shifts.add((a, b));
+          }
+        }
+        days.add(shifts);
+      }
+      final off = json['holidays'];
+      return StoreHours(days, [if (off is List) for (final h in off) if (h is Map) ('${h['from'] ?? ''}', '${h['to'] ?? ''}')]);
+    }
+    final a = _minutes(json['open']);
+    final b = _minutes(json['close']);
+    if (a == null || b == null) return null;
+    return StoreHours([for (var i = 0; i < 7; i++) json['dayOff'] == i ? const <(int, int)>[] : [(a, b)]], const []);
+  }
+
+  bool _off(DateTime d) {
+    final day = '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    return holidays.any((h) => day.compareTo(h.$1) >= 0 && day.compareTo(h.$2) <= 0);
+  }
+
+  List<(int, int)> shiftsOn(DateTime d) => _off(d) ? const [] : days[d.weekday % 7];
+
+  /// Open now, and the minute of the day it closes (when open) or opens again today (when closed).
+  (bool, int?) at(DateTime now) {
+    final m = now.hour * 60 + now.minute;
+    for (final s in shiftsOn(now)) {
+      if (s.$2 > s.$1 ? m >= s.$1 && m < s.$2 : m >= s.$1) return (true, s.$2);
+    }
+    for (final s in shiftsOn(DateTime(now.year, now.month, now.day - 1))) {
+      if (s.$2 <= s.$1 && m < s.$2) return (true, s.$2);
+    }
+    final later = [for (final s in shiftsOn(now)) if (s.$1 > m) s.$1]..sort();
+    return (false, later.isEmpty ? null : later.first);
+  }
+
+  /// `9:30 ص`
+  static String clock(int minutes) {
+    final h = (minutes ~/ 60) % 24;
+    final m = minutes % 60;
+    return '${h % 12 == 0 ? 12 : h % 12}${m == 0 ? '' : ':${m.toString().padLeft(2, '0')}'} ${h < 12 ? 'ص' : 'م'}';
+  }
 }
 
 /// Top-level store section used for the category chips.

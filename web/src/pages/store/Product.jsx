@@ -196,7 +196,7 @@ export default function Product() {
     setSize(p.sizes.length === 1 ? p.sizes[0] : null);
     setQty(1);
     setSizeError(false);
-    document.title = `${tr(p.name)} · ${tr(store.name)}`;
+    document.title = `${p.seo?.title || `${tr(p.name)} - ${p.price} ${lang === 'ar' ? 'ج.م' : 'EGP'}`} | ${tr(store.name)}`; // same shape as the server title: Google reads the title after the scripts run
   }, [p, tr, store.name]);
 
   useEffect(() => {

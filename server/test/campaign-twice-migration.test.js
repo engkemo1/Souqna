@@ -29,5 +29,5 @@ test('Black Friday → «وفّرها مرتين»: preview is read-only; APPLY 
   assert.equal(c.starts_at - c.announce_at, 3 * 24 * 3600e3, 'teaser lead time kept');
   assert.deepEqual(JSON.parse(c.hype_json), { l_mid: 'كمّل تسوق' }, 'only the Black Friday hype line is dropped');
   assert.deepEqual(JSON.parse(c.badge_json).chips, ['أول Black Friday من تويست']);
-  assert.ok(['scheduled', 'soon'].includes(getCampaign(id).phase), 'not live before 4 Dec');
+  if (Date.now() < c.starts_at) assert.ok(['scheduled', 'soon'].includes(getCampaign(id).phase), 'not live before 4 Dec');
 });

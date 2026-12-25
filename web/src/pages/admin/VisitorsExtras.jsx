@@ -4,7 +4,7 @@ import { Panel } from '../../components/dash/Kit.jsx';
 import Skeleton from '../../components/ui/Skeleton.jsx';
 import { useToast } from '../../components/ui/Toast.jsx';
 import { adminApi, useAdminApi, fmtNum, fmtMoney, waLink } from './adminApi.js';
-import { pageLabel } from './Visitors.jsx';
+import { pageLabel } from './visitorParts.jsx';
 import { CommissionImpact } from './economics.jsx';
 
 const short = (id) => (id || '').slice(0, 4).toUpperCase();

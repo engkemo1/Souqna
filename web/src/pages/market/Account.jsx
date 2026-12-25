@@ -6,6 +6,7 @@ import { useReferralOn } from '../../components/market/InviteStrip.jsx';
 import CreditsCard from '../../components/market/CreditsCard.jsx';
 import { api, buyerTokenStore } from '../../lib/api.js';
 import { useApi, invalidate } from '../../lib/hooks.js';
+import { useTitle } from '../../lib/useTitle.js';
 import { useI18n } from '../../lib/i18n.jsx';
 import { useBuyer } from '../../lib/buyer.jsx';
 import { useBuyerPush } from '../../lib/pwa.js';
@@ -26,6 +27,7 @@ import { cx } from '../../components/ui/cx.js';
 import WhatsAppSignIn from '../../components/market/WhatsAppSignIn.jsx';
 import BuyAgain from '../../components/market/BuyAgain.jsx';
 import GoogleSignIn from '../../components/market/GoogleSignIn.jsx';
+import { typePhone } from '../../lib/phone.js';
 
 function Shell({ children }) {
   return <div className="min-h-dvh bg-canvas"><MarketHeader /><main className="container max-w-2xl pb-24 pt-5 sm:pt-10 lg:max-w-5xl">{children}</main></div>;
@@ -70,7 +72,7 @@ function AuthForm() {
             </div>
             <form onSubmit={submit} className="mt-4 space-y-4">
               {mode === 'register' && <Field label={t('acc.name')} error={errors.name}><Input value={f.name} onChange={set('name')} required minLength={2} autoComplete="name" /></Field>}
-              <Field label={t('acc.phone')} error={errors.phone}><Input dir="ltr" inputMode="tel" value={f.phone} onChange={set('phone')} placeholder="01XXXXXXXXX" className="text-start" required autoComplete="tel" /></Field>
+              <Field label={t('acc.phone')} error={errors.phone}><Input dir="ltr" inputMode="tel" value={f.phone} onChange={(e) => set('phone')({ target: { value: typePhone(e.target.value) } })} placeholder="01XXXXXXXXX" className="text-start" required autoComplete="tel" /></Field>
               <Field label={mode === 'login' ? t('acc.password') : t('acc.password6')} error={errors.password}><Input dir="ltr" type="password" value={f.password} onChange={set('password')} required minLength={mode === 'login' ? 1 : 6} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} /></Field>
               {msg && !Object.keys(errors).length && <p role="alert" className="text-[13px] font-medium text-sale">{msg}</p>}
               <Button type="submit" size="lg" full loading={busy}>{mode === 'login' ? t('acc.login') : t('acc.register')}</Button>
@@ -147,7 +149,7 @@ function Orders() {
       {open && (
         <form onSubmit={claim} className="grid gap-3 rounded-2xl border border-line bg-surface p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
           <Field label={t('acc.claimNumber')}><Input dir="ltr" value={f.number} onChange={(e) => setF({ ...f, number: e.target.value })} className="text-start" required /></Field>
-          <Field label={t('acc.claimPhone')}><Input dir="ltr" inputMode="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} className="text-start" required /></Field>
+          <Field label={t('acc.claimPhone')}><Input dir="ltr" inputMode="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: typePhone(e.target.value) })} className="text-start" required /></Field>
           <Button type="submit" loading={busy}>{t('acc.claimGo')}</Button>
         </form>
       )}
@@ -178,7 +180,7 @@ function Wardrobe() {
   );
 }
 
-const day = (iso, lang) => { try { return new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(iso.replace(' ', 'T') + 'Z')); } catch { return ''; } };
+const day = (iso, lang) => { try { return new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(iso.replace(' ', 'T') + 'Z')); } catch { return ''; } };
 
 function Alerts() {
   const { t, tr, lang } = useI18n();
@@ -301,7 +303,7 @@ function Addresses() {
           <Field label={L('المنطقة', 'Area')}><AreaCombobox areas={areas} value={f.city} lang={lang} onText={(v, govName) => setArea(v, govName)} onPick={(a) => setArea(a.name)} /></Field>
           <Field label={L('العنوان بالتفصيل', 'Full address')} className="sm:col-span-2" hint={L('الشارع ورقم العمارة والدور وأقرب علامة مميزة', 'Street, building, floor and a nearby landmark')}><Textarea rows={2} value={f.address} onChange={set('address')} required minLength={6} maxLength={300} /></Field>
           <Field label={L('اسم المستلم (اختياري)', 'Recipient name (optional)')}><Input value={f.name} onChange={set('name')} maxLength={60} /></Field>
-          <Field label={L('موبايل المستلم (اختياري)', 'Recipient mobile (optional)')}><Input dir="ltr" inputMode="tel" className="text-start" value={f.phone} onChange={set('phone')} placeholder="01XXXXXXXXX" /></Field>
+          <Field label={L('موبايل المستلم (اختياري)', 'Recipient mobile (optional)')}><Input dir="ltr" inputMode="tel" className="text-start" value={f.phone} onChange={(e) => set('phone')({ target: { value: typePhone(e.target.value) } })} placeholder="01XXXXXXXXX" /></Field>
           <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={!!f.isDefault} onChange={(e) => setF({ ...f, isDefault: e.target.checked })} />{L('خليه العنوان الافتراضي', 'Use as my default address')}</label>
           <div className="flex gap-2 sm:col-span-2"><Button type="submit" size="sm" loading={busy === 'save'} disabled={f.city.trim().length < 2}>{L('حفظ العنوان', 'Save address')}</Button><Button type="button" size="sm" variant="secondary" onClick={() => setF(null)}>{L('إلغاء', 'Cancel')}</Button></div>
         </form>
@@ -379,6 +381,7 @@ function ActiveOrder() {
 
 export default function Account() {
   const { t, lang } = useI18n();
+  useTitle(lang === 'ar' ? 'حسابي' : 'My account');
   const L = (ar, en) => (lang === 'ar' ? ar : en);
   const me = useBuyer();
   const inviteOn = Boolean(useReferralOn()); // a hook: must stay above the early returns below

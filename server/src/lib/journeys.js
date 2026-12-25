@@ -17,6 +17,7 @@ import { cairoNow } from './sameDay.js';
 import { checkRateLimit } from './rate-limit.js';
 import { afterJourney } from './journey-alerts.js';
 import { scoreOf } from './journey-score.js';
+import { CRM_STATUS, crmOf, crmDue } from './visitor-crm.js';
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS visit_sessions (
@@ -62,7 +63,9 @@ const clean = (v, n) => String(v ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').
 const noDigits = (s) => s.replace(/\d[\d\s-]{7,}\d/g, '[رقم]');
 /** Path only (no query, no hash) with secret tokens in the URL replaced. */
 export function safePath(p) {
-  let s = String(p ?? '').split('#')[0].split('?')[0].slice(0, 200);
+  let s = String(p ?? '').split('#')[0].split('?')[0].slice(0, 1500);
+  try { s = decodeURIComponent(s); } catch { /* keep raw */ } // Arabic links are percent-encoded (9 characters per letter): undecoded, long product names were cut in half and shown as %D8%B7…
+  s = s.slice(0, 200);
   if (!s.startsWith('/')) s = `/${s}`;
   return s.replace(/\/(track|request|look|setup|scan)\/[^/]+/gi, '/$1/…').slice(0, 160);
 }
@@ -193,6 +196,7 @@ export function pruneJourneys(force = false) {
     db.prepare('DELETE FROM visit_events WHERE sid IN (SELECT id FROM visit_sessions WHERE last_seen < ?)').run(cutoff);
     db.prepare('DELETE FROM visit_sessions WHERE last_seen < ?').run(cutoff);
     db.prepare('DELETE FROM visit_alerts WHERE ts < ?').run(cutoff);
+    db.prepare('DELETE FROM visitor_crm WHERE at < ? AND NOT EXISTS (SELECT 1 FROM visit_sessions s WHERE s.vid = visitor_crm.vid)').run(new Date(t - 180 * 864e5).toISOString());
   });
   return 1;
 }
@@ -310,7 +314,22 @@ function rangeOf(range) {
 }
 const like = (s) => `%${String(s).replace(/[%_\\]/g, (m) => `\\${m}`)}%`;
 
-export function visitorsList({ range = 'today', filter = 'all', term = '', limit = 30, offset = 0 } = {}) {
+const PRIOR = '(SELECT COUNT(*) FROM visit_sessions x WHERE x.vid = s.vid AND x.started_at < s.started_at)';
+/** scoreOf() (journey-score.js) written in SQL, so the list can be sorted and filtered by interest before it is cut into pages. Keep the two in step. */
+const scoreSql = () => `(CASE WHEN s.orders > 0 THEN 0 ELSE MIN(100, MIN(s.product_views,5)*3 + (s.carts>0)*20 + (s.checkouts>0)*25 + (COALESCE(s.contact_phone,'')<>'' OR COALESCE(s.buyer_id,0)<>0)*15
+  + (s.searches>0)*5 + MIN(${PRIOR},3)*5 + (s.pages>=8)*5 + (s.cart_value>=1000)*5 + (s.last_seen > '${new Date(Date.now() - 30 * 60e3).toISOString()}')*10) END)`;
+const HAS_PUSH_SQL = '(EXISTS (SELECT 1 FROM visitor_push vp WHERE vp.vid = s.vid) OR (s.buyer_id IS NOT NULL AND EXISTS (SELECT 1 FROM buyer_push bp WHERE bp.buyer_id = s.buyer_id)))';
+const PHONE_SQL = "COALESCE(NULLIF(s.contact_phone,''), (SELECT phone FROM buyers b WHERE b.id = s.buyer_id))";
+export const VISIT_SORTS = {
+  recent: 's.last_seen DESC', score: 'score DESC, s.last_seen DESC', cart: 's.cart_value DESC, s.last_seen DESC', pages: 's.pages DESC, s.last_seen DESC',
+  long: '(julianday(s.last_seen) - julianday(s.started_at)) DESC, s.last_seen DESC', follow: "CASE WHEN crm.follow_at IS NULL THEN 1 ELSE 0 END, crm.follow_at, s.last_seen DESC",
+};
+
+/**
+ * filter = the stage of the visit; the rest narrows it further: source, device, kind (new / back), contact (phone / none), push (yes / no), heat,
+ * crm (a follow-up status, starred, note, due or none), min_cart, people=1 (each device once: its latest visit in the range).
+ */
+export function visitorsList({ range = 'today', filter = 'all', term = '', limit = 30, offset = 0, sort = 'recent', source = '', device = '', kind = '', contact = '', push = '', heat = '', crm = '', minCart = 0, people = false } = {}) {
   const { from, to } = rangeOf(range);
   const where = ['s.day BETWEEN ? AND ?'];
   const p = [from, to];
@@ -320,23 +339,67 @@ export function visitorsList({ range = 'today', filter = 'all', term = '', limit
   else if (filter === 'zero') where.push('s.zero_searches > 0');
   else if (filter === 'error') where.push('s.errors > 0');
   else if (filter === 'abandoned') where.push('(s.carts > 0 OR s.checkouts > 0) AND s.orders = 0');
+  else if (filter === 'checkout') where.push('s.checkouts > 0 AND s.orders = 0');
   else if (filter === 'ordered') where.push('s.orders > 0');
+  else if (filter === 'bounced') where.push('s.pages <= 1 AND s.searches = 0 AND s.carts = 0 AND s.checkouts = 0 AND s.orders = 0');
+  if (SOURCES.includes(source)) { where.push('s.source = ?'); p.push(source); }
+  if (['mobile', 'tablet', 'desktop'].includes(device)) { where.push('s.device = ?'); p.push(device); }
+  if (kind === 'new') where.push(`${PRIOR} = 0`); else if (kind === 'back') where.push(`${PRIOR} > 0`);
+  if (contact === 'phone') where.push(`${PHONE_SQL} IS NOT NULL`); else if (contact === 'none') where.push(`${PHONE_SQL} IS NULL`);
+  if (push === 'yes') where.push(HAS_PUSH_SQL); else if (push === 'no') where.push(`NOT ${HAS_PUSH_SQL}`);
+  const score = scoreSql();
+  if (heat === 'hot') where.push(`${score} >= 60`); else if (heat === 'warm') where.push(`${score} BETWEEN 30 AND 59`);
+  if (crm === 'none') where.push('crm.vid IS NULL');
+  else if (crm === 'starred') where.push('crm.starred = 1');
+  else if (crm === 'note') where.push("crm.note <> ''");
+  else if (crm === 'due') { where.push("crm.follow_at <= ? AND crm.status NOT IN ('won','lost')"); p.push(cairoNow().date); }
+  else if (CRM_STATUS[crm]) { where.push('crm.status = ?'); p.push(crm); }
+  if (Number(minCart) > 0) { where.push('s.cart_value >= ?'); p.push(Math.round(Number(minCart))); }
   const t = clean(term, 60);
   if (t) {
     const l = like(t);
     where.push(`(s.declared_place LIKE ? ESCAPE '\\' OR s.city LIKE ? ESCAPE '\\' OR s.region LIKE ? ESCAPE '\\' OR s.country LIKE ? ESCAPE '\\' OR s.landing LIKE ? ESCAPE '\\' OR s.last_path LIKE ? ESCAPE '\\' OR s.id LIKE ? ESCAPE '\\' OR s.vid LIKE ? ESCAPE '\\' OR s.source LIKE ? ESCAPE '\\' OR s.browser LIKE ? ESCAPE '\\'
+      OR s.contact_phone LIKE ? ESCAPE '\\' OR s.contact_name LIKE ? ESCAPE '\\' OR s.order_numbers LIKE ? ESCAPE '\\' OR s.camp LIKE ? ESCAPE '\\' OR crm.note LIKE ? ESCAPE '\\'
       OR EXISTS (SELECT 1 FROM visit_events e WHERE e.sid = s.id AND (e.label LIKE ? ESCAPE '\\' OR e.path LIKE ? ESCAPE '\\')))`);
-    p.push(l, l, l, l, l, l, l, l, l, l, l, l);
+    p.push(...Array(17).fill(l));
   }
-  const W = where.join(' AND ');
-  const total = q.val(`SELECT COUNT(*) FROM visit_sessions s WHERE ${W}`, p) || 0;
-  const rows = q.all(`SELECT s.*,
-      (SELECT COUNT(*) FROM visit_sessions x WHERE x.vid = s.vid AND x.started_at < s.started_at) AS prior,
+  let W = where.join(' AND ');
+  // one line per person: drop a visit when the same device has a later one that also matches the filters
+  if (people) { const later = W.replace(/\bs\./g, 'z.'); W += ` AND NOT EXISTS (SELECT 1 FROM visit_sessions z WHERE z.vid = s.vid AND z.started_at > s.started_at AND ${later})`; p.push(...p); }
+  const FROM = 'FROM visit_sessions s LEFT JOIN visitor_crm crm ON crm.vid = s.vid';
+  const total = q.val(`SELECT COUNT(*) ${FROM} WHERE ${W}`, p) || 0;
+  const rows = q.all(`SELECT s.*, ${PRIOR} AS prior, ${score} AS score, ${PHONE_SQL} AS phone, COALESCE(NULLIF(s.contact_name,''), (SELECT name FROM buyers b WHERE b.id = s.buyer_id)) AS name, ${HAS_PUSH_SQL} AS has_push,
+      crm.status AS crm_status, crm.starred AS starred, crm.follow_at AS follow_at, COALESCE(crm.note,'') AS crm_note,
       (SELECT group_concat(label, ' ، ') FROM (SELECT label FROM visit_events WHERE sid = s.id AND type = 'search' ORDER BY id LIMIT 3)) AS queries,
+      (SELECT group_concat(label, ' ، ') FROM (SELECT DISTINCT label FROM visit_events WHERE sid = s.id AND type = 'cart' AND label IS NOT NULL ORDER BY id LIMIT 2)) AS cart_items,
       (SELECT label FROM visit_events WHERE sid = s.id AND type IN ('error','api_error') ORDER BY id LIMIT 1) AS first_error
-    FROM visit_sessions s WHERE ${W} ORDER BY s.last_seen DESC LIMIT ? OFFSET ?`, [...p, Math.min(100, Math.max(1, limit)), Math.max(0, offset)])
+    ${FROM} WHERE ${W} ORDER BY ${VISIT_SORTS[sort] || VISIT_SORTS.recent} LIMIT ? OFFSET ?`, [...p, Math.min(5000, Math.max(1, limit)), Math.max(0, offset)])
     .map((r) => ({ ...r, live: r.last_seen >= liveCut, ...scoreOf(r) }));
   return { range, from, to, total, sessions: rows };
+}
+
+/** The same numbers one period earlier. Today is compared with yesterday up to this same minute, so a morning never looks like a drop. */
+function previousCards(range, from, to) {
+  const days = Math.round((Date.parse(to) - Date.parse(from)) / 864e5) + 1;
+  const cut = to === cairoNow().date ? new Date(Date.now() - days * 864e5).toISOString() : '9999';
+  const r = q.get(`SELECT COUNT(*) AS sessions, COUNT(DISTINCT vid) AS visitors, COALESCE(SUM((carts > 0 OR checkouts > 0) AND orders = 0),0) AS abandoned, COALESCE(SUM(orders > 0),0) AS ordered, COALESCE(SUM(errors > 0),0) AS errors,
+      COALESCE(SUM(CASE WHEN orders = 0 THEN cart_value ELSE 0 END),0) AS lostValue FROM visit_sessions WHERE day BETWEEN ? AND ? AND started_at <= ?`, [shift(from, -days), shift(to, -days), cut]);
+  return { ...r, convRate: r.sessions ? Math.round((r.ordered / r.sessions) * 1000) / 10 : null };
+}
+
+/** Visits, left carts and orders over the period: by hour (Cairo) for one day, by day for longer. Empty slots are kept. */
+function seriesOf(from, to) {
+  const rows = q.all('SELECT day, started_at, (carts > 0 OR checkouts > 0) AND orders = 0 AS left_cart, orders > 0 AS ordered FROM visit_sessions WHERE day BETWEEN ? AND ?', [from, to]);
+  const hourly = from === to;
+  const m = new Map();
+  if (hourly) for (let h = 0; h < 24; h++) m.set(String(h), { key: String(h), sessions: 0, abandoned: 0, ordered: 0 });
+  else for (let d = from; d <= to; d = shift(d, 1)) m.set(d, { key: d, sessions: 0, abandoned: 0, ordered: 0 });
+  const hf = new Intl.DateTimeFormat('en-US', { timeZone: 'Africa/Cairo', hour: 'numeric', hourCycle: 'h23' });
+  for (const r of rows) {
+    const o = m.get(hourly ? String(Number(hf.format(new Date(r.started_at))) % 24) : r.day);
+    if (o) { o.sessions++; if (r.left_cart) o.abandoned++; if (r.ordered) o.ordered++; }
+  }
+  return { unit: hourly ? 'hour' : 'day', points: [...m.values()] };
 }
 
 export function visitorsStats({ range = 'today' } = {}) {
@@ -382,6 +445,9 @@ export function visitorsStats({ range = 'today' } = {}) {
     cards.realOrders = q.all("SELECT created_at FROM orders WHERE status <> 'cancelled' AND substr(created_at,1,10) >= ?", [shift(from, -1)])
       .filter((o) => { const t = new Date(String(o.created_at).includes('T') ? o.created_at : `${o.created_at.replace(' ', 'T')}Z`); if (Number.isNaN(+t)) return false; const d = fmt.format(t); return d >= from && d <= to; }).length;
   } catch { cards.realOrders = null; }
+  cards.lostValue = one(`SELECT COALESCE(SUM(cart_value),0) FROM visit_sessions WHERE ${W} AND orders = 0`);
+  cards.checkout = one(`SELECT COUNT(*) FROM visit_sessions WHERE ${W} AND checkouts > 0 AND orders = 0`);
+  cards.due = crmDue();
   const topSearches = [...agg.values()].sort((a, b) => b.visitors - a.visitors || b.times - a.times).slice(0, 12);
   const topExits = q.all(`SELECT last_path AS path, COUNT(*) AS n FROM visit_sessions WHERE ${W} AND orders = 0 AND last_path IS NOT NULL GROUP BY last_path ORDER BY n DESC LIMIT 8`, [from, to]);
   const topErrors = q.all(`SELECT e.label AS label, e.type AS type, COUNT(*) AS times, COUNT(DISTINCT e.sid) AS visitors, MAX(e.ts) AS last_at
@@ -394,7 +460,7 @@ export function visitorsStats({ range = 'today' } = {}) {
       FROM visit_sessions WHERE ${W} GROUP BY place, region ORDER BY n DESC LIMIT 10`, [from, to]);
   const devices = q.all(`SELECT device, COUNT(*) AS n FROM visit_sessions WHERE ${W} GROUP BY device ORDER BY n DESC`, [from, to]);
   const sources = q.all(`SELECT source, COUNT(*) AS n FROM visit_sessions WHERE ${W} GROUP BY source ORDER BY n DESC`, [from, to]);
-  return { range, from, to, cards, topSearches, topExits, topErrors, places, devices, sources };
+  return { range, from, to, cards, prev: previousCards(range, from, to), series: seriesOf(from, to), topSearches, topExits, topErrors, places, devices, sources };
 }
 
 export function visitorDetail(sid) {
@@ -405,5 +471,10 @@ export function visitorDetail(sid) {
   if (!s) return null;
   const events = q.all('SELECT id, ts, type, path, label, n FROM visit_events WHERE sid = ? ORDER BY id LIMIT 500', [s.id]);
   const earlier = q.all('SELECT id, started_at, day, pages, searches, orders, errors, last_path FROM visit_sessions WHERE vid = ? AND id != ? ORDER BY started_at DESC LIMIT 8', [s.vid, s.id]);
-  return { session: { ...s, live: s.last_seen >= new Date(Date.now() - LIVE_MS).toISOString() }, events, earlier };
+  // the person behind the device: everything they did here so far (orders by phone or account)
+  const phone10 = String(s.contact_phone || s.buyer_phone || '').replace(/\D/g, '').slice(-10);
+  const bought = q.get("SELECT COUNT(*) AS orders, COALESCE(SUM(total),0) AS spent FROM orders WHERE status <> 'cancelled' AND ((? <> '' AND substr(phone,-10) = ?) OR (? > 0 AND buyer_id = ?))", [phone10, phone10, s.buyer_id || 0, s.buyer_id || 0]);
+  const person = { visits: earlier.length ? q.val('SELECT COUNT(*) FROM visit_sessions WHERE vid = ?', [s.vid]) : 1, first_at: q.val('SELECT MIN(started_at) FROM visit_sessions WHERE vid = ?', [s.vid]), orders: bought.orders, spent: Math.round(bought.spent) };
+  const { score, heat } = scoreOf({ ...s, prior: person.visits - 1 });
+  return { crm: crmOf(s.vid), person, session: { ...s, score, heat, live: s.last_seen >= new Date(Date.now() - LIVE_MS).toISOString() }, events, earlier };
 }

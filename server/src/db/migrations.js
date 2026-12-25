@@ -85,6 +85,14 @@ export const MIGRATIONS = [
       if (!cols.includes('color_hex')) db.exec('ALTER TABLE product_media ADD COLUMN color_hex TEXT');
     },
   },
+  {
+    version: '0007_nerval_old_link',
+    name: 'The shop «nerval» was first created as «n-rval»: links already in Google and Facebook must reach it',
+    up(db) {
+      db.exec('CREATE TABLE IF NOT EXISTS store_slug_aliases (old_slug TEXT PRIMARY KEY, store_id INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)');
+      db.exec("INSERT OR IGNORE INTO store_slug_aliases (old_slug, store_id) SELECT 'n-rval', id FROM stores WHERE slug='nerval' AND NOT EXISTS (SELECT 1 FROM stores WHERE slug='n-rval')");
+    },
+  },
 ];
 
 export function runMigrations(db) {

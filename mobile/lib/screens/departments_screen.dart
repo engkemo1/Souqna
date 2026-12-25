@@ -55,7 +55,7 @@ class _DepartmentsScreenState extends State<DepartmentsScreen> {
 
   void _onScroll() {
     if (!_scroll.hasClients) return;
-    if (_scroll.position.pixels > _scroll.position.maxScrollExtent - 600) _loadProducts(_prodDept, more: true);
+    if (_scroll.position.pixels > _scroll.position.maxScrollExtent - 1400) _loadProducts(_prodDept, more: true);
   }
 
   /// First page of a department (more: false) or the next page of the one on screen (more: true).
@@ -120,6 +120,7 @@ class _DepartmentsScreenState extends State<DepartmentsScreen> {
   }
 
   Future<void> _reload() async {
+    context.read<Repository>().forget();
     setState(() {
       _future = _load();
       _prodDept = null;
@@ -148,6 +149,62 @@ class _DepartmentsScreenState extends State<DepartmentsScreen> {
   void _openDept(Department d) => Navigator.of(context).push(
         MaterialPageRoute(builder: (_) => SearchScreen(title: d.name.pick(), department: d.slug)),
       );
+
+  /// The products of the open section: two cards across on a phone, three on a wide screen. Only the ones near the screen are built,
+  /// so the hundredth product scrolls as smoothly as the first.
+  Widget _products() {
+    if (_items.isEmpty) return const SliverToBoxAdapter(child: SizedBox.shrink());
+    return SliverLayoutBuilder(
+      builder: (context, box) {
+        const gap = 10.0;
+        final cols = box.crossAxisExtent >= 540 ? 3 : 2;
+        final w = (box.crossAxisExtent - gap * (cols - 1)) / cols;
+        return SliverGrid(
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: cols,
+            mainAxisSpacing: gap,
+            crossAxisSpacing: gap,
+            mainAxisExtent: productTileHeight(context, w),
+          ),
+          delegate: SliverChildBuilderDelegate(
+            (context, i) => ProductTile(product: _items[i], onTap: () => openProduct(context, _items[i])),
+            childCount: _items.length,
+          ),
+        );
+      },
+    );
+  }
+
+  /// What comes under the products: loading, a problem, nothing here, or more.
+  Widget _more() {
+    if (_items.isEmpty) {
+      if (_prodError != null) {
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 24),
+          child: Column(
+            children: [
+              Text(errorText(_prodError), textAlign: TextAlign.center, style: const TextStyle(color: kMuted, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 10),
+              OutlinedButton(onPressed: () => _loadProducts(_prodDept), child: const Text('جرّب تاني')),
+            ],
+          ),
+        );
+      }
+      if (_loadingProducts || _page == 0) {
+        return const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()));
+      }
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 28),
+        child: Center(child: Text('مفيش منتجات هنا دلوقتي', style: TextStyle(color: kMuted, fontWeight: FontWeight.w600))),
+      );
+    }
+    if (_loadingMore) return const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator(strokeWidth: 2.5)));
+    if (!_hasMore) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: OutlinedButton(onPressed: () => _loadProducts(_prodDept, more: true), child: const Text('عرض المزيد')),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -253,11 +310,13 @@ class _DepartmentsScreenState extends State<DepartmentsScreen> {
               Expanded(
                 child: RefreshIndicator(
                   onRefresh: _reload,
-                  child: ListView(
+                  child: CustomScrollView(
                     controller: _scroll,
                     physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(14, 14, 14, 120),
-                    children: [
+                    slivers: [
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(14, 14, 14, 0),
+                        sliver: SliverList.list(children: [
                       Row(
                         children: [
                           InkWell(
@@ -394,75 +453,12 @@ class _DepartmentsScreenState extends State<DepartmentsScreen> {
                       ],
                       const SizedBox(height: 22),
                       Text(chosen != null ? chosen.name.pick() : 'الأكثر طلباً في ${active.name.pick()}', style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: kNavy)),
+                      if (_total > 0) Text('$_total منتج', style: const TextStyle(fontSize: 12.5, color: kMuted, fontWeight: FontWeight.w600)),
                       const SizedBox(height: 12),
-                      Builder(
-                        builder: (context) {
-                          if (_loadingProducts || (_prodDept != null && _items.isEmpty && _prodError == null && _page == 0)) {
-                            return const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()));
-                          }
-                          if (_prodError != null && _items.isEmpty) {
-                            return Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 24),
-                              child: Column(
-                                children: [
-                                  Text(errorText(_prodError), textAlign: TextAlign.center, style: const TextStyle(color: kMuted, fontWeight: FontWeight.w600)),
-                                  const SizedBox(height: 10),
-                                  OutlinedButton(onPressed: () => _loadProducts(_prodDept), child: const Text('جرّب تاني')),
-                                ],
-                              ),
-                            );
-                          }
-                          final items = _items;
-                          if (items.isEmpty) {
-                            return const Padding(
-                              padding: EdgeInsets.symmetric(vertical: 28),
-                              child: Center(child: Text('مفيش منتجات هنا دلوقتي', style: TextStyle(color: kMuted, fontWeight: FontWeight.w600))),
-                            );
-                          }
-                          // two cards across on a phone, three on a wide screen; the card height follows its width
-                          return Column(
-                            children: [
-                              if (_total > 0)
-                                Align(
-                                  alignment: AlignmentDirectional.centerStart,
-                                  child: Padding(
-                                    padding: const EdgeInsets.only(bottom: 10),
-                                    child: Text('$_total منتج', style: const TextStyle(fontSize: 12.5, color: kMuted, fontWeight: FontWeight.w600)),
-                                  ),
-                                ),
-                              LayoutBuilder(
-                                builder: (context, box) {
-                                  const gap = 10.0;
-                                  final cols = box.maxWidth >= 540 ? 3 : 2;
-                                  final w = (box.maxWidth - gap * (cols - 1)) / cols;
-                                  return GridView.builder(
-                                    shrinkWrap: true,
-                                    physics: const NeverScrollableScrollPhysics(),
-                                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                                      crossAxisCount: cols,
-                                      mainAxisSpacing: gap,
-                                      crossAxisSpacing: gap,
-                                      mainAxisExtent: productTileHeight(context, w),
-                                    ),
-                                    itemCount: items.length,
-                                    itemBuilder: (context, i) => ProductTile(
-                                      product: items[i],
-                                      onTap: () => openProduct(context, items[i]),
-                                    ),
-                                  );
-                                },
-                              ),
-                              if (_loadingMore)
-                                const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator(strokeWidth: 2.5)))
-                              else if (_hasMore)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 14),
-                                  child: OutlinedButton(onPressed: () => _loadProducts(_prodDept, more: true), child: const Text('عرض المزيد')),
-                                ),
-                            ],
-                          );
-                        },
+                        ]),
                       ),
+                      SliverPadding(padding: const EdgeInsets.symmetric(horizontal: 14), sliver: _products()),
+                      SliverPadding(padding: const EdgeInsets.fromLTRB(14, 0, 14, 120), sliver: SliverToBoxAdapter(child: _more())),
                     ],
                   ),
                 ),

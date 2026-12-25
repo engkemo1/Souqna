@@ -11,7 +11,8 @@ export function TwistTopBar() {
   return (
     <div className="bg-btn text-on-btn">
       <p className="container py-2 text-center text-[12.5px] font-semibold sm:text-[13px]">
-        {ar ? 'الدفع عند الاستلام · قيس وعاين مع المندوب قبل ما تدفع · توصيل لحد باب البيت' : 'Cash on delivery · Try it with the courier before you pay · Delivered to your door'}
+        {ar ? 'الدفع عند الاستلام · قيس وعاين قبل ما تدفع' : 'Cash on delivery · Try it before you pay'}
+        <span className="max-sm:hidden">{ar ? ' · توصيل لحد باب البيت' : ' · Delivered to your door'}</span>
       </p>
     </div>
   );

@@ -19,7 +19,7 @@ export default defineConfig({
         manualChunks: {
           react: ['react', 'react-dom', 'react-router-dom'],
           motion: ['framer-motion'],
-          charts: ['recharts'],
+          // no «charts» group on purpose: with one, small shared pieces were merged beside the admin chart and every shopper page downloaded recharts (110 KB)
         },
       },
     },

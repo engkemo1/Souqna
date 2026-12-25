@@ -144,12 +144,13 @@ class AdminRepository {
   Future<AdminOverview> overview() async =>
       AdminOverview.fromJson(_map(await _api.get('/admin/overview')));
 
-  Future<AdminOrdersPage> orders({String status = 'all', String term = '', int page = 1, String delivery = 'all', String from = '', String to = '', String min = '', String max = ''}) async {
+  Future<AdminOrdersPage> orders({String status = 'all', String term = '', int page = 1, String delivery = 'all', String from = '', String to = '', String min = '', String max = '', String store = ''}) async {
     final data = _map(await _api.get('/admin/orders', query: {
       'status': status,
       'page': '$page',
       if (term.isNotEmpty) 'q': term,
       if (delivery != 'all') 'delivery': delivery,
+      if (store.isNotEmpty) 'store': store,
       if (from.isNotEmpty) 'from': from,
       if (to.isNotEmpty) 'to': to,
       if (min.isNotEmpty) 'min': min,
@@ -162,6 +163,19 @@ class AdminRepository {
       counts: _map(data['counts']).map((k, v) => MapEntry(k, _n(v).toInt())),
       stats: _map(data['stats']).map((k, v) => MapEntry(k, _n(v))),
     );
+  }
+
+  /// Sold-out pieces whose customers still have to choose a replacement, and how many orders this saved.
+  Future<Map<String, dynamic>> waitingSwaps() async => _map(await _api.get('/admin/orders/swaps'));
+
+  /// «القطعة خلصت» (true) or «لقيتها» (false) on one line of an open order.
+  Future<void> setPieceMissing(int orderId, int itemId, bool missing) async {
+    final path = '/admin/orders/$orderId/items/$itemId/missing';
+    if (missing) {
+      await _api.post(path, <String, dynamic>{});
+    } else {
+      await _api.delete(path);
+    }
   }
 
   /// One order with its items, totals and notes.

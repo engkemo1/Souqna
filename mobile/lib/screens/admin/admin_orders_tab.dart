@@ -5,10 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../api/api_client.dart';
 import '../../data/admin_repository.dart';
 import '../../theme.dart';
 import '../../util/app_links.dart';
 import '../../util/format.dart';
+import '../../widgets/app_chrome.dart';
 import '../../widgets/app_states.dart';
 import '../../widgets/order_reason.dart';
 import 'admin_order_sheet.dart';
@@ -33,7 +35,10 @@ const _nextStep = <String, (String, String)>{
 /// Every order on the platform. Designed for one thumb: today's numbers, a search box, big status tabs,
 /// cards that show what needs doing (late, shipping not set, failed attempt) with call / WhatsApp / next-step buttons.
 class AdminOrdersTab extends StatefulWidget {
-  const AdminOrdersTab({super.key});
+  const AdminOrdersTab({super.key, this.store = ''});
+
+  /// Slug of one shop, or empty for the whole platform.
+  final String store;
 
   @override
   State<AdminOrdersTab> createState() => _AdminOrdersTabState();
@@ -106,6 +111,7 @@ class _AdminOrdersTabState extends State<AdminOrdersTab> {
             to: _to,
             min: _min,
             max: _max,
+            store: widget.store,
           );
       if (!mounted || gen != _gen) return;
       setState(() {
@@ -350,6 +356,30 @@ class _AdminOrdersTabState extends State<AdminOrdersTab> {
         child: Text(text, style: TextStyle(color: c, fontSize: 11.5, fontWeight: FontWeight.w800)),
       );
 
+  /// The sheet may have changed or deleted this order: refresh its row only, so the list keeps its place.
+  Future<void> _open(AdminOrder o) async {
+    final repo = context.read<AdminRepository>();
+    var changed = false;
+    await showAdminOrderSheet(context, o, onChanged: () => changed = true);
+    if (!changed || !mounted) return;
+    try {
+      final d = await repo.orderDetail(o.id);
+      final raw = d['order'];
+      if (!mounted || raw is! Map) return;
+      final i = _items.indexWhere((e) => e.id == o.id);
+      if (i >= 0) setState(() => _items[i] = AdminOrder.fromJson({..._items[i].raw, ...Map<String, dynamic>.from(raw)}));
+    } on ApiException catch (e) {
+      if (mounted && e.statusCode == 404) setState(() => _items.removeWhere((x) => x.id == o.id));
+    } catch (_) {
+      // the next refresh brings it
+    }
+  }
+
+  void _pick(AdminOrder o) => setState(() {
+        if (!_sel.remove(o.id)) _sel.add(o.id);
+      });
+
+  /// One order in three short lines: who and where, what needs doing, and the money next to the one-tap next step.
   Widget _card(AdminOrder o) {
     final picked = _sel.contains(o.id);
     final color = adminStatusColor(o.status);
@@ -363,79 +393,81 @@ class _AdminOrdersTabState extends State<AdminOrdersTab> {
     final noteCount = _n(raw['note_count']).toInt();
     final lastNote = _t(raw['last_note']);
     final place = [raw['city'], raw['governorate']].map(_t).where((e) => e.isNotEmpty).join('، ');
-    return GestureDetector(
-      onLongPress: () => setState(() => picked ? _sel.remove(o.id) : _sel.add(o.id)),
-      onTap: _sel.isNotEmpty ? () => setState(() => picked ? _sel.remove(o.id) : _sel.add(o.id)) : () => showAdminOrderSheet(context, o),
-      child: Container(
-        margin: const EdgeInsets.fromLTRB(12, 5, 12, 5),
-        decoration: BoxDecoration(
-          color: picked ? const Color(0xFFFFF4EC) : Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: picked ? kOrange : kLine, width: picked ? 1.6 : 1),
-          boxShadow: kShadowSoft,
-        ),
+    final busy = _advancing.contains(o.id);
+    final flags = <Widget>[
+      if (open && raw['trust'] is Map) Padding(padding: const EdgeInsetsDirectional.only(end: 6, top: 6), child: TrustChip(level: _t((raw['trust'] as Map)['level']), label: _t((raw['trust'] as Map)['label']), confirmed: raw['buyer_confirmed'] == true)),
+      if (late) _flag('متأخر ${_ago(o).replaceFirst('من ', '')}', kSale),
+      if (feePending) _flag('الشحن لسه متحددش', kOrangeInk),
+      if (attempts > 0) _flag('محاولة فاشلة ×$attempts', kSale),
+      if (eta.isNotEmpty) _flag('اتأجل لـ $eta', const Color(0xFFB45309)),
+      if (_t(raw['delivery_group']).isNotEmpty) _flag('أكتر من محل', kNavy),
+      if (noteCount > 0 && lastNote.isEmpty) _flag('ملاحظة فريق', kMuted),
+    ];
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+      child: Material(
+        color: picked ? const Color(0xFFFFF4EC) : Colors.white,
         clipBehavior: Clip.antiAlias,
-        child: IntrinsicHeight(
-          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Container(width: 6, color: color),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(children: [
-                    if (_sel.isNotEmpty) Padding(padding: const EdgeInsetsDirectional.only(end: 8), child: Icon(picked ? Icons.check_circle : Icons.radio_button_unchecked, color: picked ? kOrange : kMuted, size: 22)),
-                    Expanded(child: Text('#${o.number}', style: const TextStyle(fontWeight: FontWeight.w900, color: kNavy, fontSize: 15.5))),
-                    AdminStatusPill(o.status),
-                  ]),
-                  const SizedBox(height: 8),
-                  Text(o.customer.isEmpty ? 'عميل' : o.customer, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: kNavy)),
-                  const SizedBox(height: 2),
-                  Text([if (place.isNotEmpty) place, o.store].join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kMuted, fontSize: 12.5)),
-                  if (open && raw['trust'] is Map)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: TrustChip(level: _t((raw['trust'] as Map)['level']), label: _t((raw['trust'] as Map)['label']), confirmed: raw['buyer_confirmed'] == true),
-                    ),
-                  Wrap(children: [
-                    if (late) _flag('متأخر ${_ago(o).replaceFirst('من ', '')}', kSale),
-                    if (feePending) _flag('الشحن لسه متحددش', kOrangeInk),
-                    if (attempts > 0) _flag('محاولة فاشلة ×$attempts', kSale),
-                    if (eta.isNotEmpty) _flag('اتأجل لـ $eta', const Color(0xFFB45309)),
-                    if (o.platformDelivery) _flag('مندوب Twist', kNavy),
-                    if (_t(raw['delivery_group']).isNotEmpty) _flag('سلة متعددة المحلات', kNavy),
-                    if (noteCount > 0) _flag('ملاحظة فريق', kMuted),
-                  ]),
-                  if (lastNote.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text('📝 $lastNote', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kMuted, fontSize: 12))),
-                  const SizedBox(height: 10),
-                  Row(children: [
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(formatEgp(o.total), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17, color: kNavy)),
-                        Text(_ago(o), style: const TextStyle(color: kMuted, fontSize: 11.5)),
-                      ]),
-                    ),
-                    if (o.phone.isNotEmpty) ...[
-                      _round(Icons.phone_outlined, kNavy, 'اتصال', () => openAppLink(context, 'tel:${o.phone}', external: true)),
-                      const SizedBox(width: 6),
-                      _round(Icons.chat_outlined, const Color(0xFF1FA855), 'واتساب', () => openAppLink(context, _wa(o.phone), external: true)),
-                    ],
-                  ]),
-                  if (step != null && _sel.isEmpty) ...[
-                    const SizedBox(height: 10),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 42,
-                      child: FilledButton(
-                        style: FilledButton.styleFrom(backgroundColor: step.$1 == 'delivered' ? kOk : kOrange, minimumSize: const Size.fromHeight(42), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-                        onPressed: _advancing.contains(o.id) ? null : () => _advance(o),
-                        child: _advancing.contains(o.id) ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white)) : Text(step.$2, style: const TextStyle(fontWeight: FontWeight.w900)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: picked ? kOrange : kLine, width: picked ? 1.6 : 1)),
+        child: InkWell(
+          onLongPress: () => _pick(o),
+          onTap: () => _sel.isNotEmpty ? _pick(o) : _open(o),
+          child: IntrinsicHeight(
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Container(width: 5, color: color),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 9, 12, 9),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      if (_sel.isNotEmpty) Padding(padding: const EdgeInsetsDirectional.only(end: 8), child: Icon(picked ? Icons.check_circle : Icons.radio_button_unchecked, color: picked ? kOrange : kMuted, size: 20)),
+                      Expanded(child: Text(o.customer.isEmpty ? 'عميل' : o.customer, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5, color: kNavy))),
+                      const SizedBox(width: 8),
+                      AdminStatusPill(o.status),
+                    ]),
+                    const SizedBox(height: 2),
+                    Row(children: [
+                      if (o.platformDelivery) const Padding(padding: EdgeInsetsDirectional.only(end: 5), child: Icon(Icons.two_wheeler_rounded, size: 15, color: kMuted, semanticLabel: 'مندوب Twist')),
+                      Expanded(child: Text(['#${o.number}', o.store, if (place.isNotEmpty) place, _ago(o)].join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kMuted, fontSize: 12))),
+                    ]),
+                    if (flags.isNotEmpty) Wrap(children: flags),
+                    if (lastNote.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 5),
+                        child: Row(children: [
+                          const Icon(Icons.sticky_note_2_outlined, size: 14, color: kMuted),
+                          const SizedBox(width: 5),
+                          Expanded(child: Text(lastNote, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kMuted, fontSize: 12))),
+                        ]),
                       ),
-                    ),
-                  ],
-                ]),
+                    const SizedBox(height: 7),
+                    Row(children: [
+                      Expanded(child: Text(formatEgp(o.total), maxLines: 1, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: kNavy))),
+                      if (o.phone.isNotEmpty) ...[
+                        _round(Icons.phone_outlined, kNavy, 'اتصال', () => openAppLink(context, 'tel:${o.phone}', external: true)),
+                        const SizedBox(width: 6),
+                        _round(Icons.chat_outlined, const Color(0xFF128C4A), 'واتساب', () => openAppLink(context, _wa(o.phone), external: true)),
+                      ],
+                      if (step != null && _sel.isEmpty) ...[
+                        const SizedBox(width: 8),
+                        FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: step.$1 == 'delivered' ? kOk : kOrange,
+                            minimumSize: const Size(0, 40),
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            textStyle: const TextStyle(fontFamily: kFont, fontWeight: FontWeight.w800, fontSize: 13),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
+                          onPressed: busy ? null : () => _advance(o),
+                          child: busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white)) : Text(step.$2),
+                        ),
+                      ],
+                    ]),
+                  ]),
+                ),
               ),
-            ),
-          ]),
+            ]),
+          ),
         ),
       ),
     );
@@ -479,7 +511,7 @@ class _AdminOrdersTabState extends State<AdminOrdersTab> {
           ),
         ]),
       ),
-      if (_stats.isNotEmpty)
+      if (_stats.isNotEmpty && widget.store.isEmpty)
         SizedBox(
           height: 66,
           child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(12, 4, 4, 4), children: [
@@ -519,7 +551,7 @@ class _AdminOrdersTabState extends State<AdminOrdersTab> {
                 IconButton(onPressed: () => setState(_sel.clear), icon: const Icon(Icons.close)),
                 Expanded(child: Text('${_sel.length} طلب متحدد', style: const TextStyle(fontWeight: FontWeight.w800))),
                 TextButton(onPressed: () => setState(() => _sel.addAll(shown.map((e) => e.id))), child: const Text('الكل')),
-                FilledButton(onPressed: _bulkBusy ? null : _bulkStatus, child: const Text('غيّر الحالة')),
+                FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(0, 44)), onPressed: _bulkBusy ? null : _bulkStatus, child: const Text('غيّر الحالة')),
               ]),
             ),
           ),
@@ -552,4 +584,15 @@ class _AdminOrdersTabState extends State<AdminOrdersTab> {
       },
     );
   }
+}
+
+/// The orders of one shop only, opened from its card.
+class AdminStoreOrdersScreen extends StatelessWidget {
+  const AdminStoreOrdersScreen({super.key, required this.slug, required this.name});
+
+  final String slug;
+  final String name;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(backgroundColor: kBg, appBar: navyAppBar(title: 'طلبات $name'), body: AdminOrdersTab(store: slug));
 }

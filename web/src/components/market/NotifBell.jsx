@@ -14,7 +14,7 @@ function Panel({ onClose }) {
   const { data } = useApi('/buyer/notifications');
   useEffect(() => { if (data?.unread > 0) api('/buyer/notifications/read', { method: 'POST' }).then(() => setUnread(0)).catch(() => {}); }, [data, setUnread]);
   const items = (data?.items || []).slice(0, 5);
-  const when = (d) => { try { return new Date(d).toLocaleDateString(ar ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short' }); } catch { return ''; } };
+  const when = (d) => { try { return new Date(d).toLocaleDateString(ar ? 'ar-EG-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'short' }); } catch { return ''; } };
   return (
     <div role="dialog" aria-label={ar ? 'الإشعارات' : 'Notifications'} className="absolute end-0 top-full z-50 mt-2 w-[22rem] max-w-[92vw] overflow-hidden rounded-2xl border border-line bg-elevated shadow-[0_24px_48px_-16px_rgba(3,36,77,.35)]">
       <div className="flex items-center justify-between border-b border-line px-4 py-3">

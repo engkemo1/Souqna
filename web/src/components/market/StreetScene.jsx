@@ -232,7 +232,7 @@ function Shop({ shop, label, lang, count, index = 0, deal = null }) {
   const awY = top + 76, wy = top + 140, dy = top + 150;
   const known = typeof count === 'number';
   const soon = known && count === 0;
-  const countLabel = !known ? '' : soon ? (lang === 'ar' ? 'قريبًا' : 'Soon') : `${new Intl.NumberFormat(lang === 'ar' ? 'ar-EG' : 'en-US').format(count)} ${lang === 'ar' ? 'منتج' : 'items'}`;
+  const countLabel = !known ? '' : soon ? (lang === 'ar' ? 'قريبًا' : 'Soon') : `${new Intl.NumberFormat(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-US').format(count)} ${lang === 'ar' ? 'منتج' : 'items'}`;
   return (
     <Link to={dept === 'shoes' ? '/search?q=%D8%A3%D8%AD%D8%B0%D9%8A%D8%A9' : `/search?department=${dept === 'underwear' ? 'women_lingerie' : dept}`} aria-label={known ? `${label} — ${countLabel}` : label} className="group cursor-pointer outline-none">
       <g transform={`translate(${x},0)`}><g className="st-in" style={{ '--id': `${0.05 + index * 0.07}s` }}>

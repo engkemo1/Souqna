@@ -16,6 +16,7 @@ import { h, notFound, badRequest, AppError } from '../lib/errors.js';
 import { cashierAccess } from '../lib/cashier-access.js';
 import { requireOwner } from '../lib/auth.js';
 import { shopGuard, recordReason, cancelReasonKeys, CANCEL_REASONS } from '../lib/order-guard.js';
+import { assertNoOpenSwap, assertLinesNotSwapping, closeSwapsOnCancel, openSwaps, swapBlocked, reportMissing, withdrawMissing } from '../lib/order-swap.js';
 import { staffAllowed, listStaff, addStaff, updateStaff, removeStaff, PERMS } from '../lib/store-staff.js';
 import { checkRateLimit } from '../lib/rate-limit.js';
 import { addStory, ownStories, removeStory, activeCount, storiesAllowed, STORY_MAX_ACTIVE, STORY_TTL_HOURS } from '../lib/stories.js';
@@ -1233,6 +1234,7 @@ r.get('/orders/:id', h((req, res) => {
   if (!o) throw notFound('Order');
   const items = q.all('SELECT * FROM order_items WHERE order_id=?', [o.id]);
   const media = mediaMap(items.map((i) => i.media_id));
+  const waiting = new Set(openSwaps(o.id).map((s) => s.item_id));
   const customer = o.customer_id ? q.get('SELECT * FROM customers WHERE id=?', [o.customer_id]) : null;
   const runOrders = o.delivery_group
     ? q.all("SELECT id,shipping_free FROM orders WHERE delivery_group=? AND status<>'cancelled' ORDER BY id", [o.delivery_group])
@@ -1243,14 +1245,14 @@ r.get('/orders/:id', h((req, res) => {
   const runShare = runCost == null || runPosition < 0 ? null : Math.floor(runCost / runOrders.length) + (runPosition < runCost % runOrders.length ? 1 : 0);
   res.json({
     order: {
-      hasTry: !!o.has_try, tryOutcome: o.try_outcome || null, guard: o.delivery_by === 'pickup' ? null : shopGuard(o),
+      canReportMissing: !swapBlocked(o), hasTry: !!o.has_try, tryOutcome: o.try_outcome || null, guard: o.delivery_by === 'pickup' ? null : shopGuard(o),
       id: o.id, number: o.number, status: o.status, deliveryBy: o.delivery_by, pickupBranch: o.pickup_branch || '', reserveUntil: o.reserve_until || null, reserveRecord: o.delivery_by === 'pickup' ? reserveRecord(o.phone) : null, deliveryGroup: o.delivery_group, handoffAt: o.handoff_at, next: ownerNext(o), createdAt: o.created_at, updatedAt: o.updated_at,
       customer: { id: customer?.id, name: o.customer_name, phone: o.phone, governorate: o.governorate, city: o.city, address: o.address, ordersCount: customer?.orders_count || 1, totalSpent: customer?.total_spent ?? o.total },
       notes: o.notes, storeNote: o.store_note || null, payment: o.payment_method, coupon: o.coupon_code, platformDiscount: o.platform_discount || 0,
       subtotal: o.subtotal, discount: o.discount, promoDiscount: o.promo_discount || 0, promotions: orderPromotions(o.id), refunded: q.val('SELECT COALESCE(SUM(refund),0) FROM order_returns WHERE order_id=?', [o.id]) || 0, shipping: o.delivery_group ? 0 : o.shipping, total: o.delivery_group ? o.subtotal - o.discount : o.total,
       shippingFree: !!o.shipping_free,
       shippingSponsorDue: o.delivery_by === 'platform' && o.shipping_free ? runShare : 0,
-      items: items.filter((i) => i.qty > 0 || !i.try_role).map((i) => ({ tryRole: i.try_role || null, tryResult: i.try_result || null, id: i.id, productId: i.product_id, name: bi(i, 'name'), price: i.price, qty: i.qty, isGift: !!i.is_gift, promoDiscount: i.promo_discount || 0, returnedQty: i.returned_qty || 0, color: i.color, size: i.size, image: media.get(i.media_id) || null })),
+      items: items.filter((i) => i.qty > 0 || !i.try_role).map((i) => ({ tryRole: i.try_role || null, tryResult: i.try_result || null, id: i.id, missing: waiting.has(i.id), productId: i.product_id, name: bi(i, 'name'), price: i.price, qty: i.qty, isGift: !!i.is_gift, promoDiscount: i.promo_discount || 0, returnedQty: i.returned_qty || 0, color: i.color, size: i.size, image: media.get(i.media_id) || null })),
       events: q.all('SELECT status, note, created_at FROM order_events WHERE order_id=? ORDER BY id', [o.id]),
     },
   });
@@ -1310,6 +1312,7 @@ r.patch('/orders/:id/status', h((req, res) => {
   const note = reason && o.delivery_by !== 'pickup' ? [CANCEL_REASONS[reason], said].filter(Boolean).join(' — ') : said;
   if (o.delivery_by === 'platform' && PLATFORM_STATUSES.includes(status)) throw badRequest('platform_delivers', 'Twist handles pickup and delivery of this order.');
   if (!(flowFor(o)[o.status] || []).includes(status)) throw badRequest('invalid_transition', 'This status change is not allowed.');
+  if (['processing', 'shipped', 'delivered'].includes(status)) assertNoOpenSwap(o.id);
   const feeNeedsRequote = o.delivery_group && (o.delivery_fee_status === 'offered' || o.delivery_fee_status === 'rejected' || (o.delivery_fee_status === 'confirmed' && o.delivery_fee_quote != null));
   tx(() => {
     const now = nowIso();
@@ -1332,6 +1335,7 @@ r.patch('/orders/:id/status', h((req, res) => {
         if (i.variant_id) q.run('UPDATE variants SET stock=stock+? WHERE id=?', [i.qty, i.variant_id]);
         q.run('UPDATE products SET stock=stock+?, sold_count=MAX(0,sold_count-?) WHERE id=?', [i.qty, i.qty, i.product_id]);
       }
+      closeSwapsOnCancel(o.id);
       if (o.customer_id) q.run('UPDATE customers SET orders_count=MAX(0,orders_count-1),total_spent=MAX(0,total_spent-?) WHERE id=?', [o.delivery_group ? o.subtotal - o.discount : o.total, o.customer_id]);
       // If this marketplace sub-order carried the basket's single customer
       // delivery fee, move that fee to a remaining non-free store order.
@@ -1379,6 +1383,11 @@ r.patch('/orders/:id/status', h((req, res) => {
   res.json({ status, next: ownerNext({ status, delivery_by: o.delivery_by }), reserveUntil: o.delivery_by === 'pickup' ? q.val('SELECT reserve_until FROM orders WHERE id=?', [o.id]) : undefined });
 }));
 
+/** «القطعة خلصت»: the shopper picks a replacement from this shop on their order page. DELETE = «لقيتها», the order stays as it was. */
+const ownOrder = (req) => { const o = q.get('SELECT * FROM orders WHERE id=? AND store_id=?', [req.params.id, req.store.id]); if (!o) throw notFound('Order'); return o; };
+r.post('/orders/:id/items/:itemId/missing', h((req, res) => res.json(reportMissing(ownOrder(req), req.params.itemId, 'shop'))));
+r.delete('/orders/:id/items/:itemId/missing', h((req, res) => res.json(withdrawMissing(ownOrder(req), req.params.itemId, 'shop'))));
+
 /** "No delivery person free right now" → hand this one order over to Twist. */
 /**
  * The shop trims an order before it ships: lower a line's quantity or remove a line (never add or raise — that needs the buyer's OK).
@@ -1403,6 +1412,7 @@ r.patch('/orders/:id/items', h((req, res) => {
   }
   const next = lines.map((l) => ({ ...l, newQty: want.has(l.id) ? want.get(l.id) : l.qty }));
   if (next.every((l) => l.newQty === l.qty)) return res.json({ ok: true, changed: false });
+  assertLinesNotSwapping(next.filter((l) => l.newQty !== l.qty).map((l) => l.id));
   if (next.every((l) => l.newQty === 0)) throw badRequest('empty_order', 'Removing every line is a cancellation — use cancel instead.');
   const subtotal = next.reduce((sum, l) => sum + l.price * l.newQty, 0);
   const total = subtotal - (o.discount || 0) + (o.shipping || 0);

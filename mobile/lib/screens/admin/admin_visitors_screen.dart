@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -9,6 +10,9 @@ import '../../util/app_links.dart';
 import '../../util/format.dart';
 import '../../widgets/app_chrome.dart';
 import '../../widgets/app_states.dart';
+import 'admin_silent_screen.dart';
+import 'admin_visit_sheet.dart';
+import 'admin_visitor_insights.dart';
 
 num _n(Object? v) => v is num ? v : (num.tryParse('${v ?? ''}') ?? 0);
 String _t(Object? v) => v == null ? '' : v.toString();
@@ -16,39 +20,121 @@ List<Map<String, dynamic>> _l(Object? v) => v is List ? [for (final e in v) if (
 Map<String, dynamic> _m(Object? v) => v is Map ? Map<String, dynamic>.from(v) : <String, dynamic>{};
 
 const _ranges = [('today', 'النهاردة'), ('yesterday', 'امبارح'), ('7d', '٧ أيام'), ('30d', '٣٠ يوم')];
-const _filters = [('all', 'الكل'), ('live', 'دلوقتي'), ('search', 'بحثوا'), ('zero', 'بحث من غير نتيجة'), ('error', 'عندهم مشكلة'), ('abandoned', 'سابوا السلة'), ('ordered', 'طلبوا')];
 
-String _where(Map<String, dynamic> s) {
-  final declared = _t(s['declared_place']);
-  final parts = [declared.isNotEmpty ? declared : _t(s['city']), _t(s['region'])].where((e) => e.isNotEmpty).toList();
-  return parts.isEmpty ? 'مكان غير معروف' : parts.join('، ');
-}
-
-/// Visitor journeys: every visit with what it searched, whether it hit an error, abandoned the cart or ordered.
+/// Everything about the people on the site, in four short pages: every visit, the carts left behind, why orders are lost, and the automatic reminder.
 class AdminVisitorsScreen extends StatefulWidget {
-  const AdminVisitorsScreen({super.key});
+  const AdminVisitorsScreen({super.key, this.initialTab = 0});
+
+  /// 0 visits · 1 left carts · 2 analysis · 3 automatic reminder
+  final int initialTab;
 
   @override
   State<AdminVisitorsScreen> createState() => _AdminVisitorsScreenState();
 }
 
 class _AdminVisitorsScreenState extends State<AdminVisitorsScreen> {
-  String _range = 'today';
-  String _filter = 'all';
+  late String _range = widget.initialTab == 1 ? '7d' : 'today';
+
+  @override
+  Widget build(BuildContext context) {
+    return DefaultTabController(
+      length: 4,
+      initialIndex: widget.initialTab,
+      child: Scaffold(
+        backgroundColor: kBg,
+        appBar: navyAppBar(title: 'الزوار', actions: [
+          IconButton(tooltip: 'من غير إشعارات', icon: const Icon(Icons.notifications_off_outlined, color: Colors.white), onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AdminSilentScreen()))),
+          PopupMenuButton<String>(
+            tooltip: 'الفترة',
+            initialValue: _range,
+            onSelected: (v) => setState(() => _range = v),
+            itemBuilder: (_) => [for (final r in _ranges) PopupMenuItem(value: r.$1, child: Text(r.$2))],
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Text(_ranges.firstWhere((r) => r.$1 == _range).$2, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13)),
+                const Icon(Icons.arrow_drop_down, color: Colors.white),
+              ]),
+            ),
+          ),
+        ]),
+        body: Column(children: [
+          const Material(
+            color: Colors.white,
+            child: TabBar(isScrollable: true, tabAlignment: TabAlignment.center, tabs: [Tab(text: 'الزيارات'), Tab(text: 'السلات المتروكة'), Tab(text: 'التحليل'), Tab(text: 'التذكير التلقائي')]),
+          ),
+          Expanded(
+            child: TabBarView(children: [
+              _VisitsPage(key: ValueKey('v$_range'), range: _range),
+              _CartsPage(key: ValueKey('c$_range'), range: _range),
+              VisitorInsightsPage(key: ValueKey('i$_range'), range: _range),
+              const VisitorAutoPage(),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+/* ------------------------------------------------------------- the visits */
+
+class _VisitsPage extends StatefulWidget {
+  const _VisitsPage({super.key, required this.range});
+
+  final String range;
+
+  @override
+  State<_VisitsPage> createState() => _VisitsPageState();
+}
+
+const _sorts = <String, String>{'recent': 'الأحدث', 'score': 'الأكثر اهتمامًا', 'cart': 'أكبر سلة', 'long': 'الأطول وقتًا', 'pages': 'الأكثر تصفحًا', 'follow': 'ميعاد المتابعة'};
+const _filterGroups = <(String, String, Map<String, String>)>[
+  ('heat', 'الاهتمام', {'hot': 'مهتم جدًا', 'warm': 'مهتم'}),
+  ('crm', 'المتابعة', {'due': 'ميعادها جه', 'none': 'محدش كلمهم', 'contacted': 'اتكلمنا معاه', 'waiting': 'مستني رده', 'won': 'اشترى', 'lost': 'مش مهتم', 'starred': 'مهمين', 'note': 'عليهم ملاحظة'}),
+  ('contact', 'التواصل', {'phone': 'ليه رقم', 'none': 'من غير رقم'}),
+  ('push', 'الإشعارات', {'yes': 'مفعّلها', 'no': 'مش مفعّلها'}),
+  ('kind', 'الزائر', {'new': 'أول مرة', 'back': 'راجع تاني'}),
+  ('source', 'جاي من', {'facebook': 'فيسبوك', 'instagram': 'إنستجرام', 'whatsapp': 'واتساب', 'tiktok': 'تيك توك', 'google': 'جوجل', 'push': 'إشعار', 'direct': 'مباشر', 'other': 'موقع تاني'}),
+  ('device', 'الجهاز', {'mobile': 'موبايل', 'desktop': 'كمبيوتر', 'tablet': 'تابلت'}),
+  ('min_cart', 'قيمة السلة', {'300': 'من 300 ج.م', '1000': 'من 1000 ج.م', '2000': 'من 2000 ج.م'}),
+];
+
+/// Ready-made questions the team asks every day.
+const _views = <(String, Map<String, String>)>[
+  ('محتاجين مكالمة', {'filter': 'abandoned', 'contact': 'phone', 'crm': 'none', 'sort': 'cart', 'people': '1'}),
+  ('مهتمين جدًا', {'heat': 'hot', 'sort': 'score', 'people': '1'}),
+  ('متابعات النهاردة', {'crm': 'due', 'sort': 'follow', 'people': '1'}),
+];
+
+class _VisitsPageState extends State<_VisitsPage> with AutomaticKeepAliveClientMixin {
+  final _items = <Map<String, dynamic>>[];
+  final _picked = <String>{};
+  Map<String, dynamic> _cards = {};
+  Map<String, dynamic> _prev = {};
+  List<Map<String, dynamic>> _alerts = [];
+  int _unseen = 0;
+
+  /// filter, sort, people and every filter group; only what is set.
+  Map<String, String> _q = {};
   String _term = '';
-  int _page = 1;
+  int _total = 0;
+  int _page = 0;
+  int _pages = 1;
+  int _gen = 0;
+  bool _busy = false;
+  Object? _error;
   Timer? _debounce;
-  late Future<Map<String, dynamic>> _future = _load();
 
-  Future<Map<String, dynamic>> _load() => context.read<AdminRepository>().visitors(range: _range, filter: _filter, q: _term, page: _page);
+  int get _active => _filterGroups.where((g) => _q[g.$1] != null).length + (_q['people'] != null ? 1 : 0) + (_q['sort'] != null ? 1 : 0);
 
-  Future<void> _refresh({bool resetPage = true}) async {
-    if (resetPage) _page = 1;
-    final next = _load();
-    setState(() => _future = next);
-    try {
-      await next;
-    } catch (_) {}
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load(reset: true);
   }
 
   @override
@@ -57,242 +143,368 @@ class _AdminVisitorsScreenState extends State<AdminVisitorsScreen> {
     super.dispose();
   }
 
-  void _open(Map<String, dynamic> s) => showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        showDragHandle: true,
-        builder: (_) => _VisitSheet(sid: _t(s['id']), title: _where(s)),
-      );
-
-  Widget _chips<T>(List<(String, String)> items, String value, void Function(String) onPick) => SizedBox(
-        height: 44,
-        child: ListView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-          children: [
-            for (final r in items)
-              Padding(
-                padding: const EdgeInsetsDirectional.only(end: 8),
-                child: ChoiceChip(label: Text(r.$2), selected: value == r.$1, onSelected: (_) => onPick(r.$1)),
-              ),
-          ],
-        ),
-      );
-
-  Widget _stat(String label, Object? v, {Color? color}) => Container(
-        width: 92,
-        margin: const EdgeInsetsDirectional.only(end: 8),
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: kLine)),
-        child: Column(children: [
-          FittedBox(fit: BoxFit.scaleDown, child: Text('${_n(v)}', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17, color: color ?? kNavy))),
-          Text(label, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kMuted, fontSize: 11)),
-        ]),
-      );
-
-  Widget _tag(String text, Color color) => Container(
-        margin: const EdgeInsetsDirectional.only(end: 6, top: 4),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-        decoration: BoxDecoration(color: color.withValues(alpha: .12), borderRadius: BorderRadius.circular(8)),
-        child: Text(text, style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 11.5)),
-      );
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: kBg,
-      appBar: navyAppBar(title: 'رحلة الزوار', subtitle: 'كل زيارة على حدة'),
-      body: Column(children: [
-        _chips<String>(_ranges, _range, (v) {
-          _range = v;
-          _refresh();
-        }),
-        _chips<String>(_filters, _filter, (v) {
-          _filter = v;
-          _refresh();
-        }),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
-          child: TextField(
-            decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'دوّر بالمدينة أو كلمة بحث أو صفحة', isDense: true),
-            onChanged: (v) {
-              _debounce?.cancel();
-              _debounce = Timer(const Duration(milliseconds: 450), () {
-                _term = v.trim();
-                _refresh();
-              });
-            },
-          ),
-        ),
-        Expanded(
-          child: FutureBuilder<Map<String, dynamic>>(
-            future: _future,
-            builder: (context, snap) {
-              if (snap.connectionState != ConnectionState.done) return const LoadingView();
-              if (snap.hasError) return ErrorView(message: errorText(snap.error), onRetry: _refresh);
-              final d = snap.requireData;
-              final sessions = _l(d['sessions']);
-              final cards = _m(_m(d['stats'])['cards']);
-              final pages = _n(d['pages']).toInt();
-              return RefreshIndicator(
-                onRefresh: _refresh,
-                child: ListView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 40),
-                  children: [
-                    if (cards.isNotEmpty)
-                      SizedBox(
-                        height: 78,
-                        child: ListView(scrollDirection: Axis.horizontal, children: [
-                          _stat('دلوقتي', cards['live'], color: kOk),
-                          _stat('زيارات', cards['sessions']),
-                          _stat('زوار', cards['visitors']),
-                          _stat('بحثوا', cards['searched']),
-                          _stat('بحث فاضي', cards['zero'], color: kSale),
-                          _stat('مشاكل', cards['errors'], color: kSale),
-                          _stat('سابوا السلة', cards['abandoned'], color: kOrangeInk),
-                          _stat('طلبوا', cards['ordered'], color: kOk),
-                        ]),
-                      ),
-                    const SizedBox(height: 8),
-                    if (sessions.isEmpty)
-                      const Padding(padding: EdgeInsets.all(40), child: Center(child: Text('مفيش زيارات بالفلتر ده.', style: TextStyle(color: kMuted)))),
-                    for (final s in sessions)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(14),
-                          onTap: () => _open(s),
-                          child: Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: kLine)),
-                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Row(children: [
-                                if (s['live'] == true) const Padding(padding: EdgeInsetsDirectional.only(end: 6), child: Icon(Icons.circle, size: 10, color: kOk)),
-                                Expanded(child: Text(_where(s), style: const TextStyle(fontWeight: FontWeight.w800))),
-                                Text(formatDateTime(_t(s['last_seen'])), style: const TextStyle(color: kMuted, fontSize: 11.5)),
-                              ]),
-                              const SizedBox(height: 2),
-                              Text('${_n(s['pages'])} صفحة${_n(s['prior']) > 0 ? ' · زائر راجع' : ' · أول زيارة'}${_t(s['last_path']).isNotEmpty ? ' · ${_t(s['last_path'])}' : ''}', maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: TextDirection.rtl, style: const TextStyle(color: kMuted, fontSize: 12)),
-                              if (_t(s['queries']).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text('بحث: ${_t(s['queries'])}', style: const TextStyle(fontSize: 12.5))),
-                              Wrap(children: [
-                                if (_n(s['orders']) > 0) _tag('طلب ${_n(s['orders'])}', kOk),
-                                if ((_n(s['carts']) > 0 || _n(s['checkouts']) > 0) && _n(s['orders']) == 0) _tag('سابوا السلة', kOrangeInk),
-                                if (_n(s['zero_searches']) > 0) _tag('بحث من غير نتيجة', kSale),
-                                if (_n(s['errors']) > 0) _tag(_t(s['first_error']).isNotEmpty ? 'مشكلة: ${_t(s['first_error'])}' : 'مشكلة', kSale),
-                              ]),
-                            ]),
-                          ),
-                        ),
-                      ),
-                    if (pages > 1)
-                      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        IconButton(onPressed: _page > 1 ? () { _page -= 1; _refresh(resetPage: false); } : null, icon: const Icon(Icons.chevron_right)),
-                        Text('$_page / $pages'),
-                        IconButton(onPressed: _page < pages ? () { _page += 1; _refresh(resetPage: false); } : null, icon: const Icon(Icons.chevron_left)),
-                      ]),
-                  ],
-                ),
-              );
-            },
-          ),
-        ),
-      ]),
-    );
-  }
-}
-
-class _VisitSheet extends StatefulWidget {
-  const _VisitSheet({required this.sid, required this.title});
-
-  final String sid;
-  final String title;
-
-  @override
-  State<_VisitSheet> createState() => _VisitSheetState();
-}
-
-class _VisitSheetState extends State<_VisitSheet> {
-  late final Future<Map<String, dynamic>> _future = context.read<AdminRepository>().visitorDetail(widget.sid);
-
-  (IconData, Color) _icon(String type) {
-    switch (type) {
-      case 'search':
-        return (Icons.search, kNavy);
-      case 'error':
-      case 'api_error':
-        return (Icons.error_outline, kSale);
-      case 'cart':
-      case 'add_to_cart':
-        return (Icons.shopping_bag_outlined, kOrangeInk);
-      case 'order':
-        return (Icons.check_circle_outline, kOk);
-      default:
-        return (Icons.touch_app_outlined, kMuted);
+  Future<void> _load({bool reset = false}) async {
+    if (!reset && _busy) return;
+    final gen = ++_gen;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final d = _m(await context.read<AdminRepository>().adminCall('GET', '/visitors', query: {..._q, 'range': widget.range, 'page': '${reset ? 1 : _page + 1}', if (_term.isNotEmpty) 'q': _term}));
+      if (!mounted || gen != _gen) return;
+      setState(() {
+        if (reset) {
+          _items.clear();
+          _picked.clear();
+        }
+        _items.addAll(_l(d['sessions']));
+        _total = _n(d['total']).toInt();
+        _page = _n(d['page']).toInt();
+        _pages = _n(d['pages']).toInt();
+        if (d['stats'] is Map) {
+          _cards = _m(_m(d['stats'])['cards']);
+          _prev = _m(_m(d['stats'])['prev']);
+        }
+        if (d['alerts'] is Map) {
+          _alerts = _l(_m(d['alerts'])['items']);
+          _unseen = _n(_m(d['alerts'])['unseen']).toInt();
+        }
+        _busy = false;
+      });
+    } catch (e) {
+      if (!mounted || gen != _gen) return;
+      setState(() {
+        _error = e;
+        _busy = false;
+      });
     }
   }
 
-  Future<void> _offer(Map<String, dynamic> session) => startVisitorOffer(
-        context,
-        sid: widget.sid,
-        name: _t(session['name']),
-        items: _t(session['items']),
-        total: _n(session['cart_value']),
-        hasPhone: _t(session['phone']).isNotEmpty,
+  void _set(Map<String, String> q) {
+    _q = q;
+    _load(reset: true);
+  }
+
+  void _pick(String f) => _set({..._q}
+    ..remove('filter')
+    ..addAll(f == 'all' ? const {} : {'filter': f}));
+
+  void _toggle(String id) => setState(() {
+        if (!_picked.remove(id)) _picked.add(id);
+      });
+
+  Future<void> _seen() async {
+    setState(() => _unseen = 0);
+    try {
+      await context.read<AdminRepository>().adminCall('POST', '/visitors/alerts/seen', body: <String, dynamic>{});
+    } catch (_) {
+      // It stays unread on the server and shows again next time.
+    }
+  }
+
+  Future<void> _message() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final r = await showSiteMessageSheet(context, _picked.toList());
+    if (r == null || !mounted) return;
+    messenger.showSnackBar(SnackBar(content: Text('الرسالة مستنية ${_n(r['count']).toInt()} زائر${_t(r['code']).isEmpty ? '' : ' · الكود ${_t(r['code'])}'}')));
+    setState(_picked.clear);
+  }
+
+  Future<void> _filters() async {
+    var q = {..._q};
+    final ok = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (s) => StatefulBuilder(builder: (s, setS) {
+        Widget group(String key, String title, Map<String, String> options) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Padding(padding: const EdgeInsets.only(top: 12, bottom: 4), child: Text(title, style: const TextStyle(fontWeight: FontWeight.w800, color: kNavy))),
+              Wrap(spacing: 7, children: [
+                for (final e in options.entries)
+                  ChoiceChip(
+                    showCheckmark: false,
+                    label: Text(e.value),
+                    selected: (q[key] ?? (key == 'sort' ? 'recent' : '')) == e.key,
+                    onSelected: (on) => setS(() => on && !(key == 'sort' && e.key == 'recent') ? q[key] = e.key : q.remove(key)),
+                  ),
+              ]),
+            ]);
+        return SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(s).height * .85),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Flexible(
+                child: ListView(shrinkWrap: true, padding: const EdgeInsets.symmetric(horizontal: 18), children: [
+                  const Text('فلاتر وترتيب', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17, color: kNavy)),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    activeThumbColor: kOrange,
+                    title: const Text('شخص مرة واحدة', style: TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle: const Text('آخر زيارة لكل شخص بدل كل زياراته'),
+                    value: q['people'] == '1',
+                    onChanged: (v) => setS(() => v ? q['people'] = '1' : q.remove('people')),
+                  ),
+                  group('sort', 'الترتيب', _sorts),
+                  for (final g in _filterGroups) group(g.$1, g.$2, g.$3),
+                  const SizedBox(height: 12),
+                ]),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                child: Row(children: [
+                  Expanded(child: OutlinedButton(onPressed: () => setS(() => q = {if (q['filter'] != null) 'filter': q['filter']!}), child: const Text('امسح الكل'))),
+                  const SizedBox(width: 10),
+                  Expanded(flex: 2, child: FilledButton(onPressed: () => Navigator.pop(s, true), child: const Text('اعرض'))),
+                ]),
+              ),
+            ]),
+          ),
+        );
+      }),
+    );
+    if (ok == true && mounted) _set(q);
+  }
+
+  /// A number with its change against the period before; tapping it filters the list.
+  Widget _kpi(String label, String value, String? prevKey, String hint, {String? filter, bool inverse = false}) {
+    final was = prevKey == null ? 0 : _n(_prev[prevKey]);
+    final now = prevKey == null ? 0 : _n(_cards[prevKey]);
+    final delta = was < 5 ? null : ((now - was) / was * 100).round();
+    final good = delta != null && (inverse ? delta <= 0 : delta >= 0);
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(end: 8),
+      child: Material(
+        color: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: kLine)),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: filter == null ? null : () => _pick(filter),
+          child: Container(
+            width: 146,
+            padding: const EdgeInsets.fromLTRB(12, 9, 12, 8),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Expanded(child: Text(label, style: const TextStyle(color: kMuted, fontSize: 12))),
+                if (delta != null) Icon(delta >= 0 ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded, size: 13, color: good ? kOk : kSale),
+                if (delta != null) Text('${delta.abs()}%', style: TextStyle(color: good ? kOk : kSale, fontWeight: FontWeight.w800, fontSize: 11.5)),
+              ]),
+              FittedBox(child: Text(value, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 21, color: kNavy, height: 1.35))),
+              Text(hint, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kMuted, fontSize: 10.5)),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _stage(String key, String label, Object? n) => Padding(
+        padding: const EdgeInsetsDirectional.only(end: 6),
+        child: ChoiceChip(showCheckmark: false, label: Text('$label ${_n(n).toInt()}'), selected: (_q['filter'] ?? 'all') == key, onSelected: (_) => _pick(key)),
       );
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: MediaQuery.of(context).size.height * .8,
+    super.build(context);
+    final c = _cards;
+    return Column(children: [
+      Expanded(
+        child: RefreshIndicator(
+          onRefresh: () => _load(reset: true),
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 40),
+            children: [
+              if (c.isNotEmpty)
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(children: [
+                    _kpi('الزيارات', '${_n(c['sessions']).toInt()}', 'sessions', '${_n(c['visitors']).toInt()} شخص', filter: 'all'),
+                    _kpi('سابوا سلة', '${_n(c['abandoned']).toInt()}', 'abandoned', 'بقيمة ${formatEgp(_n(c['lostValue']))}', filter: 'abandoned', inverse: true),
+                    _kpi('طلبوا', '${_n(c['ordered']).toInt()}', 'ordered', '${_n(c['realOrders']).toInt()} طلب في النظام', filter: 'ordered'),
+                    _kpi('نسبة الشراء', c['convRate'] == null ? '-' : '${c['convRate']}%', null, 'متوسط ${c['avgPages'] ?? 0} صفحة'),
+                    _kpi('حصلتلهم مشكلة', '${_n(c['errors']).toInt()}', 'errors', 'خطأ أو طلب فشل', filter: 'error', inverse: true),
+                  ]),
+                ),
+              const SizedBox(height: 10),
+              Row(children: [
+                Expanded(
+                  child: TextField(
+                    decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'اسم، رقم، منتج، مدينة، ملاحظة', isDense: true),
+                    onChanged: (v) {
+                      _debounce?.cancel();
+                      _debounce = Timer(const Duration(milliseconds: 450), () {
+                        _term = v.trim();
+                        _load(reset: true);
+                      });
+                    },
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Badge(isLabelVisible: _active > 0, label: Text('$_active'), child: IconButton.filledTonal(tooltip: 'فلاتر وترتيب', onPressed: _filters, icon: const Icon(Icons.tune_rounded))),
+              ]),
+              const SizedBox(height: 6),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(children: [
+                  for (final v in _views)
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(end: 6),
+                      child: FilterChip(
+                        avatar: const Icon(Icons.bookmark_outline_rounded, size: 16),
+                        showCheckmark: false,
+                        label: Text(v.$2['crm'] == 'due' && _n(c['due']) > 0 ? '${v.$1} (${_n(c['due']).toInt()})' : v.$1),
+                        selected: mapEquals(_q, v.$2),
+                        onSelected: (on) => _set(on ? {...v.$2} : {}),
+                      ),
+                    ),
+                ]),
+              ),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(children: [
+                  _stage('all', 'الكل', c['sessions']),
+                  _stage('live', 'دلوقتي', c['live']),
+                  _stage('abandoned', 'سابوا السلة', c['abandoned']),
+                  _stage('checkout', 'وقفوا في الدفع', c['checkout']),
+                  _stage('ordered', 'طلبوا', c['ordered']),
+                  _stage('zero', 'بحثوا ومالقوش', c['zero']),
+                  _stage('error', 'مشاكل', c['errors']),
+                  _stage('bounced', 'مشيوا على طول', c['bounced']),
+                ]),
+              ),
+              if (_unseen > 0 && _alerts.isNotEmpty)
+                Container(
+                  margin: const EdgeInsets.only(top: 6),
+                  padding: const EdgeInsetsDirectional.only(start: 12, end: 4),
+                  decoration: BoxDecoration(color: const Color(0xFFFFF0E4), borderRadius: BorderRadius.circular(14)),
+                  child: Row(children: [
+                    const Icon(Icons.notifications_active_outlined, size: 19, color: kOrangeInk),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: InkWell(
+                        onTap: _t(_alerts.first['sid']).isEmpty ? null : () => showVisitSheet(context, _t(_alerts.first['sid'])),
+                        child: Text(_t(_alerts.first['text']), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                      ),
+                    ),
+                    TextButton(onPressed: _seen, child: Text(_unseen > 1 ? 'شفت الـ $_unseen' : 'شفته')),
+                  ]),
+                ),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text('$_total ${_q['people'] == '1' ? 'شخص' : 'زيارة'} · ${_sorts[_q['sort'] ?? 'recent']} · اضغط مطوّل للتحديد', style: const TextStyle(color: kMuted, fontSize: 12)),
+              ),
+              if (_busy && _items.isEmpty) const Padding(padding: EdgeInsets.all(40), child: LoadingView()),
+              if (_error != null && _items.isEmpty) ErrorView(message: errorText(_error), onRetry: () => _load(reset: true)),
+              if (!_busy && _error == null && _items.isEmpty) const Padding(padding: EdgeInsets.all(40), child: Center(child: Text('مفيش حد بالفلتر ده.', style: TextStyle(color: kMuted)))),
+              for (final s in _items)
+                VisitCard(
+                  visit: s,
+                  picked: _picked.contains(_t(s['id'])),
+                  onLongPress: () => _toggle(_t(s['id'])),
+                  onTap: () => _picked.isNotEmpty ? _toggle(_t(s['id'])) : showVisitSheet(context, _t(s['id'])),
+                ),
+              if (_items.isNotEmpty && _page < _pages) OutlinedButton(onPressed: _busy ? null : _load, child: Text(_busy ? 'ثواني…' : 'اعرض أكتر')),
+            ],
+          ),
+        ),
+      ),
+      if (_picked.isNotEmpty)
+        Material(
+          color: Colors.white,
+          elevation: 8,
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(6, 8, 12, 8),
+              child: Row(children: [
+                IconButton(tooltip: 'إلغاء التحديد', onPressed: () => setState(_picked.clear), icon: const Icon(Icons.close)),
+                Expanded(child: Text('${_picked.length} متحددين', style: const TextStyle(fontWeight: FontWeight.w800))),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(backgroundColor: kOrange, minimumSize: const Size(0, 44)),
+                  onPressed: _picked.length > 200 ? null : _message,
+                  icon: const Icon(Icons.send_rounded, size: 17),
+                  label: const Text('رسالة على الموقع'),
+                ),
+              ]),
+            ),
+          ),
+        ),
+    ]);
+  }
+}
+
+/* ---------------------------------------------------------- the left carts */
+
+class _CartsPage extends StatefulWidget {
+  const _CartsPage({super.key, required this.range});
+
+  final String range;
+
+  @override
+  State<_CartsPage> createState() => _CartsPageState();
+}
+
+class _CartsPageState extends State<_CartsPage> with AutomaticKeepAliveClientMixin {
+  late Future<Map<String, dynamic>> _future = _load();
+  String _show = 'all';
+
+  @override
+  bool get wantKeepAlive => true;
+
+  Future<Map<String, dynamic>> _load() => context.read<AdminRepository>().abandonedCarts(limit: 40, range: widget.range);
+
+  Future<void> _refresh() async {
+    final next = _load();
+    setState(() => _future = next);
+    try {
+      await next;
+    } catch (_) {
+      // Shown by the builder.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return RefreshIndicator(
+      onRefresh: _refresh,
       child: FutureBuilder<Map<String, dynamic>>(
         future: _future,
         builder: (context, snap) {
-          if (snap.connectionState != ConnectionState.done) return const LoadingView();
-          if (snap.hasError) return ErrorView(message: errorText(snap.error), onRetry: () => Navigator.pop(context));
+          if (snap.connectionState != ConnectionState.done) return scrollableState(context, const LoadingView());
+          if (snap.hasError) return scrollableState(context, ErrorView(message: errorText(snap.error), onRetry: _refresh));
           final d = snap.requireData;
-          final s = _m(d['session']);
-          final events = _l(d['events']);
-          final earlier = _l(d['earlier']);
-          final phone = _t(s['buyer_phone']);
+          final all = _l(d['items']);
+          bool phone(Map<String, dynamic> v) => _t(v['phone']).isNotEmpty;
+          bool offered(Map<String, dynamic> v) => _t(v['offer_at']).isNotEmpty;
+          final filters = <(String, String, bool Function(Map<String, dynamic>))>[
+            ('all', 'الكل', (_) => true),
+            ('new', 'لسه ماتبعتلهمش', (v) => !offered(v)),
+            ('phone', 'ليهم رقم', phone),
+            ('big', 'فوق 1000', (v) => _n(v['cart_value']) >= 1000),
+            ('sent', 'اتبعتلهم', offered),
+          ];
+          final items = all.where(filters.firstWhere((f) => f.$1 == _show).$3).toList();
           return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 30),
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 40),
             children: [
-              Text(widget.title, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17, color: kNavy)),
-              Text('بدأت ${formatDateTime(_t(s['started_at']))}${_t(s['landing']).isNotEmpty ? ' · دخل من ${_t(s['landing'])}' : ''}', textDirection: TextDirection.rtl, style: const TextStyle(color: kMuted, fontSize: 12)),
-              if (_t(s['buyer_name']).isNotEmpty || phone.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text('عميل مسجّل: ${_t(s['buyer_name'])} ${phone.isNotEmpty ? '· $phone' : ''}', style: const TextStyle(fontWeight: FontWeight.w700))),
-              if (_n(s['orders']) == 0)
-                Padding(
-                  padding: const EdgeInsets.only(top: 10),
-                  child: OutlinedButton.icon(
-                    onPressed: () => _offer(s),
-                    icon: const Icon(Icons.card_giftcard_outlined, size: 18),
-                    label: const Text('ابعت له عرض'),
-                  ),
-                ),
-              const SizedBox(height: 12),
-              const Text('اللي عمله خطوة بخطوة', style: TextStyle(fontWeight: FontWeight.w900, color: kNavy)),
-              const SizedBox(height: 6),
-              if (events.isEmpty) const Text('مفيش حركات متسجلة.', style: TextStyle(color: kMuted)),
-              for (final e in events)
-                Builder(builder: (_) {
-                  final (icon, color) = _icon(_t(e['type']));
-                  final label = _t(e['label']).isNotEmpty ? _t(e['label']) : _t(e['path']);
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 5),
-                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Icon(icon, size: 18, color: color),
-                      const SizedBox(width: 8),
-                      Expanded(child: Text(label, style: TextStyle(color: color == kMuted ? kInk : color, fontSize: 13.5))),
-                      Text(_t(e['ts']).length >= 16 ? _t(e['ts']).substring(11, 16) : '', style: const TextStyle(color: kMuted, fontSize: 11.5)),
-                    ]),
-                  );
-                }),
-              if (earlier.isNotEmpty) ...[
-                const Divider(height: 28),
-                Text('زيارات سابقة لنفس الزائر (${earlier.length})', style: const TextStyle(fontWeight: FontWeight.w900, color: kNavy)),
-                for (final e in earlier) Padding(padding: const EdgeInsets.only(top: 6), child: Text('${formatDateTime(_t(e['started_at']))} · ${_n(e['pages'])} صفحة${_n(e['orders']) > 0 ? ' · طلب' : ''}', style: const TextStyle(color: kMuted, fontSize: 12.5))),
-              ],
+              Text('${_n(d['total']).toInt()} سلة بقيمة ${formatEgp(_n(d['value']))} · ${_n(d['reachable']).toInt()} نقدر نكلمهم', style: const TextStyle(fontWeight: FontWeight.w700, color: kNavy)),
+              const SizedBox(height: 8),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(children: [
+                  for (final f in filters)
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(end: 8),
+                      child: ChoiceChip(showCheckmark: false, label: Text('${f.$2} (${all.where(f.$3).length})'), selected: _show == f.$1, onSelected: (_) => setState(() => _show = f.$1)),
+                    ),
+                ]),
+              ),
+              const SizedBox(height: 8),
+              if (items.isEmpty) const Padding(padding: EdgeInsets.all(40), child: Center(child: Text('مفيش سلات هنا 👌', style: TextStyle(color: kMuted)))),
+              for (final v in items) CartCard(cart: v, onChanged: _refresh),
             ],
           );
         },
@@ -314,7 +526,7 @@ Future<void> startVisitorOffer(BuildContext context, {required String sid, Strin
       title: const Text('العرض جاهز ✅'),
       content: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(sent['pushed'] == true ? 'وصله إشعار على جهازه.' : 'مفيش إشعار وصل (الزائر مش مفعّل الإشعارات).', style: const TextStyle(fontWeight: FontWeight.w700)),
+          Text(sent['pushed'] == true ? 'وصله إشعار على جهازه.' : (sent['on_site'] == true ? 'مش مفعّل الإشعارات: العرض هيظهرله كارت على الموقع أول ما يرجع.' : 'مفيش إشعار وصل (الزائر مش مفعّل الإشعارات).'), style: const TextStyle(fontWeight: FontWeight.w700)),
           if (sent['wa_sent'] == true) const Padding(padding: EdgeInsets.only(top: 6), child: Text('اتبعتت واتساب من رقم الشركة ✅', style: TextStyle(fontWeight: FontWeight.w700, color: kOk))),
           if (sent['wa_sent'] == false) Padding(padding: const EdgeInsets.only(top: 6), child: Text('مقدرناش نبعت من رقم الشركة: ${_t(sent['wa_error'])}. ابعتها يدوي بزرار واتساب.', style: const TextStyle(fontWeight: FontWeight.w700, color: kSale))),
           if (code.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text('الكود: $code · لزائر واحد ولمرة واحدة', style: const TextStyle(color: kMuted))),

@@ -10,6 +10,7 @@ import 'admin_abandoned_card.dart';
 import 'admin_confirm_card.dart';
 import 'admin_wa_cost_card.dart';
 import 'admin_order_sheet.dart';
+import 'admin_swaps_card.dart';
 
 /// Platform numbers: today, what needs attention, top stores, latest orders.
 class AdminOverviewTab extends StatefulWidget {
@@ -90,6 +91,7 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
           ),
         ),
         const AdminAbandonedCard(),
+        const AdminSwapsCard(),
         const AdminConfirmCard(),
         const SizedBox(height: 14),
         Wrap(

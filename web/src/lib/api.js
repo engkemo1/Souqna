@@ -63,8 +63,11 @@ const wait = (ms, signal) => new Promise((resolve, reject) => {
   const t = setTimeout(resolve, ms);
   signal?.addEventListener('abort', () => { clearTimeout(t); reject(new DOMException('Aborted', 'AbortError')); }, { once: true });
 });
+// These POSTs only ASK (prices, delivery fee, availability): sending them twice changes nothing, so they get the same second chance as a GET.
+// Never the order itself, sign-in, or anything that writes.
+const READ_ONLY_POST = /^\/api\/(stores\/[^/]+\/quote|marketplace\/(delivery-fee|cart-check|final-sale|returning|check-area|try-options)|track\/batch|stylist\/smart-look)$/;
 async function fetchRetry(url, init, method) {
-  const canRetry = method === 'GET' || method === 'HEAD';
+  const canRetry = method === 'GET' || method === 'HEAD' || (method === 'POST' && READ_ONLY_POST.test(url));
   const delays = canRetry ? [700, 1800] : [];
   for (let i = 0; ; i++) {
     try {

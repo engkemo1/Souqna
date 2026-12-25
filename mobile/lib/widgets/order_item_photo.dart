@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/media.dart';
 import '../theme.dart';
+import '../util/color_name.dart';
 import 'net_image.dart';
 
 /// Phone number (Egyptian style, with or without 0 / 20) -> wa.me link.
@@ -18,7 +19,9 @@ final _hexRe = RegExp(r'^#?[0-9a-fA-F]{6}$');
 String? orderColorText(String? color, String? name) {
   if (name != null && name.trim().isNotEmpty) return name.trim();
   if (color == null || color.trim().isEmpty) return null;
-  return _hexRe.hasMatch(color.trim()) ? null : color.trim();
+  if (!_hexRe.hasMatch(color.trim())) return color.trim();
+  final known = colorNameOf(color);
+  return known.isEmpty ? null : known;
 }
 
 Color? orderColorValue(String? color) {
@@ -100,7 +103,7 @@ class OrderItemPhoto extends StatelessWidget {
                 child: InteractiveViewer(
                   minScale: 1,
                   maxScale: 5,
-                  child: Center(child: NetImage(url: img.url(preferred: 'lg'), fit: BoxFit.contain)),
+                  child: Center(child: NetImage(url: img.url(preferred: 'lg'), preview: img.url(preferred: 'thumb'), fit: BoxFit.contain, fullSize: true)),
                 ),
               ),
               PositionedDirectional(

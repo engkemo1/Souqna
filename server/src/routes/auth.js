@@ -19,11 +19,18 @@ import { checkRateLimit, recordRateLimitHit, clearRateLimit } from '../lib/rate-
 import { latinSlug } from '../lib/util.js';
 import { serializeStore } from '../lib/serialize.js';
 import { THEME_PRESETS } from '@souqna/shared';
+import { normPhone } from '../lib/phone.js';
 
 const r = Router();
 
+/** Shops that joined with a mobile sign in as 0101…@twist.com: «٠١٠١…», «+20 101…» or the bare number all mean that same account. */
+const phoneLogin = (v) => {
+  const id = v.replace(/@twist\.com$/, '');
+  return /^[+\d٠-٩۰-۹\s-]+$/.test(id) && /^01[0125]\d{8}$/.test(normPhone(id)) ? `${normPhone(id)}@twist.com` : v;
+};
+
 r.post('/login', h(async (req, res) => {
-  const { email, password } = z.object({ email: z.string().trim().toLowerCase().email('email_invalid'), password: z.string().min(1, 'required') }).parse(req.body);
+  const { email, password } = z.object({ email: z.string().trim().toLowerCase().transform(phoneLogin).pipe(z.string().email('email_invalid')), password: z.string().min(1, 'required') }).parse(req.body);
   const bucket = `auth:login:${req.ip}:${email}`;
   checkRateLimit(bucket, { max: 10, windowMs: 10 * 60e3, record: false });
   const user = q.get('SELECT * FROM users WHERE lower(email)=?', [email]);
@@ -91,7 +98,7 @@ r.post('/register', h(async (req, res) => {
   const d = z.object({
     name: z.string().trim().min(2, 'required').max(60),
     store_name: z.string().trim().min(2, 'required').max(60),
-    phone: z.string().trim().regex(/^01[0125][0-9]{8}$/, 'phone_invalid'),
+    phone: z.string().trim().max(30).transform(normPhone).refine((p) => /^01[0125][0-9]{8}$/.test(p), 'phone_invalid'),
     password: z.string().min(8, 'password_short').max(100),
     email: z.string().trim().toLowerCase().email('email_invalid').optional().or(z.literal('')), // optional: the phone number works as the sign-in name (phone@twist.com)
     city: z.string().trim().max(40).optional(),

@@ -19,7 +19,6 @@ import '../widgets/department_card.dart';
 import '../util/app_links.dart';
 import '../models/promo.dart';
 import '../widgets/hour_deal_bar.dart';
-import '../widgets/net_image.dart';
 import '../widgets/promo_banners.dart';
 import '../widgets/service_banners.dart';
 import '../widgets/product_tile.dart';
@@ -35,6 +34,7 @@ import 'story_viewer.dart';
 import 'stores_screen.dart';
 import 'visual_search_screen.dart';
 import '../widgets/day_looks.dart';
+import '../widgets/store_logo.dart';
 
 /// Marketplace home, laid out like the website: search, trust strip, offers banner,
 /// departments, shops and the product shelves. Store owners use their own app, not this one.
@@ -49,12 +49,19 @@ class _HomeScreenState extends State<HomeScreen> {
   final _scroll = ScrollController();
 
   @override
+  void initState() {
+    super.initState();
+    _loadCached();
+  }
+
+  @override
   void dispose() {
     _scroll.dispose();
     super.dispose();
   }
 
   late Future<MarketHome> _future = context.read<Repository>().marketHome();
+  MarketHome? _cached; // the last visit's page: shown at once while the fresh one loads
   late Future<List<StoryGroup>> _stories = _loadStories();
   Future<List<StoryGroup>> _loadStories() async {
     try {
@@ -65,11 +72,21 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _reload() async {
+    final repo = context.read<Repository>()..forget();
     setState(() {
-      _future = context.read<Repository>().marketHome();
+      _future = repo.marketHome();
       _stories = _loadStories();
     });
-    await _future;
+    try {
+      await _future;
+    } catch (_) {
+      // The page itself says what went wrong.
+    }
+  }
+
+  Future<void> _loadCached() async {
+    final home = await context.read<Repository>().cachedMarketHome();
+    if (home != null && mounted) setState(() => _cached = home);
   }
 
   void _openAd(AdBanner b) => openAppLink(context, b.href, external: b.external);
@@ -98,7 +115,7 @@ class _HomeScreenState extends State<HomeScreen> {
           future: _future,
           builder: (context, snap) {
             final loading = snap.connectionState != ConnectionState.done;
-            final home = snap.data;
+            final home = snap.data ?? _cached;
             final buyer = context.watch<BuyerState>();
             final greet = buyer.signedIn ? _greeting(buyer.name) : null;
             return RefreshIndicator(
@@ -139,13 +156,14 @@ class _HomeScreenState extends State<HomeScreen> {
                         child: Text(greet, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kNavy, fontSize: 16, fontWeight: FontWeight.w800)),
                       ),
                     ),
-                  if (loading) const SliverToBoxAdapter(child: _HomeSkeleton()),
-                  if (!loading && snap.hasError)
+                  if (loading && home == null) const SliverToBoxAdapter(child: _HomeSkeleton()),
+                  if (!loading && snap.hasError && home == null)
                     SliverFillRemaining(
                       hasScrollBody: false,
                       child: ErrorView(message: errorText(snap.error), onRetry: _reload),
                     ),
-                  if (home != null) ..._content(home),
+                  if (!loading && snap.hasError && home != null) SliverToBoxAdapter(child: _StaleNote(onRetry: _reload)),
+                  if (home != null) SliverList.list(children: _content(home)),
                 ],
               ),
             );
@@ -161,9 +179,11 @@ class _HomeScreenState extends State<HomeScreen> {
     return '$hello يا $name 👋';
   }
 
+  /// The blocks of the page, top to bottom. The list builds each one only when it comes near the screen.
   List<Widget> _content(MarketHome home) {
     return [
-      SliverToBoxAdapter(
+      _Keep(
+        key: const ValueKey('stories'),
         child: FutureBuilder<List<StoryGroup>>(
           future: _stories,
           builder: (context, snap) {
@@ -173,32 +193,32 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
       // 1. The quick ways in (services, track, offers), then what is on offer today.
-      SliverToBoxAdapter(child: _Shortcuts(onOpen: (href) => openAppLink(context, href))),
-      SliverToBoxAdapter(child: PromoBanners(placement: 'market_top', onOpen: _openAd)),
-      const SliverToBoxAdapter(child: HourDealBar()),
-      SliverToBoxAdapter(child: ServiceBanners(onOpen: (href) => openAppLink(context, href))),
-      // 2. Departments, then the reassurance strip and the quick search chips.
+      _Shortcuts(onOpen: (href) => openAppLink(context, href)),
+      _Keep(key: const ValueKey('market_top'), child: PromoBanners(placement: 'market_top', onOpen: _openAd)),
+      const _Keep(key: ValueKey('hour'), child: HourDealBar()),
+      // 2. Departments, then products straight away (the offers shelf comes first).
       ..._departments(home),
-      SliverToBoxAdapter(child: _TrustStrip(products: home.productCount)),
-      SliverToBoxAdapter(
-        child: StreetStrip(
-          onDepartment: (slug, label) => _open(SearchScreen(title: label, department: slug)),
-          onSearch: (q) => _open(SearchScreen(title: q, query: q)),
-        ),
+      for (final shelf in home.shelves.take(2)) ..._shelf(shelf),
+      _TrustStrip(products: home.productCount),
+      ServiceBanners(onOpen: (href) => openAppLink(context, href)),
+      for (final shelf in home.shelves.skip(2).take(1)) ..._shelf(shelf),
+      StreetStrip(
+        onDepartment: (slug, label) => _open(SearchScreen(title: label, department: slug)),
+        onSearch: (q) => _open(SearchScreen(title: q, query: q)),
       ),
-      SliverToBoxAdapter(child: PromoBanners(placement: 'market_hero', onOpen: _openAd)),
-      // 3. Shops and the product shelves (the offers shelf comes first from the server).
+      _Keep(key: const ValueKey('market_hero'), child: PromoBanners(placement: 'market_hero', onOpen: _openAd)),
+      // 3. Shops and the rest of the shelves.
       ..._stores(home),
-      for (final shelf in home.shelves) ..._shelf(shelf),
-      const SliverToBoxAdapter(child: DayLooks()),
-      const SliverToBoxAdapter(child: PersonalShelves()),
+      for (final shelf in home.shelves.skip(3)) ..._shelf(shelf),
+      const _Keep(key: ValueKey('looks'), child: DayLooks()),
+      const _Keep(key: ValueKey('personal'), child: PersonalShelves()),
       // 4. The game and the ads sit lower, so they do not push the products down.
-      const SliverToBoxAdapter(child: WheelBanner()),
-      SliverToBoxAdapter(child: PromoBanners(placement: 'market_strip', onOpen: _openAd)),
-      SliverToBoxAdapter(child: PromoBanners(placement: 'ads', title: 'إعلانات مميزة', onOpen: _openAd)),
-      SliverToBoxAdapter(child: PromoBanners(placement: 'market_bottom', onOpen: _openAd)),
-      SliverToBoxAdapter(child: _Footer(onOpen: (href) => openAppLink(context, href))),
-      const SliverToBoxAdapter(child: SizedBox(height: 118)),
+      const _Keep(key: ValueKey('wheel'), child: WheelBanner()),
+      _Keep(key: const ValueKey('market_strip'), child: PromoBanners(placement: 'market_strip', onOpen: _openAd)),
+      _Keep(key: const ValueKey('ads'), child: PromoBanners(placement: 'ads', title: 'إعلانات مميزة', onOpen: _openAd)),
+      _Keep(key: const ValueKey('market_bottom'), child: PromoBanners(placement: 'market_bottom', onOpen: _openAd)),
+      _Footer(onOpen: (href) => openAppLink(context, href)),
+      const SizedBox(height: 118),
     ];
   }
 
@@ -206,24 +226,22 @@ class _HomeScreenState extends State<HomeScreen> {
     final list = home.topDepartments;
     if (list.isEmpty) return const [];
     return [
-      const SliverToBoxAdapter(child: SectionHeader(title: 'تسوّق حسب القسم')),
-      SliverToBoxAdapter(
-        child: SizedBox(
-          height: 250 / kBannerRatio,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            itemCount: list.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 10),
-            itemBuilder: (context, i) {
-              final d = list[i];
-              return DepartmentCard(
-                department: d,
-                width: 250,
-                onTap: () => _open(SearchScreen(title: d.name.pick(), department: d.slug)),
-              );
-            },
-          ),
+      const SectionHeader(title: 'تسوّق حسب القسم'),
+      SizedBox(
+        height: 250 / kBannerRatio,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          itemCount: list.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 10),
+          itemBuilder: (context, i) {
+            final d = list[i];
+            return DepartmentCard(
+              department: d,
+              width: 250,
+              onTap: () => _open(SearchScreen(title: d.name.pick(), department: d.slug)),
+            );
+          },
         ),
       ),
     ];
@@ -232,22 +250,20 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Widget> _stores(MarketHome home) {
     if (home.stores.isEmpty) return const [];
     return [
-      SliverToBoxAdapter(child: SectionHeader(title: 'محلات بنها', onSeeAll: () => _open(const StoresScreen()))),
-      SliverToBoxAdapter(
-        child: SizedBox(
-          height: 112,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            itemCount: home.stores.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 14),
-            itemBuilder: (context, i) => _StoreBubble(
-              store: home.stores[i],
-              onTap: () => _open(StoreScreen(
-                slug: home.stores[i].slug,
-                fallbackName: home.stores[i].name.pick(),
-              )),
-            ),
+      SectionHeader(title: 'محلات بنها', onSeeAll: () => _open(const StoresScreen())),
+      SizedBox(
+        height: 112,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          itemCount: home.stores.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 14),
+          itemBuilder: (context, i) => _StoreBubble(
+            store: home.stores[i],
+            onTap: () => _open(StoreScreen(
+              slug: home.stores[i].slug,
+              fallbackName: home.stores[i].name.pick(),
+            )),
           ),
         ),
       ),
@@ -259,6 +275,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final list = SizedBox(
       height: productTileHeight(context, 150),
       child: ListView.separated(
+        key: PageStorageKey('shelf ${shelf.title}'), // comes back where the shopper left it
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 16),
         itemCount: shelf.items.length,
@@ -279,31 +296,50 @@ class _HomeScreenState extends State<HomeScreen> {
     if (deals) {
       // The offers shelf stands out: a warm band with the flame, so it is the first thing that catches the eye.
       return [
-        SliverToBoxAdapter(
-          child: Container(
-            margin: const EdgeInsets.only(top: 18),
-            padding: const EdgeInsets.only(bottom: 16),
-            color: const Color(0xFFFFF0E4),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(child: header),
-                    Padding(padding: const EdgeInsets.only(left: 16, top: 6), child: Image.asset('assets/brand/i3d-fire.png', width: 36, height: 36)),
-                  ],
-                ),
-                list,
-              ],
-            ),
+        Container(
+          margin: const EdgeInsets.only(top: 18),
+          padding: const EdgeInsets.only(bottom: 16),
+          color: const Color(0xFFFFF0E4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(child: header),
+                  Padding(padding: const EdgeInsets.only(left: 16, top: 6), child: Image.asset('assets/brand/i3d-fire.png', width: 36, height: 36)),
+                ],
+              ),
+              list,
+            ],
           ),
         ),
       ];
     }
     return [
-      SliverToBoxAdapter(child: header),
-      SliverToBoxAdapter(child: list),
+      header,
+      list,
     ];
+  }
+}
+
+/// A block that loads something of its own stays alive when it scrolls away, so it does not load (and jump) again on the way back.
+class _Keep extends StatefulWidget {
+  const _Keep({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<_Keep> createState() => _KeepState();
+}
+
+class _KeepState extends State<_Keep> with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
   }
 }
 
@@ -419,6 +455,28 @@ class _HomeSkeleton extends StatelessWidget {
   }
 }
 
+/// Said when the saved page is on screen because the server could not be reached: its prices may be old.
+class _StaleNote extends StatelessWidget {
+  const _StaleNote({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+        padding: const EdgeInsetsDirectional.only(start: 14, end: 4),
+        decoration: BoxDecoration(color: const Color(0xFFFFF0E4), borderRadius: BorderRadius.circular(14)),
+        child: Row(
+          children: [
+            const Icon(Icons.wifi_off_rounded, size: 18, color: kOrangeInk),
+            const SizedBox(width: 10),
+            const Expanded(child: Text('مفيش اتصال. دي آخر نسخة عندك والأسعار ممكن تكون اتغيّرت.', style: TextStyle(color: kNavy, fontSize: 12.5, height: 1.5))),
+            TextButton(onPressed: onRetry, child: const Text('حدّث')),
+          ],
+        ),
+      );
+}
+
 class _TrustStrip extends StatelessWidget {
   const _TrustStrip({required this.products});
 
@@ -482,13 +540,7 @@ class _StoreBubble extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.all(2),
                 decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.white),
-                child: ClipOval(
-                  child: SizedBox(
-                    width: 62,
-                    height: 62,
-                    child: NetImage(url: store.logo?.url(preferred: 'thumb')),
-                  ),
-                ),
+                child: StoreLogo(store: store, size: 62, circle: true, border: false),
               ),
             ),
             const SizedBox(height: 6),

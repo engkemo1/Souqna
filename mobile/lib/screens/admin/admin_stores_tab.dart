@@ -4,11 +4,9 @@ import 'package:provider/provider.dart';
 import '../../data/admin_repository.dart';
 import '../../models/admin_extra.dart';
 import '../../theme.dart';
-import '../../util/app_links.dart';
 import '../../util/format.dart';
 import '../../widgets/app_states.dart';
-import 'admin_products_screen.dart';
-import 'admin_store_edit_screen.dart';
+import 'admin_store_hub.dart';
 
 Widget _statusTag(String text, Color c) => Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -23,6 +21,15 @@ const _flagLabels = <String, (String, Color)>{
   'quiet': ('من غير طلبات', kMuted),
 };
 
+final _filters = <String, (String, bool Function(AdminStoreRow))>{
+  'all': ('الكل', (_) => true),
+  'attention': ('محتاج متابعة', (s) => s.flags.any((f) => f != 'quiet')),
+  'quiet': ('من غير طلبات', (s) => s.flags.contains('quiet')),
+  'hidden': ('مخفي', (s) => s.hidden),
+  'stopped': ('موقوف', (s) => s.status == 'suspended'),
+  'featured': ('مميز', (s) => s.featured),
+};
+
 /// The platform's shops: sales, cancellations, speed of confirmation and who needs attention.
 class AdminStoresTab extends StatefulWidget {
   const AdminStoresTab({super.key});
@@ -34,6 +41,7 @@ class AdminStoresTab extends StatefulWidget {
 class _AdminStoresTabState extends State<AdminStoresTab> {
   int _days = 30;
   String _term = '';
+  String _filter = 'all';
   late Future<AdminStoresReport> _future = _load();
   final _sel = <String>{};
   bool _busy = false;
@@ -115,6 +123,18 @@ class _AdminStoresTabState extends State<AdminStoresTab> {
         ),
       );
 
+  bool _shown(AdminStoreRow s) => (_filters[_filter] ?? _filters['all']!).$2(s) && (_term.isEmpty || '${s.name} ${s.owner} ${s.phone} ${s.slug}'.toLowerCase().contains(_term));
+
+  /// Something changed inside the shop's sheet: new numbers without the list blinking.
+  Future<void> _reload() async {
+    try {
+      final next = await _load();
+      if (mounted) setState(() => _future = Future.value(next));
+    } catch (_) {
+      // pull to refresh still works
+    }
+  }
+
   Future<AdminStoresReport> _load() => context.read<AdminRepository>().storesReport(days: _days);
 
   Future<void> _refresh() async {
@@ -133,7 +153,7 @@ class _AdminStoresTabState extends State<AdminStoresTab> {
       child: FutureBuilder<AdminStoresReport>(
         future: _future,
         builder: (context, snap) {
-          if (snap.connectionState != ConnectionState.done) return scrollableState(context, const LoadingView());
+          if (snap.connectionState != ConnectionState.done && !snap.hasData) return scrollableState(context, const LoadingView());
           if (snap.hasError) return scrollableState(context, ErrorView(message: errorText(snap.error), onRetry: _refresh));
           final r = snap.requireData;
           return ListView(
@@ -171,7 +191,25 @@ class _AdminStoresTabState extends State<AdminStoresTab> {
                 onChanged: (v) => setState(() => _term = v.trim().toLowerCase()),
               ),
               const SizedBox(height: 12),
-              for (final s in r.items.where((s) => _term.isEmpty || '${s.name} ${s.owner} ${s.phone} ${s.slug}'.toLowerCase().contains(_term))) _StoreCard(store: s, selected: _sel.contains(s.slug), onLongPress: () => _toggle(s.slug), onTap: _sel.isEmpty ? null : () => _toggle(s.slug)),
+              SizedBox(
+                height: 44,
+                child: ListView(scrollDirection: Axis.horizontal, children: [
+                  for (final e in _filters.entries)
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(end: 6),
+                      child: ChoiceChip(showCheckmark: false, label: Text('${e.value.$1} (${r.items.where(e.value.$2).length})'), selected: _filter == e.key, onSelected: (_) => setState(() => _filter = e.key)),
+                    ),
+                ]),
+              ),
+              const SizedBox(height: 8),
+              if (!r.items.any(_shown)) const Padding(padding: EdgeInsets.all(28), child: Center(child: Text('مفيش محلات بالفلتر ده.', style: TextStyle(color: kMuted)))),
+              for (final s in r.items.where(_shown))
+                _StoreCard(
+                  store: s,
+                  selected: _sel.contains(s.slug),
+                  onLongPress: () => _toggle(s.slug),
+                  onTap: () => _sel.isEmpty ? showStoreHub(context, s, days: _days, onChanged: _reload) : _toggle(s.slug),
+                ),
               if (_sel.isNotEmpty) const SizedBox(height: 110),
             ],
           );
@@ -207,125 +245,64 @@ class _Kpi extends StatelessWidget {
       );
 }
 
+/// One shop in two lines; tap opens everything about it.
 class _StoreCard extends StatelessWidget {
-  const _StoreCard({required this.store, this.selected = false, this.onLongPress, this.onTap});
+  const _StoreCard({required this.store, required this.selected, required this.onLongPress, required this.onTap});
 
   final AdminStoreRow store;
   final bool selected;
-  final VoidCallback? onLongPress;
-  final VoidCallback? onTap;
+  final VoidCallback onLongPress;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final s = store;
-    return GestureDetector(
-      onLongPress: onLongPress,
-      onTap: onTap,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        decoration: BoxDecoration(color: selected ? const Color(0xFFFFF1E8) : Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: selected ? kOrange : kLine, width: selected ? 2 : 1)),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 14, 10, 10),
-              child: Row(
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(color: kNavy, borderRadius: BorderRadius.circular(14)),
-                    child: Text(s.name.replaceAll(RegExp(r'\s+'), '').characters.take(2).toString(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16)),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: kNavy)),
-                        const SizedBox(height: 2),
-                        Text([if (s.owner.isNotEmpty) s.owner, if (s.phone.isNotEmpty) s.phone].join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kMuted, fontSize: 12.5)),
-                      ],
-                    ),
-                  ),
-                  if (s.phone.isNotEmpty) IconButton(visualDensity: VisualDensity.compact, tooltip: 'اتصل', onPressed: () => openAppLink(context, 'tel:${s.phone}', external: true), icon: const Icon(Icons.phone_outlined, size: 21, color: kNavy)),
-                  if (s.phone.isNotEmpty) IconButton(visualDensity: VisualDensity.compact, tooltip: 'واتساب', onPressed: () => openAppLink(context, 'https://wa.me/2${s.phone}', external: true), icon: const Icon(Icons.chat_outlined, size: 21, color: kOk)),
-                ],
+    final tags = <Widget>[
+      if (s.status == 'pending') _statusTag('مستني الموافقة', kOrangeInk),
+      if (s.status == 'suspended') _statusTag('موقوف', kSale),
+      if (s.status == 'rejected') _statusTag('مرفوض', kSale),
+      if (s.hidden) _statusTag('مخفي', kMuted),
+      for (final f in s.flags)
+        if (_flagLabels[f] != null) _statusTag(f == 'overdue' ? '${s.overdue} متأخر' : _flagLabels[f]!.$1, _flagLabels[f]!.$2),
+      if (s.commissionRate != null) _statusTag('عمولة ${s.commissionRate}%', kNavy),
+    ];
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: selected ? const Color(0xFFFFF1E8) : Colors.white,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: selected ? kOrange : kLine, width: selected ? 1.6 : 1)),
+        child: InkWell(
+          onTap: onTap,
+          onLongPress: onLongPress,
+          child: Padding(
+            padding: const EdgeInsets.all(11),
+            child: Row(children: [
+              Container(
+                width: 44,
+                height: 44,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: selected ? kOrange : kNavy, borderRadius: BorderRadius.circular(14)),
+                child: selected ? const Icon(Icons.check_rounded, color: Colors.white) : Text(s.name.replaceAll(RegExp(r'\s+'), '').characters.take(2).toString(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 15)),
               ),
-            ),
-            if (s.status != 'active' || s.hidden || s.featured || s.commissionRate != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
-                child: Wrap(spacing: 6, runSpacing: 4, children: [
-                  if (s.status == 'pending') _statusTag('مستني الموافقة', const Color(0xFFE8590C)),
-                  if (s.status == 'suspended') _statusTag('موقوف', const Color(0xFFD63031)),
-                  if (s.status == 'rejected') _statusTag('مرفوض', const Color(0xFFD63031)),
-                  if (s.hidden) _statusTag('مخفي عن الزباين', kMuted),
-                  if (s.featured) _statusTag('مميز', const Color(0xFF2F9E44)),
-                  if (s.commissionRate != null) _statusTag('عمولة خاصة ${s.commissionRate}%', kNavy),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Flexible(child: Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5, color: kNavy))),
+                    if (s.featured) const Padding(padding: EdgeInsetsDirectional.only(start: 5), child: Icon(Icons.star_rounded, size: 17, color: kOrange, semanticLabel: 'مميز')),
+                  ]),
+                  Text('${s.orders} طلب · إلغاء ${s.cancelRate}%${s.confirmMinutes == null ? '' : ' · تأكيد ${s.confirmMinutes} د'}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kMuted, fontSize: 12)),
+                  if (tags.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 5), child: Wrap(spacing: 5, runSpacing: 4, children: tags)),
                 ]),
               ),
-            Container(
-              margin: const EdgeInsets.symmetric(horizontal: 12),
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              decoration: BoxDecoration(color: kSurface, borderRadius: BorderRadius.circular(14)),
-              child: Row(
-                children: [
-                  _Stat('${s.orders}', 'طلب'),
-                  _Stat(formatEgp(s.revenue), 'مبيعات'),
-                  _Stat('${s.cancelRate}%', 'إلغاء'),
-                  _Stat(s.confirmMinutes == null ? '-' : '${s.confirmMinutes} د', 'تأكيد'),
-                ],
-              ),
-            ),
-            if (s.flags.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
-                child: Wrap(
-                  spacing: 6,
-                  runSpacing: 4,
-                  children: [
-                    for (final f in s.flags)
-                      if (_flagLabels[f] != null)
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                          decoration: BoxDecoration(color: _flagLabels[f]!.$2.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(8)),
-                          child: Text(f == 'overdue' ? '${_flagLabels[f]!.$1} (${s.overdue})' : _flagLabels[f]!.$1, style: TextStyle(color: _flagLabels[f]!.$2, fontSize: 11.5, fontWeight: FontWeight.w800)),
-                        ),
-                  ],
-                ),
-              ),
-            Padding(
-              padding: const EdgeInsets.all(10),
-              child: Row(
-                children: [
-                  Expanded(child: OutlinedButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AdminStoreProductsScreen(slug: s.slug, name: s.name))), icon: const Icon(Icons.inventory_2_outlined, size: 18), label: const Text('المنتجات'))),
-                  const SizedBox(width: 8),
-                  Expanded(child: FilledButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AdminStoreEditScreen(slug: s.slug))), icon: const Icon(Icons.edit_outlined, size: 18), label: const Text('تعديل المحل'))),
-                ],
-              ),
-            ),
-          ],
+              const SizedBox(width: 8),
+              Text(formatEgp(s.revenue), style: const TextStyle(fontWeight: FontWeight.w900, color: kNavy, fontSize: 13.5)),
+              const Icon(Icons.chevron_right_rounded, color: kMuted, size: 20),
+            ]),
+          ),
         ),
       ),
     );
   }
-}
-
-class _Stat extends StatelessWidget {
-  const _Stat(this.value, this.label);
-
-  final String value;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Expanded(
-        child: Column(
-          children: [
-            FittedBox(child: Text(value, style: const TextStyle(fontWeight: FontWeight.w800))),
-            Text(label, style: const TextStyle(color: kMuted, fontSize: 11.5)),
-          ],
-        ),
-      );
 }

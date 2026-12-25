@@ -3,6 +3,7 @@ import { Bell, X } from 'lucide-react';
 import { api } from '../../lib/api.js';
 import { journeyVid } from '../../lib/journey.js';
 import { useI18n } from '../../lib/i18n.jsx';
+import WaReminder from './WaReminder.jsx';
 
 /** Asks (never forces) the shopper to allow notifications for their basket. Only the browser's own permission decides: no permission, no notification. */
 const b64ToBytes = (s) => {
@@ -25,21 +26,22 @@ export default function CartPushPrompt() {
   const ar = lang !== 'en';
   const [show, setShow] = useState(false);
   const [done, setDone] = useState(false);
+  const [wa, setWa] = useState(false); // no notifications here (iPhone, in-app browser, blocked, or «no»): offer WhatsApp instead
   useEffect(() => {
-    if (!supported()) return;
+    if (!supported()) { setWa(true); return; }
     try {
       if (Notification.permission === 'granted') { register().catch(() => {}); return; } // already allowed: quietly keep this device linked
-      if (Notification.permission === 'default' && !localStorage.getItem(KEY)) setShow(true);
+      if (Notification.permission === 'default' && !localStorage.getItem(KEY)) setShow(true); else setWa(true);
     } catch { /* ignore */ }
   }, []);
-  if (!show && !done) return null;
+  if (!show && !done) return wa ? <WaReminder ar={ar} /> : null;
   const enable = async () => {
     try {
       const perm = await Notification.requestPermission();
-      if (perm === 'granted') { await register(); setDone(true); setShow(false); } else { setShow(false); try { localStorage.setItem(KEY, '1'); } catch { /* ignore */ } }
-    } catch { setShow(false); }
+      if (perm === 'granted') { await register(); setDone(true); setShow(false); } else { setShow(false); setWa(true); try { localStorage.setItem(KEY, '1'); } catch { /* ignore */ } }
+    } catch { setShow(false); setWa(true); }
   };
-  const no = () => { setShow(false); try { localStorage.setItem(KEY, '1'); } catch { /* ignore */ } };
+  const no = () => { setShow(false); setWa(true); try { localStorage.setItem(KEY, '1'); } catch { /* ignore */ } };
   if (done) return <p role="status" className="mb-5 rounded-2xl bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">{ar ? '✅ تمام، هنبلغك بحالة طلبك وأي تحديث يخص سلتك.' : '✅ Done, we will keep you posted on your order and basket.'}</p>;
   return (
     <div className="mb-5 flex items-center gap-3 rounded-2xl border border-brand/20 bg-secondary/50 p-3.5">

@@ -6,6 +6,7 @@ import { useBuyer } from '../../lib/buyer.jsx';
 import Button from '../ui/Button.jsx';
 import { Field, Input } from '../ui/Field.jsx';
 import { errorMessage } from '../ui/States.jsx';
+import { typePhone } from '../../lib/phone.js';
 
 /** Sign in with a one-time code sent on WhatsApp: number → code → (name, first time only). */
 export default function WhatsAppSignIn({ onPassword, onDone, intro, className }) {
@@ -52,7 +53,7 @@ export default function WhatsAppSignIn({ onPassword, onDone, intro, className })
       {step === 'phone' && (
         <form onSubmit={send} className="space-y-4">
           <Field label={t('acc.phone')} hint={L('هنبعتلك كود على واتساب، من غير باسورد.', 'We send you a code on WhatsApp — no password.')}>
-            <Input dir="ltr" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="01XXXXXXXXX" className="text-start" required autoComplete="tel" />
+            <Input dir="ltr" inputMode="tel" value={phone} onChange={(e) => setPhone(typePhone(e.target.value))} placeholder="01XXXXXXXXX" className="text-start" required autoComplete="tel" />
           </Field>
           {msg && <p role="alert" className="text-[13px] font-medium text-sale">{msg}</p>}
           <Button type="submit" size="lg" full loading={busy} icon={MessageCircle}>{L('ابعتلي الكود على واتساب', 'Send me the code on WhatsApp')}</Button>

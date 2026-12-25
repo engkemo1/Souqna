@@ -51,7 +51,7 @@ function SearchTeach({ days }) {
                   <li key={g.term} className="py-2.5">
                     <div className="flex items-center justify-between gap-3">
                       <span className="truncate font-medium">{g.term} <span className="tabular text-xs text-muted">· {fmtNum(g.misses)} مرة</span></span>
-                      {g.taught ? <Badge tone="success">متعلّمة</Badge> : <Button size="xs" variant="outline" onClick={() => { setOpen(open === g.term ? null : g.term); setMeans(''); }}>ضيف معنى</Button>}
+                      <span className="flex shrink-0 items-center gap-2">{g.taught ? <Badge tone="success">متعلّمة</Badge> : <Button size="xs" variant="outline" onClick={() => { setOpen(open === g.term ? null : g.term); setMeans(''); }}>ضيف معنى</Button>}<DeleteButton path={`/search-terms?term=${encodeURIComponent(g.term)}`} what={`«${g.term}» من القايمة`} label="امسح" onDone={reload} /></span>
                     </div>
                     {open === g.term && (
                       <form className="mt-2 flex gap-2" onSubmit={(e) => { e.preventDefault(); save(g.term, means); }}>

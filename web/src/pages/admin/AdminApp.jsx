@@ -10,6 +10,7 @@ import { cx } from '../../components/ui/cx.js';
 import { useAppManifest } from '../../lib/pwa.js';
 import PageHelp from './PageHelp.jsx';
 import { NAV_GROUPS, navSection } from './adminNav.js';
+import NavGroups from './NavGroups.jsx';
 import { adminApi, adminKey, adminSession, setAdminAuthFail, fmtMoney } from './adminApi.js';
 
 /** Who is signed in and what they may open. `perms` is a level per section: none / view / edit. */
@@ -253,26 +254,8 @@ function MobileDrawer({ open, onClose, alerts, onLogout, location }) {
           </button>
         </div>
         <p className="px-5 py-2 text-xs font-medium text-muted">لوحة إدارة المنصة</p>
-        <nav className="min-h-0 flex-1 space-y-5 overflow-y-auto px-3 pb-4">
-          {groups.map((group) => (
-            <section key={group.label}>
-              <p className="mb-1.5 px-3 text-[11px] font-bold tracking-wide text-muted">{group.label}</p>
-              <div className="space-y-0.5">
-                {group.items.map((n) => {
-                  const targetSec = n.to.startsWith('/admin/system') ? (n.to.split('section=')[1] || 'security') : null;
-                  const active = targetSec
-                    ? location.pathname === '/admin/system' && (new URLSearchParams(location.search).get('section') || 'security') === targetSec
-                    : undefined;
-                  return (
-                    <NavLink key={n.to} to={n.to} end={n.end} title={n.desc} className={({ isActive }) => cx('flex h-10 items-center gap-3 rounded-xl px-3 text-[14px] font-medium transition', (active ?? isActive) ? 'bg-fg text-canvas' : 'text-fg hover:bg-fg/[0.06]')}>
-                      <n.icon className="h-[18px] w-[18px]" />{n.label}
-                      {n.badge && alerts.counts[n.badge] > 0 && <span className="ms-auto rounded-full bg-sale px-2 text-xs font-bold text-on-sale">{alerts.counts[n.badge]}</span>}
-                    </NavLink>
-                  );
-                })}
-              </div>
-            </section>
-          ))}
+        <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 pb-4">
+          <NavGroups groups={groups} counts={alerts.counts} />
         </nav>
         <div className="border-t border-line p-3">
           <button type="button" onClick={onLogout} className="flex h-11 w-full items-center gap-3 rounded-xl px-3 text-[15px] font-medium text-muted hover:bg-fg/[0.06]">
@@ -298,27 +281,9 @@ function Shell({ onLogout }) {
     <div className="min-h-dvh bg-canvas" dir="rtl">
       {/* ── Desktop Sidebar ─────────────────────────── */}
       <aside className="fixed inset-y-0 start-0 z-30 hidden w-[240px] flex-col border-e border-line bg-elevated p-4 lg:flex">
-        <div className="mb-6 px-2 pt-1"><Brand to="/admin" /><p className="mt-1 text-xs font-medium text-muted">{me?.viaKey ? 'لوحة إدارة المنصة' : `أهلًا ${me?.name || ''}`}</p></div>
-        <nav className="min-h-0 flex-1 space-y-5 overflow-y-auto pb-3">
-          {groups.map((group) => (
-            <section key={group.label}>
-              <p className="mb-1.5 px-3 text-[11px] font-bold tracking-wide text-muted">{group.label}</p>
-              <div className="space-y-1">
-                {group.items.map((n) => {
-                  const targetSec = n.to.startsWith('/admin/system') ? (n.to.split('section=')[1] || 'security') : null;
-                  const active = targetSec
-                    ? location.pathname === '/admin/system' && (new URLSearchParams(location.search).get('section') || 'security') === targetSec
-                    : undefined;
-                  return (
-                    <NavLink key={n.to} to={n.to} end={n.end} title={n.desc} className={({ isActive }) => cx('flex h-10 items-center gap-3 rounded-xl px-3 text-[14px] font-medium transition', (active ?? isActive) ? 'bg-fg text-canvas' : 'text-fg hover:bg-fg/[0.06]')}>
-                      <n.icon className="h-[18px] w-[18px]" />{n.label}
-                      {n.badge && alerts.counts[n.badge] > 0 && <span className="ms-auto rounded-full bg-sale px-2 text-xs font-bold text-on-sale">{alerts.counts[n.badge]}</span>}
-                    </NavLink>
-                  );
-                })}
-              </div>
-            </section>
-          ))}
+        <div className="mb-4 px-2 pt-1"><Brand to="/admin" /><p className="mt-1 text-xs font-medium text-muted">{me?.viaKey ? 'لوحة إدارة المنصة' : `أهلًا ${me?.name || ''}`}</p></div>
+        <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto pb-3">
+          <NavGroups groups={groups} counts={alerts.counts} />
         </nav>
         <button type="button" onClick={onLogout} className="mt-auto flex h-11 items-center gap-3 rounded-xl px-3 text-[15px] font-medium text-muted hover:bg-fg/[0.06]"><LogOut className="h-[18px] w-[18px]" />خروج</button>
       </aside>

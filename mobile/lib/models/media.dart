@@ -3,16 +3,21 @@ import '../config/app_config.dart';
 /// Order used when a requested rendition is missing.
 const _fallbackOrder = ['md', 'lg', 'sm', 'thumb', 'original'];
 
+const _widths = {'thumb': 160, 'sm': 400, 'md': 800, 'lg': 1400};
+
 /// A stored photo. The server's `serializeMedia()` sends `{ base, sizes: [{ name, width }] }`,
 /// and each rendition lives at `<base>/<name>.webp` (original is `<base>/original.jpg`).
 /// A `urls` map is also accepted for forward compatibility.
 class MediaImage {
-  const MediaImage(this.urls, {this.colorHex});
+  const MediaImage(this.urls, {this.colorHex, this.ratio});
 
   final Map<String, String> urls;
 
   /// Colour this photo shows (`#RRGGBB`), when the shop tagged it.
   final String? colorHex;
+
+  /// Width divided by height of the photo, when the server knows it.
+  final double? ratio;
 
   static MediaImage? fromJson(Object? json) {
     if (json is! Map) return null;
@@ -40,7 +45,21 @@ class MediaImage {
     }
 
     final hex = json['colorHex'];
-    return urls.isEmpty ? null : MediaImage(urls, colorHex: hex is String && hex.isNotEmpty ? hex : null);
+    final w = json['w'];
+    final h = json['h'];
+    return urls.isEmpty ? null : MediaImage(urls, colorHex: hex is String && hex.isNotEmpty ? hex : null, ratio: w is num && h is num && w > 0 && h > 0 ? w / h : null);
+  }
+
+  /// The smallest rendition that is still sharp in a space [pixels] wide (real pixels); the biggest one there is when none is enough.
+  String? best(double pixels) {
+    if (pixels <= 0) return url();
+    String? pick;
+    for (final size in _widths.entries) {
+      if (!urls.containsKey(size.key)) continue;
+      pick = size.key;
+      if (size.value >= pixels * 0.85) break;
+    }
+    return url(preferred: pick ?? 'sm');
   }
 
   /// The best rendition for [preferred], falling back through the others.

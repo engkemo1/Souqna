@@ -29,7 +29,7 @@ function useSeo({ dept, trail, lang, canonical }) {
     const own = deptName(dept, lang);
     const par = trail.length >= 2 ? deptName(trail[trail.length - 2], lang) : '';
     const name = par && !own.includes(par) ? `${own} ${par}` : own; // keeps same-named sections under different parents apart
-    const title = dept.seo?.title?.[lang] || dept.seo?.title?.ar || (lang === 'ar' ? `${name} في بنها | أسعار وموديلات | Twist` : `${name} in Banha | Prices & Styles | Twist`);
+    const title = dept.seo?.title?.[lang] || dept.seo?.title?.ar || (lang === 'ar' ? (`${name} في بنها | أسعار وموديلات | Twist`.length > 65 ? `${name} في بنها | Twist` : `${name} في بنها | أسعار وموديلات | Twist`) : `${name} in Banha | Prices & Styles | Twist`); // same rule as the server
     const desc = dept.seo?.description?.[lang] || dept.seo?.description?.ar || dept.description?.[lang] || dept.description?.ar || (lang === 'ar' ? `تسوق ${name} من محلات بنها على Twist: قارن الأسعار والموديلات من محلات كتير في مكان واحد واطلب أونلاين بسهولة.` : `Shop ${name} from many Banha stores on Twist: compare prices and styles in one place and order online.`);
     const url = `${SITE}/c/${canonical || dept.slug}`;
     document.title = title;
@@ -89,7 +89,7 @@ function Rail({ id, title, url, to, lang, ratio, onQuickAdd, min = 1 }) {
   return (
     <section ref={ref} id={id} aria-label={title} className={`${CARD} scroll-mt-24 ${open ? '' : '[content-visibility:auto] [contain-intrinsic-size:auto_440px]'}`}>
       <div className="mb-3 flex items-baseline justify-between gap-3">
-        <h2 className="min-w-0 font-display text-lg font-extrabold text-[#03244D] sm:text-xl">{title}{total > 0 && <span className="ms-2 text-[13px] font-semibold text-muted">{lang === 'ar' ? `${new Intl.NumberFormat('ar-EG').format(total)} منتج` : `${total} items`}</span>}</h2>
+        <h2 className="min-w-0 font-display text-lg font-extrabold text-[#03244D] sm:text-xl">{title}{total > 0 && <span className="ms-2 text-[13px] font-semibold text-muted">{lang === 'ar' ? `${new Intl.NumberFormat('ar-EG-u-nu-latn').format(total)} منتج` : `${total} items`}</span>}</h2>
         {canExpand && <button type="button" aria-expanded={open} onClick={() => { setOpen((v) => !v); if (open) document.getElementById(id)?.scrollIntoView({ block: 'start' }); }} className={pill}>{open ? (lang === 'ar' ? 'إخفاء' : 'Show less') : (lang === 'ar' ? 'عرض الكل' : 'Show all')}</button>}
       </div>
       {open ? (
@@ -111,7 +111,7 @@ function Rail({ id, title, url, to, lang, ratio, onQuickAdd, min = 1 }) {
                 <button type="button" onClick={() => setOpen(true)} className="flex h-full min-h-[200px] w-full flex-col items-center justify-center gap-3 rounded-2xl border-[1.5px] border-dashed border-line-strong bg-[#F6F8FB] text-center text-[#03244D] transition hover:border-fg/40 hover:bg-secondary">
                   <span className="grid h-12 w-12 place-items-center rounded-full bg-white shadow-sm"><ChevronLeft className="h-5 w-5 ltr:rotate-180" aria-hidden="true" /></span>
                   <span className="px-3 text-sm font-bold">{lang === 'ar' ? 'شوف الكل' : 'Show all'}</span>
-                  <span className="text-xs text-muted">{lang === 'ar' ? `${new Intl.NumberFormat('ar-EG').format(total - items.length)} منتج كمان` : `${total - items.length} more`}</span>
+                  <span className="text-xs text-muted">{lang === 'ar' ? `${new Intl.NumberFormat('ar-EG-u-nu-latn').format(total - items.length)} منتج كمان` : `${total - items.length} more`}</span>
                 </button>
               </div>
             )}
@@ -258,7 +258,7 @@ export default function CategoryPage() {
                   ))}
                 </nav>
                   <h1 className="font-display text-2xl font-black leading-tight text-[#03244D] sm:text-4xl">{deptName(dept, lang)}</h1>
-                  {total > 0 && <p className="mt-1 text-[13px] font-semibold text-muted">{lang === 'ar' ? `${new Intl.NumberFormat('ar-EG').format(total)} منتج` : `${total} items`}</p>}
+                  {total > 0 && <p className="mt-1 text-[13px] font-semibold text-muted">{lang === 'ar' ? `${new Intl.NumberFormat('ar-EG-u-nu-latn').format(total)} منتج` : `${total} items`}</p>}
                   {desc && <p className="mt-2 line-clamp-2 max-w-2xl text-[13px] leading-6 text-muted sm:line-clamp-none sm:text-base sm:leading-7">{desc}</p>}
                 </div>
                 {dept.cover && <div className="h-[76px] w-[76px] shrink-0 overflow-hidden rounded-2xl bg-[#EAF0F8] ring-1 ring-black/5 sm:h-32 sm:w-32"><SmartImage media={dept.cover} sizes="128px" priority className="h-full w-full" /></div>}

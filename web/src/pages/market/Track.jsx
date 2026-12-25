@@ -9,6 +9,7 @@ import { getRecentOrders, rememberOrder, trackUrl } from '../../lib/recentOrders
 import { SHOPPER_REASONS } from '../../lib/orderReasons.js';
 import MarketHeader from '../../components/market/MarketHeader.jsx';
 import TrackView from '../../components/track/TrackView.jsx';
+import SwapCard from '../../components/track/SwapCard.jsx';
 import OrderPushBanner from '../../components/track/OrderPushBanner.jsx';
 import { syncOrderPush } from '../../lib/orderPush.js';
 import Button from '../../components/ui/Button.jsx';
@@ -18,6 +19,7 @@ import SmartImage from '../../components/ui/SmartImage.jsx';
 import { SALES_WHATSAPP } from '../../config/contact.js';
 import { ErrorState, errorMessage } from '../../components/ui/States.jsx';
 import { useToast } from '../../components/ui/Toast.jsx';
+import { typePhone } from '../../lib/phone.js';
 
 const STATUS_TONE = { pending: 'bg-amber-100 text-amber-800', confirmed: 'bg-sky-100 text-sky-800', processing: 'bg-violet-100 text-violet-800', shipped: 'bg-sky-100 text-sky-800', delivered: 'bg-emerald-100 text-emerald-800', cancelled: 'bg-red-100 text-red-700' };
 
@@ -63,7 +65,7 @@ function ByToken({ token }) {
           ? <div className="rounded-3xl border border-line bg-elevated p-6 text-center"><p className="font-semibold">{t('track.notFound')}</p><Button className="mt-4" to="/track">{t('track.tryNumber')}</Button></div>
           : <ErrorState error={error} onRetry={reload} compact />)
           : !data ? <div className="space-y-4"><Skeleton className="h-72 w-full rounded-3xl" /><Skeleton className="h-48 w-full rounded-3xl" /></div>
-          : (<><ConfirmOrder order={data.order} token={token} reload={reload} />{data.order.status !== 'cancelled' && data.order.deliveryFeeStatus === 'offered' && <section className="mb-4 rounded-2xl border-2 border-brand/20 bg-elevated p-5"><h2 className="font-semibold">{ar ? 'رسوم توصيل سلة Twist' : 'Twist basket delivery fee'}</h2><p className="mt-2 text-sm text-muted">{ar ? 'رسوم التوصيل النهائية:' : 'Final delivery fee:'} <strong className="text-fg">{formatMoney(data.order.deliveryFeeQuote, lang)}</strong>. {ar ? 'مش هنبعت مندوب غير بعد موافقتك.' : 'We will dispatch only after you approve.'}</p><div className="mt-4 flex flex-wrap gap-3"><Button disabled={feeBusy} onClick={() => respondToFee(true)}>{ar ? 'موافق، كمّلوا الطلب' : 'Accept and continue'}</Button><Button variant="outline" disabled={feeBusy} onClick={() => respondToFee(false)}>{ar ? 'مش موافق' : 'Decline'}</Button></div></section>}{data.order.status !== 'cancelled' && data.order.deliveryFeeStatus === 'pending' && <p className="mb-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-900">{ar ? 'رسوم التوصيل لسه قيد التحديد. هنتواصل معاك بالسعر النهائي قبل إرسال المندوب.' : 'The delivery fee is still being determined. We will contact you with the final price before dispatch.'}</p>}{data.order.status !== 'cancelled' && data.order.deliveryFeeStatus === 'rejected' && <p className="mb-4 rounded-xl bg-red-50 p-4 text-sm text-red-800">{ar ? 'تم إيقاف التوصيل بعد رفض الرسوم. Twist هتتواصل معاك بخصوص الطلب.' : 'Delivery is paused because you declined the fee. Twist will contact you about the order.'}</p>}{!['cancelled', 'delivered'].includes(data.order.status) && <OrderPushBanner tokens={[token]} className="mb-4" />}<TrackView order={data.order} /><OrderActions order={data.order} token={token} reload={reload} />
+          : (<>{(data.order.swaps || []).map((s) => <SwapCard key={s.id} swap={s} order={data.order} token={token} reload={reload} />)}{!data.order.swaps?.length && <ConfirmOrder order={data.order} token={token} reload={reload} />}{data.order.status !== 'cancelled' && data.order.deliveryFeeStatus === 'offered' && <section className="mb-4 rounded-2xl border-2 border-brand/20 bg-elevated p-5"><h2 className="font-semibold">{ar ? 'رسوم توصيل سلة Twist' : 'Twist basket delivery fee'}</h2><p className="mt-2 text-sm text-muted">{ar ? 'رسوم التوصيل النهائية:' : 'Final delivery fee:'} <strong className="text-fg">{formatMoney(data.order.deliveryFeeQuote, lang)}</strong>. {ar ? 'مش هنبعت مندوب غير بعد موافقتك.' : 'We will dispatch only after you approve.'}</p><div className="mt-4 flex flex-wrap gap-3"><Button disabled={feeBusy} onClick={() => respondToFee(true)}>{ar ? 'موافق، كمّلوا الطلب' : 'Accept and continue'}</Button><Button variant="outline" disabled={feeBusy} onClick={() => respondToFee(false)}>{ar ? 'مش موافق' : 'Decline'}</Button></div></section>}{data.order.status !== 'cancelled' && data.order.deliveryFeeStatus === 'pending' && <p className="mb-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-900">{ar ? 'رسوم التوصيل لسه قيد التحديد. هنتواصل معاك بالسعر النهائي قبل إرسال المندوب.' : 'The delivery fee is still being determined. We will contact you with the final price before dispatch.'}</p>}{data.order.status !== 'cancelled' && data.order.deliveryFeeStatus === 'rejected' && <p className="mb-4 rounded-xl bg-red-50 p-4 text-sm text-red-800">{ar ? 'تم إيقاف التوصيل بعد رفض الرسوم. Twist هتتواصل معاك بخصوص الطلب.' : 'Delivery is paused because you declined the fee. Twist will contact you about the order.'}</p>}{!['cancelled', 'delivered'].includes(data.order.status) && <OrderPushBanner tokens={[token]} className="mb-4" />}<TrackView order={data.order} /><OrderActions order={data.order} token={token} reload={reload} />
             <div className="mt-5 flex items-center justify-between gap-3 rounded-2xl border border-dashed border-line p-4 text-sm">
               <p className="text-muted">{t('track.saveLink')}</p>
               <Button size="sm" variant="outline" icon={navigator.share ? Share2 : Copy} onClick={share}>{navigator.share ? t('track.share') : t('common.copy')}</Button>
@@ -73,7 +75,7 @@ function ByToken({ token }) {
   );
 }
 
-const dateOf = (v) => { const d = new Date(String(v || '').includes('T') ? v : `${String(v || '').replace(' ', 'T')}Z`); return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('ar-EG', { day: 'numeric', month: 'long' }); };
+const dateOf = (v) => { const d = new Date(String(v || '').includes('T') ? v : `${String(v || '').replace(' ', 'T')}Z`); return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('ar-EG-u-nu-latn', { day: 'numeric', month: 'long' }); };
 const groupStatus = (list) => (list.every((o) => o.status === 'cancelled') ? 'cancelled' : list.every((o) => ['delivered', 'cancelled'].includes(o.status)) ? 'delivered' : 'active');
 
 /** /track — "My orders": everything ordered from this device (private tokens kept in the browser, no account), grouped by checkout, plus a number + phone lookup for any other order. */
@@ -147,6 +149,7 @@ function Lookup() {
                         <div className="min-w-0"><p className="truncate font-semibold">{tr(o.store.name)}</p><p className="font-mono text-xs text-muted" dir="ltr">{o.number}</p></div>
                         <span className={`shrink-0 rounded-full px-3 py-1 text-[13px] font-semibold ${STATUS_TONE[o.status]}`}>{t(`track.s.${o.status}`)}</span>
                       </div>
+                      {o.swaps?.length > 0 && <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-[13px] font-semibold text-amber-900">{L('قطعة خلصت: ادخل اختار بديلها', 'A piece sold out: tap to pick a replacement')}</p>}
                       <div className="mt-3 flex items-center gap-3">
                         <div className="flex gap-2">{o.items.slice(0, 4).map((i, k) => <SmartImage key={k} media={i.image} ratio="4 / 5" sizes="56px" className="w-14 rounded-lg" />)}</div>
                         <p className="min-w-0 flex-1 truncate text-xs text-muted">{o.items.map((i) => `${tr(i.name)} ×${i.qty}`).join('، ')}</p>
@@ -168,7 +171,7 @@ function Lookup() {
         {showFind && (
           <form onSubmit={submit} className="mt-3 space-y-4 rounded-3xl border border-line bg-elevated p-5">
             <Field label={t('success.orderNumber')}><Input dir="ltr" value={f.number} onChange={(e) => setF({ ...f, number: e.target.value })} placeholder="LA-10005" className="text-start" autoCapitalize="characters" required /></Field>
-            <Field label={t('track.phone')}><Input dir="ltr" inputMode="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} placeholder="01XXXXXXXXX" className="text-start" required /></Field>
+            <Field label={t('track.phone')}><Input dir="ltr" inputMode="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: typePhone(e.target.value) })} placeholder="01XXXXXXXXX" className="text-start" required /></Field>
             {err && <p role="alert" className="text-[13px] font-medium text-sale">{err}</p>}
             <Button type="submit" size="lg" full loading={busy}>{t('track.go')}</Button>
           </form>
@@ -253,7 +256,7 @@ function OrderActions({ order, token, reload }) {
         <form onSubmit={save} className="mt-4 space-y-3 rounded-2xl bg-surface p-4">
           <p className="text-xs leading-5 text-muted">{L('اكتب بس اللي عاوز تغيّره. المنطقة مش بتتغير من هنا لأن سعر التوصيل مرتبط بيها؛ لو محتاج تغيّرها كلمنا واتساب.', 'Fill only what you want to change. The area cannot be changed here because the delivery price depends on it; message us for that.')}{multi ? ' ' + L('التعديل بيتطبق على كل محلات السلة.', 'Changes apply to every shop in the basket.') : ''}</p>
           <Field label={L('الاسم', 'Name')}><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} autoComplete="name" /></Field>
-          <Field label={L('رقم الموبايل', 'Mobile number')}><Input dir="ltr" inputMode="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} placeholder="01XXXXXXXXX" className="text-start" /></Field>
+          <Field label={L('رقم الموبايل', 'Mobile number')}><Input dir="ltr" inputMode="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: typePhone(e.target.value) })} placeholder="01XXXXXXXXX" className="text-start" /></Field>
           <Field label={L('العنوان الجديد بالتفصيل', 'New full address')}><Textarea rows={2} value={f.address} onChange={(e) => setF({ ...f, address: e.target.value })} placeholder={L('الشارع ورقم العمارة والدور وأقرب علامة', 'Street, building, floor, landmark')} /></Field>
           <Field label={L('ملاحظات للمندوب', 'Note for the courier')}><Textarea rows={2} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></Field>
           {err && <p role="alert" className="text-[13px] font-medium text-sale">{err}</p>}

@@ -51,7 +51,7 @@ test('offer display settings (fit, shape, text colour, font) are saved, returned
     const display = { fit: 'contain', focus: 'top', ratio: 'auto', text_color: '#F5D77A', font: 'cairo' };
     const made = await t.post('/owner/promotions', offer({ name_ar: 'عرض بشكل مخصص', display }), A.token);
     assert.equal(made.status, 201);
-    assert.deepEqual(made.body.offer.display, display);
+    assert.deepEqual(made.body.offer.display, { ...display, text_position: 'bottom-start', banner_url: '' }, 'saved as sent, the rest gets its default');
     const id = made.body.offer.id;
     const edited = await t.put(`/owner/promotions/${id}`, offer({ name_ar: 'عرض بشكل مخصص', display: { ...display, fit: 'cover' } }), A.token);
     assert.equal(edited.body.offer.display.fit, 'cover');

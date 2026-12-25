@@ -242,6 +242,7 @@ class _OrderTile extends StatelessWidget {
                     Text('طلب ${order.number}', style: const TextStyle(fontWeight: FontWeight.w800, color: kNavy)),
                     const SizedBox(height: 3),
                     Text(status, style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 13)),
+                    if (order.swaps.isNotEmpty) const Text('قطعة خلصت: اختار بديلها', style: TextStyle(color: kOrangeInk, fontWeight: FontWeight.w800, fontSize: 12.5)),
                     if (meta.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(top: 2),

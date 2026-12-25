@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../config/app_config.dart';
@@ -166,7 +166,7 @@ class ApiClient {
       throw ApiException(0, 'network', 'تعذّر الاتصال بالسيرفر. اتأكد من الإنترنت.');
     }
     if (response.statusCode >= 200 && response.statusCode < 300) return response.bodyBytes;
-    _decode(response); // throws the mapped ApiException
+    await _decode(response); // throws the mapped ApiException
     throw ApiException(response.statusCode, 'http_${response.statusCode}', 'حصلت مشكلة. حاول تاني.');
   }
 
@@ -191,15 +191,18 @@ class ApiClient {
     return _decode(response);
   }
 
-  dynamic _decode(http.Response response) {
-    final text = utf8.decode(response.bodyBytes);
+  /// Big answers (the home page is ~400 KB) are read on another thread, so the screen never stutters while they arrive.
+  static const _bigAnswer = 40000;
+
+  static dynamic _parse(Uint8List bytes) => bytes.isEmpty ? null : jsonDecode(utf8.decode(bytes));
+
+  Future<dynamic> _decode(http.Response response) async {
+    final bytes = response.bodyBytes;
     dynamic data;
-    if (text.isNotEmpty) {
-      try {
-        data = jsonDecode(text);
-      } on FormatException {
-        throw ApiException(response.statusCode, 'bad_response', 'رد غير متوقع من السيرفر.');
-      }
+    try {
+      data = bytes.length > _bigAnswer ? await compute(_parse, bytes) : _parse(bytes);
+    } catch (_) {
+      throw ApiException(response.statusCode, 'bad_response', 'رد غير متوقع من السيرفر.');
     }
     if (response.statusCode >= 200 && response.statusCode < 300) return data;
 

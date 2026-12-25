@@ -6,7 +6,7 @@ import { useCampaigns, useCountdown } from '../../lib/campaigns.js';
 import { look } from '../../lib/campaignTheme.js';
 import { formatMoney } from '../../lib/format.js';
 
-const num = (n, lang) => new Intl.NumberFormat(lang === 'ar' ? 'ar-EG' : 'en').format(n);
+const num = (n, lang) => new Intl.NumberFormat(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en').format(n);
 
 function useNow(step) {
   const [now, setNow] = useState(() => Date.now());

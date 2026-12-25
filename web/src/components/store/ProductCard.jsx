@@ -13,6 +13,7 @@ import { useToast } from '../ui/Toast.jsx';
 import { sp } from '../../lib/store.jsx';
 import { useDesign, GRID_CLASS, kidTint } from '../../lib/design.js';
 import { cx } from '../ui/cx.js';
+import { ageLabel } from '../../lib/childSize.js';
 import { OfferChip } from '../promo/OfferCards.jsx';
 
 /** Amazon-style rating line: amber stars (partly filled for 4.3 etc.) + the number of reviews. Only shown when there is at least one real review. */
@@ -38,7 +39,7 @@ const CAN_HOVER = typeof window !== 'undefined' && !!window.matchMedia && window
 export const CARD_SIZES = '(min-width:1280px) 22vw, (min-width:1024px) 28vw, (min-width:640px) 33vw, 50vw';
 
 function ProductCard({ product: p, slug, onQuickAdd, priority, index = 0, showStore, ratio = '4 / 5.75', comparable = false }) {
-  const { t, tr } = useI18n();
+  const { t, tr, lang } = useI18n();
   const favs = useFavorites(slug);
   const toast = useToast();
   const cmp = useCompare();
@@ -174,7 +175,7 @@ function ProductCard({ product: p, slug, onQuickAdd, priority, index = 0, showSt
         <ColorDots colors={p.colors} className="mt-2" />
         {Array.isArray(p.sizes) && p.sizes.length > 0 && (
           <div className="mt-2 flex flex-wrap items-center gap-1">
-            {p.sizes.slice(0, 5).map((z) => <span key={z} className="rounded-md border border-line px-1.5 py-0.5 text-[11px] font-semibold leading-none text-fg/80">{z}</span>)}
+            {p.sizes.slice(0, 5).map((z) => <span key={z} className="rounded-md border border-line px-1.5 py-0.5 text-[11px] font-semibold leading-none text-fg/80">{ageLabel(z, lang)}</span>)}
             {p.sizes.length > 5 && <span className="text-[11px] font-semibold text-muted">+{p.sizes.length - 5}</span>}
           </div>
         )}

@@ -50,6 +50,19 @@ app.use((_req, res, next) => {
 // Content-Security-Policy: locks framing, base URI, plugins and form targets; resources stay open to https so maps, fonts and media keep working
 const r2Origin = config.r2?.publicUrl ? [config.r2.publicUrl] : [];
 const siteOrigin = config.siteUrl ? [config.siteUrl] : [];
+let hashedPage = { mtime: -1, value: "'self'" };
+/** CSP hashes of the inline scripts in the built index.html (read again after a new web build). */
+function inlineScriptHashes() {
+  try {
+    const file = path.join(config.webDist, 'index.html');
+    const mtime = fs.statSync(file).mtimeMs;
+    if (mtime !== hashedPage.mtime) {
+      const scripts = [...fs.readFileSync(file, 'utf8').matchAll(/<script>([\s\S]*?)<\/script>/g)];
+      hashedPage = { mtime, value: scripts.map((m) => `'sha256-${crypto.createHash('sha256').update(m[1]).digest('base64')}'`).join(' ') || "'self'" };
+    }
+  } catch { /* no web build next to the server (development) */ }
+  return hashedPage.value;
+}
 const CSP = {
   useDefaults: false,
   reportOnly: Boolean(config.cspReportOnly),
@@ -64,6 +77,7 @@ const CSP = {
       'https://apis.google.com',
       'https://connect.facebook.net',
       (_req, res) => `'nonce-${res.locals.cspNonce}'`,
+      () => inlineScriptHashes(), // our own small script in index.html: the nonce above makes browsers ignore 'unsafe-inline', so it was being blocked
     ],
     styleSrc: ["'self'", "'unsafe-inline'", 'https://accounts.google.com'],
     imgSrc: ["'self'", 'data:', 'blob:', 'https://tile.openstreetmap.org', 'https://*.tile.openstreetmap.org', 'https://*.googleusercontent.com', 'https://www.facebook.com', 'https://*.r2.dev', ...siteOrigin, ...r2Origin],
@@ -163,7 +177,7 @@ const isoDate = (d) => (d ? `${String(d).replace(' ', 'T').replace(/Z$/, '')}Z` 
 const CONTACT_PHONE = '+20 12 06928670';
 const CONTACT_WA = 'https://wa.me/201206928670';
 const POLICY_PAGES = {
-  returns: { title: 'سياسة الاستبدال والاسترجاع', body: `
+  returns: { title: 'سياسة الاستبدال والاسترجاع', desc: 'إزاي تستبدل أو ترجّع طلبك من تويست بنها: المنتج التالف أو غير المطلوب، تغيير المقاس أو اللون، وإلغاء الطلب قبل خروجه للتوصيل.', body: `
     <p>تويست منصة تجمع محلات الملابس في بنها، وكل طلب بيتجهّز ويتسلّم من المحل اللي اشتريت منه. عشان كده الاستبدال والاسترجاع بيتم حسب سياسة المحل، وبنساعدك في التواصل معاه.</p>
     <h2>لو المنتج وصلك تالف أو غير المطلوب</h2>
     <p>كلّمنا فورًا بعد الاستلام على واتساب أو التليفون، وابعتلنا رقم الطلب وصورة للمنتج، وهنتابع مع المحل لاستبداله أو إرجاع قيمته.</p>
@@ -172,7 +186,7 @@ const POLICY_PAGES = {
     <h2>قبل الاستلام</h2>
     <p>تقدر تلغي الطلب قبل ما يخرج للتوصيل بالتواصل معنا.</p>
     <p>رقم التواصل: <a href="tel:+201206928670" dir="ltr">${CONTACT_PHONE}</a></p>` },
-  shipping: { title: 'سياسة الشحن والتوصيل', body: `
+  shipping: { title: 'سياسة الشحن والتوصيل', desc: 'مدة ومصاريف التوصيل على تويست بنها: عادة من يوم لـ ٣ أيام عمل، والمصاريف حسب منطقتك وبتظهر قبل ما تأكد الطلب.', body: `
     <p>بنوصّل لبنها والقرى والمدن القريبة في القليوبية، وللمحافظات المتاحة وقت الطلب.</p>
     <h2>مدة التوصيل</h2>
     <p>التجهيز من اليوم نفسه لحد يوم، والتوصيل من يوم لـ يومين، يعني عادة من ١ لـ ٣ أيام عمل.</p>
@@ -181,7 +195,7 @@ const POLICY_PAGES = {
     <h2>تتبّع الطلب</h2>
     <p>بعد الطلب بتوصلك حالة طلبك، وتقدر تتابعه من صفحة تتبع الطلب.</p>
     <p>للاستفسار: <a href="tel:+201206928670" dir="ltr">${CONTACT_PHONE}</a></p>` },
-  privacy: { title: 'سياسة الخصوصية', body: `
+  privacy: { title: 'سياسة الخصوصية', desc: 'البيانات اللي تويست بنها بيجمعها عند الطلب والتصفح، بنستخدمها في إيه، بنشاركها مع مين، وإزاي تطلب تعديلها أو حذفها.', body: `
     <p>خصوصيتك مهمة عندنا. دي البيانات اللي بنتعامل معاها وليه.</p>
     <h2>اللي بنجمعه</h2>
     <p>اسمك ورقم تليفونك وعنوانك لما تعمل طلب، عشان نوصّله ونتواصل معاك بخصوصه. لو كتبت اسمك أو رقمك في صفحة إتمام الطلب ومكمّلتش، ممكن نحتفظ بيهم عشان نتواصل معاك لو احتجت مساعدة في إكمال طلبك.</p>
@@ -192,7 +206,7 @@ const POLICY_PAGES = {
     <p>مبنبيعش بياناتك. بنشاركها بس مع المحل اللي طلبت منه ومع شركة التوصيل بالقدر اللازم لتنفيذ طلبك.</p>
     <h2>حقوقك</h2>
     <p>تقدر تطلب حذف أو تعديل بياناتك بالتواصل معنا على <a href="tel:+201206928670" dir="ltr">${CONTACT_PHONE}</a>.</p>` },
-  contact: { title: 'تواصل معنا', body: `
+  contact: { title: 'تواصل معنا', desc: 'كلّم تويست بنها على التليفون أو واتساب لأي استفسار عن طلبك أو التوصيل أو الاستبدال. منصة محلات الملابس في بنها، القليوبية.', body: `
     <p>تويست بنها: منصة محلات الملابس في بنها، القليوبية.</p>
     <p>التليفون وواتساب: <a href="tel:+201206928670" dir="ltr">${CONTACT_PHONE}</a></p>
     <p><a href="${CONTACT_WA}">كلّمنا على واتساب</a></p>
@@ -202,7 +216,7 @@ for (const [slug, pg] of Object.entries(POLICY_PAGES)) {
   app.get(`/${slug}`, (_req, res) => {
     const url = `${SITE_ORIGIN}/${slug}`;
     const links = Object.entries(POLICY_PAGES).map(([k, v]) => `<a href="/${k}">${v.title}</a>`).join(' · ');
-    res.set('Cache-Control', 'public, max-age=3600').type('html').send(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${pg.title} | Twist بنها</title><meta name="description" content="${pg.title} على تويست بنها."><link rel="canonical" href="${url}"><style>body{font-family:system-ui,Segoe UI,Tahoma,sans-serif;max-width:720px;margin:0 auto;padding:24px 16px;line-height:1.9;color:#222}h1{font-size:1.5rem}h2{font-size:1.1rem;margin-top:1.5rem}a{color:#0b5fd8}nav{margin-top:2rem;font-size:.9rem}</style></head><body><p><a href="/">← تويست بنها</a></p><h1>${pg.title}</h1>${pg.body}<nav>${links}</nav></body></html>`);
+    res.set('Cache-Control', 'public, max-age=3600').type('html').send(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${pg.title} | Twist بنها</title><meta name="description" content="${pg.desc}"><link rel="canonical" href="${url}"><meta property="og:type" content="website"><meta property="og:locale" content="ar_EG"><meta property="og:site_name" content="Twist"><meta property="og:title" content="${pg.title} | Twist بنها"><meta property="og:description" content="${pg.desc}"><meta property="og:url" content="${url}"><meta property="og:image" content="${SITE_ORIGIN}/brand/twist-share.png"><meta name="twitter:card" content="summary_large_image"><style>body{font-family:system-ui,Segoe UI,Tahoma,sans-serif;max-width:720px;margin:0 auto;padding:24px 16px;line-height:1.9;color:#222}h1{font-size:1.5rem}h2{font-size:1.1rem;margin-top:1.5rem}a{color:#0b5fd8}nav{margin-top:2rem;font-size:.9rem}</style></head><body><p><a href="/">← تويست بنها</a></p><h1>${pg.title}</h1>${pg.body}<nav>${links}</nav></body></html>`);
   });
 }
 
@@ -269,7 +283,7 @@ app.get('/sitemap.xml', (_req, res) => {
 app.use((req, res, next) => {
   // internal search results, request forms and store "shop" filter/sort pages are for shoppers, not for Google (they were showing up as thin duplicate pages)
   // private / transactional app screens (also disallowed in robots.txt): never index them if a crawler ignores robots
-  if (/^\/(account|market-cart|favorites|market-checkout|market-order-success|login|register|visual|track|admin|dashboard|pos)(\/|$)/.test(req.path)) res.set('X-Robots-Tag', 'noindex');
+  if (/^\/(account|market-cart|favorites|market-checkout|market-order-success|login|register|visual|track|admin|dashboard|pos|compare|room|scan|setup|invite)(\/|$)/.test(req.path)) res.set('X-Robots-Tag', 'noindex');
   if (req.path === '/search' || req.path === '/request' || req.path.startsWith('/request/') || /^\/s\/[^/]+\/(shop|search|categories|favorites)\/?$/.test(req.path)) res.set('X-Robots-Tag', 'noindex, follow');
   if (req.path.startsWith('/s/')) {
     const [, , slug, ...tail] = req.path.split('/');
@@ -391,6 +405,10 @@ if (fs.existsSync(config.webDist)) {
   const ldTag = (o) => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`;
   const withLd = (html, objs) => html.replace('</head>', `${objs.map(ldTag).join('')}</head>`);
   const trunc = (x, n = 155) => { const t = String(x || '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t; };
+  /** The shop's current address when the link carries an old one (the shop was renamed), else null. Google keeps the old links for months. */
+  const movedStore = (slug) => {
+    try { return q.get("SELECT s.slug AS slug FROM store_slug_aliases a JOIN stores s ON s.id=a.store_id WHERE a.old_slug=? AND s.slug<>a.old_slug AND s.status='active'", [slug])?.slug || null; } catch { return null; }
+  };
   app.get('/s/:slug/p/:pslug', (req, res, next) => {
     try {
       const red = q.get('SELECT target_path, status_code FROM slug_redirects WHERE source_path=?', [`/s/${req.params.slug}/p/${req.params.pslug}`]);
@@ -402,6 +420,8 @@ if (fs.existsSync(config.webDist)) {
       WHERE s.slug=? AND p.slug=?`, [req.params.slug, req.params.pslug]);
 
     if (!item) {
+      const moved = movedStore(req.params.slug);
+      if (moved) return res.redirect(301, `/s/${moved}/p/${encodeURIComponent(req.params.pslug)}`);
       logNotFound(req);
       return notFoundPage(res);
     }
@@ -427,7 +447,9 @@ if (fs.existsSync(config.webDist)) {
     const title = baseTitle.length + 13 > 60 ? baseTitle : `${baseTitle} | Twist بنها`;
     const baseDesc = String(item.seo_description || item.description_ar || '').replace(/\s+/g, ' ').trim();
     const autoDesc = `${item.name_ar}${model} من ${item.store_name_ar} في بنها بسعر ${item.price} ج.م. توصيل خلال ١-٣ أيام. اطلب أونلاين من Twist.`;
-    const description = trunc(baseDesc.length >= 70 ? baseDesc : (baseDesc ? `${baseDesc.replace(/[.،]+$/, '')}. ${autoDesc}` : autoDesc));
+    // the same text pasted on several products of the store: start with this product's name and price so every page has its own description
+    const sharedDesc = baseDesc.length >= 70 && !item.seo_description && (q.get("SELECT COUNT(*) AS n FROM products p JOIN stores s ON s.id=p.store_id WHERE s.slug=? AND p.status='active' AND substr(trim(p.description_ar),1,60)=substr(trim(?),1,60)", [req.params.slug, item.description_ar])?.n || 0) > 1;
+    const description = trunc(sharedDesc ? `${trunc(item.name_ar, 60)}${model} بسعر ${item.price} ج.م. ${baseDesc}` : baseDesc.length >= 70 ? baseDesc : (baseDesc ? `${baseDesc.replace(/[.،]+$/, '')}. ${autoDesc}` : autoDesc));
     const image = imageBase ? `${imageBase.startsWith('http') ? '' : SITE_ORIGIN}${imageBase}/original.jpg` : `${SITE_ORIGIN}/brand/twist-share.png`;
     const html = readIndexHtml();
     const inStock = !item.track_stock || item.stock > 0;
@@ -466,7 +488,8 @@ if (fs.existsSync(config.webDist)) {
     const trail = []; for (let c = d, i = 0; c && i < 10; c = by.get(c.parent), i++) trail.unshift(c);
     const url = `${SITE_ORIGIN}/c/${encodeURIComponent(publicSlug(d.slug))}`;
     const par = trail.length >= 2 ? trail[trail.length - 2].name.ar : ''; const dn = par && !d.name.ar.includes(par) ? `${d.name.ar} ${par}` : d.name.ar; // same name under two parents (جاكيتات حريمي / رجالي) must not give two identical titles
-    const title = d.seo?.title?.ar || `${dn} في بنها | أسعار وموديلات | Twist`;
+    const longTitle = `${dn} في بنها | أسعار وموديلات | Twist`;
+    const title = d.seo?.title?.ar || (longTitle.length > 65 ? `${dn} في بنها | Twist` : longTitle); // Google cuts longer titles
     const description = d.seo?.description?.ar || d.description?.ar || `تسوق ${dn} من محلات بنها على Twist: قارن الأسعار والموديلات من محلات كتير في مكان واحد واطلب أونلاين بسهولة.`;
     const image = d.images?.hero ? `${d.images.hero.startsWith('http') ? '' : SITE_ORIGIN}${d.images.hero}` : `${SITE_ORIGIN}/brand/twist-share.png`;
     const ld = { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [{ name: 'الرئيسية', item: `${SITE_ORIGIN}/` }, ...trail.map((c) => ({ name: c.name.ar, item: `${SITE_ORIGIN}/c/${encodeURIComponent(publicSlug(c.slug))}` }))].map((x, i) => ({ '@type': 'ListItem', position: i + 1, name: x.name, item: x.item })) };
@@ -478,6 +501,8 @@ if (fs.existsSync(config.webDist)) {
     const store = q.get("SELECT id, name_ar, description_ar, logo_media_id, cover_media_id FROM stores WHERE slug=? AND status='active' AND hidden=0 AND search_indexable=1", [req.params.slug]);
     if (!store) {
       const any = q.get('SELECT status FROM stores WHERE slug=?', [req.params.slug]);
+      const moved = any ? null : movedStore(req.params.slug);
+      if (moved) return res.redirect(301, `/s/${moved}`);
       if (!any) return notFoundPage(res);
       return any.status === 'active' ? next() : goneStorePage(res);
     }
@@ -582,6 +607,15 @@ if (fs.existsSync(config.webDist)) {
   app.get(/^\/assets\//, (_req, res) => res.status(404).type('text/plain').send('Not found'));
   // first path segment of every page the web app really has (App.jsx); anything else is a 404
   const KNOWN_APP_ROUTES = /^\/(stores|search|c|market-cart|market-checkout|market-order-success|favorites|visual|login|register|setup|track|join|account|look|look-of-day|a|legal|about|categories|compare|custom-design|invite|room|services|request|play|pos|scan|s|dashboard|admin)(\/|$)/;
+  // public pages without their own route above: each needs its own title/description, otherwise they all repeat the home page's
+  const APP_PAGE_SEO = {
+    '/about': ['عن تويست | سوق الملابس أونلاين', 'تويست سوق أونلاين بيجمع محلات الملابس في مكان واحد. اطلب من بيتك، ادفع عند الاستلام، وإحنا نوصّلك.', 'عن تويست'],
+    '/categories': ['كل أقسام الملابس والأزياء في بنها | Twist', 'تصفّح كل أقسام تويست: حريمي ورجالي وأطفال وأحذية وشنط وإكسسوارات من محلات بنها، واطلب أونلاين بسهولة.', 'كل الأقسام'],
+    '/services': ['خدمات تويست: بحث بصورة وتصميم خاص | Twist بنها', 'خدمات تويست غير التسوّق العادي: مساعدة الستايل تويلا، البحث بصورة، طلب منتج مش لاقيه، تصميم خاص وتتبّع الطلب.', 'خدمات تويست'],
+    '/custom-design': ['تصميم ملابس حسب الطلب في بنها | Twist', 'أي تصميم ملابس في دماغك بيتنفّذ لك: يونيفورم وتيشيرتات وفساتين وأكتر. ابعت فكرتك أو صورتك لتويست بنها ونتواصل معاك.', 'تصميم ملابس حسب الطلب'],
+    '/legal/privacy': ['الخصوصية وحماية البيانات | Twist بنها', 'تفاصيل الخصوصية وحماية بياناتك على منصة تويست بنها، وإزاي تتواصل معانا بخصوصها.', 'الخصوصية وحماية البيانات'],
+    '/legal/terms': ['الشروط والأحكام | Twist بنها', 'شروط وأحكام استخدام منصة تويست بنها للتسوق من محلات الملابس أونلاين.', 'الشروط والأحكام'],
+  };
   app.get('*', (req, res) => {
     const hit = APP_SHELLS.find(([re]) => re.test(req.path));
     if (/\.[a-z0-9]{2,5}$/i.test(req.path) && !/^\/(s|c|a|look|track)\//.test(req.path)) return res.status(404).type('text/plain').send('Not found'); // a missing file (image, script...) is not an HTML page
@@ -594,6 +628,8 @@ if (fs.existsSync(config.webDist)) {
       // any other app page must not claim the home page as its canonical (index.html's default): point it at itself, query stripped
       const self = `${SITE_ORIGIN}${req.path === '/' ? '/' : req.path.replace(/\/+$/, '')}`;
       const generic = readIndexHtml().replace(/<link rel="canonical" href="[^"]*"\s*\/>/, `<link rel="canonical" href="${esc(self)}" />`).replace(/<meta property="og:url" content="[^"]*"\s*\/>/, `<meta property="og:url" content="${esc(self)}" />`);
+      const own = APP_PAGE_SEO[req.path.replace(/\/+$/, '')];
+      if (own) return res.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=1800').type('html').send(withSeo(readIndexHtml(), { title: own[0], description: own[1], url: self, image: `${SITE_ORIGIN}/brand/twist-share.png`, h1: own[2], intro: own[1] }));
       return res.set('Cache-Control', 'no-cache').type('html').send(generic);
     }
     const html = readIndexHtml()
@@ -659,6 +695,8 @@ export function startServer(existingServer) {
     // the warm-up handler answers {status:'starting'} to every request — drop it, or it would keep answering first
     existingServer.removeAllListeners('request');
     existingServer.on('request', app);
+    const waited = existingServer.releaseHeld?.(app); // visitors who arrived while the app was starting
+    if (waited) console.log(`[boot] answered ${waited} request(s) that waited for startup`);
     activeHttpServer = existingServer;
     console.log(`Twist API ready on http://localhost:${config.port}`);
   } else {

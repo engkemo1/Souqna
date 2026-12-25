@@ -22,6 +22,7 @@ import { useAuth } from '../../lib/auth.jsx';
 import { printBlock, orderSlipHtml } from '../../lib/printSheets.js';
 import { SHOP_REASONS } from '../../lib/orderReasons.js';
 import { orderUrl } from '../../lib/qr/index.js';
+import MissingPiece from '../../components/MissingPiece.jsx';
 import PageTransition from '../../components/PageTransition.jsx';
 import { cx } from '../../components/ui/cx.js';
 
@@ -246,6 +247,7 @@ export default function OrderDetail() {
                       {it.tryRole && <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[11px] font-bold text-sky-800">{it.tryRole === 'alt' ? (lang === 'ar' ? 'مقاس للتجربة' : 'Try size') : (lang === 'ar' ? 'المقاس المطلوب' : 'Ordered size')}{it.tryResult === 'returned' ? (lang === 'ar' ? ' · رجع' : ' · returned') : ''}</span>}
                       {it.returnedQty > 0 && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">{lang === 'ar' ? `مرتجع ${it.returnedQty}` : `Returned ${it.returnedQty}`}</span>}
                     </p>
+                    <MissingPiece item={it} name={tr(it.name)} canReport={o.canReportMissing} send={(method) => api(`/owner/orders/${id}/items/${it.id}/missing`, { method, body: method === 'POST' ? {} : undefined })} onDone={async () => { invalidate('/owner/products'); await reload(); }} />
                   </div>
                   {it.isGift ? <span className="font-semibold text-success">{lang === 'ar' ? 'مجانًا' : 'Free'}</span> : it.promoDiscount > 0 ? <span className="flex flex-col items-end leading-tight"><s className="text-xs text-muted tabular">{formatMoney(it.price * it.qty, lang)}</s><span className="font-semibold text-success tabular">{formatMoney(it.price * it.qty - it.promoDiscount, lang)}</span></span> : <span className="font-semibold tabular">{formatMoney(it.price * it.qty, lang)}</span>}
                 </li>

@@ -124,6 +124,7 @@ const More = lazy(() => import('./pages/dashboard/More.jsx'));
 
 import BackToTop from './components/ui/BackToTop.jsx';
 import CampaignLayer from './components/campaign/CampaignLayer.jsx';
+import SiteMessage from './components/market/SiteMessage.jsx';
 
 function Root() {
   const { pathname } = useLocation();
@@ -140,6 +141,7 @@ function Root() {
       <CampaignLayer pathname={pathname} />
       <Outlet />
       <BackToTop />
+      <SiteMessage />
       <ScrollRestoration getKey={(loc) => loc.pathname} />
     </Suspense>
   );

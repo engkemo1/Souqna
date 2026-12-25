@@ -12,8 +12,8 @@ export default function ProductRail({ title, items, loading, to, tone = '' }) {
   if (!loading && (!items?.length || items.length < 2)) return null;
   return (
     <section className={`${tone} [content-visibility:auto] [contain-intrinsic-size:auto_520px]`}>
-      <div className="container py-10 sm:py-12">
-        <div className="mb-6 flex items-end justify-between gap-3">
+      <div className="container py-6 sm:py-12">
+        <div className="mb-4 flex items-end sm:mb-6 justify-between gap-3">
           <h2 className="font-display text-display-sm font-bold">{title}</h2>
           {to && <Link to={to} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-line-strong bg-elevated px-4 text-sm font-bold text-[#03244D] transition hover:border-fg/40 hover:bg-secondary active:scale-95">{t('market.seeAll')}<ArrowRight className="h-4 w-4 rtl:rotate-180" aria-hidden="true" /></Link>}
         </div>

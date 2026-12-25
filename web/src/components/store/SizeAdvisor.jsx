@@ -16,6 +16,13 @@ const NO_CHART = ['bags', 'hijab', 'accessories', 'abaya', 'jalabiya', 'shoes'];
 /** What the shop says about how this piece fits (set once in the seller dashboard). */
 export function fitNote(product, lang) {
   const ar = lang === 'ar';
+  const b = product?.buyersFit; // what people who received it answered: stronger than any guess, so it comes first
+  if (b) {
+    const who = ar ? `${b.pct}٪ من اللي اشتروها قالوا` : `${b.pct}% of buyers say`;
+    if (b.fit === 'small') return ar ? `${who} بتطلع ضيقة: خد مقاس أكبر.` : `${who} it runs small: size up.`;
+    if (b.fit === 'large') return ar ? `${who} بتطلع واسعة: ممكن تاخد مقاس أصغر.` : `${who} it runs large: you may size down.`;
+    return ar ? `${who} المقاس مظبوط.` : `${who} it fits true to size.`;
+  }
   if (product?.sizeFit === 'small') return ar ? 'المحل بيقول: التفصيل ضيق شوية، فكّر تاخد مقاس أكبر.' : 'The shop says it runs small: consider sizing up.';
   if (product?.sizeFit === 'large') return ar ? 'المحل بيقول: التفصيل واسع شوية، ممكن تاخد مقاس أصغر.' : 'The shop says it runs large: you may size down.';
   if (product?.sizeFit === 'true') return ar ? 'المحل بيقول: المقاس مظبوط على الجداول.' : 'The shop says it fits true to size.';

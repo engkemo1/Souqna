@@ -194,6 +194,13 @@ export function logSearch(term, found) {
   } catch { /* logging must never break search */ }
 }
 
+/** The half-typed word («شن») found nothing by itself but finds products once completed: take back the «no result» just logged for it today. */
+export function undoMiss(term) {
+  try { q.run('UPDATE search_terms SET misses=misses-1 WHERE day=? AND term=? AND misses>0', [cairoDay(), normTerm(term)]); } catch { /* logging must never break search */ }
+}
+/** Admin: remove a word (a test, a typo) from the search reports. Returns how many daily rows went. */
+export const forgetTerm = (term) => q.run('DELETE FROM search_terms WHERE term=?', [normTerm(term)]).changes;
+
 export const EVENTS = ['checkout_start', 'add_to_cart'];
 export function trackEvent(name) {
   if (!EVENTS.includes(name)) return false;

@@ -1,3 +1,4 @@
+import '../util/color_name.dart';
 import 'bilingual.dart';
 import 'media.dart';
 
@@ -10,10 +11,12 @@ class ProductColor {
   final String hex;
   final String? name;
 
-  factory ProductColor.fromJson(Map<String, dynamic> j) => ProductColor(
-        hex: (j['hex'] ?? '').toString(),
-        name: j['name'] is String ? j['name'] as String : null,
-      );
+  /// The server sends `name_ar`; a colour the shop did not name gets the name of the closest known one.
+  factory ProductColor.fromJson(Map<String, dynamic> j) {
+    final hex = (j['hex'] ?? '').toString();
+    final names = [j['name_ar'], j['name'], colorNameOf(hex), j['name_en']];
+    return ProductColor(hex: hex, name: names.whereType<String>().map((n) => n.trim()).where((n) => n.isNotEmpty).firstOrNull);
+  }
 }
 
 /// One product in a grid, from `serializeCards()`.
@@ -128,7 +131,25 @@ class ProductDetail {
     this.categoryName,
     this.noReturn = false,
     this.related = const [],
+    this.buyersFit,
+    this.department = '',
+    this.attrs = const {},
+    this.saleEndsAt,
   });
+
+  /// «70٪ من اللي اشتروها قالوا بتطلع ضيقة…»: null until enough buyers agree.
+  final String? buyersFit;
+
+  static String? _fitText(Object? v) {
+    if (v is! Map) return null;
+    final who = '${_num(v['pct']).toInt()}٪ من اللي اشتروها قالوا';
+    return switch (v['fit']) {
+      'small' => '$who بتطلع ضيقة: خد مقاس أكبر.',
+      'large' => '$who بتطلع واسعة: ممكن تاخد مقاس أصغر.',
+      'true' => '$who المقاس مظبوط.',
+      _ => null,
+    };
+  }
 
   final ProductCard card;
   final Bilingual description;
@@ -141,6 +162,17 @@ class ProductDetail {
   final String? categoryName;
   final bool noReturn;
   final List<ProductCard> related;
+
+  /// Section slug, and the product's own details by key (fit, occasion…); see [productSpecs].
+  final String department;
+  final Map<String, dynamic> attrs;
+
+  /// When the timed discount ends.
+  final DateTime? saleEndsAt;
+
+  /// Is there anything to buy in this colour and / or size? A combination the shop never listed counts as sold out.
+  bool canBuy({String? color, String? size}) =>
+      variants.isEmpty || variants.any((v) => (color == null || v.color == color) && (size == null || v.size == size) && (!trackStock || v.stock > 0));
 
   factory ProductDetail.fromJson(Map<String, dynamic> j, {List<ProductCard> related = const []}) => ProductDetail(
         card: ProductCard.fromJson(j),
@@ -160,7 +192,39 @@ class ProductDetail {
         categoryName: j['category'] is Map ? Bilingual.fromJson((j['category'] as Map)['name']).pick() : null,
         noReturn: j['noReturn'] == true,
         related: related,
+        buyersFit: _fitText(j['buyersFit']),
+        department: (j['department'] ?? '').toString(),
+        attrs: j['attrs'] is Map<String, dynamic> ? j['attrs'] as Map<String, dynamic> : const {},
+        saleEndsAt: j['saleEndsAt'] is num ? DateTime.fromMillisecondsSinceEpoch((j['saleEndsAt'] as num).toInt()) : null,
       );
+}
+
+/// The product's own details in words («القصّة: واسع»), named by its section's definitions.
+/// Fields meant for the shop only, and the ones already shown elsewhere on the page, are left out.
+List<({String label, String value})> productSpecs(Map<String, dynamic> attrs, List<Map<String, dynamic>> definitions, {Set<String> skip = const {}}) {
+  final out = <({String label, String value})>[];
+  for (final d in definitions) {
+    final value = attrs[d['key']];
+    if (d['merchant_only'] == true || skip.contains(d['key']) || value == null || value == '') continue;
+    String word(Object? v) {
+      final options = d['options'];
+      if (options is List) {
+        for (final o in options) {
+          if (o is Map && o['v'] == v && o['ar'] is String) return o['ar'] as String;
+        }
+      }
+      return '$v';
+    }
+
+    final text = switch (value) {
+      true => 'أيوه',
+      false => 'لأ',
+      final List<dynamic> list => list.map(word).join(' · '),
+      _ => [word(value), if (d['unit'] is String) d['unit'] as String].join(' '),
+    };
+    if (text.trim().isNotEmpty) out.add((label: '${d['ar'] ?? d['key']}', value: text.trim()));
+  }
+  return out;
 }
 
 /// One customer review.

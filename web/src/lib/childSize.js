@@ -15,7 +15,9 @@ export function ageFromText(text, ar = true) {
 /** Kids' age sizes are stored in one compact spelling ("3Y", "2-5Y", "6-12M"); shoppers must see words: "3 سنين", "2–5 سنين", "6–12 شهور". Anything else (S, M, 42…) passes through untouched. */
 const AGE = /^(\d{1,2})(?:\s*[-–]\s*(\d{1,2}))?\s*([YM])$/i;
 export function ageLabel(size, lang = 'ar') {
-  const m = AGE.exec(toAscii(size).trim()); if (!m) return size;
+  if (lang === 'ar' && /^(free|one) ?size$/i.test(String(size || '').trim())) return 'فري سايز';
+  const m = AGE.exec(toAscii(size).trim());
+  if (!m) return /^(?=.*[sml])[\dxsml\s/–-]+$/i.test(String(size || '').trim()) ? String(size).trim().toUpperCase() : size; // «M-l», «Xl-xxl» as shops type them → M-L, XL-XXL
   const a = +m[1]; const b = m[2] ? +m[2] : null; const year = m[3].toUpperCase() === 'Y'; const n = b ?? a;
   const num = b ? `${a}–${b}` : String(a);
   if (lang !== 'ar') return `${num} ${year ? (n === 1 && !b ? 'yr' : 'yrs') : 'mo'}`;
@@ -45,4 +47,11 @@ export function cartSizeText(line, lang = 'ar') {
   if (line?.sizeLabel) return line.sizeLabel;
   if (isGenericSizeLabel(line?.size)) return lang === 'ar' ? 'مقاس غير محدد' : 'Size not specified';
   return ageLabel(line?.size || '', lang);
+}
+
+/** «مقاس L» — a bare «1» or «L» next to the colour did not say what it is. */
+export function sizeWithWord(line, lang = 'ar') {
+  if (!line?.size && !line?.sizeLabel) return '';
+  const s = cartSizeText(line, lang);
+  return /^(مقاس|فري|size|free|one)/i.test(s) ? s : `${lang === 'ar' ? 'مقاس' : 'Size'} ${s}`;
 }

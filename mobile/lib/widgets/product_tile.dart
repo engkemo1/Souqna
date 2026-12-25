@@ -20,6 +20,7 @@ void openProduct(BuildContext context, ProductCard product, {String? storeSlug, 
         storeSlug: slug,
         storeName: storeName ?? product.storeName ?? '',
         productSlug: product.slug,
+        card: product,
       ),
     ),
   );
@@ -49,7 +50,6 @@ class _ProductTileState extends State<ProductTile> {
   @override
   Widget build(BuildContext context) {
     final product = widget.product;
-    final image = product.image?.url(preferred: 'md');
     final fav = context.select<FavoritesState, bool>((f) => f.isFavorite(product.id));
     final hasRating = (product.rating ?? 0) > 0 && product.ratingCount > 0;
     return GestureDetector(
@@ -76,7 +76,7 @@ class _ProductTileState extends State<ProductTile> {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    NetImage(url: image),
+                    product.image == null ? const NetImage(url: null) : NetImage.media(product.image),
                     if (product.isNew && product.discount <= 0)
                       const Positioned(top: 8, right: 8, child: _Badge('جديد', kNavy)),
                     Positioned(

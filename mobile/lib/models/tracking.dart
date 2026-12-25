@@ -76,7 +76,15 @@ class TrackedItem {
     this.image,
     this.productId,
     this.reviewed = false,
+    this.askFit = false,
+    this.fit,
   });
+
+  /// A sized piece the shopper received: «المقاس طلع إيه؟» can be asked.
+  final bool askFit;
+
+  /// The answer already given: small | true | large.
+  final String? fit;
 
   /// Null when the product was removed from the shop.
   final int? productId;
@@ -100,6 +108,66 @@ class TrackedItem {
         image: MediaImage.fromJson(j['image']),
         productId: j['productId'] is num ? (j['productId'] as num).toInt() : null,
         reviewed: j['reviewed'] == true,
+        askFit: j['askFit'] == true,
+        fit: _str(j['fit']),
+      );
+}
+
+/// One piece the shopper can take instead of a sold-out one. [total] is the order's total with it, [diff] the change.
+class SwapOption {
+  const SwapOption({required this.productId, required this.variantId, required this.name, required this.price, required this.total, required this.diff, this.color, this.size, this.image, this.sameProduct = false});
+
+  final int productId;
+  final int? variantId;
+  final String name;
+  final num price;
+  final num total;
+  final num diff;
+  final String? color;
+  final String? size;
+  final MediaImage? image;
+  final bool sameProduct;
+
+  factory SwapOption.fromJson(Map<String, dynamic> j) => SwapOption(
+        productId: _num(j['productId']).toInt(),
+        variantId: j['variantId'] is num ? (j['variantId'] as num).toInt() : null,
+        name: _ar(j['name']),
+        price: _num(j['price']),
+        total: _num(j['total']),
+        diff: _num(j['diff']),
+        color: _str(j['color']),
+        size: _str(j['size']),
+        image: MediaImage.fromJson(j['image']),
+        sameProduct: j['sameProduct'] == true,
+      );
+}
+
+/// A piece of the order that turned out to be sold out and waits for the shopper's choice.
+class TrackSwap {
+  const TrackSwap({required this.id, required this.name, required this.qty, required this.only, required this.options, this.color, this.size, this.image, this.removeTotal});
+
+  final int id;
+  final String name;
+  final int qty;
+  final String? color;
+  final String? size;
+  final MediaImage? image;
+
+  /// It is the only piece left: dropping it cancels the order.
+  final bool only;
+  final num? removeTotal;
+  final List<SwapOption> options;
+
+  factory TrackSwap.fromJson(Map<String, dynamic> j) => TrackSwap(
+        id: _num(j['id']).toInt(),
+        name: _ar(j['name']),
+        qty: _num(j['qty']).toInt(),
+        color: _str(j['color']),
+        size: _str(j['size']),
+        image: MediaImage.fromJson(j['image']),
+        only: j['only'] == true,
+        removeTotal: j['removeTotal'] is num ? j['removeTotal'] as num : null,
+        options: _list(j['options']).map(SwapOption.fromJson).toList(),
       );
 }
 
@@ -129,7 +197,15 @@ class TrackedOrder {
     this.canCancel = false,
     this.canConfirm = false,
     this.buyerConfirmed = false,
+    this.swaps = const [],
+    this.basketCount = 1,
   });
+
+  /// Sold-out pieces waiting for a choice (the options come only with the single-order page).
+  final List<TrackSwap> swaps;
+
+  /// Shops in the same basket.
+  final int basketCount;
 
   /// The shopper can still tell us they are expecting this order («أكّد طلبي»).
   final bool canConfirm;
@@ -199,6 +275,8 @@ class TrackedOrder {
       canCancel: j['canCancel'] == true,
       canConfirm: j['canConfirm'] == true,
       buyerConfirmed: j['buyerConfirmed'] == true,
+      swaps: _list(j['swaps']).map(TrackSwap.fromJson).toList(),
+      basketCount: j['deliveryGroupCount'] is num ? (j['deliveryGroupCount'] as num).toInt() : 1,
     );
   }
 }

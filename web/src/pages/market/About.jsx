@@ -29,7 +29,7 @@ export default function About() {
   const { data: base } = useApi('/marketplace?q=&category=all&sort=featured');
   const products = base?.stats?.products;
   useEffect(() => { document.title = c.title; const m = document.querySelector('meta[name="description"]'); if (m) m.setAttribute('content', c.desc); }, [c]);
-  const fmt = (n) => new Intl.NumberFormat(ar ? 'ar-EG' : 'en-US').format(n);
+  const fmt = (n) => new Intl.NumberFormat(ar ? 'ar-EG-u-nu-latn' : 'en-US').format(n);
   return (
     <div className="min-h-dvh bg-[#F6F8FB] text-[#03244D]">
       <MarketHeader />

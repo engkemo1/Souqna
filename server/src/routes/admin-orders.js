@@ -9,6 +9,7 @@ import { notifyBuyer, notifyOrderStatus, notifyOrderDevices } from '../lib/buyer
 import { computeReturn } from '../lib/promotions/returns.js';
 import { refreshAfterReturn } from '../lib/commission.js';
 import { recordReason, cancelReasonKeys, attemptReasonKeys, CANCEL_REASONS, ATTEMPT_REASONS, toConfirm, confirmByBuyer, reasonsReport } from '../lib/order-guard.js';
+import { assertNoOpenSwap, assertLinesNotSwapping, closeSwapsOnCancel, reportMissing, withdrawMissing, swapsReport } from '../lib/order-swap.js';
 
 /**
  * Platform-admin control over EVERY order (any store, any delivery mode). Mounted inside the admin router (admin key already checked; writes land in the audit log).
@@ -50,6 +51,7 @@ export function adminSetStatus(id, status, note, source = 'admin', reason = null
   if (o.status === 'cancelled') throw new AppError(409, 'order_cancelled', 'A cancelled order is final: its stock already went back.');
   if (status === o.status) throw new AppError(409, 'same_status', 'The order is already in this status.');
   if (status === 'cancelled' && o.status === 'delivered') throw new AppError(409, 'use_returns', 'A delivered order cannot be cancelled. Record a return instead.');
+  if (['shipped', 'delivered'].includes(status)) assertNoOpenSwap(o.id);
   const now = nowIso(); let requote = false;
   if (status === 'cancelled' && reason) note = [CANCEL_REASONS[reason], note].filter(Boolean).join(' — ');
   tx(() => {
@@ -58,6 +60,7 @@ export function adminSetStatus(id, status, note, source = 'admin', reason = null
     insert('order_events', { order_id: o.id, status, note: `@${source}${note ? `: ${note}` : ''}`.slice(0, 300), created_at: now });
     if (status === 'cancelled') {
       returnStock(o);
+      closeSwapsOnCancel(o.id);
       if (o.customer_id) q.run('UPDATE customers SET orders_count=MAX(0,orders_count-1),total_spent=MAX(0,total_spent-?) WHERE id=?', [o.delivery_group ? o.subtotal - o.discount : o.total, o.customer_id]);
       requote = cancelBasketEffects(o, now);
     }
@@ -73,6 +76,11 @@ export function adminSetStatus(id, status, note, source = 'admin', reason = null
 
 /** Who still has to confirm (the call list), and why orders are lost. */
 r.get('/orders/to-confirm', h((_req, res) => { const items = toConfirm(); res.json({ total: items.length, red: items.filter((x) => x.trust.level === 'red').length, value: items.reduce((s, x) => s + x.total, 0), items: items.slice(0, 40) }); }));
+/** «قطع خلصت»: who has to choose a replacement, and marking a piece of an order as not there / found after all. */
+r.get('/orders/swaps', h((req, res) => res.json(swapsReport({ days: Math.min(365, Math.max(1, Number(req.query.days) || 30)) }))));
+const orderOf = (req) => { const o = q.get('SELECT * FROM orders WHERE id=?', [Number(req.params.id)]); if (!o) throw notFound(); return o; };
+r.post('/orders/:id/items/:itemId/missing', h((req, res) => res.json(reportMissing(orderOf(req), req.params.itemId, 'admin'))));
+r.delete('/orders/:id/items/:itemId/missing', h((req, res) => res.json(withdrawMissing(orderOf(req), req.params.itemId, 'admin'))));
 r.get('/orders/reasons-report', h((req, res) => res.json(reasonsReport({ days: req.query.days }))));
 
 /** The team called and the customer said yes. */
@@ -314,6 +322,7 @@ r.patch('/orders/:id/items', h((req, res) => {
   }
   const next = lines.map((l) => ({ ...l, newQty: want.has(l.id) ? want.get(l.id) : l.qty }));
   if (next.every((l) => l.newQty === l.qty)) return res.json({ ok: true, changed: false });
+  assertLinesNotSwapping(next.filter((l) => l.newQty !== l.qty).map((l) => l.id));
   if (next.every((l) => l.newQty === 0)) throw new AppError(422, 'empty_order', 'Removing every line is a cancellation: cancel the order instead.');
   for (const l of next) {
     const up = l.newQty - l.qty; if (up <= 0) continue;

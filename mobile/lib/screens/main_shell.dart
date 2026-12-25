@@ -7,18 +7,19 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../push/push_service.dart';
+import '../state/cart.dart';
 import '../util/app_links.dart';
 
 import '../theme.dart';
 import '../widgets/push_banner.dart';
 import 'account_screen.dart';
+import 'cart_screen.dart';
 import 'departments_screen.dart';
 import 'home_screen.dart';
-import 'services_screen.dart';
 import 'twila_screen.dart';
 
 /// The shopper app frame: a custom bottom bar like the website's phone layout
-/// (home, sections, services, favourites, account).
+/// (home, sections, basket, Twila, account).
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
 
@@ -28,6 +29,7 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   int _index = 0;
+  final _opened = <int>{};
   StreamSubscription<RemoteMessage>? _msgSub;
   StreamSubscription<RemoteMessage>? _openSub;
   StreamSubscription<Uri>? _linkSub;
@@ -51,6 +53,15 @@ class _MainShellState extends State<MainShell> {
       }
     }).then((s) => _disposed ? s?.cancel() : _openSub = s);
     _listenLinks();
+    shellPage.addListener(_onShellPage);
+  }
+
+  /// A link asked for one of the bottom-bar pages.
+  void _onShellPage() {
+    final page = shellPage.value;
+    if (page == null || !mounted) return;
+    shellPage.value = null;
+    setState(() => _index = page);
   }
 
   /// Website links (a WhatsApp / push cart link) open in the app when it is installed.
@@ -77,6 +88,7 @@ class _MainShellState extends State<MainShell> {
   @override
   void dispose() {
     _disposed = true;
+    shellPage.removeListener(_onShellPage);
     _linkSub?.cancel();
     _msgSub?.cancel();
     _openSub?.cancel();
@@ -86,25 +98,36 @@ class _MainShellState extends State<MainShell> {
   static const _pages = <Widget>[
     HomeScreen(),
     DepartmentsScreen(),
-    ServicesScreen(),
     AccountScreen(),
   ];
 
   @override
   Widget build(BuildContext context) {
+    _opened.add(_index);
     return Scaffold(
       extendBody: true,
-      body: IndexedStack(index: _index, children: _pages),
+      body: IndexedStack(
+        index: _index,
+        children: [
+          // a tab is built the first time it is opened, and its animations stop while it is hidden
+          for (var i = 0; i < _pages.length; i++)
+            _opened.contains(i)
+                ? TickerMode(enabled: i == _index, child: _pages[i])
+                : const SizedBox.shrink(),
+        ],
+      ),
       bottomNavigationBar: _BottomBar(
         index: _index,
-        // Twila is a chat page opened on top; the other four swap the tab.
+        // The basket and Twila open on top; the other three swap the tab.
         onTap: (i) {
-          if (i == _twilaSlot) {
-            Navigator.of(context)
-                .push(MaterialPageRoute(builder: (_) => const TwilaScreen()));
+          final page = _items[i].page;
+          if (page != null) {
+            setState(() => _index = page);
             return;
           }
-          setState(() => _index = i > _twilaSlot ? i - 1 : i);
+          Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) =>
+                  i == _twilaSlot ? const TwilaScreen() : const CartScreen()));
         },
       ),
     );
@@ -112,37 +135,39 @@ class _MainShellState extends State<MainShell> {
 }
 
 class _Item {
-  const _Item(this.label, this.icon, this.activeIcon);
+  const _Item(this.label, this.icon, {this.page});
 
   final String label;
   final IconData icon;
-  final IconData activeIcon;
+
+  /// Index among the pages; null for the ones that open on top (basket, Twila).
+  final int? page;
 }
 
-/// Position of Twila in the bar (the pages list has no entry for it).
+const _cartSlot = 2;
 const _twilaSlot = 3;
 
 const _items = <_Item>[
-  _Item('الرئيسية', LucideIcons.house, LucideIcons.house),
-  _Item('الأقسام', LucideIcons.layoutGrid, LucideIcons.layoutGrid),
-  _Item('الخدمات', LucideIcons.sparkles, LucideIcons.sparkles),
-  _Item('تويلا', LucideIcons.messageCircle, LucideIcons.messageCircle),
-  _Item('حسابي', LucideIcons.user, LucideIcons.user),
+  _Item('الرئيسية', LucideIcons.house, page: 0),
+  _Item('الأقسام', LucideIcons.layoutGrid, page: 1),
+  _Item('السلة', LucideIcons.shoppingBag),
+  _Item('تويلا', LucideIcons.messageCircle),
+  _Item('حسابي', LucideIcons.user, page: 2),
 ];
 
 /// A floating navy pill: icons rest quietly, the open tab grows into an orange capsule with its name.
 class _BottomBar extends StatelessWidget {
   const _BottomBar({required this.index, required this.onTap});
 
-  /// Index among the pages (Twila is not one of them).
+  /// Index among the pages.
   final int index;
   final ValueChanged<int> onTap;
 
-  bool _selected(int slot) =>
-      slot != _twilaSlot && (slot > _twilaSlot ? slot - 1 : slot) == index;
+  bool _selected(int slot) => _items[slot].page == index;
 
   @override
   Widget build(BuildContext context) {
+    final inCart = context.watch<CartState>().count;
     return SafeArea(
       top: false,
       child: Padding(
@@ -169,6 +194,7 @@ class _BottomBar extends StatelessWidget {
                       item: _items[i],
                       selected: _selected(i),
                       isTwila: i == _twilaSlot,
+                      badge: i == _cartSlot ? inCart : 0,
                       onTap: () => onTap(i)),
                 ),
             ],
@@ -184,11 +210,13 @@ class _Tab extends StatelessWidget {
       {required this.item,
       required this.selected,
       required this.isTwila,
+      required this.badge,
       required this.onTap});
 
   final _Item item;
   final bool selected;
   final bool isTwila;
+  final int badge;
   final VoidCallback onTap;
 
   @override
@@ -204,49 +232,64 @@ class _Tab extends StatelessWidget {
                 child: Image.asset('assets/brand/twila.webp',
                     fit: BoxFit.cover, alignment: Alignment.topCenter)),
           )
-        : Icon(item.icon,
-            size: 22, color: selected ? Colors.white : const Color(0xFF9FB0C8));
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+        : Badge(
+            isLabelVisible: badge > 0,
+            backgroundColor: kOrange,
+            textColor: Colors.white,
+            label: Text(badge > 99 ? '99+' : '$badge',
+                style: const TextStyle(fontWeight: FontWeight.w800)),
+            child: Icon(item.icon,
+                size: 22,
+                color: selected ? Colors.white : const Color(0xFF9FB0C8)),
+          );
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: item.label,
+      excludeSemantics: true,
       onTap: onTap,
-      child: Center(
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 260),
-          curve: Curves.easeOutCubic,
-          height: 46,
-          padding: EdgeInsets.symmetric(horizontal: selected ? 14 : 0),
-          decoration: BoxDecoration(
-            color: selected ? kOrange : Colors.transparent,
-            borderRadius: BorderRadius.circular(23),
-            boxShadow: selected
-                ? const [
-                    BoxShadow(
-                        color: Color(0x66F8620A),
-                        blurRadius: 14,
-                        offset: Offset(0, 5))
-                  ]
-                : null,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              icon,
-              if (selected) ...[
-                const SizedBox(width: 7),
-                Flexible(
-                  child: Text(
-                    item.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Center(
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOutCubic,
+            height: 46,
+            padding: EdgeInsets.symmetric(horizontal: selected ? 14 : 0),
+            decoration: BoxDecoration(
+              color: selected ? kOrange : Colors.transparent,
+              borderRadius: BorderRadius.circular(23),
+              boxShadow: selected
+                  ? const [
+                      BoxShadow(
+                          color: Color(0x66F8620A),
+                          blurRadius: 14,
+                          offset: Offset(0, 5))
+                    ]
+                  : null,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                icon,
+                if (selected) ...[
+                  const SizedBox(width: 7),
+                  Flexible(
+                    child: Text(
+                      item.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white),
+                    ),
                   ),
-                ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),

@@ -8,6 +8,7 @@ import { cairoNow } from './sameDay.js';
 import { rangeOf, kindOf } from './journey-insights.js';
 import { scoreOf } from './journey-score.js';
 import { sendOffer } from './journey-offers.js';
+import { silentOn, setSilentOn, pruneMessages } from './site-messages.js';
 
 db.exec('CREATE TABLE IF NOT EXISTS journey_settings (k TEXT PRIMARY KEY, v TEXT NOT NULL)');
 const shift = (day, n) => { const d = new Date(`${day}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
@@ -20,6 +21,7 @@ const DEFAULTS = { auto_on: 0, auto1_min: 60, auto2_on: 0, auto2_hours: 24, auto
 export function autoSettings() {
   const out = { ...DEFAULTS };
   for (const r of q.all('SELECT k, v FROM journey_settings')) if (r.k in DEFAULTS) out[r.k] = typeof DEFAULTS[r.k] === 'number' ? Number(r.v) : r.v;
+  out.silent_on = silentOn() ? 1 : 0; // the on-site card for people without notifications
   return out;
 }
 export function saveAutoSettings(b = {}) {
@@ -36,6 +38,7 @@ export function saveAutoSettings(b = {}) {
     auto2_days: b.auto2_days === undefined ? cur.auto2_days : clamp(b.auto2_days, 1, 30, 3),
   };
   for (const [k, v] of Object.entries(next)) q.run('INSERT INTO journey_settings (k, v) VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v', [k, String(v)]);
+  if (b.silent_on !== undefined) setSilentOn(!!b.silent_on);
   return autoSettings();
 }
 
@@ -77,6 +80,7 @@ export function sweepAuto(nowMs = Date.now(), { ignoreHours = false } = {}) {
   return { sent };
 }
 export function startAutoRecovery() {
+  setInterval(() => { try { pruneMessages(); } catch { /* next day */ } }, 24 * 3600e3).unref?.();
   setInterval(() => { try { sweepAuto(); } catch (e) { console.error(`[journey-auto] ${e.message}`); } }, 5 * 60e3).unref?.();
 }
 

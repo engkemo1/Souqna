@@ -272,11 +272,11 @@ class _AdminGrowthScreenState extends State<AdminGrowthScreen> {
                 const Icon(Icons.timer_outlined, color: kOrange),
                 const SizedBox(width: 8),
                 Expanded(child: Text('عرض شغّال بالكود ${deal['code']}\nفاضل $left دقيقة${deal['left'] != null ? ' · فاضل ${_n(deal['left']).toInt()} استخدام' : ''}', style: const TextStyle(height: 1.5, fontSize: 13))),
-                FilledButton(style: FilledButton.styleFrom(backgroundColor: kSale), onPressed: _busy ? null : () => _run(() => _repo.stopHourDeal(), ok: 'اتوقف العرض'), child: const Text('وقّف')),
+                FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(0, 44), backgroundColor: kSale), onPressed: _busy ? null : () => _run(() => _repo.stopHourDeal(), ok: 'اتوقف العرض'), child: const Text('وقّف')),
               ])
             : Row(children: [
                 const Expanded(child: Text('مفيش عرض شغّال دلوقتي.', style: TextStyle(color: kMuted, fontSize: 13))),
-                FilledButton(onPressed: _busy || hc['on'] != true ? null : () => _run(() => _repo.startHourDeal(), ok: 'العرض بدأ'), child: const Text('ابدأ عرض الساعة')),
+                FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(0, 44)), onPressed: _busy || hc['on'] != true ? null : () => _run(() => _repo.startHourDeal(), ok: 'العرض بدأ'), child: const Text('ابدأ عرض الساعة')),
               ]),
       ),
     );

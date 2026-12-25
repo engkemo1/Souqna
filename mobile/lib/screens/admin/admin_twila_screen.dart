@@ -120,7 +120,7 @@ class _FeedbackTabState extends State<_FeedbackTab> with AutomaticKeepAliveClien
                         Text(_s(f['question']).isEmpty ? '(من غير سؤال)' : _s(f['question']), style: const TextStyle(color: kNavy, fontWeight: FontWeight.w700)),
                         const SizedBox(height: 10),
                         Row(children: [
-                          FilledButton(onPressed: () => _teach(f), child: const Text('علّمها')),
+                          FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(0, 44)), onPressed: () => _teach(f), child: const Text('علّمها')),
                           const SizedBox(width: 8),
                           TextButton(
                             onPressed: () async {
@@ -226,7 +226,7 @@ class _LessonsTabState extends State<_LessonsTab> with AutomaticKeepAliveClientM
                 Text(_s(l['answer'])),
                 const SizedBox(height: 8),
                 Row(children: [
-                  if (draft) FilledButton(onPressed: () => _act(() => repo.approveStylistLesson(_s(l['id']))), child: const Text('اعتمد')),
+                  if (draft) FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(0, 44)), onPressed: () => _act(() => repo.approveStylistLesson(_s(l['id']))), child: const Text('اعتمد')),
                   if (draft) const SizedBox(width: 8),
                   TextButton(onPressed: () => _act(() => repo.deleteStylistLesson(_s(l['id']))), child: const Text('مسح', style: TextStyle(color: kSale))),
                 ]),

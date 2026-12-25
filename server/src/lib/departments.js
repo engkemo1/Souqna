@@ -47,13 +47,21 @@ export const listDepartments = ({ all = false } = {}) => { const eff = inheritan
         ...(pending ? { pending: true, requesters: q.all('SELECT s.name_ar FROM categories c JOIN stores s ON s.id=c.store_id WHERE c.slug=?', [d.slug.replace(/_/g, '-')]).map((x) => x.name_ar) } : {}) };
     })); };
 
-const deptRows = () => q.all('SELECT slug, name_ar, name_en, parent_slug FROM departments');
-/** القسم + كل اللي تحته (قسم رئيسي ← أقسام ← أنواع). الأسماء القديمة بتتحول لمكانها الجديد. */
-export function deptSubtree(slug) {
-  const rows = deptRows();
+/** The section tree, read once and kept until anything is written to the database (by this process or another): the home page asks for it hundreds of times. */
+let tree = { stamp: '', rows: [], by: new Map(), kids: new Map() };
+const deptTree = () => {
+  const stamp = `${q.val('SELECT total_changes()')}|${q.val('PRAGMA data_version')}`;
+  if (tree.stamp === stamp) return tree;
+  const rows = q.all('SELECT slug, name_ar, name_en, parent_slug FROM departments');
   const kids = new Map();
   for (const r of rows) if (r.parent_slug) kids.set(r.parent_slug, [...(kids.get(r.parent_slug) || []), r.slug]);
-  const roots = !rows.some((r) => r.slug === slug) && LEGACY_DEPARTMENTS[slug] ? LEGACY_DEPARTMENTS[slug] : [slug];
+  tree = { stamp, rows, by: new Map(rows.map((r) => [r.slug, r])), kids };
+  return tree;
+};
+/** القسم + كل اللي تحته (قسم رئيسي ← أقسام ← أنواع). الأسماء القديمة بتتحول لمكانها الجديد. */
+export function deptSubtree(slug) {
+  const { by, kids } = deptTree();
+  const roots = !by.has(slug) && LEGACY_DEPARTMENTS[slug] ? LEGACY_DEPARTMENTS[slug] : [slug];
   const out = new Set();
   const walk = (s, depth = 0) => { if (out.has(s) || depth > 8) return; out.add(s); (kids.get(s) || []).forEach((k) => walk(k, depth + 1)); };
   roots.forEach((r) => walk(r));
@@ -61,14 +69,14 @@ export function deptSubtree(slug) {
 }
 /** كل الأقسام اللي فوق القسم ده (الأب ثم الجد). */
 export function deptAncestors(slug) {
-  const by = new Map(deptRows().map((r) => [r.slug, r]));
+  const { by } = deptTree();
   const out = [];
   for (let p = by.get(slug)?.parent_slug, i = 0; p && i < 8; p = by.get(p)?.parent_slug, i++) out.push(p);
   return out;
 }
 /** كل متجر ليه قسم (كاتيجوري) لكل قسم بيبيعه؛ صاحب المحل بيضيف أقسام فرعية جواهم. */
 export function ensureDeptCategories(storeId, slugs) {
-  const by = new Map(deptRows().map((r) => [r.slug, r]));
+  const { by } = deptTree();
   const hidden = new Set(q.all('SELECT slug FROM store_hidden_sections WHERE store_id=?', [storeId]).map((r) => r.slug)); // the owner deleted these from his own store
   const ensure = (node, depth = 0) => {
     const catSlug = node.slug.replace(/_/g, '-');

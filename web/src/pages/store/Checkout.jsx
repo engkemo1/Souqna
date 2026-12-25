@@ -27,6 +27,7 @@ import { cx } from '../../components/ui/cx.js';
 import { useBuyer } from '../../lib/buyer.jsx';
 import { areaLooksReal } from '../../lib/areaCheck.js';
 import { daysText, storeDeliveryLine, useDeliveryPromise } from '../../lib/deliveryDays.js';
+import { typePhone } from '../../lib/phone.js';
 import { journeyPlace, journeyContact, journeyLog } from '../../lib/journey.js';
 
 const PHONE = /^01[0125][0-9]{8}$/;
@@ -229,7 +230,7 @@ export default function Checkout() {
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label={t('checkout.name')} error={errors.name}><Input name="name" autoComplete="name" value={form.name} onChange={set('name')} /></Field>
               <Field label={t('checkout.phone')} hint={t('checkout.phoneHint')} error={errors.phone}>
-                <Input name="phone" type="tel" inputMode="numeric" autoComplete="tel" dir="ltr" placeholder="01xxxxxxxxx" maxLength={11} value={form.phone} onChange={(e) => set('phone')({ target: { value: e.target.value.replace(/\D/g, '') } })} className="text-start" />
+                <Input name="phone" type="tel" inputMode="numeric" autoComplete="tel" dir="ltr" placeholder="01xxxxxxxxx" value={form.phone} onChange={(e) => set('phone')({ target: { value: typePhone(e.target.value).replace(/\D/g, '').slice(0, 14) } })} className="text-start" />
               </Field>
             </div>
           </section>

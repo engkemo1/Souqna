@@ -10,6 +10,7 @@ import { AppError } from './errors.js';
 import { notifyBuyer } from './buyers.js';
 import { cairoNow } from './sameDay.js';
 import { isOptedOut } from './optout.js';
+import { leaveMessage } from './site-messages.js';
 
 const dayStr = (d) => new Date(Date.now() + d * 864e5 + 2 * 3600e3).toISOString().slice(0, 10); // Cairo-ish date, valid through that day
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -104,11 +105,18 @@ export function sendOffer(sid, { kind = 'none', value = 0, days = 3, message = '
     }
     try { if (pushVisitor(s.vid, { title: copy.title, body: copy.body, url, tag: `offer-${s.vid}` })) pushed = true; } catch { /* best effort */ }
   }
-  const chan = [pushed ? 'push' : null, channel].filter(Boolean).join('+');
+  // Whoever has no notifications still meets the offer: a card on the site the next time they open it (and in the account's bell when signed in)
+  const optedOut = isOptedOut({ phone: s.contact_phone, buyerId: s.buyer_id });
+  let onSite = false;
+  if (!optedOut) {
+    try { leaveMessage({ vid: s.vid, buyerId: s.buyer_id, sid: s.id, kind: 'offer', title: copy.title, body: copy.body.split('\n').filter((l) => !/👈|🎁 كودك/u.test(l)).join('\n'), code, url: `/market-cart?src=site&camp=cart_recovery${code ? `&coupon=${code}` : ''}`, days }); onSite = true; } catch (e) { console.error(`[site message] ${e.message}`); }
+    if (s.buyer_id && !pushed) { try { notifyBuyer(s.buyer_id, { kind: 'offer', title: copy.title, body: copy.body, url }); } catch { /* best effort */ } }
+  }
+  const chan = [pushed ? 'push' : null, onSite ? 'site' : null, channel].filter(Boolean).join('+');
   q.run('UPDATE visit_sessions SET offer_code=?, offer_at=?, offer_channel=? WHERE id=?', [code, new Date().toISOString(), chan, s.id]);
   const phone = s.contact_phone || (s.buyer_id ? q.val('SELECT phone FROM buyers WHERE id=?', [s.buyer_id]) : null) || null;
   const who = q.get("SELECT COALESCE(NULLIF(s.contact_name,''), b.name) AS name FROM visit_sessions s LEFT JOIN buyers b ON b.id = s.buyer_id WHERE s.id=?", [s.id])?.name || '';
-  return { ok: true, code, text, pushed, phone, expires: code ? dayStr(days) : null, wa: { name: who, items: cartItems.slice(0, 3).join('، '), total: cartMeta?.cart_value || 0, discount: discountText(kind, value), days } };
+  return { ok: true, code, text, pushed, on_site: onSite, phone, expires: code ? dayStr(days) : null, wa: { name: who, items: cartItems.slice(0, 3).join('، '), total: cartMeta?.cart_value || 0, discount: discountText(kind, value), days } };
 }
 
 /**

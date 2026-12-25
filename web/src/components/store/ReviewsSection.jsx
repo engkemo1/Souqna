@@ -12,6 +12,7 @@ import { useBuyer } from '../../lib/buyer.jsx';
 import ReviewForm from '../track/ReviewForm.jsx';
 import { getRecentOrders } from '../../lib/recentOrders.js';
 import Button from '../ui/Button.jsx';
+import { typePhone } from '../../lib/phone.js';
 
 /**
  * «قيّم المنتج»: the review form is only handed to a customer who really received this product
@@ -57,7 +58,7 @@ function WriteReview({ slug, pslug, productId, ar }) {
             <form onSubmit={(e) => { e.preventDefault(); if (number.trim() && phone.trim()) check({ number: number.trim(), phone: phone.trim() }); }} className="space-y-3">
               <p className="text-sm leading-6">{state?.reason === 'not_received' ? (ar ? 'مفيش طلب اتسلّم فيه المنتج ده بالبيانات دي.' : 'No delivered order with this product.') : (ar ? 'التقييم للعملاء اللي استلموا المنتج فعلًا. اكتب رقم طلبك والموبايل اللي طلبت بيه:' : 'Reviews come from customers who received this product. Enter your order number and phone:')}</p>
               <input value={number} onChange={(e) => setNumber(e.target.value)} placeholder={ar ? 'رقم الطلب (مثال TW-1234)' : 'Order number'} dir="ltr" className="h-11 w-full rounded-xl border border-line-strong bg-transparent px-3 text-sm" />
-              <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={ar ? 'رقم الموبايل' : 'Phone number'} inputMode="tel" dir="ltr" className="h-11 w-full rounded-xl border border-line-strong bg-transparent px-3 text-sm" />
+              <input value={phone} onChange={(e) => setPhone(typePhone(e.target.value))} placeholder={ar ? 'رقم الموبايل' : 'Phone number'} inputMode="tel" dir="ltr" className="h-11 w-full rounded-xl border border-line-strong bg-transparent px-3 text-sm" />
               {err && <p role="alert" className="text-[13px] font-medium text-sale">{err}</p>}
               <Button type="submit" size="sm" loading={busy}>{ar ? 'تأكيد' : 'Continue'}</Button>
               <p className="text-xs leading-5 text-muted">{ar ? 'لسه ما اشتريتش المنتج؟ اطلبه وهتقدر تقيّمه بعد الاستلام.' : 'Not bought it yet? Order it and review after delivery.'}</p>
@@ -73,7 +74,7 @@ export const Stars = ({ value, className = 'h-4 w-4' }) => (
   <span className="inline-flex" role="img" aria-label={`${value}/5`}>{[1, 2, 3, 4, 5].map((i) => <Star key={i} className={cx(className, i <= Math.round(value) ? 'fill-amber-400 text-amber-400' : 'text-line-strong')} />)}</span>
 );
 
-const day = (iso, lang) => { try { return new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(iso.replace(' ', 'T') + 'Z')); } catch { return ''; } };
+const day = (iso, lang) => { try { return new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(iso.replace(' ', 'T') + 'Z')); } catch { return ''; } };
 
 /** Verified-buyer reviews of a product, with the customers' own photos. */
 export default function ReviewsSection({ slug, pslug }) {

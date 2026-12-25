@@ -9,6 +9,7 @@ import TodayGlance from './TodayGlance.jsx';
 import CourierOwed from './CourierOwed.jsx';
 import AbandonedHome from './AbandonedHome.jsx';
 import ConfirmHome from './ConfirmHome.jsx';
+import SwapsHome from './SwapsHome.jsx';
 import WaCostHome from './WaCostHome.jsx';
 
 const STATUS_TONE = { pending: 'warning', confirmed: 'info', processing: 'violet', shipped: 'info', delivered: 'success', cancelled: 'danger' };
@@ -25,6 +26,7 @@ export default function Overview() {
     <div>
       <PageHeader title="نظرة عامة" subtitle="أرقام المنصة كلها في مكان واحد" />
       <AbandonedHome />
+      <SwapsHome />
       <ConfirmHome />
       <TodayGlance />
       <CourierOwed />

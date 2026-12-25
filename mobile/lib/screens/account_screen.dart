@@ -24,8 +24,6 @@ import 'followed_stores_screen.dart';
 import 'invite_screen.dart';
 import 'my_orders_screen.dart';
 
-const _site = 'https://twistegy.com';
-
 /// "حسابي": orders, saved details, services, help and about. No login: everything lives on this phone.
 class AccountScreen extends StatelessWidget {
   const AccountScreen({super.key});
@@ -197,6 +195,12 @@ class AccountScreen extends StatelessWidget {
           const _Group('خدماتنا'),
           _Card(children: [
             _Row(
+              icon: LucideIcons.sparkles,
+              title: 'كل خدمات Twist',
+              subtitle: 'كل اللي نقدر نعملهولك في مكان واحد',
+              onTap: () => openAppLink(context, '/services'),
+            ),
+            _Row(
               icon: LucideIcons.camera,
               title: 'بحث بصورة',
               subtitle: 'صوّر لبس عجبك ونلاقيلك شبهه',
@@ -247,22 +251,22 @@ class AccountScreen extends StatelessWidget {
               icon: LucideIcons.store,
               title: 'عندك محل؟ افتحه على Twist',
               subtitle: 'ابدأ تبيع أونلاين',
-              onTap: () => openAppLink(context, '$_site/join', external: true),
+              onTap: () => openAppLink(context, '/join'),
             ),
             _Row(
               icon: LucideIcons.info,
               title: 'من نحن',
-              onTap: () => openAppLink(context, '$_site/about', external: true),
+              onTap: () => openAppLink(context, '/about'),
             ),
             _Row(
               icon: LucideIcons.shieldCheck,
               title: 'سياسة الخصوصية',
-              onTap: () => openAppLink(context, '$_site/legal/privacy', external: true),
+              onTap: () => openAppLink(context, '/legal/privacy'),
             ),
             _Row(
               icon: LucideIcons.fileText,
               title: 'الشروط والأحكام',
-              onTap: () => openAppLink(context, '$_site/legal/terms', external: true),
+              onTap: () => openAppLink(context, '/legal/terms'),
             ),
           ]),
           if (buyer.signedIn) ...[

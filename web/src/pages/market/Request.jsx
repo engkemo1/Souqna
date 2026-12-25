@@ -4,6 +4,7 @@ import { PackagePlus, ShieldCheck, Truck, Eye, ImagePlus, X, Check, Copy, Messag
 import { GOVERNORATES } from '@souqna/shared';
 import { api } from '../../lib/api.js';
 import { useApi } from '../../lib/hooks.js';
+import { useTitle } from '../../lib/useTitle.js';
 import { useI18n } from '../../lib/i18n.jsx';
 import { formatMoney } from '../../lib/format.js';
 import MarketHeader from '../../components/market/MarketHeader.jsx';
@@ -15,6 +16,7 @@ import { useToast } from '../../components/ui/Toast.jsx';
 import { SALES_WHATSAPP } from '../../config/contact.js';
 import { visualHandoff } from '../../lib/visualHandoff.js';
 import { cx } from '../../components/ui/cx.js';
+import { typePhone } from '../../lib/phone.js';
 
 const CK = 'bo.request.contact';
 const loadContact = () => { try { return JSON.parse(localStorage.getItem(CK) || '{}'); } catch { return {}; } };
@@ -120,7 +122,7 @@ function RequestForm() {
         <hr className="border-line" />
         <div className="grid grid-cols-2 gap-3">
           <Field label={t('req.name')} error={errors.name}><Input value={f.name} onChange={set('name')} required minLength={2} autoComplete="name" /></Field>
-          <Field label={t('req.phone')} error={errors.phone}><Input dir="ltr" inputMode="tel" value={f.phone} onChange={set('phone')} placeholder="01XXXXXXXXX" className="text-start" required autoComplete="tel" /></Field>
+          <Field label={t('req.phone')} error={errors.phone}><Input dir="ltr" inputMode="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: typePhone(e.target.value) })} placeholder="01XXXXXXXXX" className="text-start" required autoComplete="tel" /></Field>
         </div>
         <div className="grid grid-cols-2 gap-3">
           <Field label={t('req.gov')}><Select value={f.governorate} onChange={set('governorate')}>{GOVERNORATES.map((g) => <option key={g} value={g}>{t(`gov.${g}`)}</option>)}</Select></Field>
@@ -174,6 +176,8 @@ function RequestTrack({ token }) {
 }
 
 export default function Request() {
+  const { lang } = useI18n();
+  useTitle(lang === 'ar' ? 'نوفرهالك' : 'Find it for me');
   const { token } = useParams();
   return token ? <RequestTrack token={token} /> : <RequestForm />;
 }

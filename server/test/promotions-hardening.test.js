@@ -218,7 +218,9 @@ test('money: every quote and order reconciles to the piaster across random carts
     const o3 = await t.post('/owner/promotions', { name_ar: 'سعر ثابت', type: 'group_price', status: 'active', stacking: 'stackable', def: { qualify: { all: true }, effect: { kind: 'group_price', qty: 3, price: 77, pick: 'most_expensive' } } }, A.token);
     assert.ok([o1, o2, o3].every((r) => r.status === 201), JSON.stringify([o1.body, o2.body, o3.body]));
     let seed = 12345; const rnd = (n) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed % n; };
+    const { clearRateLimit } = await import('../src/lib/rate-limit.js');
     for (let i = 0; i < 40; i++) {
+      if (i % 20 === 0) for (const ip of ['127.0.0.1', '::1', '::ffff:127.0.0.1']) clearRateLimit(`public:order:${ip}`); // 40 orders from one test machine; the limit itself is tested elsewhere
       const items = [...new Set(Array.from({ length: 1 + rnd(4) }, () => prods[rnd(prods.length)]))].map((productId) => ({ productId, qty: 1 + rnd(7) }));
       const coupon = rnd(2) ? 'FIX' : undefined;
       const qt = await t.post(`/stores/${A.slug}/quote`, { items, coupon });

@@ -10,6 +10,7 @@ import ZoomImage from '../../components/admin/ZoomImage.jsx';
 import NotifyOrderBox from '../../components/admin/NotifyOrderBox.jsx';
 import ShippingEditor, { SendPriceButton, priceMessage } from '../../components/admin/ShippingEditor.jsx';
 import { TrustBadge, trustText } from '../../components/admin/OrderTrust.jsx';
+import MissingPiece from '../../components/MissingPiece.jsx';
 import { CANCEL_REASONS } from '../../lib/orderReasons.js';
 import Sheet from '../../components/ui/Sheet.jsx';
 import { Select, Input, Textarea, Checkbox } from '../../components/ui/Field.jsx';
@@ -222,6 +223,7 @@ function OrderSheet({ id, onClose, onChanged }) {
                 <p className="mt-1 text-xs text-muted">{[i.color_name && `اللون: ${i.color_name}`, i.size && `المقاس: ${ageLabel(i.size, 'ar')}`, `الكمية: ${fmtNum(i.qty)}`].filter(Boolean).join(' · ')}</p>
                 <p className="mt-0.5 text-xs text-muted">سعر القطعة: {fmtMoney(i.price)}</p>
                 {i.returned_qty > 0 && <p className="mt-0.5 text-xs text-danger">مرتجع {fmtNum(i.returned_qty)}</p>}
+                <MissingPiece item={i} name={i.name_ar} canReport={data.can_report_missing} send={(method) => adminApi(`/orders/${o.id}/items/${i.id}/missing`, { method, body: method === 'POST' ? {} : undefined })} onDone={() => { reload(); onChanged?.(); }} />
               </div>
               <span className="tabular shrink-0 font-semibold">{fmtMoney(i.price * i.qty)}</span>
             </li>)}</ul>
@@ -277,7 +279,7 @@ export default function Orders() {
   const [delivery, setDelivery] = useState('all');
   const [term, setTerm] = useState('');
   const [page, setPage] = useState(1);
-  const [open, setOpen] = useState(null);
+  const [open, setOpen] = useState(() => Number(new URLSearchParams(window.location.search).get('open')) || null); // ?open=<id>: a link straight to one order
   const toast = useToast();
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');

@@ -17,6 +17,7 @@ import '../state/saved.dart';
 import '../theme.dart';
 import '../util/egypt_areas.dart';
 import '../util/format.dart';
+import '../util/size_label.dart';
 import '../widgets/app_chrome.dart';
 import '../widgets/app_states.dart';
 import '../widgets/area_suggestions.dart';
@@ -280,7 +281,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     if (!mounted) return;
     setState(() {
       _couponOk = _codes.isNotEmpty;
-      if (_couponOk) _couponNote = _codes.length > 1 ? 'اتطبّق الكود على ${_codes.length} محلات' : 'اتطبّق الكود';
+      if (_couponOk) _couponNote = _codes.length > 1 ? 'اتطبّق الكود على ${shopsText(_codes.length)}' : 'اتطبّق الكود';
     });
   }
 
@@ -477,7 +478,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final multi = groups.length > 1;
     return Scaffold(
       backgroundColor: kBg,
-      appBar: brandAppBar(title: Text(multi ? 'إتمام الطلب من ${groups.length} محلات' : 'إتمام الطلب')),
+      appBar: brandAppBar(title: Text(multi ? 'إتمام الطلب من ${shopsText(groups.length)}' : 'إتمام الطلب')),
       body: _quoteError != null && _quotes.isEmpty
           ? ErrorView(message: _quoteError!, onRetry: _requote)
           : Column(
@@ -863,7 +864,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                         children: [
                           Text(l.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5)),
                           Text(
-                            [if (l.size != null) l.size!, 'الكمية ${l.qty}'].join(' · '),
+                            [if (l.size != null) 'مقاس ${sizeLabel(l.size!)}', 'الكمية ${l.qty}'].join(' · '),
                             style: const TextStyle(color: kMuted, fontSize: 12),
                           ),
                         ],

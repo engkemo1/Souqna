@@ -46,7 +46,7 @@ export default function DeptStrip() {
                   <CategoryImage dept={d} priority={i < 2} sizes={isFeatured ? '104px' : '82px'} className="transition duration-700 group-hover:scale-110" />
                 </span>
                 <span className={`mt-2 block max-w-[104px] truncate font-bold text-[#03244D] ${isFeatured ? 'text-[13px]' : 'text-[12px]'}`}>{deptName(d, lang)}</span>
-                {d.product_count > 0 && <span className="mt-0.5 block text-[10px] text-muted">{lang === 'ar' ? `${new Intl.NumberFormat('ar-EG').format(d.product_count)} منتج` : `${d.product_count} items`}</span>}
+                {d.product_count > 0 && <span className="mt-0.5 block text-[10px] text-muted">{lang === 'ar' ? `${new Intl.NumberFormat('ar-EG-u-nu-latn').format(d.product_count)} منتج` : `${d.product_count} items`}</span>}
               </Link>
             </motion.div>
           );

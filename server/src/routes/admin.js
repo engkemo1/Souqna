@@ -35,6 +35,8 @@ import { insights as journeyInsights, liveFeed, visitByOrder, abandonedCarts, re
 import { alertsView, markAlertsSeen } from '../lib/journey-alerts.js';
 import { sendOffer } from '../lib/journey-offers.js';
 import { extras as journeyExtras, autoSettings, saveAutoSettings, sweepAuto } from '../lib/journey-extras.js';
+import { CRM_STATUS, saveCrm } from '../lib/visitor-crm.js';
+import { silentVisitors, messageSilent, SEGMENTS as SILENT_SEGMENTS } from '../lib/site-messages.js';
 import { auditMiddleware } from '../lib/insights.js';
 import adminStaffRoutes, { staffLogin } from './admin-staff.js';
 import { isStaffToken, verifyStaffToken, denyReason } from '../lib/admin-staff.js';
@@ -45,6 +47,7 @@ import adminProductsRoutes, { countProductsWithIssues } from './admin-products.j
 import lookReviewRoutes from './admin-looks.js';
 import adminOrdersRoutes from './admin-orders.js';
 import { guardMap, recordReason } from '../lib/order-guard.js';
+import { assertNoOpenSwap, closeSwapsOnCancel, openSwaps, swapBlocked } from '../lib/order-swap.js';
 import { staffOfDeletedStore } from '../lib/store-staff.js';
 import adminPushRoutes from './admin-push.js';
 import adminNotifyRoutes from './admin-notify.js';
@@ -586,6 +589,7 @@ r.post('/delivery-runs/cancel-rejected', h((req, res) => {
         if (line.variant_id) q.run('UPDATE variants SET stock=stock+? WHERE id=?', [line.qty, line.variant_id]);
         q.run('UPDATE products SET stock=stock+?,sold_count=MAX(0,sold_count-?) WHERE id=?', [line.qty, line.qty, line.product_id]);
       }
+      closeSwapsOnCancel(item.id);
       if (item.customer_id) q.run('UPDATE customers SET orders_count=MAX(0,orders_count-1),total_spent=MAX(0,total_spent-?) WHERE id=?', [item.subtotal, item.customer_id]);
       q.run("UPDATE orders SET status='cancelled',updated_at=? WHERE id=?", [now, item.id]);
       insert('order_events', { order_id: item.id, status: 'cancelled', note: 'Customer rejected delivery fee', created_at: now });
@@ -636,6 +640,7 @@ r.patch('/orders/:id/status', h((req, res) => {
       ? q.all("SELECT * FROM orders WHERE COALESCE(delivery_route_id,delivery_group,'order:' || id)=? AND delivery_by='platform' AND status<>'cancelled'", [routeId])
     : [o];
   if (status === 'delivered' && orders.some((item) => item.has_try && !item.try_outcome)) throw new AppError(409, 'try_size_pending', 'Record what the shopper kept from the two sizes before marking this delivered.');
+  assertNoOpenSwap(orders.map((item) => item.id));
   const expected = status === 'shipped' ? 'processing' : 'shipped';
   if (!orders.length || orders.some((item) => item.status !== expected)) {
     const message = status === 'shipped'
@@ -932,22 +937,47 @@ r.post('/reviews/bulk', h((req, res) => {
 r.get('/traffic', h((_req, res) => { res.json(trafficStats()); }));
 
 /** Visitor journeys: who came, what they opened / searched / hit, where they left. */
+const visitorQuery = (qs) => {
+  const s = (k) => (typeof qs[k] === 'string' ? qs[k].slice(0, 60) : '');
+  return {
+    range: ['today', 'yesterday', '7d', '30d'].includes(s('range')) ? s('range') : 'today',
+    filter: ['all', 'live', 'search', 'zero', 'error', 'abandoned', 'checkout', 'ordered', 'bounced'].includes(s('filter')) ? s('filter') : 'all',
+    term: s('q'), sort: s('sort'), source: s('source'), device: s('device'), kind: s('kind'), contact: s('contact'), push: s('push'), heat: s('heat'), crm: s('crm'), minCart: Number(qs.min_cart) || 0, people: qs.people === '1',
+  };
+};
+/** The filtered list as a spreadsheet (up to 5000 rows). */
+r.get('/visitors/export', h((req, res) => {
+  const { sessions } = visitorsList({ ...visitorQuery(req.query), limit: 5000 });
+  const cell = (v) => { let s = String(v ?? '').replace(/[\r\n]+/g, ' '); if (/^[=+\-@\t]/.test(s)) s = `'${s}`; return `"${s.replaceAll('"', '""')}"`; }; // a visitor's text must never run as a formula
+  const cols = [['الكود', (x) => x.vid.slice(0, 4).toUpperCase()], ['الاسم', (x) => x.name], ['الموبايل', (x) => x.phone], ['بداية الزيارة', (x) => x.started_at], ['آخر حركة', (x) => x.last_seen], ['جاي من', (x) => x.source], ['الحملة', (x) => x.camp], ['الجهاز', (x) => x.device],
+    ['المكان', (x) => x.declared_place || [x.city, x.region].filter(Boolean).join(' ')], ['صفحات', (x) => x.pages], ['بحث عن', (x) => x.queries], ['قيمة السلة', (x) => x.cart_value], ['في السلة', (x) => x.cart_items], ['وصل للدفع', (x) => (x.checkouts ? 'نعم' : '')], ['الطلبات', (x) => x.order_numbers], ['درجة الاهتمام', (x) => x.score], ['المتابعة', (x) => CRM_STATUS[x.crm_status] || ''], ['ملاحظة', (x) => x.crm_note]];
+  res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="twist-visitors.csv"', 'Cache-Control': 'no-store' });
+  res.send(`\uFEFF${[cols.map((c) => cell(c[0])).join(','), ...sessions.map((x) => cols.map((c) => cell(c[1](x))).join(','))].join('\r\n')}`);
+}));
 r.get('/visitors', h((req, res) => {
-  const range = ['today', 'yesterday', '7d', '30d'].includes(String(req.query.range)) ? String(req.query.range) : 'today';
-  const filter = ['all', 'live', 'search', 'zero', 'error', 'abandoned', 'ordered'].includes(String(req.query.filter)) ? String(req.query.filter) : 'all';
+  const v = visitorQuery(req.query);
   const page = Math.max(1, Number(req.query.page) || 1);
-  const list = visitorsList({ range, filter, term: String(req.query.q || ''), limit: 30, offset: (page - 1) * 30 });
-  res.json({ ...list, page, pages: Math.max(1, Math.ceil(list.total / 30)), stats: page === 1 ? visitorsStats({ range }) : undefined, alerts: page === 1 ? alertsView() : undefined });
+  const list = visitorsList({ ...v, limit: 30, offset: (page - 1) * 30 });
+  res.json({ ...list, page, pages: Math.max(1, Math.ceil(list.total / 30)), stats: page === 1 ? visitorsStats({ range: v.range }) : undefined, alerts: page === 1 ? alertsView() : undefined });
 }));
 r.get('/visitors/insights', h((req, res) => { res.json(journeyInsights({ range: ['today', 'yesterday', '7d', '30d'].includes(String(req.query.range)) ? String(req.query.range) : '7d' })); }));
 r.get('/visitors/extras', h((req, res) => { res.json(journeyExtras({ range: ['today', 'yesterday', '7d', '30d'].includes(String(req.query.range)) ? String(req.query.range) : '7d' })); }));
 r.get('/visitors/abandoned', h((req, res) => { res.json(abandonedCarts({ range: ['today', 'yesterday', '7d', '30d'].includes(String(req.query.range)) ? String(req.query.range) : '7d', limit: Number(req.query.limit) || 8 })); }));
 r.get('/visitors/auto', h((_req, res) => { res.json(autoSettings()); }));
 r.put('/visitors/auto', h((req, res) => {
-  const d = z.object({ auto_on: z.boolean().optional(), auto1_min: z.coerce.number().optional(), auto2_on: z.boolean().optional(), auto2_hours: z.coerce.number().optional(), auto2_kind: z.enum(['percentage', 'fixed', 'free_shipping']).optional(), auto2_value: z.coerce.number().optional(), auto2_days: z.coerce.number().optional() }).parse(req.body);
+  const d = z.object({ silent_on: z.boolean().optional(), auto_on: z.boolean().optional(), auto1_min: z.coerce.number().optional(), auto2_on: z.boolean().optional(), auto2_hours: z.coerce.number().optional(), auto2_kind: z.enum(['percentage', 'fixed', 'free_shipping']).optional(), auto2_value: z.coerce.number().optional(), auto2_days: z.coerce.number().optional() }).parse(req.body);
   const out = saveAutoSettings(d);
   if (d.auto_on) { try { sweepAuto(); } catch { /* the 5-minute sweep retries */ } }
   res.json(out);
+}));
+/** People who came in and never allowed notifications: who they are, the best way to reach each one, and a message that waits for them on the site. */
+const silentRange = z.enum(['today', '7d', '30d']).catch('7d');
+r.get('/visitors/silent', h((req, res) => {
+  res.json(silentVisitors({ range: silentRange.parse(req.query.range), segment: SILENT_SEGMENTS[String(req.query.segment)] ? String(req.query.segment) : 'cart', page: Math.max(1, Number(req.query.page) || 1) }));
+}));
+r.post('/visitors/silent/message', h((req, res) => {
+  const d = z.object({ sids: z.array(z.string().regex(/^[A-Za-z0-9]{10,32}$/)).min(1).max(200).optional(), range: z.enum(['today', '7d', '30d']).default('7d'), segment: z.enum(['cart', 'viewed', 'all']).default('cart'), kind: z.enum(['none', 'percentage', 'fixed', 'free_shipping']).default('none'), value: z.coerce.number().int().min(0).max(5000).default(0), days: z.coerce.number().int().min(1).max(30).default(3), min_subtotal: z.coerce.number().int().min(0).max(100000).default(0), title: z.string().trim().min(3).max(90), body: z.string().trim().max(400).default(''), dry_run: z.boolean().default(false) }).parse(req.body);
+  res.json({ ok: true, ...messageSilent(d) });
 }));
 r.get('/visitors/feed', h((_req, res) => { res.json(liveFeed()); }));
 r.get('/visitors/alerts', h((_req, res) => { res.json(alertsView()); }));
@@ -972,6 +1002,10 @@ r.post('/visitors/:sid/offer', h(async (req, res) => {
     q.run("UPDATE visit_sessions SET offer_channel = COALESCE(offer_channel,'') || '+wa_template' WHERE id=?", [req.params.sid]);
     res.json({ ...out, wa_sent: true });
   } catch (e) { res.json({ ...out, wa_sent: false, wa_error: String(e.message || e).slice(0, 220) }); }
+}));
+r.put('/visitors/:sid/crm', h((req, res) => {
+  const d = z.object({ status: z.enum(['', ...Object.keys(CRM_STATUS)]).optional(), note: z.string().max(500).optional(), starred: z.boolean().optional(), follow_at: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional() }).parse(req.body);
+  res.json({ crm: saveCrm(req.params.sid, d) });
 }));
 r.get('/visitors/:sid', h((req, res) => {
   const d = visitorDetail(req.params.sid);
@@ -1441,7 +1475,15 @@ r.post('/look-of-day/cut-background', h(async (_req, res) => {
   const current = lookOfDayAdminSettings();
   if (!current.manual?.outfits?.length) return res.json({ changed: 0 });
   const replaced = [];
-  const swap = async (url) => { const next = await recutLookImage(url); if (next && next !== url) replaced.push(url); return next; };
+  // photos this button already cleaned: cleaning one again would shave its outline a little more every press
+  let done; try { done = new Set(JSON.parse(q.val("SELECT value FROM app_settings WHERE key='look_cut_done'") || '[]')); } catch { done = new Set(); }
+  const kept = new Set();
+  const swap = async (url) => {
+    if (done.has(url)) { kept.add(url); return url; }
+    const next = await recutLookImage(url);
+    if (next && next !== url) { replaced.push(url); kept.add(next); }
+    return next;
+  };
   const outfits = [];
   for (const o of current.manual.outfits) {
     const images = []; for (const img of o.images || []) images.push(await swap(img));
@@ -1450,6 +1492,7 @@ r.post('/look-of-day/cut-background', h(async (_req, res) => {
   }
   if (replaced.length) {
     saveLookOfDayAdminSettings({ mode: current.mode, manual: { ...current.manual, outfits } });
+    q.run("INSERT INTO app_settings(key,value) VALUES('look_cut_done',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", [JSON.stringify([...kept])]);
     for (const old of new Set(replaced)) await removeDeptImage(old);
   }
   res.json({ changed: replaced.length });
@@ -1777,7 +1820,8 @@ r.get('/orders/:id', h((req, res) => {
   const orderItems = q.all('SELECT id, product_id, name_ar, color, size, price, qty, returned_qty, is_gift, media_id FROM order_items WHERE order_id=?', [o.id]);
   const orderItemColors = colorNameMap(orderItems.map((i) => i.product_id));
   const itemMedia = mediaMap(orderItems.map((i) => i.media_id));
-  res.json({ ...guardMap([o]).get(o.id), order: o, basket: basketSum && basketSum.count > 1 ? basketSum : null, payout: payoutState(o), storeNotes, items: orderItems.map(({ media_id, product_id, ...i }) => ({ ...i, color_name: orderItemColors(product_id, i.color), image: itemMedia.get(media_id) || null })), returns: q.all('SELECT order_item_id, qty, refund, restocked, reason, created_at FROM order_returns WHERE order_id=? ORDER BY id', [o.id]), customerBlocked: isPhoneBlocked(o.phone), events: q.all('SELECT status, note, created_at FROM order_events WHERE order_id=? ORDER BY id', [o.id]) });
+  const waiting = new Set(openSwaps(o.id).map((s) => s.item_id));
+  res.json({ ...guardMap([o]).get(o.id), can_report_missing: !swapBlocked(o), order: o, basket: basketSum && basketSum.count > 1 ? basketSum : null, payout: payoutState(o), storeNotes, items: orderItems.map(({ media_id, product_id, ...i }) => ({ ...i, missing: waiting.has(i.id), color_name: orderItemColors(product_id, i.color), image: itemMedia.get(media_id) || null })), returns: q.all('SELECT order_item_id, qty, refund, restocked, reason, created_at FROM order_returns WHERE order_id=? ORDER BY id', [o.id]), customerBlocked: isPhoneBlocked(o.phone), events: q.all('SELECT status, note, created_at FROM order_events WHERE order_id=? ORDER BY id', [o.id]) });
 }));
 
 r.patch('/orders/:id/delivery', h((req, res) => {

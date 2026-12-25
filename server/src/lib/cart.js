@@ -4,6 +4,7 @@ import { bi } from './serialize.js';
 import { evaluateCart } from './promotions/engine.js';
 import { eligiblePromotions, categoryChains } from './promotions/store.js';
 import { giftIdsOf } from './promotions/definition.js';
+import { normPhone } from './phone.js';
 import { describePromotion, hintText } from './promotions/describe.js';
 import { campaignUnit, discountMode, discountAllowsCoupons, discountCampaignId, shippingCampaignFor } from './sale-campaigns.js';
 
@@ -21,7 +22,6 @@ export function findCoupon(storeId, code) {
 }
 
 const dayOk = (o, d) => (o.starts_at && o.starts_at > d ? 'coupon_not_started' : o.ends_at && o.ends_at < d ? 'coupon_expired' : o.usage_limit && o.usage_count >= o.usage_limit ? 'coupon_used_up' : null);
-const normPhone = (v) => String(v || '').replace(/\D/g, '');
 
 /** Platform-wide coupon (funded by Twist). `phone` is optional while browsing; it is enforced when the order is placed. */
 export function findPlatformCoupon(code, phone) {

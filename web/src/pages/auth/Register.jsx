@@ -7,6 +7,7 @@ import { Field, Input } from '../../components/ui/Field.jsx';
 import Button from '../../components/ui/Button.jsx';
 import { errorMessage, fieldErrors } from '../../components/ui/States.jsx';
 import AuthShell from './AuthShell.jsx';
+import { typePhone } from '../../lib/phone.js';
 
 /* Shop sign-up: one short screen (name, shop name, phone, password). The shop opens straight away, but stays hidden from
    shoppers until the Twist team approves it (usually within a few hours). */
@@ -61,7 +62,7 @@ export default function Register() {
           <Field label="اسمك" error={fe.name}><Input autoComplete="name" value={form.name} onChange={set('name')} /></Field>
           <Field label="اسم المحل" error={fe.store_name}><Input value={form.store_name} onChange={set('store_name')} /></Field>
         </div>
-        <Field label="رقم الموبايل (واتساب)" error={fe.phone} hint="هتدخل بيه لوحة المحل، وعليه هنكلمك لو احتجنا حاجة"><Input type="tel" inputMode="numeric" autoComplete="tel" dir="ltr" maxLength={11} placeholder="01xxxxxxxxx" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value.replace(/\D/g, '') })} className="text-start" /></Field>
+        <Field label="رقم الموبايل (واتساب)" error={fe.phone} hint="هتدخل بيه لوحة المحل، وعليه هنكلمك لو احتجنا حاجة"><Input type="tel" inputMode="numeric" autoComplete="tel" dir="ltr" placeholder="01xxxxxxxxx" value={form.phone} onChange={(e) => setForm({ ...form, phone: typePhone(e.target.value).replace(/\D/g, '').slice(0, 14) })} className="text-start" /></Field>
         <Field label="كلمة السر" error={fe.password} hint={t('field.password_short')}><Input type="password" autoComplete="new-password" dir="ltr" value={form.password} onChange={set('password')} className="text-start" /></Field>
 
         <div>

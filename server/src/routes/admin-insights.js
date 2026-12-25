@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { h, AppError } from '../lib/errors.js';
-import { couriersReport, addSettlement, deleteSettlement, alertsReport, marketInsights, auditList, exportCsv, todayGlance } from '../lib/insights.js';
+import { couriersReport, addSettlement, deleteSettlement, alertsReport, marketInsights, auditList, exportCsv, todayGlance, forgetTerm } from '../lib/insights.js';
 import { campaignStats } from '../lib/traffic.js';
 import { growthReport } from '../lib/engage.js';
 import { stylistLogReport } from '../lib/stylist-log.js';
@@ -61,6 +61,12 @@ r.post('/search-synonyms', h((req, res) => {
 }));
 r.delete('/search-synonyms/:id', h((req, res) => {
   if (!deleteSynonym(req.params.id)) throw new AppError(404, 'not_found', 'Not found.');
+  res.json({ ok: true });
+}));
+/** Remove a word from «كلمات بدون نتيجة» and the search counts (test searches, typos). */
+r.delete('/search-terms', h((req, res) => {
+  const { term } = z.object({ term: z.string().trim().min(1).max(60) }).parse(req.query);
+  if (!forgetTerm(term)) throw new AppError(404, 'not_found', 'Not found.');
   res.json({ ok: true });
 }));
 

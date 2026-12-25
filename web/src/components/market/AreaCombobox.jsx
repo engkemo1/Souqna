@@ -6,7 +6,7 @@ import { EGYPT_AREAS } from '../../lib/egyptAreas.js';
 const norm = (s) => String(s || '').toLowerCase().replace(/[ً-ٟ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').trim();
 
 // One search box for the area: pick a listed area (with its fee) or just type any name (then Twist team calls the customer about shipping).
-export default function AreaCombobox({ id, areas, value, onText, onPick, lang = 'ar', placeholder }) {
+export default function AreaCombobox({ id, areas, value, onText, onPick, lang = 'ar', placeholder, invalid = false }) {
   const ar = lang === 'ar';
   const [open, setOpen] = useState(false);
   const box = useRef(null);
@@ -35,11 +35,11 @@ export default function AreaCombobox({ id, areas, value, onText, onPick, lang = 
     <div ref={box} className="relative">
       <div className="relative">
         <Search className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
-        <input id={id} type="text" autoComplete="off" role="combobox" aria-expanded={open} value={value}
+        <input id={id} type="text" autoComplete="off" role="combobox" aria-expanded={open} aria-invalid={invalid || undefined} value={value}
           onFocus={() => setOpen(true)} onChange={(e) => { onText(e.target.value); setOpen(true); }}
           onKeyDown={(e) => { if (e.key === 'Escape' || e.key === 'Enter') { if (e.key === 'Enter') e.preventDefault(); setOpen(false); } }}
           placeholder={placeholder || (ar ? 'اكتب أو اختار منطقتك…' : 'Type or choose your area…')}
-          className="h-12 w-full rounded-xl border border-line-strong bg-elevated ps-10 pe-3 text-base text-fg outline-none transition placeholder:text-muted/70 hover:border-fg/30 focus:border-ring focus:shadow-ring" />
+          className={`h-12 w-full rounded-xl border bg-elevated ps-10 pe-3 text-base text-fg outline-none transition placeholder:text-muted/70 focus:shadow-ring ${invalid ? 'border-sale focus:border-sale' : 'border-line-strong hover:border-fg/30 focus:border-ring'}`} />
       </div>
       {open && (
         <ul role="listbox" className="absolute z-30 mt-1 max-h-60 w-full overflow-auto rounded-xl border border-line bg-elevated py-1 shadow-lg">

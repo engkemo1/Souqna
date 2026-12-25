@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Shirt, Check, ArrowRight, PhoneCall, MessageCircle, Users } from 'lucide-react';
 import { api } from '../../lib/api.js';
+import { useTitle } from '../../lib/useTitle.js';
 import { useI18n } from '../../lib/i18n.jsx';
 import MarketHeader from '../../components/market/MarketHeader.jsx';
 import Button from '../../components/ui/Button.jsx';
@@ -9,6 +10,7 @@ import { Field, Input, Textarea } from '../../components/ui/Field.jsx';
 import { errorMessage, fieldErrors } from '../../components/ui/States.jsx';
 import { useToast } from '../../components/ui/Toast.jsx';
 import { cx } from '../../components/ui/cx.js';
+import { typePhone } from '../../lib/phone.js';
 
 const CK = 'bo.custom.contact';
 const loadContact = () => { try { return JSON.parse(localStorage.getItem(CK) || '{}'); } catch { return {}; } };
@@ -19,7 +21,8 @@ function Shell({ children }) {
 }
 
 export default function CustomDesign() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  useTitle(lang === 'ar' ? 'تصميم خاص' : 'Custom design');
   const toast = useToast();
   const saved = useRef(loadContact()).current;
   const [sp] = useSearchParams();
@@ -86,7 +89,7 @@ export default function CustomDesign() {
           <h2 className="mb-2.5 flex items-center gap-2 font-semibold"><span className="grid h-6 w-6 place-items-center rounded-full bg-primary text-xs text-on-primary">3</span>نكلمك على إيه؟</h2>
           <div className="grid grid-cols-2 gap-3">
             <Field label="اسمك" error={errors.name}><Input value={f.name} onChange={set('name')} required minLength={2} autoComplete="name" /></Field>
-            <Field label="رقم الموبايل" error={errors.phone}><Input dir="ltr" inputMode="tel" value={f.phone} onChange={set('phone')} placeholder="01XXXXXXXXX" className="text-start" required autoComplete="tel" /></Field>
+            <Field label="رقم الموبايل" error={errors.phone}><Input dir="ltr" inputMode="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: typePhone(e.target.value) })} placeholder="01XXXXXXXXX" className="text-start" required autoComplete="tel" /></Field>
           </div>
           <div className="mt-3 grid grid-cols-2 gap-2">{[['call', 'كلّموني تليفون', PhoneCall], ['whatsapp', 'كلّموني واتساب', MessageCircle]].map(([k, label, Icon]) => <button key={k} type="button" onClick={() => setF({ ...f, contact_pref: k })} className={cx('flex items-center justify-center gap-2 rounded-2xl border px-3 py-3 text-sm font-semibold', f.contact_pref === k ? 'border-primary bg-primary text-on-primary' : 'border-line-strong bg-elevated hover:border-fg')}><Icon className="h-4 w-4" />{label}</button>)}</div>
         </section>

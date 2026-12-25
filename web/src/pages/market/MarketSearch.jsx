@@ -101,9 +101,13 @@ export default function MarketSearch() {
     setBusy(false);
   };
   const total = data?.total ?? 0;
-  useEffect(() => { if (data && !loading && (data.total ?? 0) === 0 && dq.trim().length >= 3 && prefixQ !== dq && !department) setPrefixQ(dq); }, [data, loading, dq, prefixQ, department]);
+  useEffect(() => { if (data && !loading && (data.total ?? 0) === 0 && dq.trim().length >= 2 && prefixQ !== dq && !department) setPrefixQ(dq); }, [data, loading, dq, prefixQ, department]);
   const prefixed = !!prefixQ && prefixQ === dq && total > 0;
-  useEffect(() => { if (q.trim() && data && !loading) journeySearch(q.trim(), data.total ?? 0); }, [q, data, loading]); // admin «رحلة الزوار»: what was searched and how many results it got
+  useEffect(() => {
+    if (!q.trim() || !data || loading || q !== dq) return; // still typing: the results on screen belong to the previous word
+    if ((data.total ?? 0) === 0 && dq.trim().length >= 2 && prefixQ !== dq && !department) return; // the half-word search is about to run: not a «مفيش نتايج» yet
+    journeySearch(q.trim(), data.total ?? 0);
+  }, [q, dq, data, loading, prefixQ, department]); // admin «رحلة الزوار»: what was searched and how many results it got
   const csv = (k) => (params.get(k) || '').split(',').filter(Boolean);
   const without = (k, v) => set({ [k]: csv(k).filter((x) => x !== v).join(',') });
   const rootOf = (slug) => { let c = bySlug.get(slug); for (let i = 0; c && c.parent && i < 8; i++) c = bySlug.get(c.parent); return c?.slug; };
@@ -249,7 +253,7 @@ export default function MarketSearch() {
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <Link
-                  to={`/${data.matchedStore.slug}`}
+                  to={`/s/${data.matchedStore.slug}`}
                   className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-brand px-4 text-xs font-bold text-white shadow-sm transition hover:bg-brand/90"
                 >
                   <span>{lang === 'ar' ? 'تصفح منتجات المحل' : 'Browse Store'}</span>

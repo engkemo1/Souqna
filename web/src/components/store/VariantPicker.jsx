@@ -48,16 +48,19 @@ export default function VariantPicker({ product, color, size, onColor: setColor,
               {photoMode && current && nOwn > 0 && <span className="text-xs text-muted">{lang === 'ar' ? `${nOwn} ${nOwn === 1 ? 'صورة' : nOwn === 2 ? 'صورتان' : nOwn <= 10 ? 'صور' : 'صورة'} بهذا اللون · ${colors.length} ألوان` : `${nOwn} photo${nOwn === 1 ? '' : 's'} in this colour · ${colors.length} colours`}</span>}
             </span>
           </legend>
-          {colors.length > 1 && <div className="flex flex-wrap gap-2.5">
+          {/* every colour has its name written under it (the app's product page does the same) */}
+          {colors.length > 1 && <div className="flex flex-wrap gap-x-2 gap-y-3.5">
             {(photoMode ? [...colors].sort((a, b) => Number(!!photoOf(b.hex)) - Number(!!photoOf(a.hex))) : colors).map((c) => { // colours that have their own photo come first
               const active = c.hex === color;
               const any = !product.variants.length || product.variants.some((v) => v.color === c.hex && (product.trackStock === false || v.stock > 0)); // no variants at all = nothing to run out of
               const photo = photoMode ? photoOf(c.hex) : null;
               const label = tr({ ar: c.name_ar, en: c.name_en });
               const warm = () => { if (photo) { const im = new Image(); im.src = pickSrc(photo, 900); } };
+              const caption = <span className={cx('line-clamp-2 w-full text-center text-[12.5px] leading-4', active ? 'font-bold text-fg' : 'text-muted', !any && 'line-through opacity-60')}>{label}</span>;
               if (photoMode) {
                 return (
-                  <button key={c.hex} type="button" onClick={() => setColor(c.hex)} onMouseEnter={warm} onFocus={warm} onTouchStart={warm} aria-pressed={active}
+                  <div key={c.hex} className="flex w-[66px] flex-col items-center gap-2">
+                  <button type="button" onClick={() => setColor(c.hex)} onMouseEnter={warm} onFocus={warm} onTouchStart={warm} aria-pressed={active}
                     aria-label={label} title={label}
                     className={cx('group relative h-[78px] w-[62px] shrink-0 overflow-hidden rounded-2xl bg-white transition duration-300 active:scale-95',
                       active ? '-translate-y-0.5 scale-105 shadow-[0_12px_24px_-8px_rgba(0,0,0,.45)] ring-2 ring-fg ring-offset-2 ring-offset-canvas' : 'ring-1 ring-black/10 hover:-translate-y-0.5 hover:shadow-lg',
@@ -68,16 +71,21 @@ export default function VariantPicker({ product, color, size, onColor: setColor,
                     <span className="absolute inset-x-0 bottom-0 h-1.5" style={{ backgroundColor: c.hex }} />
                     {active && <span className="absolute start-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-fg text-canvas shadow"><Check className="h-3 w-3" strokeWidth={4} /></span>}
                   </button>
+                  {caption}
+                  </div>
                 );
               }
               return (
                 <button key={c.hex} type="button" onClick={() => setColor(c.hex)} aria-pressed={active}
                   aria-label={label} title={label}
-                  className={cx('relative grid h-11 w-11 place-items-center rounded-full transition', !any && 'opacity-40')}>
+                  className="flex w-[66px] flex-col items-center gap-1">
+                  <span className={cx('relative grid h-11 w-11 place-items-center rounded-full transition', !any && 'opacity-40')}>
                   {active && <motion.span layoutId={`color-ring-${product.id}`} className="absolute inset-0 rounded-full ring-2 ring-fg" transition={{ type: 'spring', stiffness: 500, damping: 35 }} />}
                   <span className="grid h-8 w-8 place-items-center rounded-full ring-1 ring-inset ring-black/10" style={{ backgroundColor: c.hex }}>
                     {active && <Check className="h-4 w-4" style={{ color: onColor(c.hex) }} strokeWidth={3} />}
                   </span>
+                  </span>
+                  {caption}
                 </button>
               );
             })}

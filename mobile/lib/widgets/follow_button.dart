@@ -9,9 +9,12 @@ import 'app_states.dart';
 
 /// "تابع المحل": the shopper's account gets the shop's news. A guest is asked to sign in first.
 class FollowButton extends StatefulWidget {
-  const FollowButton({super.key, required this.slug});
+  const FollowButton({super.key, required this.slug, this.primary = false});
 
   final String slug;
+
+  /// Solid navy until followed: the main action of the shop page.
+  final bool primary;
 
   @override
   State<FollowButton> createState() => _FollowButtonState();
@@ -73,14 +76,15 @@ class _FollowButtonState extends State<FollowButton> {
 
   @override
   Widget build(BuildContext context) {
-    final color = _on ? kOk : kNavy;
+    final solid = widget.primary && !_on;
+    final color = _on ? kOk : (solid ? Colors.white : kNavy);
     return OutlinedButton.icon(
       onPressed: _busy ? null : _toggle,
       icon: Icon(_on ? Icons.check_rounded : Icons.add_rounded, size: 19, color: color),
       label: Text(_on ? 'بتتابعه' : 'تابع المحل', style: TextStyle(color: color, fontWeight: FontWeight.w800)),
       style: OutlinedButton.styleFrom(
-        backgroundColor: _on ? const Color(0xFFEAF7EF) : Colors.white,
-        side: BorderSide(color: _on ? const Color(0xFFBFE3CC) : kLine),
+        backgroundColor: _on ? const Color(0xFFEAF7EF) : (solid ? kNavy : Colors.white),
+        side: BorderSide(color: _on ? const Color(0xFFBFE3CC) : (solid ? kNavy : kLine)),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );
