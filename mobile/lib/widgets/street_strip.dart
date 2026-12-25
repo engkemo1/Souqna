@@ -45,6 +45,7 @@ class _StreetStripState extends State<StreetStrip> with TickerProviderStateMixin
   bool _weak = false;
   bool _userTouched = false;
   Timer? _resume;
+  Timer? _measure;
   final _spans = <int>[];
 
   @override
@@ -52,7 +53,9 @@ class _StreetStripState extends State<StreetStrip> with TickerProviderStateMixin
     super.initState();
     _pan.addListener(_onPan);
     _pan.repeat(reverse: true);
-    SchedulerBinding.instance.addTimingsCallback(_onTimings);
+    // The street opens the page, and the first seconds are always heavy (the app is starting, photos are arriving):
+    // measured then, a good phone looked weak and the street stopped moving for good.
+    _measure = Timer(const Duration(seconds: 4), () => SchedulerBinding.instance.addTimingsCallback(_onTimings));
   }
 
   /// Samples frame times: if the street makes the phone drop frames, switch to the still picture for good.
@@ -83,7 +86,7 @@ class _StreetStripState extends State<StreetStrip> with TickerProviderStateMixin
   void _onPan() {
     if (_userTouched || !_scroll.hasClients) return;
     final max = _scroll.position.maxScrollExtent;
-    if (max > 0) _scroll.jumpTo(max * Curves.easeInOut.transform(_pan.value));
+    if (max > 0) _scroll.jumpTo(max * _pan.value);
   }
 
   void _touched() {
@@ -102,6 +105,7 @@ class _StreetStripState extends State<StreetStrip> with TickerProviderStateMixin
   @override
   void dispose() {
     _resume?.cancel();
+    _measure?.cancel();
     SchedulerBinding.instance.removeTimingsCallback(_onTimings);
     _pan.dispose();
     _cars.dispose();
@@ -163,9 +167,13 @@ class _StreetStripState extends State<StreetStrip> with TickerProviderStateMixin
                         top: 18,
                         width: 96,
                         height: height * 0.62,
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.translucent,
-                          onTap: () => s.slug != null ? widget.onDepartment(s.slug!, s.label) : widget.onSearch(s.query!),
+                        child: Semantics(
+                          button: true,
+                          label: s.label,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.translucent,
+                            onTap: () => s.slug != null ? widget.onDepartment(s.slug!, s.label) : widget.onSearch(s.query!),
+                          ),
                         ),
                       ),
                   ],

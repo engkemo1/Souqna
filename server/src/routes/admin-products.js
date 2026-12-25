@@ -1,3 +1,4 @@
+import { changeColors, looksOf, mergeColors } from '../lib/product-colors.js';
 import { Router } from 'express';
 import multer from 'multer';
 import { z } from 'zod';
@@ -46,7 +47,7 @@ function loadAllProductsForAdmin() {
   `);
 }
 
-function serializeAdminProductRow(p, ctx, mod, mediaLookup) {
+function serializeAdminProductRow(p, ctx, mod, mediaLookup, look = looksOf([p]).get(p.id)) {
   const modaItem = p.moda_key ? ctx.K.items.get(p.moda_key) : null;
   return {
     id: p.id,
@@ -67,6 +68,8 @@ function serializeAdminProductRow(p, ctx, mod, mediaLookup) {
     views: p.views || 0,
     variant_count: p.variant_count || 0,
     sizes: json(p.sizes_json, []),
+    colors: look.colors, // [{ hex, name_ar, name_en }]
+    photos: look.photos, // the first ones, main photo first, each with the colour it shows
     department: p.department || '',
     department_label: p.department ? ctx.labelOf(p.department) : '',
     category_id: p.category_id || null,
@@ -283,7 +286,8 @@ r.get('/products', h((req, res) => {
   const slice = finalFiltered.slice((page - 1) * limit, page * limit);
 
   const mediaLookup = mediaMap(slice.map((x) => x.row.primary_media_id).filter(Boolean));
-  const items = slice.map(({ row, mod }) => serializeAdminProductRow(row, ctx, mod, mediaLookup));
+  const looks = looksOf(slice.map((x) => x.row));
+  const items = slice.map(({ row, mod }) => serializeAdminProductRow(row, ctx, mod, mediaLookup, looks.get(row.id)));
 
   const modaTypes = [...ctx.K.items.entries()]
     .filter(([, item]) => !item.virtual)
@@ -347,7 +351,6 @@ r.get('/products/:id', h((req, res) => {
       ...serializeAdminProductRow(row, ctx, mod, mediaLookup),
       description_en: row.description_en || '',
       cost: row.cost,
-      colors: json(row.colors_json, []),
       material_ar: row.material_ar || '',
       care_ar: row.care_ar || '',
       seo_title: row.seo_title || '',
@@ -358,6 +361,7 @@ r.get('/products/:id', h((req, res) => {
         is_primary: Boolean(m.is_primary),
         position: m.position,
         color_hex: m.color_hex || null,
+        colorHex: m.color_hex || null,
       })),
       variants,
       store_categories: storeCategories,
@@ -376,7 +380,7 @@ r.put('/products/:id/media-colors', h(async (req, res) => {
   const p = q.get('SELECT id, colors_json FROM products WHERE id = ?', [pid]);
   if (!p) throw new AppError(404, 'not_found', 'المنتج غير موجود.');
   const body = z.object({ colors: z.record(z.string().regex(/^\d+$/), z.string().regex(/^#[0-9a-fA-F]{6}$/).nullable()) }).parse(req.body || {});
-  const own = new Set((json(p.colors_json, []) || []).map((c) => String(c.hex).toUpperCase()));
+  const own = new Set(looksOf([p]).get(pid).colors.map((c) => String(c.hex).toUpperCase()));
   const mine = new Set(q.all('SELECT media_id FROM product_media WHERE product_id = ?', [pid]).map((m) => m.media_id));
   let changed = 0;
   for (const [mid, hex] of Object.entries(body.colors)) {
@@ -411,6 +415,9 @@ const adminPatchSchema = z.object({
     rename: z.array(z.object({ id: z.coerce.number().int().positive(), size: z.string().trim().max(30).optional(), color: z.string().trim().max(20).nullable().optional() })).max(200).optional(),
     add: z.array(z.object({ size: z.string().trim().max(30).optional(), color: z.string().trim().max(20).nullable().optional(), stock: z.coerce.number().int().min(0).max(100000).default(0) }).refine((v) => v.size || v.color, { message: 'size_or_color_required' })).max(100).optional(),
   }).optional(),
+  // the whole colour list (lib/product-colors.js) and which colour each photo shows (null = a general photo)
+  colors: z.array(z.object({ hex: z.string().trim().regex(/^(#[0-9a-fA-F]{6}|[^#<>"'`;(){}]{1,30})$/), name_ar: z.string().trim().min(1).max(40), name_en: z.string().trim().max(40).optional(), was: z.string().trim().max(40).optional() })).max(12).optional(),
+  media_colors: z.record(z.string().regex(/^\d+$/), z.string().trim().regex(/^(#[0-9a-fA-F]{6}|[^#<>"'`;(){}]{1,30})$/).nullable()).optional(),
   remove_media_ids: z.array(z.coerce.number().int().positive()).max(30).optional(),
   primary_media_id: z.coerce.number().int().positive().nullable().optional(),
   review_status: z.enum(['approved', 'flagged', 'pending']).optional(),
@@ -478,7 +485,8 @@ r.patch('/products/:id', h(async (req, res) => {
     if (body.moda_key !== undefined) patch.moda_key = body.moda_key || null;
     if (body.sizes !== undefined) patch.sizes_json = JSON.stringify(body.sizes);
 
-    if (body.department !== undefined) {
+    // the section it already has is not checked again: an old, switched-off section must not block saving the photos, colours or price
+    if (body.department !== undefined && (body.department || null) !== (p.department || null)) {
       if (body.department) {
         const assigned = assignStoreDepartmentAndCategory(p.store_id, body.department, p.category_id);
         patch.department = assigned.department;
@@ -497,6 +505,13 @@ r.patch('/products/:id', h(async (req, res) => {
 
     // تعديل المقاسات/الألوان (حذف / تغيير / إضافة) قبل تحديث المخزون
     let variantsEdited = false;
+    const colorsBefore = looksOf([p]).get(pid).colors;
+    let colors = colorsBefore;
+    let stockLeft;
+    if (body.colors) {
+      const r = changeColors(pid, colorsBefore, body.colors);
+      colors = r.colors; stockLeft = r.stock; variantsEdited = true;
+    }
     if (body.variants_edit) {
       const ve = body.variants_edit;
       for (const id of ve.remove || []) q.run('DELETE FROM variants WHERE id = ? AND product_id = ?', [id, pid]);
@@ -513,6 +528,14 @@ r.patch('/products/:id', h(async (req, res) => {
       const sizes = [...new Set(q.all('SELECT size FROM variants WHERE product_id = ? ORDER BY id', [pid]).map((x) => x.size).filter(Boolean))];
       patch.sizes_json = JSON.stringify(sizes); // قايمة مقاسات المنتج بتتبع الفعلي دايمًا
       if (!q.val('SELECT COUNT(*) FROM variants WHERE product_id = ?', [pid])) patch.stock = body.stock !== undefined ? body.stock : 0;
+    }
+    if (stockLeft !== undefined && body.stock === undefined) patch.stock = stockLeft;
+    // a colour written on a size/stock row is one of the product's colours
+    colors = mergeColors(colors, q.all("SELECT DISTINCT color FROM variants WHERE product_id = ? AND color IS NOT NULL AND color <> ''", [pid]).map((x) => x.color));
+    if (body.colors || body.variants_edit) patch.colors_json = JSON.stringify(colors);
+    if (body.media_colors) {
+      const own = new Set(colors.map((c) => String(c.hex).toUpperCase()));
+      for (const [mid, hex] of Object.entries(body.media_colors)) q.run('UPDATE product_media SET color_hex = ? WHERE product_id = ? AND media_id = ?', [hex && own.has(hex.toUpperCase()) ? hex.toUpperCase() : null, pid, Number(mid)]);
     }
     // Handle variant stocks or single stock
     const hasVariants = q.val('SELECT COUNT(*) FROM variants WHERE product_id = ?', [pid]) > 0;

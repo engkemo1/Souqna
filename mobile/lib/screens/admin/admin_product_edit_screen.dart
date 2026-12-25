@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
@@ -8,6 +9,7 @@ import '../../theme.dart';
 import '../../widgets/app_chrome.dart';
 import '../../widgets/app_states.dart';
 import '../../widgets/net_image.dart';
+import '../../widgets/product_look.dart';
 
 String _t(Object? v) => v == null ? '' : v.toString();
 int _i(Object? v) => v is num ? v.toInt() : (int.tryParse(_t(v)) ?? 0);
@@ -37,6 +39,15 @@ class _Var {
   bool removed = false;
 }
 
+/// A colour being edited; [was] = the code it had when the page opened (null = added now).
+class _Col {
+  _Col(this.hex, this.name, {this.was});
+
+  String hex;
+  String name;
+  final String? was;
+}
+
 class _AdminProductEditScreenState extends State<AdminProductEditScreen> {
   final _nameAr = TextEditingController();
   final _nameEn = TextEditingController();
@@ -47,6 +58,8 @@ class _AdminProductEditScreenState extends State<AdminProductEditScreen> {
   final _note = TextEditingController();
   final _vars = <_Var>[];
   final _removedMedia = <int>{};
+  final _cols = <_Col>[];
+  final _photoCol = <int, String?>{}; // photo id -> the colour it shows (null = a general photo)
 
   Map<String, dynamic> _p = {};
   List<Map<String, dynamic>> _departments = [];
@@ -114,6 +127,12 @@ class _AdminProductEditScreenState extends State<AdminProductEditScreen> {
     _categoryId = _i(p['category_id']) > 0 ? _i(p['category_id']) : null;
     _removedMedia.clear();
     final media = _l(p['media']).map(_m).toList();
+    _cols
+      ..clear()
+      ..addAll(ProductColor.listFrom(p['colors']).map((c) => _Col(c.hex, c.name, was: c.hex)));
+    _photoCol
+      ..clear()
+      ..addAll({for (final m in media) _i(m['id']): _t(m['color_hex']).isEmpty ? null : _t(m['color_hex'])});
     _primaryId = media.where((m) => m['is_primary'] == true).map((m) => _i(m['id'])).firstOrNull ?? (media.isEmpty ? null : _i(media.first['id']));
     for (final v in _vars) {
       v.size.dispose();
@@ -124,9 +143,105 @@ class _AdminProductEditScreenState extends State<AdminProductEditScreen> {
       ..addAll(_l(p['variants']).map(_m).map((v) => _Var(id: _i(v['id']), size: _t(v['size']), color: _t(v['color']).isEmpty ? null : _t(v['color']), stock: '${_i(v['stock'])}')));
   }
 
-  Color _hex(String? h) {
-    final s = (h ?? '').replaceFirst('#', '');
-    return RegExp(r'^[0-9a-fA-F]{6}$').hasMatch(s) ? Color(int.parse('FF$s', radix: 16)) : kLine;
+  List<ProductColor> get _colorList => [for (final c in _cols) ProductColor(c.hex, c.name)];
+  String _colorName(String? hex) => _cols.where((c) => sameHex(c.hex, hex)).map((c) => c.name).firstOrNull ?? '';
+
+  /// A new colour gets a stock row for every size (0 until someone types the quantity); the first colour takes the stock that has no colour yet.
+  Future<void> _addColor() async {
+    final c = await pickProductColor(context, taken: _colorList);
+    if (c == null || !mounted) return;
+    setState(() {
+      final kept = _vars.where((v) => !v.removed).toList();
+      final plain = kept.where((v) => v.color == null).toList();
+      if (_cols.isEmpty && plain.isNotEmpty) {
+        for (final v in plain) {
+          v.color = c.hex;
+        }
+      } else {
+        final sizes = {for (final v in kept) v.size.text.trim()};
+        for (final size in sizes.isEmpty ? {''} : sizes) {
+          _vars.add(_Var(size: size, color: c.hex, stock: kept.isEmpty ? _stock.text : '0'));
+        }
+      }
+      _cols.add(_Col(c.hex, c.name));
+    });
+  }
+
+  Future<void> _editColor(_Col col) async {
+    final c = await pickProductColor(context, current: ProductColor(col.hex, col.name), taken: _colorList);
+    if (c == null || !mounted) return;
+    setState(() {
+      for (final v in _vars.where((v) => sameHex(v.color, col.hex))) {
+        v.color = c.hex;
+      }
+      for (final id in _photoCol.keys.toList()) {
+        if (sameHex(_photoCol[id], col.hex)) _photoCol[id] = c.hex;
+      }
+      col
+        ..hex = c.hex
+        ..name = c.name;
+    });
+  }
+
+  /// The colour leaves with its own stock rows. When it is the last one, the sizes stay and the server adds up their stock.
+  void _removeColor(_Col col) => setState(() {
+        _cols.remove(col);
+        for (final id in _photoCol.keys.toList()) {
+          if (sameHex(_photoCol[id], col.hex)) _photoCol[id] = null;
+        }
+        if (_cols.isEmpty) return;
+        _vars.removeWhere((v) => v.id == null && sameHex(v.color, col.hex));
+        for (final v in _vars.where((v) => sameHex(v.color, col.hex))) {
+          v.removed = true;
+        }
+      });
+
+  bool get _colorsChanged {
+    final before = ProductColor.listFrom(_p['colors']);
+    if (before.length != _cols.length) return true;
+    for (var i = 0; i < before.length; i++) {
+      if (before[i].hex != _cols[i].hex || before[i].name != _cols[i].name) return true;
+    }
+    return false;
+  }
+
+  bool get _photosChanged => _l(_p['media']).map(_m).any((m) => (_t(m['color_hex']).isEmpty ? null : _t(m['color_hex'])) != _photoCol[_i(m['id'])]);
+
+  /// New photos go up at once (after saving what is typed here, so nothing is lost by the reload).
+  Future<void> _addPhotos({required bool camera}) async {
+    final repo = context.read<AdminRepository>();
+    final messenger = ScaffoldMessenger.of(context);
+    final err = _validate();
+    if (err != null) return setState(() => _error = err);
+    final picker = ImagePicker();
+    final files = <XFile>[];
+    try {
+      if (camera) {
+        final f = await picker.pickImage(source: ImageSource.camera, maxWidth: 2400, imageQuality: 92);
+        if (f != null) files.add(f);
+      } else {
+        files.addAll((await picker.pickMultiImage(maxWidth: 2400, imageQuality: 92)).take(6));
+      }
+    } catch (_) {
+      messenger.showSnackBar(const SnackBar(content: Text('مقدرتش أفتح الصور. راجع إذن الصور والكاميرا.')));
+    }
+    if (files.isEmpty || !mounted) return;
+    setState(() {
+      _busy = 'upload';
+      _error = null;
+    });
+    try {
+      final bytes = [for (final f in files) MapEntry(f.name, await f.readAsBytes())];
+      await repo.patchAdminProduct(widget.productId, _body('save'));
+      await repo.addProductPhotos(widget.productId, bytes);
+      final p = await repo.adminProduct(widget.productId);
+      if (mounted) setState(() => _fill(p));
+      messenger.showSnackBar(SnackBar(content: Text(files.length == 1 ? 'اتضافت الصورة' : 'اتضافت ${files.length} صور')));
+    } catch (e) {
+      if (mounted) setState(() => _error = errorText(e));
+    } finally {
+      if (mounted) setState(() => _busy = null);
+    }
   }
 
   String? _validate() {
@@ -142,11 +257,14 @@ class _AdminProductEditScreenState extends State<AdminProductEditScreen> {
     final compare = int.tryParse(_compare.text.trim()) ?? 0;
     final kept = _vars.where((v) => !v.removed).toList();
     final existing = kept.where((v) => v.id != null).toList();
-    final adds = kept.where((v) => v.id == null && v.size.text.trim().isNotEmpty).toList();
+    final adds = kept.where((v) => v.id == null && (v.size.text.trim().isNotEmpty || v.color != null)).toList();
+    final lastColorGone = _colorsChanged && _cols.isEmpty; // the server adds up the stock of each size
     final origById = {for (final v in _l(_p['variants']).map(_m)) _i(v['id']): v};
     final renames = [
       for (final v in existing)
-        if (_t(origById[v.id]?['size']).trim() != v.size.text.trim() || (_t(origById[v.id]?['color']).isEmpty ? null : _t(origById[v.id]?['color'])) != v.color) {'id': v.id, 'size': v.size.text.trim(), 'color': v.color},
+        // a changed colour code travels with «colors»; only a row that had no colour takes one here
+        if (_t(origById[v.id]?['size']).trim() != v.size.text.trim() || (_t(origById[v.id]?['color']).isEmpty && v.color != null))
+          {'id': v.id, 'size': v.size.text.trim(), if (_t(origById[v.id]?['color']).isEmpty && v.color != null) 'color': v.color},
     ];
     final removed = [for (final v in _vars) if (v.removed && v.id != null) v.id];
     return {
@@ -163,14 +281,16 @@ class _AdminProductEditScreenState extends State<AdminProductEditScreen> {
       if (mode == 'approve') 'admin_flags': <String>[],
       if (_removedMedia.isNotEmpty) 'remove_media_ids': _removedMedia.toList(),
       'primary_media_id': _primaryId,
+      if (_colorsChanged) 'colors': [for (final c in _cols) {'hex': c.hex, 'name_ar': c.name, if (c.was != null && !sameHex(c.was, c.hex)) 'was': c.was}],
+      if (_photosChanged) 'media_colors': {for (final e in _photoCol.entries) if (!_removedMedia.contains(e.key)) '${e.key}': e.value},
       if (removed.isNotEmpty || renames.isNotEmpty || adds.isNotEmpty)
         'variants_edit': {
           if (removed.isNotEmpty) 'remove': removed,
           if (renames.isNotEmpty) 'rename': renames,
           if (adds.isNotEmpty) 'add': [for (final v in adds) {'size': v.size.text.trim(), 'color': v.color, 'stock': int.tryParse(v.stock.text.trim()) ?? 0}],
         },
-      if (existing.isNotEmpty) 'variants_stock': [for (final v in existing) {'id': v.id, 'stock': int.tryParse(v.stock.text.trim()) ?? 0}],
-      if (existing.isEmpty && adds.isEmpty) 'stock': int.tryParse(_stock.text.trim()) ?? 0,
+      if (existing.isNotEmpty && !lastColorGone) 'variants_stock': [for (final v in existing) {'id': v.id, 'stock': int.tryParse(v.stock.text.trim()) ?? 0}],
+      if (existing.isEmpty && adds.isEmpty && !lastColorGone) 'stock': int.tryParse(_stock.text.trim()) ?? 0,
       if (mode == 'approve') 'review_status': 'approved',
       if (mode == 'flag' || mode == 'flag_hide') 'review_status': 'flagged',
     };
@@ -236,7 +356,7 @@ class _AdminProductEditScreenState extends State<AdminProductEditScreen> {
         content: const Text('المنتج هيتشال من المتجر. لو عليه طلبات قديمة بيتأرشف وبيتخفي.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('لا')),
-          FilledButton(style: FilledButton.styleFrom(backgroundColor: kSale), onPressed: () => Navigator.pop(d, true), child: const Text('احذف')),
+          FilledButton(style: FilledButton.styleFrom(backgroundColor: kSale, minimumSize: const Size(96, 44)), onPressed: () => Navigator.pop(d, true), child: const Text('احذف')),
         ],
       ),
     );
@@ -268,6 +388,33 @@ class _AdminProductEditScreenState extends State<AdminProductEditScreen> {
         child: TextField(controller: c, minLines: lines, maxLines: lines == 1 ? 1 : lines + 3, keyboardType: type, maxLength: max, decoration: InputDecoration(labelText: label, counterText: '')),
       );
 
+  int _photosOf(_Col c) => _photoCol.entries.where((e) => !_removedMedia.contains(e.key) && sameHex(e.value, c.hex)).length;
+
+  /// Under a photo: which colour it shows.
+  Widget _photoColor(int id) {
+    final hex = _photoCol[id];
+    final name = _colorName(hex);
+    return PopupMenuButton<String>(
+      tooltip: 'لون الصورة',
+      onSelected: (v) => setState(() => _photoCol[id] = v.isEmpty ? null : v),
+      itemBuilder: (_) => [
+        const PopupMenuItem(value: '', child: Text('صورة عامة')),
+        for (final c in _cols) PopupMenuItem(value: c.hex, child: Row(children: [ColorSwatchDot(c.hex, size: 18), const SizedBox(width: 8), Text(c.name)])),
+      ],
+      child: Container(
+        width: 100,
+        margin: const EdgeInsets.only(top: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        decoration: BoxDecoration(color: name.isEmpty ? const Color(0xFFFFF7E6) : Colors.white, border: Border.all(color: kLine), borderRadius: BorderRadius.circular(12)),
+        child: Row(children: [
+          if (name.isNotEmpty) ...[ColorSwatchDot(hex), const SizedBox(width: 5)],
+          Expanded(child: Text(name.isEmpty ? 'لونها إيه؟' : name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: name.isEmpty ? kOrangeInk : kNavy))),
+          const Icon(Icons.expand_more_rounded, size: 15, color: kMuted),
+        ]),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_loading) return Scaffold(backgroundColor: kBg, appBar: navyAppBar(title: 'تعديل المنتج'), body: const LoadingView());
@@ -292,12 +439,12 @@ class _AdminProductEditScreenState extends State<AdminProductEditScreen> {
           _card('الصور', [
             if (media.isEmpty) const Text('مفيش صور.', style: TextStyle(color: kMuted)),
             SizedBox(
-              height: 128,
+              height: _cols.isEmpty ? 128 : 166,
               child: ListView(scrollDirection: Axis.horizontal, children: [
                 for (final m in media)
                   Padding(
                     padding: const EdgeInsetsDirectional.only(end: 10),
-                    child: Stack(children: [
+                    child: Column(children: [Stack(children: [
                       GestureDetector(
                         onTap: () => setState(() => _primaryId = _i(m['id'])),
                         child: ClipRRect(
@@ -313,13 +460,38 @@ class _AdminProductEditScreenState extends State<AdminProductEditScreen> {
                       if (_primaryId == _i(m['id'])) PositionedDirectional(bottom: 6, start: 6, child: Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2), decoration: BoxDecoration(color: kOrange, borderRadius: BorderRadius.circular(8)), child: const Text('الأساسية', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800)))),
                       PositionedDirectional(top: 4, end: 4, child: InkWell(onTap: () => setState(() => _removedMedia.add(_i(m['id']))), child: Container(padding: const EdgeInsets.all(4), decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle), child: const Icon(LucideIcons.x, size: 13, color: Colors.white)))),
                     ]),
+                    if (_cols.isNotEmpty) _photoColor(_i(m['id'])),
+                    ]),
                   ),
               ]),
             ),
             const SizedBox(height: 6),
-            const Text('اضغط على صورة عشان تبقى الأساسية. X لحذفها (بيتنفذ مع الحفظ).', style: TextStyle(color: kMuted, fontSize: 11.5)),
+            Text('اضغط على صورة عشان تبقى الأساسية. X لحذفها (بيتنفذ مع الحفظ).${_cols.isEmpty ? '' : ' اختار لون كل صورة من تحتها.'}', style: TextStyle(color: kMuted, fontSize: 11.5)),
+            const SizedBox(height: 8),
+            Row(children: [
+              Expanded(child: OutlinedButton.icon(onPressed: busy ? null : () => _addPhotos(camera: false), icon: _busy == 'upload' ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.add_photo_alternate_outlined, size: 18), label: const Text('ضيف صور'))),
+              const SizedBox(width: 10),
+              Expanded(child: OutlinedButton.icon(onPressed: busy ? null : () => _addPhotos(camera: true), icon: const Icon(Icons.photo_camera_outlined, size: 18), label: const Text('كاميرا'))),
+            ]),
             const SizedBox(height: 8),
             OutlinedButton.icon(onPressed: busy ? null : _enhance, icon: _busy == 'enhance' ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(LucideIcons.sparkles, size: 18), label: const Text('تحسين إضاءة وجودة الصور تلقائياً')),
+          ]),
+          _card('الألوان', [
+            if (_cols.isEmpty) const Padding(padding: EdgeInsets.only(bottom: 10), child: Text('المنتج مالوش ألوان متسجّلة.', style: TextStyle(color: kMuted, fontSize: 13))),
+            for (final c in _cols)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                leading: ColorSwatchDot(c.hex, size: 32),
+                title: Text(c.name, style: const TextStyle(fontWeight: FontWeight.w800, color: kNavy, fontSize: 14)),
+                subtitle: Text(_photosOf(c) == 0 ? 'من غير صورة' : '${_photosOf(c)} صورة', style: TextStyle(fontSize: 12, color: _photosOf(c) == 0 ? kOrangeInk : kMuted)),
+                onTap: () => _editColor(c),
+                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                  IconButton(tooltip: 'تعديل', onPressed: () => _editColor(c), icon: const Icon(Icons.edit_outlined, size: 19, color: kMuted)),
+                  IconButton(tooltip: 'شيل اللون', onPressed: () => _removeColor(c), icon: const Icon(LucideIcons.trash2, size: 18, color: kSale)),
+                ]),
+              ),
+            if (_cols.length < 12) OutlinedButton.icon(onPressed: _addColor, icon: const Icon(Icons.palette_outlined, size: 18), label: const Text('ضيف لون')),
           ]),
           _card('الاسم والوصف', [
             _field(_nameAr, 'الاسم بالعربي', max: 120),
@@ -361,7 +533,15 @@ class _AdminProductEditScreenState extends State<AdminProductEditScreen> {
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Row(children: [
-                  if (v.color != null) Padding(padding: const EdgeInsetsDirectional.only(end: 8), child: CircleAvatar(radius: 10, backgroundColor: _hex(v.color))),
+                  if (v.color != null && _cols.isNotEmpty)
+                    SizedBox(
+                      width: 74,
+                      child: Row(children: [
+                        ColorSwatchDot(v.color, size: 18),
+                        const SizedBox(width: 5),
+                        Expanded(child: Text(_colorName(v.color), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700))),
+                      ]),
+                    ),
                   Expanded(flex: 3, child: TextField(controller: v.size, decoration: const InputDecoration(labelText: 'المقاس', isDense: true))),
                   const SizedBox(width: 8),
                   Expanded(flex: 2, child: TextField(controller: v.stock, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'الكمية', isDense: true))),
@@ -374,7 +554,14 @@ class _AdminProductEditScreenState extends State<AdminProductEditScreen> {
                       }), icon: const Icon(LucideIcons.trash2, size: 18, color: kSale)),
                 ]),
               ),
-            TextButton.icon(onPressed: () => setState(() => _vars.add(_Var())), icon: const Icon(Icons.add), label: const Text('ضيف مقاس')),
+            TextButton.icon(onPressed: () => setState(() {
+                  // one row for each colour, so no colour is left without the new size
+                  if (_cols.isEmpty) {
+                    _vars.add(_Var());
+                  } else {
+                    _vars.addAll([for (final c in _cols) _Var(color: c.hex)]);
+                  }
+                }), icon: const Icon(Icons.add), label: const Text('ضيف مقاس')),
           ]),
           _card('المراجعة', [
             _field(_note, 'ملاحظة للمراجعة (داخلية)', lines: 2, max: 500),

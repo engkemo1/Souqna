@@ -11,6 +11,7 @@ import '../../widgets/app_chrome.dart';
 import '../../widgets/app_states.dart';
 import '../../widgets/net_image.dart';
 import '../../widgets/order_item_photo.dart';
+import '../../widgets/product_look.dart';
 import 'admin_product_edit_screen.dart';
 
 String _t(Object? v) => v == null ? '' : v.toString();
@@ -229,6 +230,15 @@ class _Body extends StatefulWidget {
 class _BodyState extends State<_Body> with AutomaticKeepAliveClientMixin {
   int _photo = 0;
   bool _fullText = false;
+  final _gallery = PageController();
+
+  @override
+  void dispose() {
+    _gallery.dispose();
+    super.dispose();
+  }
+
+  void _show(int i) => _gallery.animateToPage(i, duration: const Duration(milliseconds: 220), curve: Curves.easeOut);
 
   @override
   bool get wantKeepAlive => true;
@@ -275,6 +285,8 @@ class _BodyState extends State<_Body> with AutomaticKeepAliveClientMixin {
     final mod = _m(p['moderation']);
     final issues = _l(mod['issues']);
     final variants = _l(p['variants']);
+    final colors = ProductColor.listFrom(p['colors']);
+    String colorOf(String hex) => colors.where((c) => sameHex(c.hex, hex)).map((c) => c.name).firstOrNull ?? '';
     final price = _i(p['price']);
     final compare = _i(p['compare_at_price']);
     final status = _t(p['status']);
@@ -289,6 +301,7 @@ class _BodyState extends State<_Body> with AutomaticKeepAliveClientMixin {
               const Positioned.fill(child: NetImage(url: null))
             else
               PageView.builder(
+                controller: _gallery,
                 itemCount: photos.length,
                 onPageChanged: (i) => setState(() => _photo = i),
                 itemBuilder: (_, i) => GestureDetector(onTap: () => _zoom(photos[i]), child: NetImage(url: photos[i].url(preferred: 'md'))),
@@ -314,6 +327,7 @@ class _BodyState extends State<_Body> with AutomaticKeepAliveClientMixin {
               ),
           ]),
         ),
+        if (photos.length > 1) Padding(padding: const EdgeInsets.fromLTRB(12, 10, 12, 0), child: PhotoStrip(photos: photos, at: _photo, onTap: _show)),
         if (issues.isNotEmpty)
           Container(
             width: double.infinity,
@@ -354,6 +368,20 @@ class _BodyState extends State<_Body> with AutomaticKeepAliveClientMixin {
           _fact('اتضاف', formatDateTime(serverTimeIso(_t(p['created_at'])))),
         ]),
         _box([
+          _head('الألوان${colors.isEmpty ? '' : ' (${colors.length})'}'),
+          if (colors.isEmpty)
+            const Text('المنتج مالوش ألوان متسجّلة. تقدر تضيفها من «تعديل».', style: TextStyle(color: kMuted, fontSize: 13))
+          else ...[
+            ColorChips(
+              colors: colors,
+              selected: photos.isEmpty ? null : photos[_photo.clamp(0, photos.length - 1)].colorHex,
+              hasPhoto: (c) => photos.any((m) => sameHex(m.colorHex, c.hex)),
+              onTap: (c) => _show(photos.indexWhere((m) => sameHex(m.colorHex, c.hex))),
+            ),
+            if (photos.any((m) => m.colorHex != null)) const Padding(padding: EdgeInsets.only(top: 8), child: Text('دوس على اللون تشوف صورته.', style: TextStyle(color: kMuted, fontSize: 12))),
+          ],
+        ]),
+        _box([
           _head('المقاسات والمخزون'),
           if (variants.isEmpty)
             Text(p['track_stock'] == true ? 'المتاح ${_i(p['stock'])}' : 'المخزون مش متابَع', style: const TextStyle(fontSize: 13))
@@ -365,7 +393,7 @@ class _BodyState extends State<_Body> with AutomaticKeepAliveClientMixin {
                   decoration: BoxDecoration(color: _i(v['stock']) > 0 ? kSurface : const Color(0xFFFDECEC), borderRadius: BorderRadius.circular(12)),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     OrderColorDot(_t(v['color'])),
-                    Text('${_t(v['size']).isEmpty ? 'مقاس واحد' : _t(v['size'])} · ${_i(v['stock'])}', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, color: _i(v['stock']) > 0 ? kNavy : kSale)),
+                    Text('${[colorOf(_t(v['color'])), _t(v['size']).isEmpty ? 'مقاس واحد' : _t(v['size'])].where((x) => x.isNotEmpty).join(' ')} · ${_i(v['stock'])}', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, color: _i(v['stock']) > 0 ? kNavy : kSale)),
                   ]),
                 ),
             ]),

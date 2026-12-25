@@ -15,7 +15,6 @@ import '../theme.dart';
 import '../widgets/app_states.dart';
 import '../widgets/brand.dart';
 import '../widgets/cart_button.dart';
-import '../widgets/department_card.dart';
 import '../util/app_links.dart';
 import '../models/promo.dart';
 import '../widgets/hour_deal_bar.dart';
@@ -37,8 +36,8 @@ import 'visual_search_screen.dart';
 import '../widgets/day_looks.dart';
 import '../widgets/store_logo.dart';
 
-/// Marketplace home, laid out like the website: search, trust strip, offers banner,
-/// departments, shops and the product shelves. Store owners use their own app, not this one.
+/// Marketplace home. The first screen says what Twist is and where to go: search, the street of shops
+/// (the way into the departments), the two services and the offers. Then the banner, what they looked at before, the shelves and the shops. Store owners use their own app, not this one.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -193,24 +192,24 @@ class _HomeScreenState extends State<HomeScreen> {
           },
         ),
       ),
-      // 1. The quick ways in (services, track, offers), then what is on offer today.
-      _Shortcuts(onOpen: (href) => openAppLink(context, href)),
-      _Keep(key: const ValueKey('market_top'), child: PromoBanners(placement: 'market_top', onOpen: _openAd)),
-      const _Keep(key: ValueKey('hour'), child: HourDealBar()),
-      // 2. Departments, then products straight away (the offers shelf comes first).
-      ..._departments(home),
-      for (final shelf in home.shelves.take(2)) ..._shelf(shelf),
-      _TrustStrip(products: home.productCount),
-      ServiceBanners(onOpen: (href) => openAppLink(context, href)),
-      for (final shelf in home.shelves.skip(2).take(1)) ..._shelf(shelf),
+      // 1. The first screen: the street opens the page (nobody else has it) and leads to the departments, then the two services and the offers.
       StreetStrip(
         onDepartment: (slug, label) => _open(SearchScreen(title: label, department: slug)),
         onSearch: (q) => _open(SearchScreen(title: q, query: q)),
       ),
+      _Services(onOpen: (href) => openAppLink(context, href)),
+      const _TrustLine(),
+      _Keep(key: const ValueKey('market_top'), child: PromoBanners(placement: 'market_top', onOpen: _openAd)),
+      const _Keep(key: ValueKey('hour'), child: HourDealBar()),
+      for (final shelf in home.shelves.take(1)) ..._shelf(shelf),
+      // 2. The banner, what they looked at before, then women, abayas and men.
+      ServiceBanners(onOpen: (href) => openAppLink(context, href)),
+      const _Keep(key: ValueKey('recent'), child: RecentlyViewed()),
+      for (final shelf in home.shelves.skip(1).take(3)) ..._shelf(shelf),
       _Keep(key: const ValueKey('market_hero'), child: PromoBanners(placement: 'market_hero', onOpen: _openAd)),
       // 3. Shops and the rest of the shelves.
       ..._stores(home),
-      for (final shelf in home.shelves.skip(3)) ..._shelf(shelf),
+      for (final shelf in home.shelves.skip(4)) ..._shelf(shelf),
       if (home.more.isNotEmpty) MoreDepartments(shelves: home.more, onOpen: (s) => _seeAll(s.title, s.href)),
       const _Keep(key: ValueKey('looks'), child: DayLooks()),
       const _Keep(key: ValueKey('personal'), child: PersonalShelves()),
@@ -221,31 +220,6 @@ class _HomeScreenState extends State<HomeScreen> {
       _Keep(key: const ValueKey('market_bottom'), child: PromoBanners(placement: 'market_bottom', onOpen: _openAd)),
       _Footer(onOpen: (href) => openAppLink(context, href)),
       const SizedBox(height: 118),
-    ];
-  }
-
-  List<Widget> _departments(MarketHome home) {
-    final list = home.topDepartments;
-    if (list.isEmpty) return const [];
-    return [
-      const SectionHeader(title: 'تسوّق حسب القسم'),
-      SizedBox(
-        height: 250 / kBannerRatio,
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          itemCount: list.length,
-          separatorBuilder: (_, __) => const SizedBox(width: 10),
-          itemBuilder: (context, i) {
-            final d = list[i];
-            return DepartmentCard(
-              department: d,
-              width: 250,
-              onTap: () => _open(SearchScreen(title: d.name.pick(), department: d.slug)),
-            );
-          },
-        ),
-      ),
     ];
   }
 
@@ -431,16 +405,17 @@ class _HomeSkeleton extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          _box(16, w: 140, r: 4),
+          const SizedBox(height: 10),
+          _box(214, w: double.infinity, r: 22),
+          const SizedBox(height: 12),
           Row(
             children: [
-              for (var i = 0; i < 5; i++) ...[
-                Column(children: [_box(56, w: 56, r: 28), const SizedBox(height: 6), _box(10, w: 44, r: 4)]),
-                const SizedBox(width: 14),
-              ],
+              Expanded(child: _box(148, r: 22)),
+              const SizedBox(width: 10),
+              Expanded(child: _box(148, r: 22)),
             ],
           ),
-          const SizedBox(height: 16),
-          AspectRatio(aspectRatio: 16 / 9, child: _box(double.infinity, r: 20)),
           const SizedBox(height: 20),
           _box(16, w: 140, r: 4),
           const SizedBox(height: 12),
@@ -479,43 +454,31 @@ class _StaleNote extends StatelessWidget {
       );
 }
 
-class _TrustStrip extends StatelessWidget {
-  const _TrustStrip({required this.products});
-
-  final int products;
+/// One thin line that answers the first worry: when do I pay, and can I try it.
+class _TrustLine extends StatelessWidget {
+  const _TrustLine();
 
   @override
   Widget build(BuildContext context) {
-    final items = <(String, String, String)>[
-      ('assets/brand/i3d-package.png', products > 0 ? '+$products' : 'منتجات', 'منتج'),
-      ('assets/brand/i3d-money-bag.png', 'عند الاستلام', 'ادفع بعد ما تجرّب'),
-      ('assets/brand/i3d-delivery-truck.png', 'نفس اليوم', 'توصيل داخل بنها'),
+    const items = <(IconData, String)>[
+      (LucideIcons.banknote, 'الدفع عند الاستلام'),
+      (LucideIcons.shirt, 'قيس قبل ما تدفع'),
+      (LucideIcons.truck, 'توصيل لكل مصر'),
     ];
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: kLine),
-      ),
-      child: Row(
-        children: [
-          for (final it in items)
-            Expanded(
-              child: Column(
-                children: [
-                  Image.asset(it.$1, width: 34, height: 34),
-                  const SizedBox(height: 4),
-                  Text(
-                    it.$2,
-                    style: const TextStyle(fontWeight: FontWeight.w700, color: kNavy, fontSize: 13),
-                  ),
-                  Text(it.$3, style: const TextStyle(color: kMuted, fontSize: 10.5)),
-                ],
-              ),
-            ),
-        ],
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          children: [
+            for (var i = 0; i < items.length; i++) ...[
+              if (i > 0) const SizedBox(width: 16),
+              Icon(items[i].$1, size: 17, color: kOrangeInk),
+              const SizedBox(width: 6),
+              Text(items[i].$2, style: const TextStyle(color: kNavy, fontSize: 12.5, fontWeight: FontWeight.w700)),
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -560,45 +523,103 @@ class _StoreBubble extends StatelessWidget {
   }
 }
 
-/// Quick ways into the services, with the same 3D pictures used elsewhere in the app.
-class _Shortcuts extends StatelessWidget {
-  const _Shortcuts({required this.onOpen});
+/// The two services that set Twist apart, each with its own artwork. The website's home page has the same two cards.
+/// Tracking an order and the other services are in «حسابي».
+class _Services extends StatelessWidget {
+  const _Services({required this.onOpen});
 
   final void Function(String href) onOpen;
 
   @override
   Widget build(BuildContext context) {
-    const items = <(String, String, String)>[
-      ('assets/brand/i3d-fire.png', 'العروض', '/search?sale=1'),
-      ('assets/brand/i3d-magnifying-glass-tilted-left.png', 'نوفرهالك', '/request'),
-      ('assets/brand/i3d-scissors.png', 'تصميم خاص', '/custom-design'),
-      ('assets/brand/i3d-delivery-truck.png', 'تتبّع طلبك', '/track'),
-    ];
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
       child: Row(
         children: [
-          for (var i = 0; i < items.length; i++) ...[
-            if (i > 0) const SizedBox(width: 8),
-            Expanded(
-              child: InkWell(
-                borderRadius: BorderRadius.circular(16),
-                onTap: () => onOpen(items[i].$3),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: kLine)),
+          Expanded(
+            child: _ServiceArtCard(
+              title: 'نوفرهالك',
+              line: 'ابعت صورتها ونجيبهالك',
+              art: 'assets/brand/duo-request.webp',
+              colors: const [Color(0xFFFFF1E6), Color(0xFFFFCFAE)],
+              onTap: () => onOpen('/request'),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: _ServiceArtCard(
+              title: 'تصميم خاص',
+              line: 'من فكرتك لقطعة تلبسها',
+              art: 'assets/brand/duo-design.webp',
+              colors: const [Color(0xFF0B3C7A), kNavy],
+              dark: true,
+              onTap: () => onOpen('/custom-design'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ServiceArtCard extends StatelessWidget {
+  const _ServiceArtCard({required this.title, required this.line, required this.art, required this.colors, required this.onTap, this.dark = false});
+
+  final String title;
+  final String line;
+  final String art;
+  final List<Color> colors;
+  final VoidCallback onTap;
+  final bool dark;
+
+  @override
+  Widget build(BuildContext context) {
+    final bigger = (MediaQuery.textScalerOf(context).scale(1) - 1).clamp(0.0, 1.0);
+    return Semantics(
+      button: true,
+      label: '$title، $line',
+      excludeSemantics: true,
+      onTap: onTap,
+      child: Material(
+        borderRadius: BorderRadius.circular(22),
+        clipBehavior: Clip.antiAlias,
+        child: Ink(
+          height: 148 + 44 * bigger,
+          decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: colors)),
+          child: InkWell(
+            onTap: onTap,
+            child: Stack(
+              children: [
+                Positioned(left: 2, bottom: 2, child: Image.asset(art, width: 106, height: 90, fit: BoxFit.contain)),
+                Positioned(
+                  right: 14,
+                  bottom: 13,
+                  child: Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(color: dark ? kOrange : kNavy, shape: BoxShape.circle),
+                    child: Icon(LucideIcons.arrowLeft, size: 18, color: dark ? kNavy : Colors.white),
+                  ),
+                ),
+                Positioned(
+                  top: 12,
+                  right: 14,
+                  left: 10,
                   child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Image.asset(items[i].$1, width: 40, height: 40),
-                      const SizedBox(height: 4),
-                      Text(items[i].$2, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: kNavy)),
+                      Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: dark ? Colors.white : kNavy, fontSize: 17, height: 1.35, fontWeight: FontWeight.w800)),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(line, style: TextStyle(color: dark ? const Color(0xFFD5E0F0) : kNavy, fontSize: 12.5, height: 1.4, fontWeight: FontWeight.w500)),
+                      ),
                     ],
                   ),
                 ),
-              ),
+              ],
             ),
-          ],
-        ],
+          ),
+        ),
       ),
     );
   }

@@ -278,7 +278,13 @@ class _OwnerProductEditorScreenState extends State<OwnerProductEditorScreen> {
     }
   }
 
-  Widget _photoTile(int i) {
+  List<String> get _colorsWithoutPhoto => [
+        for (final c in _colors)
+          if (!_photos.any((p) => p.colorHex?.toUpperCase() == c['hex']!.toUpperCase())) c['name_ar']!,
+      ];
+
+  /// [matching] = only the photo and its colour, without the delete and order buttons.
+  Widget _photoTile(int i, {bool matching = false}) {
     final ph = _photos[i];
     final hexes = _colors.map((c) => c['hex']!.toUpperCase()).toSet();
     final tag = ph.colorHex != null && hexes.contains(ph.colorHex!.toUpperCase()) ? ph.colorHex! : null;
@@ -297,9 +303,9 @@ class _OwnerProductEditorScreenState extends State<OwnerProductEditorScreen> {
           ),
           if (i == 0)
             PositionedDirectional(bottom: 6, start: 6, child: Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2), decoration: BoxDecoration(color: kOrange, borderRadius: BorderRadius.circular(8)), child: const Text('الأساسية', style: TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w800)))),
-          PositionedDirectional(top: 4, end: 4, child: InkWell(onTap: () => setState(() => _photos.removeAt(i)), child: Container(padding: const EdgeInsets.all(4), decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle), child: const Icon(LucideIcons.x, size: 13, color: Colors.white)))),
+          if (!matching) PositionedDirectional(top: 4, end: 4, child: InkWell(onTap: () => setState(() => _photos.removeAt(i)), child: Container(padding: const EdgeInsets.all(4), decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle), child: const Icon(LucideIcons.x, size: 13, color: Colors.white)))),
         ]),
-        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+        if (matching) const SizedBox(height: 6) else Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
           IconButton(visualDensity: VisualDensity.compact, tooltip: 'قدّم', onPressed: i == 0 ? null : () => setState(() => _photos.insert(i - 1, _photos.removeAt(i))), icon: const Icon(Icons.chevron_right, size: 20)),
           IconButton(visualDensity: VisualDensity.compact, tooltip: 'أخّر', onPressed: i == _photos.length - 1 ? null : () => setState(() => _photos.insert(i + 1, _photos.removeAt(i))), icon: const Icon(Icons.chevron_left, size: 20)),
         ]),
@@ -316,7 +322,7 @@ class _OwnerProductEditorScreenState extends State<OwnerProductEditorScreen> {
               decoration: BoxDecoration(border: Border.all(color: kLine), borderRadius: BorderRadius.circular(20)),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 if (tag != null) Padding(padding: const EdgeInsetsDirectional.only(end: 5), child: CircleAvatar(radius: 6, backgroundColor: _color(tag))),
-                Flexible(child: Text(tag == null ? 'اللون؟' : (_colors.firstWhere((c) => c['hex']!.toUpperCase() == tag.toUpperCase())['name_ar'] ?? ''), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, color: kMuted))),
+                Flexible(child: Text(tag == null ? 'لونها إيه؟' : (_colors.firstWhere((c) => c['hex']!.toUpperCase() == tag.toUpperCase())['name_ar'] ?? ''), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, color: kMuted))),
               ]),
             ),
           ),
@@ -885,6 +891,7 @@ class _OwnerProductEditorScreenState extends State<OwnerProductEditorScreen> {
       case 'السعر':
       case 'المقاسات':
       case 'الألوان':
+      case 'صورة كل لون':
       case 'المخزون':
         return 3;
       default:
@@ -946,6 +953,38 @@ class _OwnerProductEditorScreenState extends State<OwnerProductEditorScreen> {
 
   Widget _switch(String title, bool v, ValueChanged<bool> on, {String? sub}) => SwitchListTile(contentPadding: EdgeInsets.zero, dense: true, title: Text(title), subtitle: sub == null ? null : Text(sub, style: const TextStyle(fontSize: 12)), value: v, activeThumbColor: kOrange, onChanged: on);
 
+  String _fillText = '';
+
+  /// «How many of each?»: fills every size nobody typed a number for, while typing; colours and sizes picked afterwards take the same number.
+  Widget _fillField() => Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Row(children: [
+          const Expanded(child: Text('كام قطعة من كل واحد؟', style: TextStyle(fontWeight: FontWeight.w800, color: kNavy))),
+          SizedBox(
+            width: 96,
+            child: TextFormField(
+              initialValue: _fillText,
+              keyboardType: TextInputType.number,
+              textAlign: TextAlign.center,
+              decoration: const InputDecoration(hintText: '0', isDense: true),
+              onChanged: (v) {
+                final next = v.replaceAll(RegExp(r'[^0-9]'), '');
+                setState(() {
+                  for (final c in _colors.isEmpty ? <Map<String, String>?>[null] : _colors) {
+                    for (final s in _sizes.isEmpty ? <String?>[null] : _sizes) {
+                      final cell = _cell(_key(c?['hex'], s), '0');
+                      final now = cell.text.trim();
+                      if (now.isEmpty || now == '0' || now == _fillText) cell.text = next.isEmpty ? '0' : next;
+                    }
+                  }
+                  _fillText = next;
+                });
+              },
+            ),
+          ),
+        ]),
+      );
+
   Widget _matrix() {
     final colors = _colors.isEmpty ? <Map<String, String>?>[null] : _colors;
     final sizes = _sizes.isEmpty ? <String?>[null] : _sizes;
@@ -953,12 +992,12 @@ class _OwnerProductEditorScreenState extends State<OwnerProductEditorScreen> {
       return _field(_stock, 'الكمية المتاحة', type: TextInputType.number);
     }
     var total = 0;
-    final blocks = <Widget>[];
+    final blocks = <Widget>[_fillField()];
     for (final c in colors) {
       final cells = <Widget>[];
       for (final s in sizes) {
         final k = _key(c?['hex'], s);
-        final ctl = _cell(k, '0');
+        final ctl = _cell(k, _fillText.isEmpty ? '0' : _fillText);
         total += int.tryParse(ctl.text.trim()) ?? 0;
         cells.add(SizedBox(
           width: 84,
@@ -1113,6 +1152,13 @@ class _OwnerProductEditorScreenState extends State<OwnerProductEditorScreen> {
               const Padding(padding: EdgeInsets.only(top: 4), child: Text('اضغط على اللون لتغيير اسمه أو كوده.', style: TextStyle(color: kMuted, fontSize: 11.5))),
             ],
           ]),
+          // when adding, the photos were chosen three steps back: the colours are known only now, so they are matched here
+          if (!_editing && _colors.length >= 2 && _photos.length >= 2)
+            _card('صورة كل لون', hint: 'اختار تحت كل صورة لونها، عشان لما العميل يختار اللون الصورة تتغير. (اختياري)', [
+              Wrap(spacing: 10, runSpacing: 12, children: [for (var i = 0; i < _photos.length; i++) _photoTile(i, matching: true)]),
+              if (_colorsWithoutPhoto.isNotEmpty && _photos.any((p) => p.colorHex != null))
+                Padding(padding: const EdgeInsets.only(top: 10), child: Text('لسه من غير صورة: ${_colorsWithoutPhoto.join('، ')}', style: const TextStyle(color: kOrangeInk, fontSize: 12.5, fontWeight: FontWeight.w700))),
+            ]),
           _card('المخزون', [
             _switch('تتبع المخزون', _trackStock, (v) => setState(() => _trackStock = v), sub: 'لو مقفول المنتج دايماً متاح'),
             if (_trackStock) ...[

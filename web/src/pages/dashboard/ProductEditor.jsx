@@ -378,6 +378,19 @@ function VariantsEditor({ f, set, sizeKind, typeChosen, mode = 'general', hasCol
   const [picker, setPicker] = useState(false);
   const [customSize, setCustomSize] = useState('');
   const [fill, setFill] = useState('');
+  // the «how many of each» box works while typing: it fills every size nobody typed a number for (a size closed on purpose stays closed), and a colour or size picked afterwards takes the same number
+  const pairs = (colors, sizes) => (colors.length ? colors : [null]).flatMap((c) => (sizes.length ? sizes : [null]).map((s) => vkey(c?.hex, s)));
+  const withFill = (patch) => {
+    if (fill === '') return patch;
+    const matrix = { ...f.matrix };
+    for (const k of pairs(patch.colors || f.colors, patch.sizes || f.sizes)) if (matrix[k] === undefined || matrix[k] === '') matrix[k] = fill;
+    return { ...patch, matrix };
+  };
+  const typeFill = (v) => {
+    const matrix = { ...f.matrix };
+    for (const k of pairs(f.colors, f.sizes)) if (matrix[k] === undefined || matrix[k] === '' || (fill !== '' && String(matrix[k]) === fill)) matrix[k] = v;
+    setFill(v); set({ matrix });
+  };
   const [rowFill, setRowFill] = useState({}); // per-colour "same quantity for this whole row"
   const showRowFill = f.colors.length > 0 && f.sizes.length > 1;
   const applyRow = (c) => { const v = rowFill[c.hex] ?? ''; if (v === '') return; const m = { ...f.matrix }; cols.forEach((s) => { m[vkey(c.hex, s)] = v; }); set({ matrix: m }); setRowFill((r) => ({ ...r, [c.hex]: '' })); };
@@ -395,10 +408,10 @@ function VariantsEditor({ f, set, sizeKind, typeChosen, mode = 'general', hasCol
       const hex = tintFor(n, taken); taken.add(hex);
       next.push({ hex, name_ar: n.slice(0, 30), name_en: n.slice(0, 30) });
     }
-    set({ colors: next }); setTypedColors('');
+    set(withFill({ colors: next })); setTypedColors('');
   };
-  const toggleSize = (s) => set({ sizes: f.sizes.includes(s) ? f.sizes.filter((x) => x !== s) : [...f.sizes, s] });
-  const toggleColor = ([hex, ar, en]) => set({ colors: f.colors.some((c) => c.hex.toUpperCase() === hex) ? f.colors.filter((c) => c.hex.toUpperCase() !== hex) : [...f.colors, { hex, name_ar: ar, name_en: en }] });
+  const toggleSize = (s) => set(withFill({ sizes: f.sizes.includes(s) ? f.sizes.filter((x) => x !== s) : [...f.sizes, s] }));
+  const toggleColor = ([hex, ar, en]) => set(withFill({ colors: f.colors.some((c) => c.hex.toUpperCase() === hex) ? f.colors.filter((c) => c.hex.toUpperCase() !== hex) : [...f.colors, { hex, name_ar: ar, name_en: en }] }));
   const rows = f.colors.length ? f.colors : [null];
   const cols = f.sizes.length ? f.sizes : [null];
   const total = rows.reduce((sum, c) => sum + cols.reduce((s2, s) => s2 + Number(f.matrix[vkey(c?.hex, s)] || 0), 0), 0);
@@ -473,20 +486,20 @@ function VariantsEditor({ f, set, sizeKind, typeChosen, mode = 'general', hasCol
           <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm font-medium">{L('الكمية المتاحة', 'Quantity in stock')} <span className="text-muted">· {t('editor.totalStock', { n: total })}</span></p>
             <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); const m = {}; rows.forEach((c) => cols.forEach((s) => { m[vkey(c?.hex, s)] = fill; })); set({ matrix: m }); }}>
-              <Input size="sm" inputMode="numeric" value={fill} onChange={(e) => setFill(e.target.value.replace(/\D/g, ''))} className="w-20" aria-label={t('editor.fillAll')} placeholder="0" />
-              <Button type="submit" size="sm" variant="secondary">{t('editor.fillAll')}</Button>
+              <label className="flex items-center gap-2 text-[13px] font-medium">{L('كام قطعة من كل واحد؟', 'How many of each?')}<Input size="sm" inputMode="numeric" value={fill} onChange={(e) => typeFill(e.target.value.replace(/\D/g, '').slice(0, 4))} className="w-20" placeholder="0" /></label>
+              {total > 0 && fill !== '' && pairs(f.colors, f.sizes).some((k) => String(f.matrix[k] ?? '') !== fill) && <Button type="submit" size="sm" variant="secondary">{L('طبّقه على الكل', 'Apply to all')}</Button>}
             </form>
           </div>
           <p className="mb-2.5 rounded-xl bg-secondary/60 px-3.5 py-2.5 text-[13px] leading-relaxed text-muted">
             {f.colors.length && f.sizes.length
-              ? L('كل لون ليه سطر. دوس على المقاس عشان يتفتح أو يتقفل لللون ده (المقاس المشطوب مش متاح)، واكتب الكمية جنبه. مثال: الأسود 32 و34 والأحمر 38 بس.', 'Each colour has its own row. Tap a size to turn it on or off for that colour (crossed out = not available) and type the quantity next to it. Example: black 32 and 34, red 38 only.')
+              ? L('اكتب العدد فوق وهيتحط لكل المقاسات. لو لون ناقصه مقاس، دوس على المقاس يتقفل. ولو الكمية مختلفة، غيّرها جنب المقاس.', 'Each colour has its own row. Tap a size to turn it on or off for that colour (crossed out = not available) and type the quantity next to it. Example: black 32 and 34, red 38 only.')
               : L('اكتب عدد القطع المتاحة من كل اختيار. اللي خلص اكتب له 0.', 'Enter how many pieces you have of each option. Put 0 for sold out.')}
           </p>
           {f.colors.length > 0 && f.sizes.length > 0 ? (
             <div className="space-y-3">
               {rows.map((c) => {
                 const on = cols.filter((s) => Number(f.matrix[vkey(c.hex, s)] || 0) > 0);
-                const toggle = (s) => { const k = vkey(c.hex, s); const cur = Number(f.matrix[k] || 0); set({ matrix: { ...f.matrix, [k]: cur > 0 ? '0' : (rowFill[c.hex] || '1') } }); };
+                const toggle = (s) => { const k = vkey(c.hex, s); const cur = Number(f.matrix[k] || 0); set({ matrix: { ...f.matrix, [k]: cur > 0 ? '0' : (rowFill[c.hex] || fill || '1') } }); };
                 const applyOn = () => { const v = rowFill[c.hex] ?? ''; if (v === '') return; const m = { ...f.matrix }; on.forEach((s) => { m[vkey(c.hex, s)] = v; }); set({ matrix: m }); setRowFill((r) => ({ ...r, [c.hex]: '' })); };
                 return (
                   <div key={c.hex} className="rounded-2xl border border-line bg-elevated p-3.5">
@@ -551,7 +564,7 @@ function VariantsEditor({ f, set, sizeKind, typeChosen, mode = 'general', hasCol
           )}
         </div>
       ) : null}
-      <ColorPicker open={picker} onClose={() => setPicker(false)} existing={f.colors} onAdd={(c) => set({ colors: [...f.colors, c] })} />
+      <ColorPicker open={picker} onClose={() => setPicker(false)} existing={f.colors} onAdd={(c) => set(withFill({ colors: [...f.colors, c] }))} />
     </div>
   );
 }
@@ -981,6 +994,7 @@ export default function ProductEditor() {
     <div className="min-w-0 space-y-4">
       {(!isNew || step === 0) && (<Card id="images" bare={isNew} step={1} title={L('صور المنتج', 'Product photos')} hint={L('أول صورة هي الغلاف. الصور الواضحة بتبيع أكتر.', 'The first photo is the cover.')} done={done.images}>
         <MediaUploader value={f.media} onChange={(media) => { set({ media }); if (media.length) setErrors((x) => ({ ...x, media: undefined })); }} error={errors.media} />
+        {!isNew && f.media.length > 1 && f.colors.length > 1 && <div className="mt-4"><PhotoColors f={f} set={set} L={L} /></div>}
         {f.media.length === 1 && <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-[13px] leading-5 text-amber-900">{L('المنتج بصورة واحدة. العميل بيشتري أكتر لما يشوف 3 صور على الأقل: من قدّام، ومن ورا، وقريبة من الخامة.', 'Only one photo. Shoppers buy more with at least 3: front, back and a close-up of the fabric.')}</p>}
         {f.media.length > 0 && (
           <button type="button" onClick={() => aiFill()} disabled={aiBusy} className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-brand/40 bg-brand/5 px-4 py-3 text-sm font-semibold text-brand transition hover:bg-brand/10 disabled:opacity-60">
@@ -1069,7 +1083,6 @@ export default function ProductEditor() {
         <div className="space-y-6">
           {missing.length > 0 && (warned || !isNew) && missingBox}
           <VariantsEditor f={f} set={set} sizeKind={sizeKind} mode={variantMode} hasColors={hasColors} setHasColors={setHasColors} typeChosen={!!type || !!f.department || !!customType} />
-          {!isNew && <PhotoColors f={f} set={set} L={L} />}
           {isNew && !canMatch && f.media.length >= 2 && f.colors.length < 2 && <div role="note" className="flex items-start gap-2.5 rounded-xl border border-brand/25 bg-brand/[0.06] px-3.5 py-3 text-[13.5px] leading-6"><Info className="mt-0.5 h-4 w-4 shrink-0 text-brand" aria-hidden="true" /><p>{L(`رفعت ${f.media.length} صور ${f.colors.length === 1 ? 'وبس لون واحد' : 'ومخترتش ألوان'}. اختار لونين أو أكتر هنا، وهتظهرلك بعدها خطوة «الصور والألوان» عشان تربط كل صورة بلونها.`, 'Pick two or more colours here and a “Photo colours” step will appear so you can match each photo to its colour.')}</p></div>}
           {isNew && !canMatch && f.colors.length >= 2 && f.media.length < 2 && <div role="note" className="flex items-start gap-2.5 rounded-xl border border-brand/25 bg-brand/[0.06] px-3.5 py-3 text-[13.5px] leading-6"><Info className="mt-0.5 h-4 w-4 shrink-0 text-brand" aria-hidden="true" /><p>{L('عشان تربط الصور بالألوان لازم ترفع صورتين على الأقل. ارجع لخطوة «الصور».', 'Upload at least two photos to match them to colours. Go back to the Photos step.')}</p></div>}
           <div className="grid gap-4 border-t border-line pt-5 sm:grid-cols-2">

@@ -9,6 +9,7 @@ import '../../widgets/qr_share_sheet.dart';
 import '../../widgets/app_states.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/net_image.dart';
+import '../../widgets/product_look.dart';
 import 'add_product_screen.dart';
 import 'edit_product_screen.dart';
 import 'owner_restock_screen.dart';
@@ -522,6 +523,19 @@ class _ProductsTabState extends State<ProductsTab> {
                         child: CircleAvatar(radius: 16, backgroundColor: Colors.white, child: _menu(p)),
                       ),
                       if (!p.active) const PositionedDirectional(top: 8, start: 8, child: _Tag('مخفي', kMuted)),
+                      if (p.colors.isNotEmpty)
+                        PositionedDirectional(
+                          bottom: 6,
+                          start: 6,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                            decoration: BoxDecoration(color: const Color(0xE6FFFFFF), borderRadius: BorderRadius.circular(12)),
+                            child: Row(mainAxisSize: MainAxisSize.min, children: [
+                              for (final c in p.colors.take(5)) Padding(padding: const EdgeInsetsDirectional.only(end: 3), child: ColorSwatchDot(c.hex)),
+                              if (p.colors.length > 5) Text('+${p.colors.length - 5}', style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700)),
+                            ]),
+                          ),
+                        ),
                     ]),
                   ),
                   Padding(
@@ -615,6 +629,7 @@ class _ProductRow extends StatelessWidget {
                         if (p.adminNote.isNotEmpty) const _Tag('ملاحظة من Twist', kSale),
                       ],
                     ),
+                    LookStrip(colors: p.colors, photos: p.photos, photoCount: p.photoCount),
                   ],
                 ),
               ),

@@ -123,6 +123,26 @@ class MarketHome {
   List<Department> get topDepartments =>
       departments.where((d) => d.parent == null && d.products > 0).toList();
 
+  /// [slug] is [top] or a section somewhere inside it.
+  bool _isUnder(String? slug, String top) {
+    for (var step = 0; slug != null && step < 8; step++) {
+      if (slug == top) return true;
+      final here = slug;
+      final at = departments.indexWhere((d) => d.slug == here);
+      slug = at < 0 ? null : departments[at].parent;
+    }
+    return false;
+  }
+
+  /// A picture for a department that has none of its own: the first product of its shelf, or of a shelf inside it (women's bags for bags).
+  String? coverOf(Department d) {
+    if (d.image != null) return null;
+    for (final s in [...shelves, ...more]) {
+      if (s.items.isNotEmpty && _isUnder(SearchTarget.fromHref(s.href).department, d.slug)) return s.items.first.image?.url(preferred: 'thumb');
+    }
+    return null;
+  }
+
   static List<Map<String, dynamic>> _list(Object? v) =>
       v is List ? v.whereType<Map<String, dynamic>>().toList() : <Map<String, dynamic>>[];
 

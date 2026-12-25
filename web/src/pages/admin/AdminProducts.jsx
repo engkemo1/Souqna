@@ -14,6 +14,9 @@ import Sheet, { ConfirmDialog } from '../../components/ui/Sheet.jsx';
 import { Field, Input, Select, Textarea, Switch, Segmented } from '../../components/ui/Field.jsx';
 import { QtyStepper } from '../../components/ui/Commerce.jsx';
 import SmartImage from '../../components/ui/SmartImage.jsx';
+import { ColorGallery, LookStrip } from '../../components/dash/ProductLook.jsx';
+import ColorsAdmin, { PhotoColorSelect } from '../../components/admin/ColorsAdmin.jsx';
+import { sameHex } from '../../lib/colorPresets.js';
 import Skeleton from '../../components/ui/Skeleton.jsx';
 import { ErrorState, EmptyState } from '../../components/ui/States.jsx';
 import { useToast } from '../../components/ui/Toast.jsx';
@@ -584,12 +587,13 @@ function DeptSearch({ value, onChange, options }) {
 const QUICK_SIZES = ['S', 'M', 'L', 'XL', 'XXL', '3XL', '36', '38', '40', '42', '44'];
 
 /** تحكم كامل في المقاسات: تعديل الاسم، حذف، إضافة (بعدة مقاسات مرة واحدة)، والمخزون لكل مقاس. التغييرات بتتبعت مع «حفظ». */
-function VariantsAdmin({ p, varStocks, setVarStocks, vEdit, setVEdit, colorName, stock, setStock }) {
-  const kept = (p.variants || []).filter((v) => !vEdit.removed.includes(v.id));
+function VariantsAdmin({ p, colors, varStocks, setVarStocks, vEdit, setVEdit, colorName, stock, setStock }) {
+  // the stock rows of a colour taken off leave with it
+  const kept = (p.variants || []).filter((v) => !vEdit.removed.includes(v.id) && (!v.color || !colors.length || colors.some((c) => sameHex(c.was, v.color) || sameHex(c.hex, v.color))));
   const [sizesText, setSizesText] = useState('');
   const [color, setColor] = useState('');
   const [qty, setQty] = useState(0);
-  const colors = p.colors || [];
+  const hexNow = (v) => colors.find((c) => c.was && sameHex(c.was, v.color))?.hex || v.color;
   const addSizes = (list) => {
     const sizes = [...new Set(list.map((x) => String(x).trim()).filter(Boolean))];
     if (!sizes.length) return;
@@ -612,8 +616,8 @@ function VariantsAdmin({ p, varStocks, setVarStocks, vEdit, setVEdit, colorName,
             return (
               <li key={v.id} className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
                 <span className="flex min-w-0 items-center gap-2">
-                  {v.color && <span className="h-3.5 w-3.5 shrink-0 rounded-full ring-1 ring-black/15" style={{ background: v.color }} />}
-                  <span className="truncate">{colorName(v.color)}</span>
+                  {v.color && colors.length > 0 && <span className="h-3.5 w-3.5 shrink-0 rounded-full ring-1 ring-black/15" style={{ background: hexNow(v) }} />}
+                  <span className="truncate">{colors.length > 0 && colorName(v.color)}</span>
                   <input
                     value={r ? r.size : (v.size || '')}
                     onChange={(e) => rename(v, { size: e.target.value })}
@@ -634,7 +638,7 @@ function VariantsAdmin({ p, varStocks, setVarStocks, vEdit, setVEdit, colorName,
             <li key={a.k} className="flex items-center justify-between gap-2 bg-emerald-50/60 px-3 py-2 text-sm">
               <span className="flex items-center gap-2">
                 {a.color && <span className="h-3.5 w-3.5 rounded-full ring-1 ring-black/15" style={{ background: a.color }} />}
-                <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-xs font-bold text-emerald-900">جديد · {ageLabel(a.size, 'ar')}</span>
+                <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-xs font-bold text-emerald-900">جديد · {[colorName(a.color), a.size && ageLabel(a.size, 'ar')].filter(Boolean).join(' · ')}</span>
               </span>
               <span className="flex items-center gap-2">
                 <QtyStepper size="sm" min={0} max={9999} value={a.stock} onChange={(n) => setVEdit((e) => ({ ...e, added: e.added.map((x) => (x.k === a.k ? { ...x, stock: n } : x)) }))} />
@@ -697,6 +701,8 @@ function AdminProductSheet({ productId, onClose, onSaved, depts, issueTypes, aud
   const [zoomMedia, setZoomMedia] = useState(null);
   const [photoStyle, setPhotoStyle] = useState('asis'); // must stay above the early return below (hooks order)
   const [vEdit, setVEdit] = useState({ removed: [], renames: {}, added: [] });
+  const [cols, setCols] = useState([]); // the colours being edited; `was` = the code each one had when the page opened
+  const [photoCol, setPhotoCol] = useState({}); // photo id → colour code
 
   useEffect(() => {
     if (!p) {
@@ -722,6 +728,8 @@ function AdminProductSheet({ productId, onClose, onSaved, depts, issueTypes, aud
     setVarStocks(Object.fromEntries((p.variants || []).map((v) => [v.id, v.stock])));
     setVEdit({ removed: [], renames: {}, added: [] });
     setRemovedMedia([]);
+    setCols((p.colors || []).map((c) => ({ ...c, was: c.hex })));
+    setPhotoCol(Object.fromEntries((p.media || []).map((m) => [m.id, m.color_hex || null])));
     const prim = (p.media || []).find((m) => m.is_primary)?.id || p.media?.[0]?.id || null;
     setPrimaryMediaId(prim);
     setOrigPreview({});
@@ -740,6 +748,33 @@ function AdminProductSheet({ productId, onClose, onSaved, depts, issueTypes, aud
       ...form,
       admin_flags: exists ? form.admin_flags.filter((c) => c !== code) : [...form.admin_flags, code],
     });
+  };
+
+  // a new colour gets a stock row for every size (0 until someone types the quantity); the first colour takes the stock that has no colour yet
+  const addColor = (c) => {
+    const kept = (p.variants || []).filter((v) => !vEdit.removed.includes(v.id));
+    const plain = [...kept, ...vEdit.added].filter((v) => !v.color);
+    setCols((l) => [...l, c]);
+    setVEdit((e) => {
+      if (!cols.length && plain.length) return { ...e, renames: { ...e.renames, ...Object.fromEntries(kept.filter((v) => !v.color).map((v) => [v.id, { size: v.size || '', ...(e.renames[v.id] || {}), color: c.hex }])) }, added: e.added.map((a) => (a.color ? a : { ...a, color: c.hex })) };
+      const sizes = [...new Set([...kept, ...e.added].map((v) => (e.renames[v.id]?.size ?? v.size) || ''))];
+      return { ...e, added: [...e.added, ...(sizes.length ? sizes : ['']).map((size) => ({ k: `${Date.now()}-${Math.random()}`, size, color: c.hex, stock: !kept.length && !e.added.length ? Number(form.stock) || 0 : 0 }))] };
+    });
+  };
+  const changeColor = (i, patch) => {
+    const old = cols[i].hex;
+    if (patch.hex && patch.hex !== old) {
+      if (cols.some((c, x) => x !== i && sameHex(c.hex, patch.hex))) return;
+      setPhotoCol((m) => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, sameHex(v, old) ? patch.hex : v])));
+      setVEdit((e) => ({ ...e, added: e.added.map((a) => (sameHex(a.color, old) ? { ...a, color: patch.hex } : a)), renames: Object.fromEntries(Object.entries(e.renames).map(([k, r]) => [k, sameHex(r.color, old) ? { ...r, color: patch.hex } : r])) }));
+    }
+    setCols((l) => l.map((c, x) => (x === i ? { ...c, ...patch } : c)));
+  };
+  const removeColor = (i) => {
+    const gone = cols[i].hex;
+    setPhotoCol((m) => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, sameHex(v, gone) ? null : v])));
+    setVEdit((e) => ({ ...e, added: e.added.filter((a) => !sameHex(a.color, gone)), renames: Object.fromEntries(Object.entries(e.renames).map(([k, r]) => [k, sameHex(r.color, gone) ? { ...r, color: null } : r])) }));
+    setCols((l) => l.filter((_, x) => x !== i));
   };
 
   const removePhoto = (mid) => {
@@ -828,13 +863,20 @@ function AdminProductSheet({ productId, onClose, onSaved, depts, issueTypes, aud
       if (mode === 'approve') body.review_status = 'approved';
       else if (mode === 'flag_hide' || mode === 'flag') body.review_status = 'flagged';
 
-      const keptV = (p.variants || []).filter((v) => !vEdit.removed.includes(v.id));
-      const adds = vEdit.added.filter((a) => String(a.size).trim()).map((a) => ({ size: String(a.size).trim(), color: a.color || null, stock: Number(a.stock) || 0 }));
-      const renames = keptV.filter((v) => vEdit.renames[v.id] && (String(vEdit.renames[v.id].size).trim() !== String(v.size || '').trim() || (vEdit.renames[v.id].color || null) !== (v.color || null)))
-        .map((v) => ({ id: v.id, size: String(vEdit.renames[v.id].size).trim(), color: vEdit.renames[v.id].color || null }));
+      const colorsChanged = JSON.stringify(cols.map((c) => [c.hex, c.name_ar.trim()])) !== JSON.stringify((p.colors || []).map((c) => [c.hex, c.name_ar]));
+      if (colorsChanged) {
+        if (cols.some((c) => !c.name_ar.trim())) throw new Error('اكتب اسم كل لون.');
+        body.colors = cols.map((c) => ({ hex: c.hex, name_ar: c.name_ar.trim(), name_en: (c.name_en || '').trim() || undefined, was: c.was && !sameHex(c.was, c.hex) ? c.was : undefined }));
+      }
+      if ((p.media || []).some((m) => (m.color_hex || null) !== (photoCol[m.id] || null))) body.media_colors = Object.fromEntries((p.media || []).filter((m) => !removedMedia.includes(m.id)).map((m) => [m.id, photoCol[m.id] || null]));
+      const lastColorGone = colorsChanged && !cols.length; // the server adds up the stock of each size
+      const keptV = (p.variants || []).filter((v) => !vEdit.removed.includes(v.id) && (!v.color || !cols.length || cols.some((c) => sameHex(c.was, v.color) || sameHex(c.hex, v.color))));
+      const adds = vEdit.added.filter((a) => String(a.size).trim() || a.color).map((a) => ({ size: String(a.size).trim(), color: a.color || null, stock: Number(a.stock) || 0 }));
+      const renames = keptV.filter((v) => vEdit.renames[v.id] && (String(vEdit.renames[v.id].size).trim() !== String(v.size || '').trim() || (!v.color && vEdit.renames[v.id].color)))
+        .map((v) => ({ id: v.id, size: String(vEdit.renames[v.id].size).trim(), ...(!v.color && vEdit.renames[v.id].color ? { color: vEdit.renames[v.id].color } : {}) }));
       if (vEdit.removed.length || renames.length || adds.length) body.variants_edit = { remove: vEdit.removed.length ? vEdit.removed : undefined, rename: renames.length ? renames : undefined, add: adds.length ? adds : undefined };
-      if (keptV.length) body.variants_stock = keptV.map((v) => ({ id: v.id, stock: Number(varStocks[v.id] ?? v.stock) }));
-      if (!keptV.length && !adds.length) body.stock = Number(form.stock) || 0;
+      if (keptV.length && !lastColorGone) body.variants_stock = keptV.map((v) => ({ id: v.id, stock: Number(varStocks[v.id] ?? v.stock) }));
+      if (!keptV.length && !adds.length && !lastColorGone) body.stock = Number(form.stock) || 0;
 
       const res = await adminApi(`/products/${p.id}`, { method: 'PATCH', body });
       toast({
@@ -869,7 +911,7 @@ function AdminProductSheet({ productId, onClose, onSaved, depts, issueTypes, aud
   };
 
   const colorName = (hex) => {
-    const c = p?.colors?.find((x) => x.hex === hex);
+    const c = hex ? cols.find((x) => sameHex(x.was, hex)) || cols.find((x) => sameHex(x.hex, hex)) : null;
     return c ? (c.name_ar || c.name_en) : '';
   };
 
@@ -1008,6 +1050,11 @@ function AdminProductSheet({ productId, onClose, onSaved, depts, issueTypes, aud
             </div>
           )}
 
+          {/* المعاينة: زي ما العميل هيشوفه */}
+          <div className="rounded-2xl border border-line p-4">
+            <ColorGallery media={visibleMedia} colors={cols} colorOf={(m) => photoCol[m.id] || null} onZoom={setZoomMedia} />
+          </div>
+
           {/* Section 1: Photos Inspector */}
           <div className="space-y-3 rounded-2xl border border-line p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1125,11 +1172,17 @@ function AdminProductSheet({ productId, onClose, onSaved, depts, issueTypes, aud
                           </button>
                         </div>
                       </div>
+                      <PhotoColorSelect value={photoCol[m.id]} colors={cols} onChange={(hex) => setPhotoCol((x) => ({ ...x, [m.id]: hex }))} />
                     </li>
                   );
                 })}
               </ul>
             )}
+          </div>
+
+          <div className="space-y-3 rounded-2xl border border-line p-4">
+            <div><p className="text-sm font-bold">ألوان المنتج ({fmtNum(cols.length)})</p><p className="text-xs text-muted">بعد ما تضيف اللون، اختاره تحت الصورة بتاعته فوق، عشان لما العميل يختاره الصورة تتغير.</p></div>
+            <ColorsAdmin colors={cols} photosOf={(hex) => visibleMedia.filter((m) => sameHex(photoCol[m.id], hex)).length} onAdd={addColor} onChange={changeColor} onRemove={removeColor} />
           </div>
 
           {/* Section 2: Edit Product Name, Department, Type & Price */}
@@ -1225,7 +1278,7 @@ function AdminProductSheet({ productId, onClose, onSaved, depts, issueTypes, aud
             {/* Inventory */}
             <div className="border-t border-line pt-3">
               <p className="mb-2 text-sm font-semibold">المخزون والمقاسات</p>
-              <VariantsAdmin p={p} varStocks={varStocks} setVarStocks={setVarStocks} vEdit={vEdit} setVEdit={setVEdit} colorName={colorName} stock={form.stock} setStock={(n) => setForm({ ...form, stock: n })} />
+              <VariantsAdmin p={p} colors={cols} varStocks={varStocks} setVarStocks={setVarStocks} vEdit={vEdit} setVEdit={setVEdit} colorName={colorName} stock={form.stock} setStock={(n) => setForm({ ...form, stock: n })} />
             </div>
           </div>
 
@@ -1997,6 +2050,8 @@ export default function AdminProducts() {
                           {p.variant_count > 0 && ` (${fmtNum(p.variant_count)} مقاس/لون)`}
                         </span>
                       </div>
+
+                      <LookStrip colors={p.colors} photos={p.photos} photoCount={p.photo_count} />
 
                       {/* Detected / Flagged Issues Pills & Details */}
                       {issues.length > 0 && (

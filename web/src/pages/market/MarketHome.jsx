@@ -2,7 +2,7 @@ import { Fragment, lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Search, Store, MapPin, Sparkles, Camera, MessageSquare, Truck, BarChart3, Smartphone, Palette, Banknote, Image as ImageIcon, ArrowRight, ShoppingBag, Heart, User, Package } from 'lucide-react';
-import { useApi } from '../../lib/hooks.js';
+import { useApi, useMediaQuery } from '../../lib/hooks.js';
 import { useI18n } from '../../lib/i18n.jsx';
 import { formatMoney } from '../../lib/format.js';
 import { sp } from '../../lib/store.jsx';
@@ -16,6 +16,7 @@ import StylistChat from '../../components/market/StylistChat.jsx';
 import ModaAvatar from '../../components/market/ModaAvatar.jsx';
 import WearThis from '../../components/market/WearThis.jsx';
 import ServiceBanners from '../../components/market/ServiceBanners.jsx';
+import ServiceDuo from '../../components/market/ServiceDuo.jsx';
 import TrustStrip from '../../components/market/TrustStrip.jsx';
 import WheelCard from '../../components/market/WheelCard.jsx';
 import HourDealBar from '../../components/market/HourDealBar.jsx';
@@ -23,7 +24,7 @@ import InviteStrip from '../../components/market/InviteStrip.jsx';
 import LookOfDay from '../../components/market/LookOfDay.jsx';
 // the illustrated street is heavy SVG: load it in its own chunk so the first paint of the page is not delayed
 const StreetScene = lazy(() => import('../../components/market/StreetScene.jsx'));
-const streetFallback = <div aria-hidden="true" className="h-[360px] w-full sm:h-[440px] lg:h-[540px]" style={{ background: 'linear-gradient(180deg,#F6F9FD 0%,#EEF3FA 50%,#F4F7FB 100%)' }} />;
+const streetFallback = <div aria-hidden="true" className="h-[250px] w-full overflow-hidden sm:h-[440px] lg:h-[540px]"><img src="/street-lite.webp" width="1600" height="540" alt="" decoding="async" className="h-full w-full object-cover opacity-60" /></div>;
 import { useDepartments } from '../../lib/departments.js';
 import ProductRail from '../../components/market/ProductRail.jsx';
 import MoreDepartments from '../../components/market/MoreDepartments.jsx';
@@ -93,6 +94,7 @@ export default function MarketHome() {
   const STREET_MAP = { bags: ['women_bags', 'men_bags'], hijab: ['women_hijab'], abaya: ['women_abaya'], jalabiya: ['men_jalabiya'], denim: ['women_pants', 'men_pants'], sports: ['women_sports', 'men_sports'], accessories: ['accessories'], underwear: ['women_lingerie', 'men_underwear'], wedding_dress: ['women_wedding_dresses'], wedding_suit: ['men_wedding_suits'] };
   const { data: kidsPage } = useApi('/search?department=kids&limit=1'); // صفحة الأطفال بتجمع كمان منتجات بسن أطفال خارج أقسامهم: العدد لازم يطابقها
   const deptCounts = base ? Object.fromEntries(STREET_DEPTS.filter((d) => d !== 'shoes').map((d) => [d, d === 'kids' && typeof kidsPage?.total === 'number' ? kidsPage.total : (STREET_MAP[d] || [d]).reduce((n, sl) => n + (base.departments?.find((x) => x.slug === sl)?.products || 0), 0)])) : {};
+  const phone = useMediaQuery('(max-width: 767px)');
   const showWearThis = base?.features?.stylist !== false;
 
   useEffect(() => { document.title = lang === 'ar' ? 'تويست بنها | Twist – تسوق ملابس من محلات بنها أونلاين' : `${t('app.name')} · ${t('app.tagline')}`; }, [t, lang]);
@@ -109,40 +111,45 @@ export default function MarketHome() {
     nav(qStr ? `/search?${new URLSearchParams({ q: qStr })}` : '/search');
   };
 
+  const street = (
+    <section role="main" id="main" className="relative isolate overflow-hidden pt-2 sm:pt-4">
+      <h1 className="sr-only">{t('market.heroTitle').replace('\n', ' ')}</h1>
+      <div className="relative mt-2 md:mt-4" style={{ WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, #000 26%, #000 86%, transparent 100%)', maskImage: 'linear-gradient(to bottom, transparent 0%, #000 26%, #000 86%, transparent 100%)' }}>
+        {weak
+          ? <Link to="/search" aria-label="Twist" className="block"><img src="/street-lite.webp" width="1600" height="540" alt="" decoding="async" className="h-[250px] w-full object-cover sm:h-[440px] lg:h-[540px]" /></Link>
+          : <Suspense fallback={streetFallback}><StreetScene lang={lang} labels={deptLabels} counts={deptCounts} min={minProducts} /></Suspense>}
+      </div>
+    </section>
+  );
+  const deals = <ProductRail title={t('market.deals')} items={base?.deals} to="/search?sale=1" />;
+  const stores = (
+    <>
+      <div id="stores" className="scroll-mt-32"><StoreStrip stores={base?.stores || []} /></div>
+      <Link to="/join" className="mx-auto mb-2 mt-2 flex min-h-11 w-fit items-center justify-center gap-1.5 px-4 text-[13px] font-semibold text-[#03244D] sm:text-sm">
+        <Store className="h-4 w-4 text-[#B03A00]" aria-hidden="true" />{lang === 'ar' ? 'عندك محل؟ افتحه على تويست' : 'Have a store? Open it on Twist'}
+      </Link>
+    </>
+  );
+
   return (
     <div className="min-h-dvh bg-[#F6F8FB] ">
       <MarketHeader />
       <MobileHomeSearch />
-      <TrustStrip />
-      <HourDealBar />
+      {!phone && <><TrustStrip /><HourDealBar /></>}
       <CampaignHero />
-      <WheelCard />
+      {!phone && <WheelCard />}
       <StoriesBar />
-      <FeaturedSlot placement="market_top" />
+      {!phone && <FeaturedSlot placement="market_top" />}
 
-      <div className="container mt-4 sm:mt-6"><ServiceBanners /></div>
+      {/* Phones: the app's order (street, services, offers, banner). Wide screens: the banner with the two services beside it, then the street and the offers. */}
+      {phone
+        ? <>{street}<div className="container my-3"><ServiceDuo /></div><TrustStrip /><FeaturedSlot placement="market_top" /><HourDealBar />{deals}<div className="container mt-4"><ServiceBanners /></div></>
+        : <><div className="container mt-5 lg:grid lg:grid-cols-[2fr_1fr] lg:gap-5"><ServiceBanners /><ServiceDuo beside className="mt-5 lg:mt-0" /></div>{street}{deals}</>}
+      {!phone && <FeaturedSlot placement="market_hero" />}
+      {phone && <RecentlyViewed />}
 
-      {/* Hero */}
-      {/* Hero: the headline, CTAs and search card were removed (the banner above, the header and the phone search bar already do that); the department street scene stays as the visual way into the departments. */}
-      <section role="main" id="main" className="relative isolate overflow-hidden pt-2 sm:pt-4">
-        <h1 className="sr-only">{t('market.heroTitle').replace('\n', ' ')}</h1>
-        <div className="relative mt-2 md:mt-4" style={{ WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, #000 26%, #000 86%, transparent 100%)', maskImage: 'linear-gradient(to bottom, transparent 0%, #000 26%, #000 86%, transparent 100%)' }}>
-          {weak
-            ? <Link to="/search" aria-label="Twist" className="block"><img src="/street-lite.webp" width="1600" height="540" alt="" decoding="async" className="h-[230px] w-full object-cover sm:h-[360px] lg:h-[540px]" /></Link>
-            : <Suspense fallback={streetFallback}><StreetScene lang={lang} labels={deptLabels} counts={deptCounts} min={minProducts} /></Suspense>}
-        </div>
-      </section>
-
-      <FeaturedSlot placement="market_hero" />
-
-      <div className="mt-5 sm:mt-7">
-      <div id="stores" className="scroll-mt-32"><StoreStrip stores={base?.stores || []} /></div>
-      </div>
-
-      {/* product shelves — order: men → women → kids → cosmetics (each turns into its own best-sellers shelf once it has 10 sold products) → best sellers (only if any sold) → new arrivals */}
+      {/* product shelves — order: women → abayas → men → kids → bags, the shops after the third (each turns into its own best-sellers shelf once it has 10 sold products) → best sellers (only if any sold) → new arrivals */}
       <div id="products" className="scroll-mt-32" />
-      {/* the offers are for everyone, so they open the shelves; they stay below the banner, the street and the shops (at the very top they looked bad) */}
-      <ProductRail title={t('market.deals')} items={base?.deals} to="/search?sale=1" />
       {(base?.deptRails || []).slice(0, RAILS).map((r, i) => (
         <Fragment key={r.slug}>
           <div className={i % 2 === 0 ? '' : 'border-y border-line bg-secondary/50'}>
@@ -151,11 +158,13 @@ export default function MarketHome() {
               return i < 3 ? rail : <LazyMount>{rail}</LazyMount>; // the first three shelves are built at once, the rest as you scroll to them
             })()}
           </div>
-          {i === 0 && <div className="container my-4"><InviteStrip /></div>}
+          {i === 0 && !phone && <div className="container my-4"><InviteStrip /></div>}
+          {i === Math.min(2, base.deptRails.length - 1) && <>{phone && <FeaturedSlot placement="market_hero" />}{stores}</>}
           {/* UX: the photo-upload stylist is a side feature, so it sits after the first two shelves (never before products) and is desktop-only; mobile has the floating stylist button */}
           {i === 1 && showWearThis && <div className="container hidden sm:my-8 sm:block"><WearThis className="h-full" /></div>}
         </Fragment>
       ))}
+      {base && !base.deptRails?.length && stores}
       <MoreDepartments rails={base?.deptRails?.slice(RAILS)} />
       {/* best sellers: hidden until at least 4 products have actually sold (ProductRail renders nothing when empty) */}
       {base?.trending?.length >= 4 && <div className="border-y border-line bg-secondary/50">
@@ -164,8 +173,9 @@ export default function MarketHome() {
       <LookOfDay />
       <ProductRail title={t('market.newArrivals')} items={base?.newest} to="/search?sort=newest" />
       <BuyAgain />
-      <RecentlyViewed />
+      {!phone && <RecentlyViewed />}
       <SimilarViewed />
+      {phone && <><WheelCard /><div className="container my-4"><InviteStrip /></div></>}
 
       {/* A small shop preview leads to a dedicated, searchable store directory. */}
       <FeaturedSlot placement="market_strip" />

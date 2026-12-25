@@ -23,6 +23,7 @@ import { addStory, ownStories, removeStory, activeCount, storiesAllowed, STORY_M
 import { saveStoryVideo, deleteStoryVideo, looksLikeVideo, VIDEO_MAX_SECONDS, VIDEO_MAX_BYTES } from '../lib/story-video.js';
 import promotionsRouter from './owner-promotions.js';
 import deskRouter from './owner-desk.js';
+import { looksOf } from '../lib/product-colors.js';
 import { isLate, lateSql, noteOf, notesFor, segmentCounts, segmentSql, slowSql } from '../lib/owner-desk.js';
 import { orderPromotions } from '../lib/promotions/orders.js';
 import { computeReturn } from '../lib/promotions/returns.js';
@@ -796,15 +797,6 @@ r.delete('/media/:id', h(async (req, res) => {
 
 /* ---------------------------------------------------------- products */
 
-function firstImage(productIds) {
-  if (!productIds.length) return new Map();
-  const rows = q.all(`SELECT product_id, media_id FROM product_media WHERE product_id IN (${productIds.map(() => '?').join(',')}) ORDER BY is_primary DESC, position`, productIds);
-  const first = new Map();
-  for (const row of rows) if (!first.has(row.product_id)) first.set(row.product_id, row.media_id);
-  const media = mediaMap([...first.values()]);
-  return new Map([...first].map(([pid, mid]) => [pid, media.get(mid)]));
-}
-
 r.get('/products', h((req, res) => {
   const sid = req.store.id;
   const { q: term, status, category, stock, sort = 'newest' } = req.query;
@@ -828,7 +820,7 @@ r.get('/products', h((req, res) => {
      FROM products p LEFT JOIN categories c ON c.id=p.category_id WHERE ${where.join(' AND ')} ORDER BY ${order} LIMIT ? OFFSET ?`,
     [...params, limit, (page - 1) * limit],
   );
-  const images = firstImage(rows.map((p) => p.id));
+  const looks = looksOf(rows);
   const counts = q.get(
     `SELECT COUNT(*) AS all_, SUM(status='active') AS active, SUM(status='draft') AS draft,
       SUM(track_stock=1 AND stock>0 AND stock<=low_stock_at) AS low, SUM(track_stock=1 AND stock<=0) AS out_,
@@ -840,7 +832,7 @@ r.get('/products', h((req, res) => {
     items: rows.map((p) => ({
       id: p.id, slug: p.slug, name: bi(p, 'name'), price: p.price, compareAt: p.compare_at_price, saleEndsAt: p.sale_ends_at || null, sku: p.sku, status: p.status,
       stock: p.stock, stockStatus: stockStatus(p), trackStock: !!p.track_stock, sold: p.sold_count, featured: !!p.featured,
-      category: p.cat_en ? { ar: p.cat_ar, en: p.cat_en } : null, variantCount: p.variant_count, image: images.get(p.id) || null, updatedAt: p.updated_at,
+      category: p.cat_en ? { ar: p.cat_ar, en: p.cat_en } : null, variantCount: p.variant_count, ...looks.get(p.id), image: looks.get(p.id).photos[0] || null, updatedAt: p.updated_at,
       ...serializeOwnerModeration(p),
     })),
     total, page, pages: Math.max(1, Math.ceil(total / limit)),

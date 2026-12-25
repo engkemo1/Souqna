@@ -39,6 +39,25 @@ void main() {
     expect(SearchTarget.fromHref(home.shelves[1].href).department, 'men');
   });
 
+  test('a department shows its own photo, else the first product of a shelf inside it', () {
+    final home = MarketHome.fromJson({
+      'departments': [
+        {'slug': 'women', 'name': {'ar': 'حريمي'}, 'image': 'https://x.test/women.webp', 'products': 9},
+        {'slug': 'bags', 'name': {'ar': 'شنط'}, 'products': 5},
+        {'slug': 'women_bags', 'name': {'ar': 'شنط حريمي'}, 'parent': 'bags', 'products': 5},
+        {'slug': 'toys', 'name': {'ar': 'ألعاب'}, 'products': 4},
+      ],
+      'deptRails': [
+        {'name': {'ar': 'شنط حريمي'}, 'href': '/search?department=women_bags', 'items': [{..._card(3), 'image': {'urls': {'thumb': 'https://x.test/bag.webp'}}}]},
+      ],
+    });
+    final byslug = {for (final d in home.topDepartments) d.slug: d};
+    expect(byslug['women']!.image!.url(preferred: 'thumb'), 'https://x.test/women.webp');
+    expect(home.coverOf(byslug['women']!), isNull);
+    expect(home.coverOf(byslug['bags']!), 'https://x.test/bag.webp');
+    expect(home.coverOf(byslug['toys']!), isNull);
+  });
+
   test('department banners are matched by slug', () {
     expect(departmentBanner('women_dresses'), 'assets/brand/dept-women.webp');
     expect(departmentBanner('kids'), 'assets/brand/dept-kids.webp');

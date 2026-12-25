@@ -152,7 +152,7 @@ function Tile({ item, index, total, onRemove, onPrimary, onMove, onRetry, onRest
         </div>
       )}
       {item.status === 'done' && (
-        <div className="mt-1.5 flex items-center justify-between gap-1">
+        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-1">
           {!primary ? <button type="button" onClick={() => onPrimary(item)} title={t('editor.makePrimary')} aria-label={t('editor.makePrimary')} className="grid h-8 w-8 place-items-center rounded-lg text-muted hover:bg-fg/[0.05] hover:text-amber-600"><Star className="h-4 w-4" /></button> : <span />}
           {q != null && <button type="button" onClick={() => setOrig((v) => !v)} className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[11px] font-semibold text-muted hover:bg-fg/[0.05]"><Eye className="h-3.5 w-3.5" />{orig ? t('editor.viewResult') : t('editor.viewOriginal')}</button>}
           <span className="flex">

@@ -5,7 +5,7 @@ import { useI18n } from '../../lib/i18n.jsx';
 
 /**
  * Home: a Jumia-style rotating banner (auto-plays, dots, arrows, swipe) with the 4 services as slides,
- * and a row of 4 shortcut tiles under it. Shop now / can't find it / custom design / open your store.
+ * The two service cards beside it are ServiceDuo.
  */
 export default function ServiceBanners() {
   const { lang } = useI18n();
@@ -100,14 +100,6 @@ export default function ServiceBanners() {
         </div>
       </div>
 
-      <nav aria-label={ar ? 'خدمات تويست' : 'Twist services'} className="mt-3 grid grid-cols-4 gap-2 sm:mt-4 sm:gap-4">
-        {slides.map((s, idx) => !s.noTile && (
-          <Link key={s.k} to={s.to} onClick={(e) => toAnchor(e, s)} onMouseEnter={() => setI(idx)} className="group flex flex-col items-center gap-1.5 rounded-2xl border border-line bg-white px-1.5 py-3 text-center shadow-[0_6px_18px_-12px_rgba(3,36,77,.3)] transition hover:-translate-y-0.5 hover:border-[#F8620A] sm:flex-row sm:gap-3 sm:px-4 sm:py-4 sm:text-start">
-            <span style={{ background: s.tone }} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-white sm:h-12 sm:w-12"><s.Icon className="h-5 w-5 sm:h-6 sm:w-6" /></span>
-            <span className="text-[11.5px] font-extrabold leading-tight text-[#03244D] sm:text-sm">{s.tile}</span>
-          </Link>
-        ))}
-      </nav>
     </section>
   );
 }

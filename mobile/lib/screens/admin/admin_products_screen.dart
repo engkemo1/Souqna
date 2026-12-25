@@ -10,6 +10,7 @@ import '../../util/format.dart';
 import '../../widgets/app_chrome.dart';
 import '../../widgets/app_states.dart';
 import '../../widgets/net_image.dart';
+import '../../widgets/product_look.dart';
 import 'admin_product_edit_screen.dart';
 import 'admin_product_preview.dart';
 
@@ -365,6 +366,7 @@ class _AdminProductsScreenState extends State<AdminProductsScreen> {
                     if (tracked) _tag(stock <= 0 ? 'خلص' : 'المخزون $stock', stock <= 0 ? kSale : (stock <= 5 ? kOrangeInk : kOk)),
                     if (issues.isNotEmpty) _tag(issues.length == 1 ? _t(issues.first['label']) : '${issues.length} مشاكل', kSale) else if (mod['reviewStatus'] == 'approved') _tag('معتمد', kOk),
                   ]),
+                  LookStrip(colors: ProductColor.listFrom(p['colors']), photos: _l(p['photos']).map(MediaImage.fromJson).whereType<MediaImage>().toList(), photoCount: _i(p['photo_count'])),
                 ]),
               ),
               if (_sel.isEmpty) IconButton(tooltip: 'تعديل', onPressed: () => _edit(p), icon: const Icon(Icons.edit_outlined, size: 20, color: kMuted)),

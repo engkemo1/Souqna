@@ -1,3 +1,4 @@
+import { mergeColors } from './product-colors.js';
 import { decodeDepartments } from '@souqna/shared';
 import { buildTheme } from '@souqna/shared';
 import { SEASONS, BADGE_TONES } from '@souqna/shared/layout';
@@ -104,6 +105,10 @@ export function serializeCards(rows) {
     byProduct.set(r.product_id, list);
   }
   const media = mediaMap(pm.map((r) => r.media_id));
+  // colours that only the stock rows mention still show on the card
+  const bare = rows.filter((p) => !p.colors_json || p.colors_json === '[]').map((p) => p.id);
+  const vc = new Map();
+  if (bare.length) for (const v of q.all(`SELECT DISTINCT product_id, color FROM variants WHERE color IS NOT NULL AND color<>'' AND product_id IN (${bare.map(() => '?').join(',')})`, bare)) vc.set(v.product_id, [...(vc.get(v.product_id) || []), v.color]);
   const nowC = cairoNow();
   const sd = new Map(q.all(`SELECT id, same_day_date, same_day_until FROM stores WHERE id IN (${[...new Set(rows.map((r) => r.store_id))].map(() => '?').join(',')})`, [...new Set(rows.map((r) => r.store_id))]).map((x) => [x.id, sameDayActive(x, nowC)]));
   return rows.map((p) => {
@@ -120,7 +125,7 @@ export function serializeCards(rows) {
       campaign: cp ? { id: cp.id, name: cp.name, endsAt: cp.endsAt, mode: cp.mode, storePrice: cp.storePrice } : null,
       image: images[0] || null,
       hoverImage: images[1] || null,
-      colors: json(p.colors_json, []),
+      colors: mergeColors(json(p.colors_json, []), vc.get(p.id) || []),
       sizes: json(p.sizes_json, []), // shown on the product card so shoppers see the sizes before opening it
       isNew: isNew(p),
       noReturn: !!p.no_return,
@@ -143,6 +148,7 @@ export function serializeProductDetail(p) {
   const [card] = serializeCards([p]);
   return {
     ...card,
+    colors: mergeColors(json(p.colors_json, []), variants.map((v) => v.color)),
     attrs: json(p.attrs_json, {}),
     description: bi(p, 'description'),
     care: p.care_ar || null,

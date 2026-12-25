@@ -1205,8 +1205,7 @@ r.get('/marketplace', h((req, res) => {
   const countBy = new Map();
   for (const d of deptCounts) for (const sl of [d.slug, ...deptAncestors(d.slug)]) countBy.set(sl, (countBy.get(sl) || 0) + d.n);
   const departments = listDepartments().map((d) => ({ slug: d.slug, name: d.name, image: d.image, parent: d.parent, products: countBy.get(d.slug) || 0 }));
-  // Home order: men → women → kids → cosmetics (fixed, not by product count). A section with no products simply renders nothing.
-  // Home order: men → women → kids → cosmetics (fixed, not by product count). A section with no products simply renders nothing.
+  // Home order: women → abayas → men → kids → … (fixed). Women first: more than half of the catalogue. A section with no products renders nothing.
   // صف الشنط ما يظهرش إلا لو القسم فيه منتجات كفاية (BAG_ROW_MIN): شنط رجالي بمنتجين مثلًا مش بتاخد صف في الرئيسية
   const BAG_ROW_MIN = 6;
   const BAG_RE = /^bags?(\s|$)|شنط|حقائب/i;
@@ -1225,9 +1224,9 @@ r.get('/marketplace', h((req, res) => {
   const perfumeHref = departments.some((d) => d.slug === 'perfumes' && d.products >= PERFUME_ROW_MIN) ? '/search?department=perfumes' : `/search?q=${encodeURIComponent('عطور')}`;
   // "Cosmetics" is one shelf that gathers every beauty section (makeup, skincare, perfumes…) even if they are separate top-level departments.
   const DEPT_GROUPS = [
-    { re: /^men(_|$)|رجالي/i, name: null },
     { re: /^women(_|$)|حريمي/i, name: null, women: true },
     ...(abayaRow ? [{ re: /^women_abaya$/, name: { ar: 'عبايات وإسدالات', en: 'Abayas & prayer dresses' }, sub: true, abaya: true }] : []),
+    { re: /^men(_|$)|رجالي/i, name: null },
     { re: /^kids(_|$)|أطفال|اطفال/i, name: null },
     // الشنط: كل نوع (حريمي/رجالي) ليه صفه لو فيه منتجات كفاية، ولو ولا واحد كفاية بس القسم الكبير كفاية يبقى صف واحد «شنط ومحافظ»
     ...(bagRows.length ? bagRows.map((sl) => BAG_GROUPS[sl]) : bagsTotal >= BAG_ROW_MIN ? [{ re: BAG_RE, name: null, plainTitle: true }] : []),

@@ -282,6 +282,11 @@ class AdminRepository {
 
   Future<void> patchAdminProduct(int id, Map<String, dynamic> body) => _api.patch('/admin/products/$id', body);
 
+  /// Adds photos to a product as they are (`POST /admin/products/:id/photos`).
+  Future<void> addProductPhotos(int id, List<MapEntry<String, List<int>>> files) async {
+    await _api.postFiles('/admin/products/$id/photos', field: 'files', files: files);
+  }
+
   Future<Map<String, dynamic>> enhanceProductPhotos(int id) async => _map(await _api.post('/admin/products/$id/enhance-photos'));
 
   Future<void> smartFixProduct(int id) => _api.post('/admin/products/$id/smart-fix', {'enhance_photos': false, 'approve': false});

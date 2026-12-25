@@ -1,4 +1,5 @@
 import 'bilingual.dart';
+import '../widgets/product_look.dart' show ProductColor;
 import 'media.dart';
 
 num _n(Object? v) => v is num ? v : (num.tryParse('${v ?? ''}') ?? 0);
@@ -19,7 +20,16 @@ class OwnerProduct {
     this.image,
     this.slug = '',
     this.adminNote = '',
+    this.colors = const [],
+    this.photos = const [],
+    this.photoCount = 0,
   });
+
+  final List<ProductColor> colors;
+
+  /// The first photos, main one first.
+  final List<MediaImage> photos;
+  final int photoCount;
 
   final int id;
   final Bilingual name;
@@ -52,6 +62,9 @@ class OwnerProduct {
         variantCount: _n(j['variantCount']).toInt(),
         image: MediaImage.fromJson(j['image']),
         slug: (j['slug'] ?? '').toString(),
+        colors: ProductColor.listFrom(j['colors']),
+        photos: (j['photos'] is List ? j['photos'] as List : const []).map(MediaImage.fromJson).whereType<MediaImage>().toList(),
+        photoCount: _n(j['photoCount']).toInt(),
         adminNote: [
           (j['adminReviewNote'] ?? '').toString().trim(),
           if (j['adminFlags'] is List) (j['adminFlags'] as List).map((e) => e.toString()).join('، '),

@@ -20,6 +20,8 @@ class MediaImage {
   final double? ratio;
 
   static MediaImage? fromJson(Object? json) {
+    // departments send their picture as one plain link (it was dropped, so they showed an icon instead of their photo)
+    if (json is String && json.isNotEmpty) return MediaImage({'md': json});
     if (json is! Map) return null;
     final urls = <String, String>{};
 

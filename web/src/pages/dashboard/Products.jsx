@@ -21,6 +21,7 @@ import { EmptyState, ErrorState, errorMessage, fieldErrors } from '../../compone
 import { useToast } from '../../components/ui/Toast.jsx';
 import QrShare from '../../components/dash/QrShare.jsx';
 import BulkPriceSheet from '../../components/dash/BulkPriceSheet.jsx';
+import { LookStrip } from '../../components/dash/ProductLook.jsx';
 import SaleEnd from '../../components/dash/SaleEnd.jsx';
 import PageTransition from '../../components/PageTransition.jsx';
 import { cx } from '../../components/ui/cx.js';
@@ -492,7 +493,7 @@ export default function Products() {
                               {selecting && <SelBox on={sel.includes(p.id)} />}
                               <SmartImage media={p.image} ratio="4 / 5" sizes="56px" className="w-12 shrink-0 rounded-lg" />
                               <span className="min-w-0"><span className="block max-w-[320px] truncate font-medium group-hover:text-brand">{tr(p.name)}</span>
-                                <span className="block text-[13px] text-muted">{p.category ? tr(p.category) : '—'}{p.variantCount ? ` · ${t('products.variants', { n: p.variantCount })}` : ''}<WeakTag p={p} t={t} /></span></span>
+                                <span className="block text-[13px] text-muted">{p.category ? tr(p.category) : '—'}{p.variantCount ? ` · ${t('products.variants', { n: p.variantCount })}` : ''}<WeakTag p={p} t={t} /></span><LookStrip className="mt-1.5" colors={p.colors} photos={p.photos} photoCount={p.photoCount} /></span>
                             </Link>
                           </td>
                           <td className="py-3"><StatusPill status={p.status} t={t} /></td>
@@ -521,6 +522,7 @@ export default function Products() {
                         <span className="absolute start-2.5 top-2.5"><StatusPill status={p.status} t={t} /></span>{weakQ(p) && <WeakDot t={t} />}</Link>
                       <div className="p-3.5">
                         <p className="truncate font-medium">{tr(p.name)}</p>
+                        <LookStrip className="mt-1.5" max={3} colors={p.colors} photos={p.photos} photoCount={p.photoCount} />
                         <div className="mt-1.5 flex items-center justify-between"><span className="font-semibold tabular">{formatMoney(p.price, lang)}</span><StockPill p={p} t={t} lang={lang} /></div>
                         <div className="mt-3 flex gap-2"><Button size="xs" full icon={ShoppingBag} onClick={() => setSellP(p)}>{t('products.sell')}</Button><Button size="xs" variant="secondary" full icon={Zap} onClick={() => setQuick(p)}>{t('products.quickEdit')}</Button><Button size="xs" variant="secondary" icon={QrCode} aria-label={t('qr.productTitle')} onClick={() => setQrP(p)} /></div>
                       </div>
@@ -539,6 +541,7 @@ export default function Products() {
                         </Link>
                         <button type="button" onClick={() => setQrP(p)} aria-label={t('qr.productTitle')} className="grid h-10 w-10 shrink-0 place-items-center self-start rounded-xl bg-secondary text-muted transition active:scale-90"><QrCode className="h-[18px] w-[18px]" /></button>
                       </div>
+                      <LookStrip className="mt-3" colors={p.colors} photos={p.photos} photoCount={p.photoCount} />
                       <div className="mt-3 grid grid-cols-4 gap-2 border-t border-line pt-3">
                         <button type="button" onClick={() => setSellP(p)} className="flex h-14 flex-col items-center justify-center gap-1 rounded-xl bg-btn text-[12px] font-semibold text-on-btn transition active:scale-95"><ShoppingBag className="h-[18px] w-[18px]" />{t('products.sell')}</button>
                         <button type="button" onClick={() => setQuick(p)} className="flex h-14 flex-col items-center justify-center gap-1 rounded-xl bg-secondary text-[12px] font-semibold text-brand transition active:scale-95"><Zap className="h-[18px] w-[18px]" />{t('products.quickEdit')}</button>

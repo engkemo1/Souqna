@@ -616,7 +616,7 @@ const Art = memo(function Art({ lang, labels, counts, camp, min }) {
   const usedW = W - (SHOPS.length - vis.length) * STEP; const at = (i) => vis[Math.min(i, vis.length - 1)];
   const bannersAt = (offset) => Array.from({ length: Math.max(1, Math.round(W / BANNER_GAP)) }, (_, k) => offset + k * BANNER_GAP).filter((x) => x < W - 140);
   return (
-        <div className="relative shrink-0 overflow-hidden [--h:360px] sm:[--h:440px] lg:[--h:540px]" style={{ height: 'var(--h)', width: `calc(var(--h) * ${usedW / VB_H})` }}>
+        <div className="relative shrink-0 overflow-hidden [--h:250px] sm:[--h:440px] lg:[--h:540px]" style={{ height: 'var(--h)', width: `calc(var(--h) * ${usedW / VB_H})` }}>
         <div className="absolute right-0 top-0 select-none overflow-hidden" style={{ height: 'var(--h)', width: `calc(var(--h) * ${W / VB_H})`, background: 'linear-gradient(180deg,#F6F9FD 0%,#EEF3FA 50%,#F4F7FB 100%)' }}>
         <Sky />
         <svg viewBox={`0 ${VB_Y0} ${W} ${VB_H}`} role="img" aria-label={ar ? 'شارع محلات الملابس في بنها' : 'A street of clothing shops in Banha'} className="st-main absolute inset-0 block h-full w-full">
@@ -759,8 +759,8 @@ export default function StreetScene({ labels = {}, counts = {}, lang = 'ar', cla
       </div>
 
       {/* edge fades + arrows */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 start-0 w-12" style={{ background: 'linear-gradient(to right, rgba(246,249,253,.95), transparent)' }} />
-      <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 end-0 w-12" style={{ background: 'linear-gradient(to left, rgba(246,249,253,.95), transparent)' }} />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 w-12" style={{ background: 'linear-gradient(to right, rgba(246,249,253,.95), transparent)' }} />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-12" style={{ background: 'linear-gradient(to left, rgba(246,249,253,.95), transparent)' }} />
       <button type="button" onClick={() => go(-1)} disabled={edge.end} aria-label={ar ? 'المحلات التالية' : 'Next shops'} className="absolute left-3 top-1/2 hidden h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-white text-[#03244D] shadow-lg ring-1 ring-black/5 transition hover:bg-brand hover:text-white disabled:pointer-events-none disabled:opacity-0 md:grid"><ChevronLeft className="h-5 w-5" /></button>
       <button type="button" onClick={() => go(1)} disabled={edge.start} aria-label={ar ? 'المحلات السابقة' : 'Previous shops'} className="absolute right-3 top-1/2 hidden h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-white text-[#03244D] shadow-lg ring-1 ring-black/5 transition hover:bg-brand hover:text-white disabled:pointer-events-none disabled:opacity-0 md:grid"><ChevronRight className="h-5 w-5" /></button>
       <p className={cx('pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-white/95 px-4 py-2 text-xs font-bold text-brand shadow-md transition-opacity duration-500', moved && 'opacity-0')}>{ar ? 'شارع المحلات — اسحب واتمشّى' : 'The shops street — drag to walk'}</p>
