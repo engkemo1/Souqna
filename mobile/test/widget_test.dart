@@ -27,7 +27,7 @@ void main() {
     expect(favorites.isFavorite(1), isFalse);
   });
 
-  test('home shelves: offers first, then departments, then new arrivals', () {
+  test('home shelves: offers, then departments, then new arrivals', () {
     final home = MarketHome.fromJson({
       'deals': [_card(1)],
       'newest': [_card(2)],

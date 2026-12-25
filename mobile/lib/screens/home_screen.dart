@@ -294,7 +294,7 @@ class _HomeScreenState extends State<HomeScreen> {
       onSeeAll: shelf.href.isEmpty ? null : () => _seeAll(shelf.title, shelf.href),
     );
     if (deals) {
-      // The offers shelf stands out: a warm band with the flame, so it is the first thing that catches the eye.
+      // The offers shelf stands out: a warm band with the flame, so it is easy to spot above the departments.
       return [
         Container(
           margin: const EdgeInsets.only(top: 18),

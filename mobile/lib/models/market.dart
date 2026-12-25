@@ -139,7 +139,7 @@ class MarketHome {
     final deals = _cards(j['deals']);
     final trending = _cards(j['trending']);
     final newest = _cards(j['newest']);
-    // Offers first (shoppers come for them), then the departments, then best sellers and new arrivals.
+    // Offers first (they are for everyone), then the departments, best sellers and new arrivals. Same order as the website.
     final all = <Shelf>[
       if (deals.isNotEmpty) Shelf(title: 'عروض وتخفيضات', items: deals, href: '/search?sale=1'),
       ...shelves,

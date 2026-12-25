@@ -117,9 +117,6 @@ export default function MarketHome() {
       <StoriesBar />
       <FeaturedSlot placement="market_top" />
 
-      {/* products come before the banners and the street: the offers shelf is the first thing after the hero (the app's home has the same order) */}
-      <ProductRail title={t('market.deals')} items={base?.deals} to="/search?sale=1" />
-
       <div className="container mt-4 sm:mt-6"><ServiceBanners /></div>
 
       {/* Hero */}
@@ -141,6 +138,8 @@ export default function MarketHome() {
 
       {/* product shelves — order: men → women → kids → cosmetics (each turns into its own best-sellers shelf once it has 10 sold products) → best sellers (only if any sold) → new arrivals */}
       <div id="products" className="scroll-mt-32" />
+      {/* the offers are for everyone, so they open the shelves; they stay below the banner, the street and the shops (at the very top they looked bad) */}
+      <ProductRail title={t('market.deals')} items={base?.deals} to="/search?sale=1" />
       {(base?.deptRails || []).map((r, i) => (
         <Fragment key={r.slug}>
           <div className={i % 2 === 0 ? '' : 'border-y border-line bg-secondary/50'}>
