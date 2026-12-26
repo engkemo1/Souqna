@@ -14,6 +14,7 @@ import '../models/product.dart';
 import '../models/search.dart';
 import '../models/store.dart';
 import '../models/story.dart';
+import '../models/street.dart';
 import '../models/tracking.dart';
 import '../models/visual.dart';
 import '../util/home_cache.dart';
@@ -93,6 +94,30 @@ class Repository {
   /// Every section shoppers can open (`GET /departments`).
   Future<List<Department>> departments() async =>
       _list((await _keptGet('/departments', keep: const Duration(minutes: 10)))['departments']).map(Department.tryFromJson).whereType<Department>().toList();
+
+  /// What the admin sets on the street of shops. Each part that does not arrive keeps its [last] value: the street always shows.
+  Future<StreetInfo> streetInfo(StreetInfo last) async {
+    Future<Map<String, dynamic>?> soft(Future<Map<String, dynamic>> ask) async {
+      try {
+        return await ask;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    final (departments, kids, campaigns) = await (
+      soft(_keptGet('/departments', keep: const Duration(minutes: 10))),
+      soft(_keptGet('/search', query: {'department': 'kids', 'limit': '1'}, keep: const Duration(minutes: 10))),
+      soft(_api.get('/campaigns/active').then(_map)),
+    ).wait;
+    return StreetInfo(
+      names: departments == null ? last.names : StreetInfo.namesFrom(departments['departments']),
+      minProducts: departments == null ? last.minProducts : StreetInfo.minFrom(departments['min_products']),
+      kids: kids != null && kids['total'] is num ? (kids['total'] as num).toInt() : last.kids,
+      sale: campaigns == null ? last.sale : StreetCampaign.tryFromJson(campaigns['discount']),
+      shipping: campaigns == null ? last.shipping : StreetCampaign.tryFromJson(campaigns['shipping'], shipping: true),
+    );
+  }
 
   /// Names, sections and shops for a half-typed word.
   Future<SearchSuggestions> searchSuggestions(String term) async =>

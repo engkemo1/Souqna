@@ -607,16 +607,23 @@ const SWAGS = Array.from({ length: N_SWAG }, (_, k) => [-10 + k * SWAG_L, -10 + 
 
 /** the whole illustration — memoised so scrolling (arrow state, hint) never re-renders its ~2k nodes */
 const BANNER_GAP = 1100;
-const Art = memo(function Art({ lang, labels, counts, camp, min }) {
+/** How tall the street is on a computer (the same clamp is in the CSS below and in MarketHome's placeholder). */
+const streetHeight = (vw) => (vw >= 1024 ? Math.min(680, Math.max(540, vw * 0.265)) : vw >= 640 ? 440 : 250);
+/** How many shops it takes to reach the other side of the screen, so a wide monitor never shows an empty end of the street. */
+const shopsToFill = (vw) => Math.min(N, Math.max(1, Math.ceil(((vw * VB_H) / streetHeight(vw) - W) / STEP) + N));
+const isOpen = (counts, min) => (x) => !(typeof counts[x.dept] === 'number' && counts[x.dept] < min);
+const Art = memo(function Art({ lang, labels, counts, camp, min, fill }) {
   const ar = lang === 'ar';
   const dc = camp?.discount || null; const sc = camp?.shipping || null;
   const dl = dc ? look(dc) : null; const sl = sc ? look(sc) : null;
   const colors = dl ? [dl.c2, dl.c1, '#FFFFFF'] : COLORS; const swags = SWAGS; // festive bunting while a discount campaign runs
-  const vis = SHOPS.filter((x) => !(typeof counts[x.dept] === 'number' && counts[x.dept] < min)).map((x, j) => ({ ...SHOPS[j], dept: x.dept, ar: x.ar, en: x.en, kind: x.kind, sale: x.sale })); // قسم من غير منتجات بيختفي من الشارع وبيرجع لوحده أول ما يتضاف ليه منتج
+  const open = SHOPS.filter(isOpen(counts, min));
+  const row = open.length ? Array.from({ length: Math.max(open.length, fill) }, (_, i) => open[i % open.length]) : open; // a very wide screen walks past the first shops again
+  const vis = row.map((x, j) => ({ ...SHOPS[j], dept: x.dept, ar: x.ar, en: x.en, kind: x.kind, sale: x.sale })); // قسم من غير منتجات بيختفي من الشارع وبيرجع لوحده أول ما يتضاف ليه منتج
   const usedW = W - (SHOPS.length - vis.length) * STEP; const at = (i) => vis[Math.min(i, vis.length - 1)];
   const bannersAt = (offset) => Array.from({ length: Math.max(1, Math.round(W / BANNER_GAP)) }, (_, k) => offset + k * BANNER_GAP).filter((x) => x < W - 140);
   return (
-        <div className="relative shrink-0 overflow-hidden [--h:250px] sm:[--h:440px] lg:[--h:540px]" style={{ height: 'var(--h)', width: `calc(var(--h) * ${usedW / VB_H})` }}>
+        <div className="relative shrink-0 overflow-hidden [--h:250px] sm:[--h:440px] lg:[--h:max(clamp(540px,26.5vw,680px),calc(100vw*var(--r)))]" style={{ '--r': VB_H / usedW, height: 'var(--h)', width: `calc(var(--h) * ${usedW / VB_H})` }}>
         <div className="absolute right-0 top-0 select-none overflow-hidden" style={{ height: 'var(--h)', width: `calc(var(--h) * ${W / VB_H})`, background: 'linear-gradient(180deg,#F6F9FD 0%,#EEF3FA 50%,#F4F7FB 100%)' }}>
         <Sky />
         <svg viewBox={`0 ${VB_Y0} ${W} ${VB_H}`} role="img" aria-label={ar ? 'شارع محلات الملابس في بنها' : 'A street of clothing shops in Banha'} className="st-main absolute inset-0 block h-full w-full">
@@ -625,7 +632,7 @@ const Art = memo(function Art({ lang, labels, counts, camp, min }) {
           </defs>
           <Skyline />
 
-          {vis.map((shop, index) => <Shop key={shop.dept} index={index} shop={shop} label={labels[shop.dept] || (ar ? shop.ar : shop.en)} lang={lang} count={typeof counts[shop.dept] === 'number' ? counts[shop.dept] : undefined} deal={dc ? { pct: dc.depts?.[shop.dept] ?? dc.percent, c2: dl.c2 } : null} />)}
+          {vis.map((shop, index) => <Shop key={`${shop.dept}-${index}`} index={index} shop={shop} label={labels[shop.dept] || (ar ? shop.ar : shop.en)} lang={lang} count={typeof counts[shop.dept] === 'number' ? counts[shop.dept] : undefined} deal={dc ? { pct: dc.depts?.[shop.dept] ?? dc.percent, c2: dl.c2 } : null} />)}
 
           {swags.map(([x0, x1, y0, sag], si) => (
             <g key={si}>
@@ -664,7 +671,7 @@ const Art = memo(function Art({ lang, labels, counts, camp, min }) {
         </div>
         </div>
   );
-}, (p, n) => p.lang === n.lang && p.min === n.min && JSON.stringify(p.labels) === JSON.stringify(n.labels) && JSON.stringify(p.counts) === JSON.stringify(n.counts) && campKey(p.camp) === campKey(n.camp));
+}, (p, n) => p.lang === n.lang && p.min === n.min && p.fill === n.fill && JSON.stringify(p.labels) === JSON.stringify(n.labels) && JSON.stringify(p.counts) === JSON.stringify(n.counts) && campKey(p.camp) === campKey(n.camp));
 function campKey(c) { return JSON.stringify([c?.discount && [c.discount.id, c.discount.theme, c.discount.color1, c.discount.color2, c.discount.percent, c.discount.depts, c.discount.headline, c.discount.sub], c?.shipping && [c.shipping.id, c.shipping.theme, c.shipping.color1, c.shipping.color2, c.shipping.min, c.shipping.headline]]); }
 
 /** The whole street scrolls sideways (drag, swipe, arrows): every department has its own shop, and the shop shows how much is inside. */
@@ -676,6 +683,7 @@ export default function StreetScene({ labels = {}, counts = {}, lang = 'ar', cla
   const drag = useRef(null);
   const [edge, setEdge] = useState({ start: true, end: false });
   const [moved, setMoved] = useState(false);
+  const [fill, setFill] = useState(() => shopsToFill(window.innerWidth));
   const rootRef = useRef(null);
   const update = () => {
     const el = ref.current; if (!el) return;
@@ -683,7 +691,13 @@ export default function StreetScene({ labels = {}, counts = {}, lang = 'ar', cla
     setEdge((p) => (p.start === start && p.end === end ? p : { start, end })); // no re-render while the value is unchanged
     if (pos > 40) setMoved(true);
   };
-  useEffect(() => { update(); window.addEventListener('resize', update, { passive: true }); return () => window.removeEventListener('resize', update); }, []);
+  useEffect(() => {
+    const onResize = () => { setFill(shopsToFill(window.innerWidth)); update(); };
+    window.addEventListener('resize', onResize, { passive: true });
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  useEffect(() => { update(); }, [fill, JSON.stringify(counts)]); // eslint-disable-line react-hooks/exhaustive-deps -- the street changes length when the counts arrive
+  const still = edge.start && edge.end; // everything is already on the screen: nothing to drag
   const go = (dir) => ref.current?.scrollBy({ left: dir * Math.max(360, ref.current.clientWidth * 0.7), behavior: 'smooth' });
   useEffect(() => {
     const root = rootRef.current; const scroller = ref.current; if (!root || !scroller) return undefined;
@@ -755,7 +769,7 @@ export default function StreetScene({ labels = {}, counts = {}, lang = 'ar', cla
         className="no-scrollbar scrollbar-none cursor-grab overflow-x-auto overscroll-x-contain active:cursor-grabbing"
         style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
       >
-        <Art lang={lang} labels={labels} counts={counts} camp={camp} min={min} />
+        <Art lang={lang} labels={labels} counts={counts} camp={camp} min={min} fill={fill} />
       </div>
 
       {/* edge fades + arrows */}
@@ -763,7 +777,7 @@ export default function StreetScene({ labels = {}, counts = {}, lang = 'ar', cla
       <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-12" style={{ background: 'linear-gradient(to left, rgba(246,249,253,.95), transparent)' }} />
       <button type="button" onClick={() => go(-1)} disabled={edge.end} aria-label={ar ? 'المحلات التالية' : 'Next shops'} className="absolute left-3 top-1/2 hidden h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-white text-[#03244D] shadow-lg ring-1 ring-black/5 transition hover:bg-brand hover:text-white disabled:pointer-events-none disabled:opacity-0 md:grid"><ChevronLeft className="h-5 w-5" /></button>
       <button type="button" onClick={() => go(1)} disabled={edge.start} aria-label={ar ? 'المحلات السابقة' : 'Previous shops'} className="absolute right-3 top-1/2 hidden h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-white text-[#03244D] shadow-lg ring-1 ring-black/5 transition hover:bg-brand hover:text-white disabled:pointer-events-none disabled:opacity-0 md:grid"><ChevronRight className="h-5 w-5" /></button>
-      <p className={cx('pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-white/95 px-4 py-2 text-xs font-bold text-brand shadow-md transition-opacity duration-500', moved && 'opacity-0')}>{ar ? 'شارع المحلات — اسحب واتمشّى' : 'The shops street — drag to walk'}</p>
+      <p className={cx('pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-white/95 px-4 py-2 text-xs font-bold text-brand shadow-md transition-opacity duration-500', (moved || still) && 'opacity-0')}>{ar ? 'شارع المحلات — اسحب واتمشّى' : 'The shops street — drag to walk'}</p>
     </div>
   );
 }

@@ -47,10 +47,10 @@ export default function StoresDirectory() {
           <CategoryBrowser value={category} onChange={setCategory} />
 
           {error ? <ErrorState error={error} onRetry={reload} /> : loading && !data ? (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6">{Array.from({ length: 6 }, (_, i) => <StoreCardSkeleton key={i} />)}</div>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6 3xl:grid-cols-4 4xl:grid-cols-5">{Array.from({ length: 6 }, (_, i) => <StoreCardSkeleton key={i} />)}</div>
           ) : data?.stores?.length ? (
             <>
-              <div className={cx('mt-5 grid gap-4 transition-opacity sm:grid-cols-2 lg:grid-cols-3 lg:gap-6', loading && 'opacity-60')}>
+              <div className={cx('mt-5 grid gap-4 transition-opacity sm:grid-cols-2 lg:grid-cols-3 lg:gap-6 3xl:grid-cols-4 4xl:grid-cols-5', loading && 'opacity-60')}>
                 {data.stores.map((shop, i) => <StoreCard key={shop.id} store={shop} index={i} />)}
               </div>
             </>

@@ -118,7 +118,7 @@ function AddButton({ state, disabled, onClick, label, size = 'lg', className }) 
 
 function ProductSkeleton() {
   return (
-    <div className="container pt-4 lg:grid lg:grid-cols-12 lg:gap-12 lg:pt-10" aria-busy="true">
+    <div className="container min-[1600px]:max-w-[1440px] pt-4 lg:grid lg:grid-cols-12 lg:gap-12 lg:pt-10" aria-busy="true">
       <div className="-mx-4 sm:mx-0 lg:col-span-7"><Skeleton className="aspect-[4/5] w-full rounded-none sm:rounded-3xl" /></div>
       <div className="mt-6 space-y-5 lg:col-span-5 lg:mt-0">
         <Skeleton className="h-8 w-3/4" /><Skeleton className="h-6 w-1/3" />
@@ -286,7 +286,7 @@ export default function Product() {
 
   return (
     <PageTransition key={p.id}>
-      <nav aria-label="Breadcrumb" className="container hidden pt-8 text-sm text-muted lg:block">
+      <nav aria-label="Breadcrumb" className="container min-[1600px]:max-w-[1440px] hidden pt-8 text-sm text-muted lg:block">
         <ol className="flex items-center gap-2">
           <li><Link to={sp(store.slug)} className="hover:text-fg">{t('store.home')}</Link></li>
           <li aria-hidden="true">/</li>
@@ -295,7 +295,7 @@ export default function Product() {
         </ol>
       </nav>
 
-      <div className="container pt-0 sm:pt-4 lg:grid lg:grid-cols-12 lg:items-start lg:gap-10 lg:pt-6 xl:gap-16">
+      <div className="container min-[1600px]:max-w-[1440px] pt-0 sm:pt-4 lg:grid lg:grid-cols-12 lg:items-start lg:gap-10 lg:pt-6 xl:gap-16">
         <div className="lg:sticky lg:top-24 lg:col-span-7">
           <div className="relative">
             <Gallery media={p.media} name={tr(p.name)} galleryRef={galleryRef} color={p.colors.length > 1 ? color : null} colors={p.colors} onPickColor={(c) => { setColor(c); setSize((z) => sizeForColor(p, c, z)); }} />
@@ -436,7 +436,7 @@ export default function Product() {
       {data.related?.length > 0 && (
         <section className="container mt-16 sm:mt-24">
           <SectionHeader title={t('product.related')} />
-          <div className="scroll-x -mx-4 gap-3 px-4 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-x-5 sm:gap-y-10 sm:overflow-visible sm:px-0 xl:grid-cols-4">
+          <div className="scroll-x -mx-4 gap-3 px-4 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-x-5 sm:gap-y-10 sm:overflow-visible sm:px-0 xl:grid-cols-4 3xl:grid-cols-5 4xl:grid-cols-6">
             {data.related.slice(0, 8).map((r, i) => (
               <div key={r.id} className="w-[46%] shrink-0 snap-start sm:w-auto sm:[&:nth-child(n+7)]:hidden xl:[&:nth-child(n+7)]:block">
                 <ProductCard product={r} slug={store.slug} onQuickAdd={setQuick} index={i} />

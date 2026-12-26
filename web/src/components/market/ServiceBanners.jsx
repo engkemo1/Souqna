@@ -59,12 +59,14 @@ export default function ServiceBanners() {
     const id = setInterval(() => setI((x) => (x + 1) % n), 5000);
     return () => clearInterval(id);
   }, [paused, calm, n, i]);
+  // Where a waiting slide stands: the next ones on the side the «next» arrow points to (left in Arabic), the earlier ones on the other side.
+  const side = (idx) => (((idx - i + n) % n <= n / 2) === ar ? '-translate-x-10' : 'translate-x-10');
   const sx = useRef(null);
   const onDown = (e) => { sx.current = e.clientX; };
   const onUp = (e) => {
     if (sx.current == null) return;
     const dx = e.clientX - sx.current; sx.current = null;
-    if (Math.abs(dx) > 50) go(dx > 0 ? 1 : -1); // RTL page: drag right = next
+    if (Math.abs(dx) > 50) go((dx > 0) === ar ? 1 : -1); // Arabic: drag right = next · English: drag left = next
   };
 
   return (
@@ -75,7 +77,7 @@ export default function ServiceBanners() {
         <div className="relative aspect-[2/1]">
           {slides.map((s, idx) => (
             <div key={s.k} aria-hidden={idx !== i} style={{ background: s.tone }}
-              className={`absolute inset-0 text-white transition-all duration-700 ease-out ${idx === i ? 'z-10 translate-x-0 opacity-100' : 'pointer-events-none z-0 opacity-0 ' + (idx < i ? '-translate-x-6' : 'translate-x-6')}`}>
+              className={`absolute inset-0 text-white transition-all duration-700 ease-out ${idx === i ? 'z-10 translate-x-0 opacity-100' : 'pointer-events-none z-0 opacity-0 ' + side(idx)}`}>
               {!ready.has(idx) ? null : s.img && s.full ? (
                 <>
                   <img src={s.img} alt="" aria-hidden="true" decoding="async" loading="lazy" className="absolute inset-0 h-full w-full scale-125 object-cover opacity-80 blur-2xl" />

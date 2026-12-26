@@ -104,10 +104,10 @@ function Rail({ id, title, url, to, lang, ratio, onQuickAdd, min = 1 }) {
         <div className="relative">
           <div ref={box} className="scroll-x -mx-1 gap-3 px-1 pb-1 sm:gap-4">
             {!data
-              ? Array.from({ length: 6 }, (_, i) => <div key={i} className="w-[44%] shrink-0 sm:w-[28%] lg:w-[20%] xl:w-[16.5%]"><ProductCardSkeleton /></div>)
-              : items.map((p, i) => <div key={`${p.store.slug}-${p.id}`} className="w-[44%] shrink-0 snap-start sm:w-[28%] lg:w-[20%] xl:w-[16.5%]"><ProductCard product={p} slug={p.store.slug} index={i} showStore ratio={ratio} onQuickAdd={onQuickAdd} /></div>)}
+              ? Array.from({ length: 6 }, (_, i) => <div key={i} className="w-[44%] shrink-0 sm:w-[28%] lg:w-[20%] xl:w-[16.5%] 3xl:w-[13.6%] 4xl:w-[11.3%]"><ProductCardSkeleton /></div>)
+              : items.map((p, i) => <div key={`${p.store.slug}-${p.id}`} className="w-[44%] shrink-0 snap-start sm:w-[28%] lg:w-[20%] xl:w-[16.5%] 3xl:w-[13.6%] 4xl:w-[11.3%]"><ProductCard product={p} slug={p.store.slug} index={i} showStore ratio={ratio} onQuickAdd={onQuickAdd} /></div>)}
             {canExpand && (
-              <div className="w-[44%] shrink-0 snap-start sm:w-[28%] lg:w-[20%] xl:w-[16.5%]">
+              <div className="w-[44%] shrink-0 snap-start sm:w-[28%] lg:w-[20%] xl:w-[16.5%] 3xl:w-[13.6%] 4xl:w-[11.3%]">
                 <button type="button" onClick={() => setOpen(true)} className="flex h-full min-h-[200px] w-full flex-col items-center justify-center gap-3 rounded-2xl border-[1.5px] border-dashed border-line-strong bg-[#F6F8FB] text-center text-[#03244D] transition hover:border-fg/40 hover:bg-secondary">
                   <span className="grid h-12 w-12 place-items-center rounded-full bg-white shadow-sm"><ChevronLeft className="h-5 w-5 ltr:rotate-180" aria-hidden="true" /></span>
                   <span className="px-3 text-sm font-bold">{lang === 'ar' ? 'شوف الكل' : 'Show all'}</span>

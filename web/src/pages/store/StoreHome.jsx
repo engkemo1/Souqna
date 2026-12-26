@@ -52,13 +52,13 @@ export function SectionHeader({ title, eyebrow, to, className = '' }) {
 function ProductRail({ items, slug, onQuickAdd, loading }) {
   if (loading) {
     return (
-      <div className="scroll-x -mx-4 gap-3 px-4 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-5 sm:overflow-visible sm:px-0 xl:grid-cols-4">
+      <div className="scroll-x -mx-4 gap-3 px-4 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-5 sm:overflow-visible sm:px-0 xl:grid-cols-4 3xl:grid-cols-5 4xl:grid-cols-6">
         {Array.from({ length: 4 }, (_, i) => <div key={i} className="w-[46%] shrink-0 sm:w-auto"><ProductCardSkeleton /></div>)}
       </div>
     );
   }
   return (
-    <div className="scroll-x -mx-4 gap-3 px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-x-5 sm:gap-y-10 sm:overflow-visible sm:px-0 xl:grid-cols-4">
+    <div className="scroll-x -mx-4 gap-3 px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-x-5 sm:gap-y-10 sm:overflow-visible sm:px-0 xl:grid-cols-4 3xl:grid-cols-5 4xl:grid-cols-6">
       {items.map((p, i) => (
         <div key={p.id} className="w-[46%] shrink-0 snap-start xs:w-[44%] sm:w-auto sm:[&:nth-child(n+7)]:hidden xl:[&:nth-child(n+7)]:block xl:[&:nth-child(n+9)]:hidden">
           <ProductCard product={p} slug={slug} onQuickAdd={onQuickAdd} index={i} />

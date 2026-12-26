@@ -194,6 +194,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       // 1. The first screen: the street opens the page (nobody else has it) and leads to the departments, then the two services and the offers.
       StreetStrip(
+        departments: home.departments,
         onDepartment: (slug, label) => _open(SearchScreen(title: label, department: slug)),
         onSearch: (q) => _open(SearchScreen(title: q, query: q)),
       ),

@@ -24,8 +24,9 @@ import InviteStrip from '../../components/market/InviteStrip.jsx';
 import LookOfDay from '../../components/market/LookOfDay.jsx';
 // the illustrated street is heavy SVG: load it in its own chunk so the first paint of the page is not delayed
 const StreetScene = lazy(() => import('../../components/market/StreetScene.jsx'));
-const streetFallback = <div aria-hidden="true" className="h-[250px] w-full overflow-hidden sm:h-[440px] lg:h-[540px]"><img src="/street-lite.webp" width="1600" height="540" alt="" decoding="async" className="h-full w-full object-cover opacity-60" /></div>;
+const streetFallback = <div aria-hidden="true" className="h-[250px] w-full overflow-hidden sm:h-[440px] lg:h-[clamp(540px,26.5vw,680px)]"><img src="/street-lite.webp" width="1600" height="540" alt="" decoding="async" className="h-full w-full object-cover opacity-60" /></div>;
 import { useDepartments } from '../../lib/departments.js';
+import { useCampaigns } from '../../lib/campaigns.js';
 import ProductRail from '../../components/market/ProductRail.jsx';
 import MoreDepartments from '../../components/market/MoreDepartments.jsx';
 import RecentlyViewed from '../../components/market/RecentlyViewed.jsx';
@@ -94,6 +95,8 @@ export default function MarketHome() {
   const STREET_MAP = { bags: ['women_bags', 'men_bags'], hijab: ['women_hijab'], abaya: ['women_abaya'], jalabiya: ['men_jalabiya'], denim: ['women_pants', 'men_pants'], sports: ['women_sports', 'men_sports'], accessories: ['accessories'], underwear: ['women_lingerie', 'men_underwear'], wedding_dress: ['women_wedding_dresses'], wedding_suit: ['men_wedding_suits'] };
   const { data: kidsPage } = useApi('/search?department=kids&limit=1'); // صفحة الأطفال بتجمع كمان منتجات بسن أطفال خارج أقسامهم: العدد لازم يطابقها
   const deptCounts = base ? Object.fromEntries(STREET_DEPTS.filter((d) => d !== 'shoes').map((d) => [d, d === 'kids' && typeof kidsPage?.total === 'number' ? kidsPage.total : (STREET_MAP[d] || [d]).reduce((n, sl) => n + (base.departments?.find((x) => x.slug === sl)?.products || 0), 0)])) : {};
+  const { discount, shipping } = useCampaigns();
+  const streetFade = `linear-gradient(to bottom, transparent 0%, #000 ${discount || shipping ? 2 : 26}%, #000 86%, transparent 100%)`; // a campaign hangs its banner at the top of the street: no fade over it
   const phone = useMediaQuery('(max-width: 767px)');
   const showWearThis = base?.features?.stylist !== false;
 
@@ -114,9 +117,9 @@ export default function MarketHome() {
   const street = (
     <section role="main" id="main" className="relative isolate overflow-hidden pt-2 sm:pt-4">
       <h1 className="sr-only">{t('market.heroTitle').replace('\n', ' ')}</h1>
-      <div className="relative mt-2 md:mt-4" style={{ WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, #000 26%, #000 86%, transparent 100%)', maskImage: 'linear-gradient(to bottom, transparent 0%, #000 26%, #000 86%, transparent 100%)' }}>
+      <div className="relative mt-2 md:mt-4" style={{ WebkitMaskImage: streetFade, maskImage: streetFade }}>
         {weak
-          ? <Link to="/search" aria-label="Twist" className="block"><img src="/street-lite.webp" width="1600" height="540" alt="" decoding="async" className="h-[250px] w-full object-cover sm:h-[440px] lg:h-[540px]" /></Link>
+          ? <Link to="/search" aria-label="Twist" className="block"><img src="/street-lite.webp" width="1600" height="540" alt="" decoding="async" className="h-[250px] w-full object-cover sm:h-[440px] lg:h-[clamp(540px,26.5vw,680px)]" /></Link>
           : <Suspense fallback={streetFallback}><StreetScene lang={lang} labels={deptLabels} counts={deptCounts} min={minProducts} /></Suspense>}
       </div>
     </section>
@@ -144,7 +147,7 @@ export default function MarketHome() {
       {/* Phones: the app's order (street, services, offers, banner). Wide screens: the banner with the two services beside it, then the street and the offers. */}
       {phone
         ? <>{street}<div className="container my-3"><ServiceDuo /></div><TrustStrip /><FeaturedSlot placement="market_top" /><HourDealBar />{deals}<div className="container mt-4"><ServiceBanners /></div></>
-        : <><div className="container mt-5 lg:grid lg:grid-cols-[2fr_1fr] lg:gap-5"><ServiceBanners /><ServiceDuo beside className="mt-5 lg:mt-0" /></div>{street}{deals}</>}
+        : <><div className="container mt-5 lg:grid lg:grid-cols-[2fr_1fr] lg:gap-5 3xl:grid-cols-[3fr_2fr]"><ServiceBanners /><ServiceDuo beside className="mt-5 lg:mt-0" /></div>{street}{deals}</>}
       {!phone && <FeaturedSlot placement="market_hero" />}
       {phone && <RecentlyViewed />}
 

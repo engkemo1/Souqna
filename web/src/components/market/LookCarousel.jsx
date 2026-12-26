@@ -576,8 +576,11 @@ export default function LookCarousel({ entries, active, onChange, headingAs: Hea
               </button>
             )}
             <button type="button" onClick={() => { const next = !playing; userPaused.current = !next; clearTimeout(resumeTimer.current); setPlaying(next); }} aria-label={playing ? (ar ? 'وقّف التبديل' : 'Pause') : (ar ? 'شغّل التبديل' : 'Play')} className="grid h-8 w-8 place-items-center text-[#141414] transition hover:opacity-60">{playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}</button>
-            <button type="button" onClick={() => { touch(); go(active - 1); }} aria-label={ar ? 'اللوك اللي قبله' : 'Previous look'} className="grid h-8 w-8 place-items-center text-[#141414] transition hover:opacity-60"><ArrowLeft className="h-4 w-4" /></button>
-            <button type="button" onClick={() => { touch(); go(active + 1); }} aria-label={ar ? 'اللوك اللي بعده' : 'Next look'} className="grid h-8 w-8 place-items-center text-[#141414] transition hover:opacity-60"><ArrowRight className="h-4 w-4" /></button>
+            {/* the looks stand left to right on the stage in both languages, so ← stays on the left and → on the right */}
+            <span dir="ltr" className="inline-flex items-center gap-1.5">
+              <button type="button" onClick={() => { touch(); go(active - 1); }} aria-label={ar ? 'اللوك اللي قبله' : 'Previous look'} className="grid h-8 w-8 place-items-center text-[#141414] transition hover:opacity-60"><ArrowLeft className="h-4 w-4" /></button>
+              <button type="button" onClick={() => { touch(); go(active + 1); }} aria-label={ar ? 'اللوك اللي بعده' : 'Next look'} className="grid h-8 w-8 place-items-center text-[#141414] transition hover:opacity-60"><ArrowRight className="h-4 w-4" /></button>
+            </span>
           </div>
         </div>
       </div>

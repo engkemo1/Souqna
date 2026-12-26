@@ -136,6 +136,14 @@ html[data-perf='low'] *::after {
 }
 
 @layer components {
+  /* Big monitors: the page grows with the screen instead of leaving empty bands beside a 1440px column.
+     It starts exactly at 1440px (90% of 1600), so nothing jumps, and stops where rows get too long to scan. */
+  @media (min-width: 1600px) {
+    .container {
+      max-width: min(90vw, 2080px);
+    }
+  }
+
   .skeleton {
     @apply relative overflow-hidden bg-fg/[0.06] rounded-lg;
   }
