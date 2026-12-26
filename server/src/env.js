@@ -24,7 +24,7 @@ export const envSchema = z.object({
   PORT: z.coerce.number().int().min(0).max(65535).default(4000),
   WORKER_ROLE: z.enum(['all', 'web', 'worker']).default('all'),
   JWT_SECRET: z.string().default(''),
-  JWT_EXPIRES_IN: z.string().default('1h'),
+  JWT_EXPIRES_IN: z.string().default('30d'),
   BCRYPT_ROUNDS: z.coerce.number().int().min(10).max(15).default(12),
   ADMIN_KEY: z.string().default(''),
   ADMIN_TOTP_SECRET: z.string().default(''),

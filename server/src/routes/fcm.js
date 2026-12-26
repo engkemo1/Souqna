@@ -5,7 +5,7 @@ import { h } from '../lib/errors.js';
 import { requireOwner } from '../lib/auth.js';
 import { checkRateLimit } from '../lib/rate-limit.js';
 import { buyerFromReq } from '../lib/buyers.js';
-import { registerOwnerDevice, registerShopperDevice, inboxList, inboxMarkRead } from '../lib/fcm.js';
+import { registerOwnerDevice, removeOwnerDevice, registerShopperDevice, inboxList, inboxMarkRead } from '../lib/fcm.js';
 
 const r = Router();
 const tokenField = z.string().trim().min(20).max(400);
@@ -15,6 +15,13 @@ r.post('/fcm/owner', requireOwner, h((req, res) => {
   const { token } = z.object({ token: tokenField }).parse(req.body);
   if (req.staffPerm !== 'catalog') registerOwnerDevice(token, req.store.id, req.user.id); // catalog staff get no order alerts
   res.status(201).json({ ok: true });
+}));
+
+/** Signing out of the store owner's app: the shop's orders (customer names and phones) no longer reach this phone. */
+r.post('/fcm/owner/remove', requireOwner, h((req, res) => {
+  const { token } = z.object({ token: tokenField }).parse(req.body);
+  removeOwnerDevice(token, req.user.id);
+  res.json({ ok: true });
 }));
 
 /** Shopper's app: this phone gets updates for the orders listed (their private tokens). No login needed. */

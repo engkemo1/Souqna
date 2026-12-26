@@ -115,6 +115,11 @@ export function registerOwnerDevice(token, storeId, userId = null) {
     ON CONFLICT(token) DO UPDATE SET audience=excluded.audience, store_id=excluded.store_id, user_id=excluded.user_id, updated_at=excluded.updated_at`, [token, 'owner', storeId, userId]);
 }
 
+/** The person signed out of the shop app: this phone stops getting the shop's alerts. */
+export function removeOwnerDevice(token, userId) {
+  q.run("DELETE FROM fcm_devices WHERE token=? AND audience='owner' AND user_id=?", [token, userId]);
+}
+
 /** Shopper's device, linked to the orders placed on it. Returns how many orders were linked. */
 export function registerShopperDevice(token, trackTokens, buyerId = null) {
   q.run(`INSERT INTO fcm_devices (token, audience, store_id, buyer_id, updated_at) VALUES (?,?,NULL,?,datetime('now'))

@@ -13,6 +13,9 @@ const _codeMessages = <String, String>{
   'account_disabled': 'الحساب ده متوقف. كلّم Twist.',
   'invalid_credentials': 'الإيميل أو الباسورد غلط.',
   'rate_limited': 'محاولات كتير. استنى شوية وحاول تاني.',
+  'too_many_attempts': 'محاولات كتير. استنى 10 دقايق وحاول تاني.',
+  'server_error': 'حصلت مشكلة عندنا في السيرفر. حاول تاني بعد شوية.',
+  'demo_readonly': 'ده محل تجريبي للعرض بس.',
   'cart_changed': 'فيه منتجات في السلة اتغيّرت. راجع السلة.',
   'price_changed': 'الأسعار أو العروض اتغيّرت. راجع الإجمالي.',
   'coupon_used_up': 'الكود اتستخدم بالكامل.',
@@ -26,7 +29,11 @@ const _codeMessages = <String, String>{
 /// Turns any error into a message the shopper can read.
 String errorText(Object? error) {
   if (error is ApiException) {
-    return _codeMessages[error.code] ?? error.message;
+    final known = _codeMessages[error.code];
+    if (known != null) return known;
+    // the server's own sentence, when it is written for the reader; its English ones are for developers
+    if (error.code == 'validation_failed' && !RegExp('[\u0600-\u06ff]').hasMatch(error.message)) return 'راجع البيانات اللي كتبتها.';
+    return error.message;
   }
   return 'حصلت مشكلة. حاول تاني.';
 }

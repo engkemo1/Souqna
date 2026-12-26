@@ -40,19 +40,20 @@ r.post('/login', h(async (req, res) => {
     throw new AppError(401, 'invalid_credentials', 'Email or password is incorrect.');
   }
   if (user.role === 'disabled') throw new AppError(403, 'account_disabled', 'This account is disabled. Contact Twist.');
+  const found = storeForUser(user.id);
+  if (!found) throw new AppError(403, 'no_store', 'No store is linked to this account.'); // signing in would only bounce between the panel and this page
   clearRateLimit(bucket);
   if (needsRehash) {
     const newHash = await hashPassword(matched);
     update('users', user.id, { password_hash: newHash });
   }
-  const found = storeForUser(user.id);
-  const store = found?.store || null;
+  const { store } = found;
   const token = signToken(user);
   setAuthCookie(res, token);
   res.json({
     token,
-    user: { id: user.id, name: user.name, email: user.email, role: user.role, mustChangePassword: !!user.must_change_password, staffPerm: found && found.perm !== 'owner' ? found.perm : null },
-    store: store ? serializeStore(store) : null,
+    user: { id: user.id, name: user.name, email: user.email, role: user.role, mustChangePassword: !!user.must_change_password, staffPerm: found.perm !== 'owner' ? found.perm : null },
+    store: serializeStore(store),
   });
 }));
 
@@ -165,6 +166,7 @@ r.post('/change-password', requireOwner, h(async (req, res) => {
     recordRateLimitHit(bucket);
     throw new AppError(422, 'validation_failed', 'Current password is incorrect.', { current: 'password_wrong' });
   }
+  if ((await verifyPassword(password, row.password_hash)).valid) throw new AppError(422, 'validation_failed', 'Choose a password different from the current one.', { password: 'password_same' });
   clearRateLimit(bucket);
   const passwordHash = await hashPassword(password);
   const nextTv = Number(row.token_version ?? 1) + 1;
@@ -176,7 +178,7 @@ r.post('/change-password', requireOwner, h(async (req, res) => {
     token_version: nextTv,
   });
   const updatedUser = q.get('SELECT id, name, email, role, token_version FROM users WHERE id=?', [req.user.id]);
-  const token = signToken(updatedUser);
+  const token = signToken(updatedUser, { adminVisit: req.adminVisit });
   setAuthCookie(res, token);
   res.json({ ok: true, token });
 }));
@@ -194,7 +196,7 @@ r.post('/logout', h((_req, res) => {
 }));
 
 r.get('/me', requireOwner, h((req, res) => {
-  const token = signToken(req.user);
+  const token = signToken(req.user, { adminVisit: req.adminVisit });
   setAuthCookie(res, token);
   res.json({ user: req.user, store: serializeStore(req.store), token });
 }));

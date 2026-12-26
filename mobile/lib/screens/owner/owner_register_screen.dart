@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../api/api_client.dart';
 import '../../state/session.dart';
 import '../../theme.dart';
+import '../../util/phone.dart';
 import '../../widgets/app_states.dart';
 import '../../widgets/auth_shell.dart';
 
@@ -46,6 +47,7 @@ class _OwnerRegisterScreenState extends State<OwnerRegisterScreen> {
   };
 
   Future<void> _submit() async {
+    if (_busy) return;
     setState(() => _fieldErrors = {});
     if (!(_form.currentState?.validate() ?? false)) return;
     setState(() {
@@ -56,7 +58,7 @@ class _OwnerRegisterScreenState extends State<OwnerRegisterScreen> {
       await context.read<SessionState>().register({
         'name': _name.text.trim(),
         'store_name': _store.text.trim(),
-        'phone': _phone.text.trim(),
+        'phone': cleanPhone(_phone.text),
         'password': _password.text,
         if (_kind.isNotEmpty) 'kind': _kind,
       });
@@ -106,16 +108,14 @@ class _OwnerRegisterScreenState extends State<OwnerRegisterScreen> {
               controller: _phone,
               keyboardType: TextInputType.phone,
               textInputAction: TextInputAction.next,
-              maxLength: 11,
               autofillHints: const [AutofillHints.telephoneNumber],
               decoration: InputDecoration(
                 labelText: 'رقم الموبايل (واتساب)',
                 helperText: 'هتدخل بيه لوحة المحل',
-                counterText: '',
                 prefixIcon: const Icon(LucideIcons.phone, size: 19),
                 errorText: _fieldErrors['phone'],
               ),
-              validator: (v) => RegExp(r'^01[0125][0-9]{8}$').hasMatch((v ?? '').trim()) ? null : 'اكتب رقم موبايل مصري صحيح (11 رقم يبدأ بـ 01)',
+              validator: (v) => isEgMobile(v ?? '') ? null : 'اكتب رقم موبايل مصري صحيح (11 رقم يبدأ بـ 01)',
             ),
             const SizedBox(height: 14),
             TextFormField(
@@ -132,7 +132,7 @@ class _OwnerRegisterScreenState extends State<OwnerRegisterScreen> {
                   onPressed: () => setState(() => _hide = !_hide),
                 ),
               ),
-              validator: (v) => (v == null || v.length < 8) ? 'كلمة السر لازم تكون 8 حروف على الأقل' : null,
+              validator: (v) => (v == null || v.trim().length < 8) ? 'كلمة السر لازم تكون 8 حروف على الأقل' : null,
               onFieldSubmitted: (_) => _submit(),
             ),
             const SizedBox(height: 16),

@@ -22,7 +22,7 @@ export function buildConfig(rawEnv = process.env) {
     jwtSecret: !jwtSecretInsecure
       ? rawJwtSecret
       : rawJwtSecret || 'dev-only-change-me-souqna',
-    jwtExpiresIn: parsed.JWT_EXPIRES_IN || '1h',
+    jwtExpiresIn: parsed.JWT_EXPIRES_IN || '30d',
     bcryptRounds: parsed.BCRYPT_ROUNDS || 12,
     dbFile: parsed.DB_FILE || path.join(ROOT, 'data', 'souqna.db'),
     mediaDir: parsed.MEDIA_DIR || path.join(ROOT, 'data', 'media'),

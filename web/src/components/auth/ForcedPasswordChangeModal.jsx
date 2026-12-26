@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useAuth } from '../../lib/auth.jsx';
 import { useToast } from '../ui/Toast.jsx';
+import { useI18n } from '../../lib/i18n.jsx';
+import { errorMessage } from '../ui/States.jsx';
 import Button from '../ui/Button.jsx';
 import { Field, Input } from '../ui/Field.jsx';
 import { Eye, EyeOff, Lock, AlertTriangle } from 'lucide-react';
@@ -8,6 +10,7 @@ import { Eye, EyeOff, Lock, AlertTriangle } from 'lucide-react';
 export default function ForcedPasswordChangeModal() {
   const { mustChangePassword, changePassword, logout } = useAuth();
   const toast = useToast();
+  const { t } = useI18n();
   const [current, setCurrent] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -24,7 +27,7 @@ export default function ForcedPasswordChangeModal() {
       setErr('كلمة المرور الجديدة يجب ألا تقل عن 8 أحرف.');
       return;
     }
-    if (password !== confirm) {
+    if (password.trim() !== confirm.trim()) {
       setErr('تأكيد كلمة المرور غير متطابق.');
       return;
     }
@@ -33,7 +36,7 @@ export default function ForcedPasswordChangeModal() {
       await changePassword({ current, password });
       toast({ title: 'تم تغيير كلمة المرور بنجاح ✅' });
     } catch (e2) {
-      setErr(e2.fields?.current ? 'كلمة المرور الحالية غير صحيحة.' : (e2.message || 'فشل تغيير كلمة المرور، حاول مجدداً.'));
+      setErr(e2.fields?.current ? 'كلمة المرور الحالية غير صحيحة.' : e2.fields?.password === 'password_same' ? 'اختار كلمة مرور غير المؤقتة.' : errorMessage(t, e2));
     } finally {
       setBusy(false);
     }

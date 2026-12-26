@@ -383,6 +383,16 @@ class Repository {
     await _api.post('/push/fcm/owner', {'token': token});
   }
 
+  /// Signing out: this phone stops getting the shop's alerts.
+  Future<void> removeOwnerPush(String token) async {
+    await _api.post('/push/fcm/owner/remove', {'token': token});
+  }
+
+  /// Every phone and browser signed in to this account is signed out.
+  Future<void> logoutEverywhere() async {
+    await _api.post('/auth/logout-all');
+  }
+
   /// Shopper's device token plus the private tokens of the orders placed on this device.
   Future<void> registerShopperPush(String token, List<String> trackTokens) async {
     await _api.post('/push/fcm/shopper', {'token': token, 'trackTokens': trackTokens});

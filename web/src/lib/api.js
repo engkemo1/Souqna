@@ -107,7 +107,8 @@ async function apiRaw(rawPath, { method = 'GET', body, signal, headers: rawHeade
   try { data = await res.json(); } catch { /* non-JSON */ }
   if (!res.ok) {
     const err = data?.error || {};
-    if (res.status === 401 && path.startsWith('/owner') && !scoped) onUnauthorized();
+    // a request that left before the password changed (or before a new sign-in) comes back 401 with the OLD token: that is not a reason to sign out
+    if (res.status === 401 && path.startsWith('/owner') && !scoped && token === tokenStore.get()) onUnauthorized();
     if (res.status === 403 && err.code === 'password_change_required') onPasswordChangeRequired();
     if (!(res.status === 401 || res.status === 403)) journeyApiError(method, rawPath, res.status, err.code || '', `${err.message || ''}${err.fields ? ` [${Object.entries(err.fields).slice(0, 4).map(([k, v]) => `${k}:${v}`).join(', ')}]` : ''}`);
     throw new ApiError(res.status, err.code || 'server_error', err.message || 'Request failed', err.fields);

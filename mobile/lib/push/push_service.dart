@@ -48,15 +48,30 @@ class PushService {
   }
 
   /// Store owner: this device gets new-order alerts for the owner's store.
-  Future<void> registerOwner() async {
+  /// False when it did not work (no internet, for example), so the caller can try again later.
+  Future<bool> registerOwner() async {
     _role = 'owner';
-    if (!await init()) return;
+    if (!await init()) return false;
     try {
       final token = await _token();
-      if (token == null) return;
+      if (token == null) return false;
       await _repo.registerOwnerPush(token);
+      return true;
     } catch (e) {
       debugPrint('[push] owner registration failed: $e');
+      return false;
+    }
+  }
+
+  /// Signing out: this phone stops getting the shop's orders. Call it while the session is still valid.
+  Future<void> unregisterOwner() async {
+    _role = '';
+    if (!_ready) return;
+    try {
+      final token = await FirebaseMessaging.instance.getToken();
+      if (token != null) await _repo.removeOwnerPush(token);
+    } catch (e) {
+      debugPrint('[push] owner removal failed: $e');
     }
   }
 

@@ -17,14 +17,14 @@ const CITIES = [['Banha', 'بنها'], ['طوخ', 'طوخ'], ['قليوب', 'ق�
 
 export default function Register() {
   const { t } = useI18n();
-  const { register, user } = useAuth();
+  const { register, user, store } = useAuth();
   const navigate = useNavigate();
   const [form, setForm] = useState({ name: '', store_name: '', phone: '', password: '', city: 'Banha', kind: '', instagram: '', email: '' });
   const [more, setMore] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [local, setLocal] = useState({});
-  if (user && !busy) return <Navigate to="/dashboard" replace />;
+  if (user && store && !busy) return <Navigate to="/dashboard" replace />;
 
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   const submit = async (e) => {
@@ -34,7 +34,7 @@ export default function Register() {
     if (form.store_name.trim().length < 2) l.store_name = t('field.required');
     if (!/^01[0125][0-9]{8}$/.test(form.phone)) l.phone = t('field.phone_invalid');
     if (form.email && !/^\S+@\S+\.\S+$/.test(form.email)) l.email = t('field.email_invalid');
-    if (form.password.length < 8) l.password = t('field.password_short');
+    if (form.password.trim().length < 8) l.password = t('field.password_short');
     setLocal(l);
     if (Object.keys(l).length) { if (l.email) setMore(true); return; }
     setBusy(true);
@@ -63,7 +63,7 @@ export default function Register() {
           <Field label="اسم المحل" error={fe.store_name}><Input value={form.store_name} onChange={set('store_name')} /></Field>
         </div>
         <Field label="رقم الموبايل (واتساب)" error={fe.phone} hint="هتدخل بيه لوحة المحل، وعليه هنكلمك لو احتجنا حاجة"><Input type="tel" inputMode="numeric" autoComplete="tel" dir="ltr" placeholder="01xxxxxxxxx" value={form.phone} onChange={(e) => setForm({ ...form, phone: typePhone(e.target.value).replace(/\D/g, '').slice(0, 14) })} className="text-start" /></Field>
-        <Field label="كلمة السر" error={fe.password} hint={t('field.password_short')}><Input type="password" autoComplete="new-password" dir="ltr" value={form.password} onChange={set('password')} className="text-start" /></Field>
+        <Field label="كلمة السر" error={fe.password} hint={t('field.password_short')}><Input type="password" autoComplete="new-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} dir="ltr" value={form.password} onChange={set('password')} className="text-start" /></Field>
 
         <div>
           <p className="mb-2 text-sm font-medium">بتبيع إيه؟ <span className="text-muted">(اختياري)</span></p>

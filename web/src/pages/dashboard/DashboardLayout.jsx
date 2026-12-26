@@ -6,6 +6,7 @@ import { motion } from 'framer-motion';
 import {
   LayoutDashboard, ShoppingBag, Package, Users, BarChart3, TicketPercent, Percent, Images, FolderTree, Palette, Wand2, Settings, LogOut, ExternalLink, QrCode, Plus, Menu, Camera, Star, ScanBarcode, UserCog, Wallet, PackageSearch, MessageSquareText } from 'lucide-react';
 import { useAuth } from '../../lib/auth.jsx';
+import { ErrorState } from '../../components/ui/States.jsx';
 import { useI18n } from '../../lib/i18n.jsx';
 import { useApi } from '../../lib/hooks.js';
 import { useTheme, DASHBOARD_THEME } from '../../lib/theme.js';
@@ -209,8 +210,8 @@ function ReviewBanner() {
 }
 
 export default function DashboardLayout() {
-  const { user, store, ready } = useAuth();
-  const { pathname } = useLocation();
+  const { user, store, ready, offline, refreshSession } = useAuth();
+  const { pathname, search } = useLocation();
   const { t } = useI18n();
   useTheme(DASHBOARD_THEME);
   const navGroups = useNav();
@@ -254,7 +255,8 @@ export default function DashboardLayout() {
   }, []);
 
   if (!ready) return <div className="grid min-h-dvh place-items-center"><Skeleton className="h-10 w-40" /></div>;
-  if (!user || !store) return <Navigate to={`/login?next=${encodeURIComponent(pathname)}`} replace />;
+  if (offline && !user) return <div className="grid min-h-dvh place-items-center px-5"><ErrorState error={{ code: 'network' }} onRetry={refreshSession} /></div>;
+  if (!user || !store) return <Navigate to={`/login?next=${encodeURIComponent(pathname + search)}`} replace />;
   // A staff account is sent home from any page its role cannot open (the server refuses the data anyway).
   if (user.staffPerm === 'orders' || user.staffPerm === 'catalog') {
     const ok = navGroups.flatMap((g) => g.items).map((it) => it.to).concat('/dashboard/more');

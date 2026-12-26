@@ -72,11 +72,18 @@ export function clearAuthCookie(res, name = 'twist_owner_token') {
   res.append('Set-Cookie', parts.join('; '));
 }
 
-export const signToken = (user, { expiresIn } = {}) => {
+/** How long a session opened by the platform admin on a shop's behalf lasts. It never turns into a long one. */
+export const ADMIN_VISIT = '1h';
+
+/**
+ * The shop's session. It is long (30 days, renewed on every visit) so an owner is not asked for the password every morning, and it ends at once
+ * everywhere when the password changes, the account is switched off, or «اخرج من كل الأجهزة» is used (token_version).
+ */
+export const signToken = (user, { expiresIn, adminVisit = false } = {}) => {
   const tv = user?.token_version ?? (user?.id ? q.val('SELECT token_version FROM users WHERE id=?', [user.id]) : 1) ?? 1;
-  return jwt.sign({ sub: user.id, tv: Number(tv) }, config.jwtSecret, {
+  return jwt.sign({ sub: user.id, tv: Number(tv), ...(adminVisit ? { av: 1 } : {}) }, config.jwtSecret, {
     algorithm: 'HS256',
-    expiresIn: expiresIn || config.jwtExpiresIn || '1h',
+    expiresIn: expiresIn || (adminVisit ? ADMIN_VISIT : config.jwtExpiresIn) || '30d',
   });
 };
 
@@ -117,6 +124,7 @@ export function requireOwner(req, _res, next) {
       mustChangePassword: !!user.must_change_password,
       staffPerm: found.perm === 'owner' ? null : found.perm, // null = the store owner; otherwise orders | catalog | manager
     };
+    req.adminVisit = payload.av === 1;
     req.staffPerm = req.user.staffPerm;
     req.store = store;
     next();

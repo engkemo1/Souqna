@@ -190,6 +190,9 @@ function ImageSlot({ label, media, slot, ratio, onUploaded, onDelete, deleteBusy
 
 function ChangePassword() {
   const toast = useToast();
+  const { t } = useI18n();
+  const { changePassword, logoutEverywhere } = useAuth();
+  const [out, setOut] = useState(false);
   const [v, setV] = useState({ current: '', next: '' });
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -199,10 +202,10 @@ function ChangePassword() {
     if (v.next.trim().length < 8) { setErr('الباسورد الجديد لازم يكون 8 حروف أو أكتر.'); return; }
     setBusy(true); setErr('');
     try {
-      await api('/auth/change-password', { method: 'POST', body: { current: v.current, password: v.next } });
+      await changePassword({ current: v.current, password: v.next }); // keeps the new session: the old one ends on every device
       setV({ current: '', next: '' });
-      toast({ title: 'اتغيّر الباسورد' });
-    } catch (e2) { setErr(e2.fields?.current ? 'الباسورد الحالي غلط.' : (e2.message || 'حصلت مشكلة، جرّب تاني.')); }
+      toast({ title: 'اتغيّر الباسورد، وأي جهاز تاني كان فاتح حسابك خرج' });
+    } catch (e2) { setErr(e2.fields?.current ? 'الباسورد الحالي غلط.' : e2.fields?.password === 'password_same' ? 'الباسورد الجديد هو نفس القديم. اختار واحد تاني.' : errorMessage(t, e2)); }
     setBusy(false);
   };
   const attrs = { dir: 'ltr', autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false, reveal: false, type: show ? 'text' : 'password' };
@@ -219,6 +222,12 @@ function ChangePassword() {
         {err && <p role="alert" className="text-sm font-medium text-sale">{err}</p>}
         <div><Button type="submit" loading={busy} disabled={!v.current || !v.next}>تغيير الباسورد</Button></div>
       </form>
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+        <p className="min-w-0 flex-1 text-sm text-muted">موبايلك ضاع أو دخلت من جهاز مش بتاعك؟ اخرج من كل الأجهزة مرة واحدة.</p>
+        <Button size="sm" variant="outline" onClick={() => setOut(true)}>اخرج من كل الأجهزة</Button>
+      </div>
+      <ConfirmDialog open={out} onClose={() => setOut(false)} danger title="تخرج من كل الأجهزة؟" body="كل موبايل أو كمبيوتر فاتح حسابك هيخرج، وده كمان. هتدخل تاني بنفس الباسورد." confirmLabel="اخرج من الكل"
+        onConfirm={async () => { try { await logoutEverywhere(); } catch (e) { setOut(false); toast({ tone: 'error', title: errorMessage(t, e) }); } }} />
     </Panel>
   );
 }

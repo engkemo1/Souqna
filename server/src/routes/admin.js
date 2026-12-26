@@ -1988,7 +1988,7 @@ r.post('/stores/:slug/login-as', h((req, res) => {
   const store = q.get('SELECT s.id, u.id AS uid, u.name, u.email, u.role FROM stores s JOIN users u ON u.id = s.owner_id WHERE s.slug=?', [req.params.slug]);
   if (!store) throw new AppError(404, 'not_found', 'Store not found.');
   if (store.role === 'disabled') throw new AppError(403, 'account_disabled', 'This account is disabled.');
-  res.json({ token: signToken({ id: store.uid }), user: { id: store.uid, name: store.name, email: store.email } });
+  res.json({ token: signToken({ id: store.uid }, { adminVisit: true }), user: { id: store.uid, name: store.name, email: store.email } });
 }));
 
 r.delete('/stores/:slug', h(async (req, res) => {

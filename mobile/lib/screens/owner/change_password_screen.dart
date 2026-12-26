@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../api/api_client.dart';
 import '../../state/session.dart';
 import '../../theme.dart';
 import '../../widgets/app_chrome.dart';
@@ -23,6 +24,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   final _next = TextEditingController();
   final _confirm = TextEditingController();
   bool _busy = false;
+  bool _hide = true;
   String? _error;
 
   @override
@@ -50,7 +52,39 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       }
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = errorText(e));
+      final fields = e is ApiException ? e.fields : null;
+      setState(() => _error = fields?['current'] != null
+          ? 'الباسورد الحالي غلط.'
+          : fields?['password'] == 'password_same'
+              ? 'الباسورد الجديد هو نفس القديم. اختار واحد تاني.'
+              : errorText(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _everywhere() async {
+    final session = context.read<SessionState>();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('تخرج من كل الأجهزة؟'),
+        content: const Text('كل موبايل أو كمبيوتر فاتح حسابك هيخرج، وده كمان. هتدخل تاني بنفس الباسورد.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('إلغاء')),
+          FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(0, 44), backgroundColor: kSale), onPressed: () => Navigator.pop(d, true), child: const Text('اخرج من الكل')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await session.logoutEverywhere();
+    } catch (e) {
+      if (mounted) setState(() => _error = errorText(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -89,23 +123,36 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                   ),
                 TextFormField(
                   controller: _current,
-                  obscureText: true,
-                  decoration: const InputDecoration(labelText: 'الباسورد الحالي'),
+                  obscureText: _hide,
+                  autofillHints: const [AutofillHints.password],
+                  textInputAction: TextInputAction.next,
+                  decoration: InputDecoration(
+                    labelText: widget.forced ? 'الباسورد المؤقت اللي وصلك' : 'الباسورد الحالي',
+                    suffixIcon: IconButton(
+                      tooltip: _hide ? 'اظهر' : 'اخفي',
+                      icon: Icon(_hide ? Icons.visibility_outlined : Icons.visibility_off_outlined, size: 20),
+                      onPressed: () => setState(() => _hide = !_hide),
+                    ),
+                  ),
                   validator: (v) => (v == null || v.isEmpty) ? 'اكتب الباسورد الحالي' : null,
                 ),
                 const SizedBox(height: 14),
                 TextFormField(
                   controller: _next,
-                  obscureText: true,
+                  obscureText: _hide,
+                  autofillHints: const [AutofillHints.newPassword],
+                  textInputAction: TextInputAction.next,
                   decoration: const InputDecoration(labelText: 'الباسورد الجديد (8 حروف على الأقل)'),
                   validator: (v) => (v == null || v.trim().length < 8) ? '8 حروف على الأقل' : null,
                 ),
                 const SizedBox(height: 14),
                 TextFormField(
                   controller: _confirm,
-                  obscureText: true,
+                  obscureText: _hide,
+                  textInputAction: TextInputAction.done,
+                  onFieldSubmitted: (_) => _submit(),
                   decoration: const InputDecoration(labelText: 'أكّد الباسورد الجديد'),
-                  validator: (v) => v != _next.text ? 'الباسوردين مش متطابقين' : null,
+                  validator: (v) => v?.trim() != _next.text.trim() ? 'الباسوردين مش متطابقين' : null,
                 ),
                 if (_error != null) ...[
                   const SizedBox(height: 14),
@@ -122,6 +169,16 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                         )
                       : const Text('حفظ'),
                 ),
+                if (!widget.forced) ...[
+                  const SizedBox(height: 28),
+                  const Text('موبايلك ضاع أو دخلت من جهاز مش بتاعك؟', textAlign: TextAlign.center, style: TextStyle(color: kMuted)),
+                  const SizedBox(height: 8),
+                  OutlinedButton(
+                    style: OutlinedButton.styleFrom(foregroundColor: kSale, minimumSize: const Size.fromHeight(48)),
+                    onPressed: _busy ? null : _everywhere,
+                    child: const Text('اخرج من كل الأجهزة'),
+                  ),
+                ],
               ],
             ),
           ),

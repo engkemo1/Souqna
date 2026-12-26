@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { api, tokenStore } from '../../lib/api.js';
 import Brand from '../../components/market/Brand.jsx';
+
+// the server answers in English codes; the shop reads Arabic
+const say = (e) => ({ link_expired: 'اللينك ده انتهى أو اتستخدم قبل كده. لو حطيت الباسورد قبل كده ادخل بيه، أو اطلب لينك جديد من تويست.', too_many_attempts: 'محاولات كتير. استنى دقايق وجرّب تاني.', network: 'مفيش اتصال بالإنترنت. اتأكد من الشبكة وحاول تاني.' }[e?.code] || (e?.fields?.password ? 'الباسورد لازم يكون 8 حروف أو أكتر.' : 'حصلت مشكلة عندنا. جرّب تاني بعد شوية.'));
 
 export default function Setup() {
   const { token } = useParams();
@@ -13,7 +16,7 @@ export default function Setup() {
   const [show, setShow] = useState(false);
 
   useEffect(() => {
-    api(`/auth/setup/${token}`).then(setInfo).catch((e) => setError(e.message || 'اللينك ده مش شغال.'));
+    api(`/auth/setup/${token}`).then(setInfo).catch((e) => setError(say(e)));
   }, [token]);
 
   const submit = async (e) => {
@@ -24,7 +27,7 @@ export default function Setup() {
       const r = await api(`/auth/setup/${token}`, { method: 'POST', body: { password: password.trim() } });
       tokenStore.set(r.token);
       window.location.assign('/dashboard');
-    } catch (err) { setError(err.message || 'حصلت مشكلة، جرّب تاني.'); setBusy(false); }
+    } catch (err) { setError(say(err)); setBusy(false); }
   };
 
   return (
@@ -32,7 +35,13 @@ export default function Setup() {
       <div className="w-full max-w-sm rounded-2xl bg-surface p-6 shadow-sm ring-1 ring-black/5">
         <Brand className="mb-6" />
         {!info && !error && <p className="text-muted">جاري التحميل…</p>}
-        {error && !info && <p className="text-red-700">{error}</p>}
+        {error && !info && (
+          <div className="grid gap-3">
+            <p role="alert" className="text-red-700">{error}</p>
+            <Link to="/login" className="rounded-full bg-black py-2.5 text-center font-semibold text-white">دخول لوحة المحل</Link>
+            <a href={`https://wa.me/201206928670?text=${encodeURIComponent('أهلاً Twist، لينك تفعيل حساب محلي انتهى. محتاج لينك جديد.')}`} target="_blank" rel="noreferrer" className="rounded-full border py-2.5 text-center font-semibold">اطلب لينك جديد على واتساب</a>
+          </div>
+        )}
         {info && (
           <form onSubmit={submit} className="grid gap-4">
             <div>

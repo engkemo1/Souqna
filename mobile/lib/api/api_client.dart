@@ -206,7 +206,10 @@ class ApiClient {
     }
     if (response.statusCode >= 200 && response.statusCode < 300) return data;
 
-    if (response.statusCode == 401 && (token != null || extraHeaders.isNotEmpty)) onUnauthorized?.call();
+    // A request that left before the password changed answers 401 with the OLD token: that is not a reason to sign out.
+    final sent = response.request?.headers['Authorization'];
+    final stale = sent != null && sent != 'Bearer $token';
+    if (response.statusCode == 401 && !stale && (token != null || extraHeaders.isNotEmpty)) onUnauthorized?.call();
 
     final err = data is Map<String, dynamic> ? data['error'] : null;
     if (err is Map<String, dynamic>) {

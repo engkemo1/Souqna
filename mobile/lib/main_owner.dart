@@ -20,9 +20,19 @@ void main() {
   final push = PushService(repo);
 
   // Once the owner is signed in, this phone gets the new-order alerts for their store.
+  // Once per sign-in: the session also reports every quiet refresh.
+  int? alertsFor;
   session.addListener(() {
-    if (session.isOwner) push.registerOwner();
+    final id = session.isOwner ? session.user?.id : null;
+    final fresh = id != null && id != alertsFor;
+    alertsFor = id;
+    if (fresh) {
+      push.registerOwner().then((ok) {
+        if (!ok) alertsFor = null; // tried again at the next refresh
+      });
+    }
   });
+  session.beforeLogout = push.unregisterOwner;
   push.init();
 
   runApp(
@@ -48,14 +58,51 @@ class SouqnaOwnerApp extends StatelessWidget {
 }
 
 /// Chooses the first screen: loading, forced password change, the owner area, or sign-in.
-class _OwnerRoot extends StatelessWidget {
+class _OwnerRoot extends StatefulWidget {
   const _OwnerRoot();
+
+  @override
+  State<_OwnerRoot> createState() => _OwnerRootState();
+}
+
+class _OwnerRootState extends State<_OwnerRoot> with WidgetsBindingObserver {
+  late final SessionState _session = context.read<SessionState>();
+  bool _wasIn = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _session.addListener(_onSession);
+  }
+
+  @override
+  void dispose() {
+    _session.removeListener(_onSession);
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _session.ready) _session.onResume();
+  }
+
+  /// Signed out while an order or a product was open: close those screens, otherwise they stay on top of the sign-in.
+  void _onSession() {
+    final isIn = _session.isOwner;
+    if (_wasIn && !isIn && mounted) Navigator.of(context).popUntil((r) => r.isFirst);
+    _wasIn = isIn;
+  }
 
   @override
   Widget build(BuildContext context) {
     final session = context.watch<SessionState>();
     if (!session.ready) {
       return const Scaffold(body: LoadingView());
+    }
+    if (session.offline && !session.isOwner) {
+      return Scaffold(body: ErrorView(message: 'مفيش اتصال بالإنترنت. حسابك لسه مسجّل، اتأكد من الشبكة وجرّب تاني.', onRetry: session.retry));
     }
     if (!session.isOwner) {
       return const OwnerLoginScreen();
