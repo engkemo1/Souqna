@@ -29,8 +29,8 @@ export async function adminApi(path, { method = 'GET', body, signal, key, sessio
   try {
     res = await fetch(`/api/admin${path}`, {
       method, signal,
-      headers: { 'Content-Type': 'application/json', 'x-admin-key': key ?? adminKey.get(), 'x-admin-session': session ?? adminSession.get() },
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      headers: { ...(body instanceof FormData ? {} : { 'Content-Type': 'application/json' }), 'x-admin-key': key ?? adminKey.get(), 'x-admin-session': session ?? adminSession.get() },
+      body: body instanceof FormData ? body : body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch (e) {
     if (e.name === 'AbortError') throw e;

@@ -14,7 +14,8 @@ import { TrustStrip } from '../../components/store/StoreChrome.jsx';
 import VisitCard from '../../components/store/VisitCard.jsx';
 import StoreInfoBar from '../../components/store/StoreInfoBar.jsx';
 import FollowStore from '../../components/store/FollowStore.jsx';
-import StoreHero, { StoreIdentityBar } from '../../components/store/StoreHero.jsx';
+import StoreHero, { CategoryStories, StoreIdentityBar } from '../../components/store/StoreHero.jsx';
+import StoreFront from '../../components/store/StoreFront.jsx';
 import SmartImage from '../../components/ui/SmartImage.jsx';
 import { ErrorState } from '../../components/ui/States.jsx';
 import { useToast } from '../../components/ui/Toast.jsx';
@@ -85,7 +86,9 @@ function CategoryTiles() {
   const { store, categories: allCategories } = useStore();
   const { tr, t } = useI18n();
   const { cat } = useDesign();
-  const categories = allCategories.filter((c) => (c.count ?? 0) > 0); // empty categories are not shown to shoppers
+  const filled = allCategories.filter((c) => (c.count ?? 0) > 0); // empty categories are not shown to shoppers
+  // every category is already in the row of circles under the store front; the big tiles are only for the fullest ones
+  const categories = cat === 'tiles' && filled.length > 8 ? [...filled].sort((a, b) => b.count - a.count).slice(0, 8) : filled;
   if (!categories.length) return null;
   if (cat === 'bubbles') {
     // kids template: big colourful bubbles that wiggle, with "All" first
@@ -229,6 +232,10 @@ export default function StoreHome() {
   const heroAt = allSections0.indexOf('hero');
   const allSections = [...allSections0.slice(0, heroAt + 1), 'infobar', 'promos', ...allSections0.slice(heroAt + 1)]; // the contact / hours card sits right under the hero
 
+  // The standard front. A look the owner picked on purpose (a template, a style, a banner slider) stays as they set it.
+  const hasSlider = banners.length > 0 && store.heroMode !== 'cover';
+  const standardFront = (design.hero === 'auto' ? !hasSlider : design.hero === 'slider' && !banners.length) && !customization.heroStyle && !hidden.has('hero');
+
   const renderSection = (key) => {
     if (hidden.has(key)) return null;
 
@@ -237,7 +244,8 @@ export default function StoreHome() {
         const hasBanners = banners.length > 0;
         const sliderHero = (<><HeroSlider banners={banners} slug={store.slug} /><StoreIdentityBar /></>);
         let node;
-        if (design.hero === 'cover') node = <StoreHero />;
+        if (standardFront) node = <><StoreFront /><CategoryStories plain /></>;
+        else if (design.hero === 'cover') node = <StoreHero />;
         else if (design.hero === 'full') node = <StoreHero variant="full" />;
         else if (design.hero === 'slider') node = hasBanners ? sliderHero : <StoreHero />;
         else if (design.hero === 'split') node = <HeroSplit banners={banners} />;
@@ -248,7 +256,7 @@ export default function StoreHome() {
       }
 
       case 'promos':
-        return <><WelcomeCouponCard key="welcome-coupon" coupon={welcome?.promo} slug={store.slug} />{promos?.items?.length ? <><FeaturedSlot key="fo" placement="store_offers" store={store.slug} /><StoreOffersStrip key="promos" slug={store.slug} offers={promos.items} title={lang === 'ar' ? 'عروض المحل' : 'Store offers'} linkFor={() => sp(store.slug, 'shop')} /></> : <FeaturedSlot key="fo" placement="store_offers" store={store.slug} />}</>;
+        return <><WelcomeCouponCard key="welcome-coupon" coupon={welcome?.promo} />{promos?.items?.length ? <><FeaturedSlot key="fo" placement="store_offers" store={store.slug} /><StoreOffersStrip key="promos" slug={store.slug} offers={promos.items} title={lang === 'ar' ? 'عروض المحل' : 'Store offers'} linkFor={() => sp(store.slug, 'shop')} /></> : <FeaturedSlot key="fo" placement="store_offers" store={store.slug} />}</>;
 
       case 'ticker':
         return <div key="ticker"><FeaturedSlot placement="store_ticker" store={store.slug} /><TickerStrip /></div>;
@@ -326,7 +334,7 @@ export default function StoreHome() {
         return <StoreStoryCard key="story" />;
 
       case 'infobar':
-        return [<StoreInfoBar key="infobar" />, <FollowStore key="follow" />];
+        return standardFront ? <StoreInfoBar key="infobar" moreOnly /> : [<StoreInfoBar key="infobar" />, <FollowStore key="follow" />];
 
       case 'visit':
         return <VisitCard key="visit" />;

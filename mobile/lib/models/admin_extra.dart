@@ -173,7 +173,7 @@ class AdminRequest {
   String get phone => _s(raw['phone']);
   String get note => _s(raw['admin_note']);
   String get createdAt => _s(raw['created_at']);
-  String get title => sourcing ? _s(raw['title']) : [_s(raw['kind']), _s(raw['item'])].where((e) => e.isNotEmpty).join(' · ');
+  String get title => sourcing ? _s(raw['title']) : [customKindLabels[_s(raw['kind'])] ?? _s(raw['kind']), _s(raw['item'])].where((e) => e.isNotEmpty).join(' · ');
   String get details => _s(raw['details']);
   String get budget => _s(raw['budget']);
   String get link => _s(raw['link']);
@@ -182,7 +182,47 @@ class AdminRequest {
       ? [if (_s(raw['size']).isNotEmpty) 'مقاس ${_s(raw['size'])}', if (_s(raw['color']).isNotEmpty) 'لون ${_s(raw['color'])}'].join(' · ')
       : [if (_s(raw['qty']).isNotEmpty) 'كمية ${_s(raw['qty'])}', if (_s(raw['needed_by']).isNotEmpty) 'مطلوب ${_s(raw['needed_by'])}'].join(' · ');
   num? get price => sourcing ? (raw['quote_price'] is num ? raw['quote_price'] as num : null) : (raw['agreed_price'] is num ? raw['agreed_price'] as num : null);
+
+  // ---- «تصميم خاص» only: what the customer sent and the talk about it ----
+  static List<Map<String, dynamic>> _maps(Object? v) => v is List ? v.whereType<Map>().map((e) => e.cast<String, dynamic>()).toList() : const [];
+
+  /// The customer's page. Empty on a server that does not have it yet.
+  String get trackPath => _s(raw['track_token']).isEmpty ? '' : '/custom/${_s(raw['track_token'])}';
+  bool get unread => raw['unread'] == true;
+
+  /// His own design (front, back), then his photos.
+  List<String> get pictures {
+    final p = raw['previews'];
+    final photos = raw['photos'];
+    return [
+      if (p is Map) ...[_s(p['front']), _s(p['back'])],
+      if (photos is List) ...photos.map(_s),
+    ].where((e) => e.isNotEmpty).toList();
+  }
+
+  List<Map<String, dynamic>> get offers => _maps(raw['offers']);
+  List<Map<String, dynamic>> get messages => _maps(raw['messages']);
+
+  /// «L × 12، XL × 5», or empty.
+  String get sizesText {
+    final s = raw['sizes'];
+    return s is Map ? _maps(s['totals']).map((e) => '${_s(e['size'])} × ${_s(e['n'])}').join('، ') : '';
+  }
 }
+
+const customKindLabels = <String, String>{
+  'graduation': 'دفعة تخرّج',
+  'company': 'شركة',
+  'restaurant': 'مطعم / كافيه',
+  'team': 'فريق / مدرسة',
+  'baby': 'طقم سبوع',
+  'dress': 'فستان خاص',
+  'suit': 'بدلة',
+  'event': 'مناسبة',
+  'other': 'تصميم خاص',
+};
+
+const customOfferLabels = <String, String>{'sent': 'مستني رد العميل', 'accepted': 'العميل وافق', 'changes': 'العميل طلب تعديل', 'replaced': 'اتبدل بعرض أحدث'};
 
 const customStatusLabels = <String, String>{
   'new': 'جديد',

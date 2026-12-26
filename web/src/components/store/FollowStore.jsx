@@ -10,9 +10,9 @@ import { useToast } from '../ui/Toast.jsx';
 import { cx } from '../ui/cx.js';
 
 /** «تابع المحل» on the shop's own page (the app has the same button). Needs the free shopper account, because the news has to reach someone. */
-export default function FollowStore() {
+export default function FollowStore({ bare = false, className = '' }) {
   const { store } = useStore();
-  const { t, tr } = useI18n();
+  const { t, tr, lang } = useI18n();
   const me = useBuyer();
   const toast = useToast();
   const nav = useNavigate();
@@ -38,6 +38,13 @@ export default function FollowStore() {
     setBusy(false);
   };
   const Icon = on ? Check : Plus;
+  if (bare) { // a plain button inside the store front, where the shop's name is already written
+    return (
+      <button type="button" onClick={toggle} disabled={busy} aria-pressed={on} aria-label={on ? t('acc.followingS', { s: tr(store.name) }) : t('acc.follow', { s: tr(store.name) })} className={cx(className, 'disabled:opacity-60', on && '!border-emerald-300 !bg-emerald-50 !text-emerald-800')}>
+        <Icon className="h-[18px] w-[18px]" aria-hidden="true" />{on ? (lang === 'ar' ? 'بتتابعه' : 'Following') : (lang === 'ar' ? 'متابعة' : 'Follow')}
+      </button>
+    );
+  }
   return (
     <div className="container mt-3">
       <button type="button" onClick={toggle} disabled={busy} aria-pressed={on} className={cx('inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 py-2 text-[13px] font-semibold transition disabled:opacity-60', on ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-line-strong bg-elevated hover:bg-fg/[0.04]')}>

@@ -101,7 +101,7 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(26),
-        gradient: const LinearGradient(colors: [Color(0xFF03244D), Color(0xFF0A3A75)], begin: Alignment.topRight, end: Alignment.bottomLeft),
+        gradient: const LinearGradient(colors: [Color(0xFF051F47), Color(0xFF08306B), Color(0xFF0C3985)], begin: Alignment.bottomRight, end: Alignment.topLeft),
       ),
       child: Column(
         children: [
@@ -133,18 +133,27 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
               ],
             )
           else ...[
-            Image.asset('assets/brand/i3d-camera.png', width: 84, height: 84),
-            const SizedBox(height: 8),
-            const Text('شفت حاجة عجبتك؟', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800)),
+            Image.asset('assets/brand/photo-scan.webp', width: 230),
+            const SizedBox(height: 6),
+            const Text.rich(
+              TextSpan(text: 'شفت لبس عجبك؟ ', children: [TextSpan(text: 'البسه زيه', style: TextStyle(color: Color(0xFFFF8A3D)))]),
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.w800, height: 1.4),
+            ),
             const SizedBox(height: 4),
-            const Text('صوّرها ونلاقيلك أقرب منتجات من محلات بنها', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFFC2CAD6), height: 1.5)),
+            const Text(
+              'ارفع صورته، ونوريك أقرب قطع ليه في محلات بنها بأسعارها.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Color(0xFFDCE5F2), fontSize: 14, height: 1.6),
+            ),
           ],
           const SizedBox(height: 16),
           Row(
             children: [
-              _bigButton(Icons.photo_camera_rounded, 'صوّر دلوقتي', _busy ? null : () => _pick(ImageSource.camera), primary: true),
+              // the photo is usually a screenshot already on the phone, so the gallery comes first (as on the website)
+              _bigButton(Icons.photo_library_rounded, _photo == null ? 'اختار الصورة' : 'صورة تانية', _busy ? null : () => _pick(ImageSource.gallery), primary: true),
               const SizedBox(width: 10),
-              _bigButton(Icons.photo_library_rounded, 'من المعرض', _busy ? null : () => _pick(ImageSource.gallery), primary: false),
+              _bigButton(Icons.photo_camera_rounded, 'صوّر دلوقتي', _busy ? null : () => _pick(ImageSource.camera), primary: false),
             ],
           ),
         ],

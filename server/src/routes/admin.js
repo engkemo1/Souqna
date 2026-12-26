@@ -69,6 +69,7 @@ import { quotaView, setQuota } from '../lib/wa-quota.js';
 import { listCampaigns, getCampaign, saveCampaign, setCampaignStatus, deleteCampaign, estimate as estimateCampaign, campaignReport, THEMES as CAMPAIGN_THEMES } from '../lib/sale-campaigns.js';
 import { isWhatsAppConfigured, sourcingAskReady, sendSourcingAsk, notifyPlatformDelivery, saveWaSettings, waSettingsView, sendWaTest, sendNewOrderAlert, sendCustomerOrderTest, cartWaReady, cartWaStyles, sendCartTemplate } from '../lib/whatsapp.js';
 import { mountCashierAdmin } from './admin-cashier.js';
+import { mountCustomAdmin } from './custom-design.js';
 import { adminStoryStores, setStoriesAllowed, setAllStoriesAllowed, adminActiveStories, adminRemoveStory, addPlatformStory, searchStoryProducts, PLATFORM_MAX_ACTIVE, PLATFORM_HOURS } from '../lib/stories.js';
 import { saveStoryImage, saveStoryVideo, looksLikeVideo, deleteStoryVideo, HQ_VIDEO_MAX_SECONDS, HQ_VIDEO_MAX_BYTES } from '../lib/story-video.js';
 import { cashierAccess } from '../lib/cashier-access.js';
@@ -1647,39 +1648,13 @@ r.patch('/sourcing/:id', h((req, res) => {
   res.json({ ok: true });
 }));
 
-/* ---------------------------------------------------------- custom clothing design requests */
-const CUSTOM_STATUSES = ['new', 'contacted', 'quoted', 'agreed', 'in_progress', 'done', 'cancelled'];
-r.get('/custom-requests', h((req, res) => {
-  const status = CUSTOM_STATUSES.includes(String(req.query.status)) ? String(req.query.status) : null;
-  const items = q.all(`SELECT c.*, s.name_ar AS store_name, s.whatsapp AS store_whatsapp FROM custom_requests c LEFT JOIN stores s ON s.id=c.store_id ${status ? 'WHERE c.status=?' : ''} ORDER BY (c.status='new') DESC, c.created_at DESC LIMIT 200`, status ? [status] : []);
-  const counts = Object.fromEntries(q.all('SELECT status, COUNT(*) AS c FROM custom_requests GROUP BY status').map((x) => [x.status, x.c]));
-  counts.all = Object.values(counts).reduce((a, b) => a + b, 0);
-  const stores = q.all("SELECT id, name_ar FROM stores WHERE status='active' ORDER BY name_ar LIMIT 500");
-  res.json({ items, counts, stores });
-}));
-r.patch('/custom-requests/:id', h((req, res) => {
-  const b = z.object({
-    status: z.enum(CUSTOM_STATUSES).optional(), store_id: z.coerce.number().int().positive().nullable().optional(),
-    agreed_price: z.coerce.number().int().min(0).max(1e8).nullable().optional(), deposit: z.coerce.number().int().min(0).max(1e8).nullable().optional(),
-    admin_note: z.string().max(1000).optional(),
-  }).parse(req.body);
-  const row = q.get('SELECT id FROM custom_requests WHERE id=?', [Number(req.params.id)]);
-  if (!row) throw new AppError(404, 'not_found', 'Request not found.');
-  if (b.store_id && !q.get('SELECT id FROM stores WHERE id=?', [b.store_id])) throw new AppError(422, 'validation_failed', 'Store not found.');
-  update('custom_requests', row.id, { ...b, updated_at: new Date().toISOString().slice(0, 19).replace('T', ' ') });
-  res.json({ ok: true });
-}));
+/* custom clothing requests («تصميم خاص») */
+mountCustomAdmin(r);
 
 r.delete('/sourcing/:id', h((req, res) => {
   const row = q.get('SELECT id FROM sourcing_requests WHERE id=?', [Number(req.params.id)]);
   if (!row) throw new AppError(404, 'not_found', 'Request not found.');
   q.run('DELETE FROM sourcing_requests WHERE id=?', [row.id]);
-  res.json({ deleted: true });
-}));
-r.delete('/custom-requests/:id', h((req, res) => {
-  const row = q.get('SELECT id FROM custom_requests WHERE id=?', [Number(req.params.id)]);
-  if (!row) throw new AppError(404, 'not_found', 'Request not found.');
-  q.run('DELETE FROM custom_requests WHERE id=?', [row.id]);
   res.json({ deleted: true });
 }));
 
@@ -1728,7 +1703,7 @@ r.get('/notifications', h((req, res) => {
   res.json({
     services, servicesNew: q.val("SELECT COUNT(*) FROM service_requests WHERE status='new'"),
     sourcing: q.all("SELECT id, number, title, created_at AS at FROM sourcing_requests WHERE created_at > ? ORDER BY created_at DESC LIMIT 10", [since]), sourcingNew: q.val("SELECT COUNT(*) FROM sourcing_requests WHERE status IN ('new','approved')"),
-    custom: q.all("SELECT id, number, name, created_at AS at FROM custom_requests WHERE created_at > ? ORDER BY created_at DESC LIMIT 10", [since]), customNew: q.val("SELECT COUNT(*) FROM custom_requests WHERE status='new'"),
+    custom: q.all("SELECT id, number, name, created_at AS at FROM custom_requests WHERE created_at > ? ORDER BY created_at DESC LIMIT 10", [since]), customNew: q.val("SELECT COUNT(*) FROM custom_requests WHERE status='new' OR (seen_at IS NULL AND status IN ('contacted','agreed') AND updated_at > created_at)"),
     deptsPending: pendingDepts.length, deptPendingItems: pendingDepts.map((d) => ({ id: d.id, name: d.name_ar })),
     productsIssues: countProductsWithIssues(),
     waUpgradeNew: waAsks.length, waUpgrade: waAsks.filter((x) => x.at > since),

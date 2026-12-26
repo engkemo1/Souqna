@@ -213,11 +213,14 @@ class Repository {
     return _list(j['items']).map(AdBanner.tryFromJson).whereType<AdBanner>().toList();
   }
 
-  /// «تصميم خاص»: a custom-made clothing request. Returns the request number.
-  Future<String> sendCustomRequest(Map<String, dynamic> body) async {
-    final j = _map(await _api.post('/custom-requests', body));
-    return (j['number'] ?? '').toString();
+  /// «تصميم خاص»: a custom-made clothing request, with up to 5 photos. Returns its number and the token of its private page.
+  Future<({String number, String token})> sendCustomRequest(Map<String, String> fields, {List<List<int>> photos = const []}) async {
+    final j = _map(await _api.postFiles('/custom-requests', field: 'photos', files: [for (var i = 0; i < photos.length; i++) MapEntry('photo-${i + 1}.jpg', photos[i])], fields: fields));
+    return (number: (j['number'] ?? '').toString(), token: (j['token'] ?? '').toString());
   }
+
+  /// The custom requests of the signed-in shopper (empty for a guest).
+  Future<List<Map<String, dynamic>>> customRequests() async => _list(_map(await _api.get('/custom-mine'))['items']);
 
   /// «مش لاقيها؟ نوفرهالك»: ask Twist to source an item. Returns the request number.
   Future<String> sendSourcing(Map<String, String> fields, {List<int>? photo}) async {

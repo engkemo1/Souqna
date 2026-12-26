@@ -499,6 +499,20 @@ class AdminRepository {
     return _list(j['items']).map((e) => AdminRequest(raw: e, sourcing: sourcing)).toList();
   }
 
+  /// Sends the customer a price he can accept from his page. [photo] shows how the piece will look.
+  Future<void> sendCustomOffer(int id, {required int price, int? deposit, int? days, String note = '', List<int>? photo}) async {
+    await _api.postFiles(
+      '/admin/custom-requests/$id/offer',
+      field: 'photo',
+      files: [if (photo != null) MapEntry('offer.jpg', photo)],
+      fields: {'price': '$price', if (deposit != null) 'deposit': '$deposit', if (days != null) 'days': '$days', if (note.isNotEmpty) 'note': note},
+    );
+  }
+
+  Future<void> replyCustomRequest(int id, String body) async {
+    await _api.post('/admin/custom-requests/$id/message', {'body': body});
+  }
+
   Future<void> updateRequest(AdminRequest r, {String? status, String? note, int? price}) async {
     final body = <String, dynamic>{
       if (status != null) 'status': status,

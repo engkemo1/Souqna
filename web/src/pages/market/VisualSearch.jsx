@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Camera, ClipboardPaste, ImagePlus, PackagePlus, RefreshCcw, Share2, Smartphone } from 'lucide-react';
+import { Camera, ClipboardPaste, ImageUp, PackagePlus, RefreshCcw, Share2, Smartphone } from 'lucide-react';
 import { useI18n } from '../../lib/i18n.jsx';
 import { api, upload } from '../../lib/api.js';
 import { expectedVisualMs, recordVisualMs } from '../../lib/visualTiming.js';
@@ -11,6 +11,7 @@ import { visualHandoff } from '../../lib/visualHandoff.js';
 import { EN_LABELS } from '../../lib/visualLabels.js';
 import MarketHeader from '../../components/market/MarketHeader.jsx';
 import Brand from '../../components/market/Brand.jsx';
+import ProductRail from '../../components/market/ProductRail.jsx';
 import SearchProgress from '../../components/market/SearchProgress.jsx';
 import StylistChat from '../../components/market/StylistChat.jsx';
 import ProductCard, { ProductCardSkeleton, ProductGrid } from '../../components/store/ProductCard.jsx';
@@ -41,6 +42,8 @@ export default function VisualSearch() {
   const [type, setType] = useState(''); // '' = detect automatically
   const [active, setActive] = useState(0);
   const [state, setState] = useState({ loading: false, data: null, error: null });
+  const [over, setOver] = useState(false);
+  const { data: home } = useApi(preview ? null : '/marketplace?q=&category=all&sort=featured'); // something to look at under the empty page
   const input = useRef(null);
   const cam = useRef(null);
   const ar = lang === 'ar';
@@ -76,6 +79,12 @@ export default function VisualSearch() {
   };
   const pick = (e) => { const file = e.target.files?.[0]; e.target.value = ''; handleFile(file); };
 
+  // a photo already picked on the home banner: search with it at once, never ask for it again
+  useEffect(() => {
+    const file = visualHandoff.search; visualHandoff.search = null;
+    if (file) handleFile(file);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // a photo shared straight from Instagram / WhatsApp / the gallery (installed app → Share → Twist)
   useEffect(() => {
     const token = sp.get('shared'); if (!token) return;
@@ -98,7 +107,7 @@ export default function VisualSearch() {
       toast({ tone: 'error', title: t('visual.pasteEmpty') });
     } catch { toast({ tone: 'error', title: t('visual.pasteEmpty') }); }
   };
-  const onDrop = (e) => { e.preventDefault(); handleFile(e.dataTransfer?.files?.[0]); };
+  const onDrop = (e) => { e.preventDefault(); setOver(false); handleFile(e.dataTransfer?.files?.[0]); };
 
   const changeType = (value) => { setType(value); if (blob) run(blob, dept, value); };
   const changeDept = (d) => { setDept(d); deptRef.current = d; if (blob) run(blob, d, type); };
@@ -132,36 +141,45 @@ export default function VisualSearch() {
   return (
     <div className="min-h-dvh">
       <MarketHeader />
-      <main className="container pb-20 pt-6 sm:pt-10">
-        <div className="mx-auto max-w-3xl">
+      <main className={cx('container pt-4 sm:pt-8', preview ? 'pb-20' : 'pb-2')}>
+        <div className={cx('mx-auto', preview ? 'max-w-3xl' : 'max-w-6xl')}>
           <input ref={input} type="file" accept="image/*" className="sr-only" onChange={pick} aria-label={t('visual.pick')} />
           <input ref={cam} type="file" accept="image/*" capture="environment" className="sr-only" onChange={pick} aria-label={ar ? 'صوّر دلوقتي' : 'Take a photo'} />
           {!preview ? (
             <>
-              <div onDragOver={(e) => e.preventDefault()} onDrop={onDrop} className="relative overflow-hidden rounded-[28px] px-5 pb-6 pt-5 text-center text-white shadow-[0_18px_40px_-22px_rgba(11,31,66,.8)]" style={{ background: 'radial-gradient(120% 120% at 50% 0%, #274a85 0%, #14305c 50%, #0b1f42 100%)' }}>
-                <img src="/brand/visual-hero.webp" alt="" aria-hidden="true" width="620" height="410" decoding="async" className="mx-auto h-auto w-[min(78%,290px)] [mask-image:linear-gradient(90deg,transparent,#000_10%,#000_90%,transparent)] drop-shadow-[0_18px_22px_rgba(0,0,0,.35)]" />
-                <h1 className="mt-1 font-display text-[clamp(1.35rem,1.1rem+2vw,2.2rem)] font-bold leading-tight">{ar ? 'شفت لبس عجبك؟ صوّره ولاقيه' : t('visual.title')}</h1>
-                <p className="mx-auto mt-2 max-w-md text-[14.5px] leading-relaxed text-white/75">{ar ? 'صوّر أي حاجة عجبتك أو ارفع صورتها، وهنوريك أقرب القطع الموجودة فعلاً في محلات بنها بسعرها.' : t('visual.sub')}</p>
-                <div className="mx-auto mt-5 grid max-w-md gap-2.5 sm:grid-cols-2">
-                  <button type="button" onClick={() => cam.current?.click()} className="inline-flex h-[52px] items-center justify-center gap-2 rounded-2xl bg-[#ff8a3d] text-[15px] font-bold text-white shadow-[0_10px_20px_-10px_rgba(255,138,61,.9)] transition active:scale-[0.98]"><Camera className="h-5 w-5" />{ar ? 'صوّر دلوقتي' : 'Take a photo'}</button>
-                  <button type="button" onClick={() => input.current?.click()} className="inline-flex h-[52px] items-center justify-center gap-2 rounded-2xl bg-white/10 text-[15px] font-bold text-white ring-1 ring-inset ring-white/25 transition active:scale-[0.98]"><ImagePlus className="h-5 w-5" />{ar ? 'اختار من المعرض' : 'Choose from gallery'}</button>
+              <div onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={onDrop}
+                className="grid overflow-hidden rounded-3xl border border-line bg-elevated md:grid-cols-2">
+                <div className="grid place-items-center px-4 py-3 md:order-2 md:py-6" style={{ background: '#0B3985' }}>
+                  <img src="/brand/photo-scan.webp" alt="" width="760" height="646" decoding="async" className="h-auto w-[min(68%,240px)] md:w-full md:max-w-[440px]" />
                 </div>
-                <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[13px] text-white/65">
-                  {canPasteBtn && <button type="button" onClick={pasteFromClipboard} className="inline-flex items-center gap-1.5 font-semibold text-white/90 underline-offset-4 hover:underline"><ClipboardPaste className="h-4 w-4" />{t('visual.paste')}</button>}
-                  <span className="hidden sm:inline">{t('visual.dropHint')}</span>
+                <div className="flex flex-col justify-center p-5 sm:p-8 lg:p-12">
+                  <h1 className="font-display text-[26px] font-bold leading-[1.3] text-[#03244D] lg:text-[36px]">{ar ? <>شفت لبس عجبك؟ <span className="text-[#D94F00]">البسه زيه</span></> : t('visual.title')}</h1>
+                  <p className="mt-2 text-[15px] leading-7 text-muted lg:text-[16px]">{ar ? 'ارفع صورته، ونوريك أقرب قطع ليه في محلات بنها بأسعارها.' : t('visual.sub')}</p>
+
+                  {/* computers: one box to click, or to drop / paste a photo on. The camera button means nothing there. */}
+                  <button type="button" onClick={() => input.current?.click()}
+                    className={cx('mt-6 hidden w-full flex-col items-center gap-2 rounded-2xl border-2 border-dashed px-4 py-8 text-center transition [@media(hover:hover)_and_(pointer:fine)]:flex', over ? 'border-[#D94F00] bg-[#FFF3EB]' : 'border-line-strong bg-[#F6F8FB] hover:border-[#D94F00] hover:bg-[#FFF9F5]')}>
+                    <span className="inline-flex h-[52px] items-center gap-2.5 rounded-2xl bg-[#03244D] px-7 text-[16px] font-bold text-white"><ImageUp className="h-5 w-5" aria-hidden="true" />{ar ? 'اختار الصورة' : 'Choose a photo'}</span>
+                    <span className="text-[14px] text-muted">{t('visual.dropHint')}</span>
+                  </button>
+                  {/* phones and tablets: the gallery or the camera */}
+                  <div className="mt-5 grid grid-cols-2 gap-2.5 [@media(hover:hover)_and_(pointer:fine)]:hidden">
+                    <button type="button" onClick={() => input.current?.click()} className="inline-flex h-[54px] items-center justify-center gap-2 rounded-2xl bg-[#03244D] text-[15px] font-bold text-white transition active:scale-[.98]"><ImageUp className="h-5 w-5" aria-hidden="true" />{ar ? 'اختار الصورة' : 'Choose a photo'}</button>
+                    <button type="button" onClick={() => cam.current?.click()} className="inline-flex h-[54px] items-center justify-center gap-2 rounded-2xl border border-line-strong bg-white text-[15px] font-bold text-[#03244D] transition active:scale-[.98]"><Camera className="h-5 w-5" aria-hidden="true" />{ar ? 'صوّر دلوقتي' : 'Take a photo'}</button>
+                  </div>
+                  {canPasteBtn && <button type="button" onClick={pasteFromClipboard} className="mt-2 inline-flex min-h-11 items-center gap-1.5 self-center text-[14px] font-semibold text-[#03244D] underline-offset-4 hover:underline"><ClipboardPaste className="h-4 w-4" aria-hidden="true" />{t('visual.paste')}</button>}
                 </div>
               </div>
-              <ol className="mt-5 grid grid-cols-3 gap-2 text-center text-[12.5px] leading-snug text-muted">
-                {[[ar ? 'صوّر أو ارفع صورة' : 'Snap or upload'], [ar ? 'بنقارنها بالمحلات' : 'We compare it'], [ar ? 'اختار القطعة واطلبها' : 'Pick and order']].map(([txt], i) => (
-                  <li key={i} className="flex flex-col items-center gap-1.5"><span className="grid h-7 w-7 place-items-center rounded-full bg-secondary text-[13px] font-bold text-brand">{i + 1}</span>{txt}</li>
-                ))}
-              </ol>
             </>
           ) : (
             <>
+              <style>{'.visual-scan{top:50%}@media (prefers-reduced-motion:no-preference){.visual-scan{animation:visual-scan 1.6s ease-in-out infinite alternate}@keyframes visual-scan{from{top:4%}to{top:95%}}}'}</style>
               <h1 className="sr-only">{t('visual.title')}</h1>
               <div className="flex items-center gap-3 rounded-3xl border border-line bg-elevated p-3 text-start">
-                <img src={preview} alt="" className="h-20 w-20 shrink-0 rounded-2xl object-cover" />
+                <span className="relative block h-28 w-24 shrink-0 overflow-hidden rounded-2xl sm:h-36 sm:w-28">
+                  <img src={preview} alt={ar ? 'صورتك' : 'Your photo'} className="h-full w-full object-cover" />
+                  {state.loading && <span aria-hidden="true" className="visual-scan absolute inset-x-0 h-0.5 bg-[#FF8A3D] shadow-[0_0_12px_3px_rgba(255,138,61,.7)]" />}
+                </span>
                 <div className="min-w-0 flex-1">
                   <p className="text-[15px] font-bold">{state.loading ? t('visual.searching') : state.error ? t('visual.searchErrorTitle') : groups.length ? t('visual.results', { n: state.data.total }) : state.data ? t('visual.noMatchTitle') : ''}</p>
                   {state.loading ? <SearchProgress uploadPct={prog.upload} analysisStart={prog.analysisStart} expectedMs={prog.expected} /> : <p className="mt-1 text-xs text-muted">{groups.length ? t('visual.previewHint') : ''}</p>}
@@ -258,6 +276,7 @@ export default function VisualSearch() {
           )}
         </div>
       </main>
+      {!preview && <ProductRail title={t('market.newArrivals')} items={home?.newest} to="/search?sort=newest" />}
       <footer className="container flex items-center justify-between border-t border-line py-8 text-sm text-muted"><Brand /><p>© {new Date().getFullYear()} {t('market.footer')}</p></footer>
       <StylistChat />
     </div>

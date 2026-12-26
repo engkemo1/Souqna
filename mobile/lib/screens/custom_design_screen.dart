@@ -1,9 +1,12 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../config/contact.dart';
 import '../util/app_links.dart';
+import '../util/my_custom_requests.dart';
 import '../widgets/app_chrome.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../data/repository.dart';
@@ -21,7 +24,7 @@ const _kinds = <(String, String, IconData)>[
   ('dress', 'فستان بتصميمك', Icons.checkroom_outlined),
   ('suit', 'بدلة بتصميمك', Icons.style_outlined),
   ('event', 'مناسبة (خطوبة · فرح)', Icons.celebration_outlined),
-  ('other', 'أي حاجة تانية', Icons.edit_note_rounded),
+  ('other', 'براند أو حاجة تانية', Icons.edit_note_rounded),
 ];
 
 /// Arabic-Indic digits -> western, so "٠١٢٣" works in the phone and number fields.
@@ -36,7 +39,10 @@ String _latin(String v) {
   return b.toString();
 }
 
-/// «تصميم خاص» / تصنيع للغير: tell Twist what you want made; customer service calls back. No payment.
+const _maxPhotos = 5;
+const _whens = ['خلال أسبوع', 'خلال أسبوعين', 'خلال شهر', 'براحتكم'];
+
+/// «تصميم خاص» / تصنيع للغير: tell Twist what you want made, with photos. The price comes back on the request's own page. No payment here.
 class CustomDesignScreen extends StatefulWidget {
   const CustomDesignScreen({super.key, this.kind});
 
@@ -52,15 +58,17 @@ class _CustomDesignScreenState extends State<CustomDesignScreen> {
   final _item = TextEditingController();
   final _qty = TextEditingController();
   final _budget = TextEditingController();
-  final _neededBy = TextEditingController();
   final _link = TextEditingController();
   final _name = TextEditingController();
   final _phone = TextEditingController();
   late String _kind = _kinds.any((k) => k.$1 == widget.kind) ? widget.kind! : 'other';
-  String _contact = 'call';
+  final _photos = <Uint8List>[];
+  String _when = '';
+  String _contact = 'whatsapp';
+  List<MyCustomRequest> _mine = const [];
   bool _busy = false;
   String? _error;
-  String? _number;
+  MyCustomRequest? _sent;
 
   @override
   void initState() {
@@ -68,11 +76,34 @@ class _CustomDesignScreenState extends State<CustomDesignScreen> {
     final saved = context.read<SavedState>().customer;
     _name.text = saved?.name ?? '';
     _phone.text = saved?.phone ?? '';
+    _loadMine();
+  }
+
+  /// This phone's requests at once, then the account's own (with their state) when they arrive.
+  Future<void> _loadMine() async {
+    final repo = context.read<Repository>();
+    final local = await loadMyCustomRequests();
+    if (mounted) setState(() => _mine = local);
+    try {
+      final account = (await repo.customRequests()).map(MyCustomRequest.tryFromJson).whereType<MyCustomRequest>().toList();
+      if (mounted && account.isNotEmpty) setState(() => _mine = [...account, ...local.where((x) => !account.any((y) => y.token == x.token))]);
+    } catch (_) {
+      // the list on the phone is enough
+    }
+  }
+
+  Future<void> _addPhotos() async {
+    final files = await ImagePicker().pickMultiImage(maxWidth: 1400, imageQuality: 82);
+    final room = _maxPhotos - _photos.length;
+    final more = [for (final f in files.take(room)) await f.readAsBytes()];
+    if (!mounted) return;
+    setState(() => _photos.addAll(more));
+    if (files.length > room) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('بناخد لحد 5 صور.')));
   }
 
   @override
   void dispose() {
-    for (final c in [_details, _item, _qty, _budget, _neededBy, _link, _name, _phone]) {
+    for (final c in [_details, _item, _qty, _budget, _link, _name, _phone]) {
       c.dispose();
     }
     super.dispose();
@@ -84,7 +115,7 @@ class _CustomDesignScreenState extends State<CustomDesignScreen> {
       _busy = true;
       _error = null;
     });
-    final body = <String, dynamic>{
+    final body = <String, String>{
       'name': _name.text.trim(),
       'phone': _latin(_phone.text.trim()),
       'kind': _kind,
@@ -93,14 +124,17 @@ class _CustomDesignScreenState extends State<CustomDesignScreen> {
       if (_item.text.trim().isNotEmpty) 'item': _item.text.trim(),
       if (_qty.text.trim().isNotEmpty) 'qty': _latin(_qty.text.trim()),
       if (_budget.text.trim().isNotEmpty) 'budget': _latin(_budget.text.trim()),
-      if (_neededBy.text.trim().isNotEmpty) 'needed_by': _neededBy.text.trim(),
+      if (_when.isNotEmpty) 'needed_by': _when,
       if (_link.text.trim().isNotEmpty) 'link': _link.text.trim(),
     };
     try {
-      final number = await context.read<Repository>().sendCustomRequest(body);
+      final r = await context.read<Repository>().sendCustomRequest(body, photos: _photos);
+      final item = _item.text.trim();
+      final sent = MyCustomRequest(number: r.number, token: r.token, title: item.isNotEmpty ? item : _kinds.firstWhere((k) => k.$1 == _kind).$2);
+      if (sent.token.isNotEmpty) await rememberCustomRequest(sent);
       if (!mounted) return;
       setState(() {
-        _number = number.isEmpty ? '-' : number;
+        _sent = sent;
         _busy = false;
       });
     } catch (e) {
@@ -114,19 +148,22 @@ class _CustomDesignScreenState extends State<CustomDesignScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (_number != null) {
+    final sent = _sent;
+    if (sent != null) {
       return Scaffold(
         appBar: brandAppBar(title: const Text('تصميم خاص')),
         body: RequestSent(
-          number: _number == '-' ? '' : _number!,
-          message: 'خدمة العملاء هتكلمك ${_contact == 'whatsapp' ? 'على واتساب' : 'تليفون'} قريب عشان نتفق على التفاصيل والسعر.',
+          number: sent.number,
+          message: 'هنبعتلك عرض السعر على صفحة طلبك. تقدر توافق عليه أو تطلب تعديل، وتكلمنا أو تبعت صور تانية من نفس الصفحة.',
           onDone: () => Navigator.of(context).pop(),
-          extra: OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF1FA855), minimumSize: const Size.fromHeight(46)),
-            onPressed: () => openAppLink(context, Contact.whatsappLink('أهلاً، ده طلب التصميم رقم ${_number == '-' ? '' : _number}. هبعتلكم صور التصميم اللي في دماغي.'), external: true),
-            icon: const Icon(Icons.photo_camera_outlined, size: 19),
-            label: const Text('ابعت صور التصميم على واتساب'),
-          ),
+          extra: sent.token.isEmpty
+              ? null
+              : FilledButton.icon(
+                  style: FilledButton.styleFrom(backgroundColor: kOrange, minimumSize: const Size.fromHeight(50)),
+                  onPressed: () => openAppLink(context, sent.link),
+                  icon: const Icon(Icons.receipt_long_outlined, size: 20),
+                  label: const Text('تابع طلبك', style: TextStyle(fontWeight: FontWeight.w800)),
+                ),
         ),
       );
     }
@@ -142,13 +179,13 @@ class _CustomDesignScreenState extends State<CustomDesignScreen> {
             Image.asset('assets/brand/card-design.webp', height: 100, fit: BoxFit.contain),
             const SizedBox(height: 10),
             const Text(
-              'أي تصميم ملابس في دماغك.. بيتنفّذ لك',
+              'اللي في دماغك.. بيتنفّذ',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: kNavy),
             ),
             const SizedBox(height: 6),
             const Text(
-              'لطفلك، لشركتك، لمطعمك، لمدرستك، للتخرّج أو أي مناسبة: ملابس، يونيفورم، فساتين، بدل، وأي حاجة تانية. قولنا اللي عاوزه وهنكلمك.',
+              'يونيفورم، دفعة تخرّج، فستان، براند بتاعك، أو قطعة واحدة ليك. ابعت الفكرة وهيوصلك عرض بالسعر.',
               textAlign: TextAlign.center,
               style: TextStyle(color: kMuted, height: 1.6),
             ),
@@ -158,16 +195,17 @@ class _CustomDesignScreenState extends State<CustomDesignScreen> {
               decoration: BoxDecoration(color: kSurface, borderRadius: BorderRadius.circular(16)),
               child: const Column(
                 children: [
-                  _Point(Icons.chat_bubble_outline, 'ابعت الطلب من غير ما تدفع حاجة'),
-                  _Point(Icons.phone_in_talk_outlined, 'خدمة العملاء بتكلمك وتتفق معاك على التصميم والسعر'),
-                  _Point(Icons.groups_outlined, 'بننفّذ مع محلات وورش شغالين معانا في بنها'),
+                  _Point(Icons.send_outlined, 'ابعت فكرتك مجانًا'),
+                  _Point(Icons.verified_outlined, 'يوصلك السعر وتوافق أو تعدّل'),
+                  _Point(Icons.checkroom_outlined, 'ننفّذ وتتابع كل خطوة'),
                 ],
               ),
             ),
+            if (_mine.isNotEmpty) ...[const SizedBox(height: 14), _MyRequests(_mine)],
             const SizedBox(height: 18),
             FormSection(
               number: 1,
-              title: 'الطلب لمين؟ (اختياري)',
+              title: 'بتعمل إيه؟',
               child: LayoutBuilder(builder: (context, c) {
                 final w = (c.maxWidth - 8) / 2;
                 return Wrap(
@@ -206,9 +244,16 @@ class _CustomDesignScreenState extends State<CustomDesignScreen> {
             const SizedBox(height: 18),
             FormSection(
               number: 2,
-              title: 'عاوز إيه بالظبط؟',
+              title: 'ورّينا التصميم',
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (_kind != 'dress' && _kind != 'suit') ...[
+                    _DrawIt(onTap: () => openAppLink(context, '/custom-design/new?kind=$_kind')),
+                    const SizedBox(height: 12),
+                  ],
+                  _PhotoRow(photos: _photos, onAdd: _addPhotos, onRemove: (i) => setState(() => _photos.removeAt(i))),
+                  const SizedBox(height: 12),
                   TextFormField(
                     controller: _details,
                     minLines: 4,
@@ -236,8 +281,6 @@ class _CustomDesignScreenState extends State<CustomDesignScreen> {
                       Row(
                         children: [
                           Expanded(child: _field(_budget, 'الميزانية (ج.م)', number: true)),
-                          const SizedBox(width: 10),
-                          Expanded(child: _field(_neededBy, 'محتاجه إمتى', hint: 'آخر الشهر')),
                         ],
                       ),
                       const SizedBox(height: 10),
@@ -256,13 +299,23 @@ class _CustomDesignScreenState extends State<CustomDesignScreen> {
                       const SizedBox(height: 8),
                     ],
                   ),
+                  const SizedBox(height: 6),
+                  const Text('محتاجه إمتى؟', style: TextStyle(fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      for (final w in _whens) ChoiceChip(label: Text(w), selected: _when == w, showCheckmark: false, onSelected: (on) => setState(() => _when = on ? w : '')),
+                    ],
+                  ),
                 ],
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 14),
             FormSection(
               number: 3,
-              title: 'نكلمك على إيه؟',
+              title: 'نوصلك إزاي؟',
               child: Column(
                 children: [
                   TextFormField(
@@ -317,7 +370,7 @@ class _CustomDesignScreenState extends State<CustomDesignScreen> {
             ),
             const SizedBox(height: 8),
             const Text(
-              'مفيش دفع ولا التزام. هنتفق على السعر والتفاصيل في المكالمة.',
+              'مفيش دفع دلوقتي ولا التزام. بتوافق على السعر الأول.',
               textAlign: TextAlign.center,
               style: TextStyle(color: kMuted, fontSize: 12.5),
             ),
@@ -353,6 +406,135 @@ class _Point extends StatelessWidget {
           Icon(icon, size: 19, color: kNavy),
           const SizedBox(width: 10),
           Expanded(child: Text(text, style: const TextStyle(fontSize: 13.5, color: kNavy))),
+        ],
+      ),
+    );
+  }
+}
+
+/// Opens the design tool of the website inside the app: the piece, its colour, the logo and the words, seen as they will look.
+class _DrawIt extends StatelessWidget {
+  const _DrawIt({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: const Color(0xFFFFF3EB),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: kOrange)),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            children: [
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(color: kOrange, borderRadius: BorderRadius.circular(12)),
+                child: const Icon(Icons.draw_outlined, color: Colors.white),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('صمّمها دلوقتي وشوف شكلها', style: TextStyle(fontWeight: FontWeight.w800, color: kNavy, fontSize: 14.5)),
+                    SizedBox(height: 2),
+                    Text('تيشيرت، هودي، بولو، كاب.. حط اللوجو والكلام بنفسك', style: TextStyle(fontSize: 12.5, color: kMuted, height: 1.4)),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right, color: kOrangeInk),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PhotoRow extends StatelessWidget {
+  const _PhotoRow({required this.photos, required this.onAdd, required this.onRemove});
+
+  final List<Uint8List> photos;
+  final VoidCallback onAdd;
+  final ValueChanged<int> onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    if (photos.isEmpty) {
+      return OutlinedButton.icon(
+        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(54)),
+        onPressed: onAdd,
+        icon: const Icon(Icons.add_photo_alternate_outlined),
+        label: const Text('ارفع صور لشكل شبه اللي في دماغك'),
+      );
+    }
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (var i = 0; i < photos.length; i++)
+          SizedBox(
+            width: 86,
+            height: 86,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                ClipRRect(borderRadius: BorderRadius.circular(14), child: Image.memory(photos[i], fit: BoxFit.cover, cacheWidth: 300)),
+                PositionedDirectional(
+                  top: 0,
+                  end: 0,
+                  child: IconButton(
+                    tooltip: 'شيل الصورة',
+                    onPressed: () => onRemove(i),
+                    icon: const CircleAvatar(radius: 12, backgroundColor: Colors.black54, child: Icon(Icons.close, size: 15, color: Colors.white)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        if (photos.length < _maxPhotos)
+          InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: onAdd,
+            child: Container(
+              width: 86,
+              height: 86,
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: kLine, width: 1.5)),
+              child: const Icon(Icons.add_photo_alternate_outlined, color: kOrange, semanticLabel: 'كمان صورة'),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Requests sent before: a tap opens the private page (offer, messages, sizes).
+class _MyRequests extends StatelessWidget {
+  const _MyRequests(this.items);
+
+  final List<MyCustomRequest> items;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: kLine)),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          for (final r in items.take(5))
+            ListTile(
+              onTap: () => openAppLink(context, r.link),
+              leading: const Icon(Icons.checkroom_outlined, color: kOrange),
+              title: Text(r.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, color: kNavy, fontSize: 14.5)),
+              subtitle: Text([r.number, customStepLabels[r.status] ?? 'شوف العرض والرد'].join(' · '), style: const TextStyle(fontSize: 12.5)),
+              trailing: const Icon(Icons.chevron_right),
+            ),
         ],
       ),
     );

@@ -26,7 +26,7 @@ function brandOf(media) {
 const isWide = (media, fit) => (fit === 'cover' ? true : fit === 'contain' ? false : (media?.w && media?.h ? media.w / media.h : 1) >= 1.6);
 
 /** Category "stories" — one tap from the storefront to a section. */
-function CategoryStories() {
+export function CategoryStories({ plain = false }) {
   const { store, categories } = useStore();
   const { tr, lang } = useI18n();
   const ar = lang === 'ar';
@@ -34,14 +34,14 @@ function CategoryStories() {
   if (!list.length) return null;
   const Item = ({ to, label, children }) => (
     <Link to={to} className="group flex w-[74px] shrink-0 snap-start flex-col items-center gap-1.5 text-center sm:w-[92px]">
-      <span className="rounded-full bg-gradient-to-tr from-accent via-accent to-primary p-[2.5px] transition group-active:scale-95 group-hover:scale-[1.04]">
+      <span className={`rounded-full transition group-active:scale-95 group-hover:scale-[1.04] ${plain ? 'bg-line-strong p-px' : 'bg-gradient-to-tr from-accent via-accent to-primary p-[2.5px]'}`}>
         <span className="block rounded-full bg-canvas p-[2.5px]">{children}</span>
       </span>
       <span className="line-clamp-1 w-full text-[12px] font-semibold text-fg sm:text-[13px]">{label}</span>
     </Link>
   );
   return (
-    <div className="border-b border-line bg-canvas">
+    <div className={plain ? 'mt-3 lg:mt-5' : 'border-b border-line bg-canvas'}>
       <div className="container">
         <div className={`scroll-x gap-3 py-4 sm:gap-5 ${list.length <= 6 ? 'sm:justify-center' : ''}`}>
           <Item to={sp(store.slug, 'shop')} label={ar ? 'الكل' : 'All'}>
