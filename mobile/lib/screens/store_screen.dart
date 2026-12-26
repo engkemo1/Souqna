@@ -270,8 +270,8 @@ class _StoreScreenState extends State<StoreScreen> {
           pinned: true,
           expandedHeight: photo,
           toolbarHeight: kToolbarHeight,
-          backgroundColor: Colors.white,
-          surfaceTintColor: Colors.white,
+          backgroundColor: folded ? Colors.white : shopDark(store),
+          surfaceTintColor: Colors.transparent,
           shape: folded ? const Border(bottom: BorderSide(color: kLine)) : const Border(),
           systemOverlayStyle: folded ? SystemUiOverlayStyle.dark : SystemUiOverlayStyle.light,
           automaticallyImplyLeading: false,
@@ -292,12 +292,18 @@ class _StoreScreenState extends State<StoreScreen> {
             child: Stack(fit: StackFit.expand, children: [
               _cover(store),
               const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.center, colors: [Color(0x59000000), Color(0x00000000)]))),
-              AnimatedOpacity(opacity: folded ? 1 : 0, duration: const Duration(milliseconds: 160), child: const ColoredBox(color: Colors.white)),
-              // the page's rounded white edge over the photo
-              const Align(
+              // the photo melts into the shop's own colour, which carries on under it
+              Align(
                 alignment: Alignment.bottomCenter,
-                child: SizedBox(height: 20, width: double.infinity, child: DecoratedBox(decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(22))))),
+                child: FractionallySizedBox(
+                  heightFactor: .5,
+                  widthFactor: 1,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.bottomCenter, end: Alignment.topCenter, colors: [shopDark(store), shopDark(store).withValues(alpha: 0)])),
+                  ),
+                ),
               ),
+              AnimatedOpacity(opacity: folded ? 1 : 0, duration: const Duration(milliseconds: 160), child: const ColoredBox(color: Colors.white)),
             ]),
           ),
         ),
@@ -330,36 +336,38 @@ class _StoreScreenState extends State<StoreScreen> {
     final phone = store.phone ?? '';
     final facts = <(IconData, Color, String, String)>[
       if (store.rating != null && store.ratingCount > 0) (Icons.star_rounded, const Color(0xFFF5A300), store.rating!.toStringAsFixed(1), '${store.ratingCount} تقييم'),
-      if ((store.productCount ?? 0) > 0) (LucideIcons.package, kNavy, '${store.productCount}', 'منتج'),
-      if (store.shippingFee != null) (LucideIcons.truck, kNavy, store.shippingFee == 0 ? 'مجاني' : formatEgp(store.shippingFee!), 'التوصيل'),
-      if (store.freeShippingOver != null && store.shippingFee != 0) (LucideIcons.gift, kOrangeInk, formatEgp(store.freeShippingOver!), 'توصيل مجاني فوق'),
+      if ((store.productCount ?? 0) > 0) (LucideIcons.package, Colors.white, '${store.productCount}', 'منتج'),
+      if (store.shippingFee != null) (LucideIcons.truck, Colors.white, store.shippingFee == 0 ? 'مجاني' : formatEgp(store.shippingFee!), 'التوصيل'),
+      if (store.freeShippingOver != null && store.shippingFee != 0) (LucideIcons.gift, const Color(0xFFFFB27A), formatEgp(store.freeShippingOver!), 'توصيل مجاني فوق'),
     ];
     final notes = <(IconData, String)>[
       if (store.offerBadge.isNotEmpty) (LucideIcons.ticketPercent, store.offerBadge),
       if (store.sameDay) (LucideIcons.truck, store.sameDayUntil.isEmpty ? 'توصيل النهاردة' : 'اطلب قبل ${store.sameDayUntil} يوصلك النهاردة'),
     ];
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 2, 16, 12),
+    const soft = Color(0xD1FFFFFF);
+    return Container(
+      color: shopDark(store),
+      padding: const EdgeInsets.fromLTRB(16, 2, 16, 18),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           StoreLogo(store: store, size: 72),
           const SizedBox(width: 13),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(_name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 19.5, fontWeight: FontWeight.w900, color: kNavy, height: 1.3)),
-              if (tagline.isNotEmpty) Text(tagline, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kMuted, fontSize: 13, height: 1.5)),
+              Text(_name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w900, color: Colors.white, height: 1.3)),
+              if (tagline.isNotEmpty) Text(tagline, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: soft, fontSize: 13, height: 1.5)),
               if (hours != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 3),
                   child: Row(children: [
-                    Container(width: 7, height: 7, decoration: BoxDecoration(color: hours.$1 ? kOk : kSale, shape: BoxShape.circle)),
+                    Container(width: 7, height: 7, decoration: BoxDecoration(color: hours.$1 ? const Color(0xFF34D399) : const Color(0xFFF87171), shape: BoxShape.circle)),
                     const SizedBox(width: 6),
                     Flexible(
                       child: Text(
                         hours.$1 ? 'مفتوح دلوقتي · لحد ${StoreHours.clock(hours.$2!)}' : (hours.$2 == null ? 'مقفول دلوقتي · اطلب ويتجهزلك' : 'مقفول دلوقتي · بيفتح ${StoreHours.clock(hours.$2!)}'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: hours.$1 ? kOk : kSale, fontSize: 12.5, fontWeight: FontWeight.w700),
+                        style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w700),
                       ),
                     ),
                   ]),
@@ -371,19 +379,19 @@ class _StoreScreenState extends State<StoreScreen> {
           const SizedBox(height: 14),
           Container(
             padding: const EdgeInsets.symmetric(vertical: 11),
-            decoration: BoxDecoration(color: kSurface, borderRadius: BorderRadius.circular(18)),
+            decoration: BoxDecoration(color: const Color(0x1FFFFFFF), borderRadius: BorderRadius.circular(18)),
             child: IntrinsicHeight(
               child: Row(children: [
                 for (var i = 0; i < facts.length; i++) ...[
-                  if (i > 0) const VerticalDivider(width: 1, color: kLine),
+                  if (i > 0) const VerticalDivider(width: 1, color: Color(0x33FFFFFF)),
                   Expanded(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 4),
                       child: Column(children: [
                         Icon(facts[i].$1, size: 18, color: facts[i].$2),
                         const SizedBox(height: 3),
-                        FittedBox(child: Text(facts[i].$3, style: const TextStyle(fontWeight: FontWeight.w900, color: kNavy, fontSize: 13.5))),
-                        FittedBox(child: Text(facts[i].$4, style: const TextStyle(color: kMuted, fontSize: 11))),
+                        FittedBox(child: Text(facts[i].$3, style: const TextStyle(fontWeight: FontWeight.w900, color: Colors.white, fontSize: 13.5))),
+                        FittedBox(child: Text(facts[i].$4, style: const TextStyle(color: soft, fontSize: 11))),
                       ]),
                     ),
                   ),
@@ -402,8 +410,8 @@ class _StoreScreenState extends State<StoreScreen> {
           ),
         const SizedBox(height: 12),
         Row(children: [
-          Expanded(child: FollowButton(slug: widget.slug, primary: true)),
-          if (wa != null) _square(LucideIcons.messageCircle, 'واتساب', () => _launch('https://wa.me/$wa'), color: const Color(0xFF128C4A)),
+          Expanded(child: FollowButton(slug: widget.slug, onDark: true)),
+          if (wa != null) _square(LucideIcons.messageCircle, 'واتساب', () => _launch('https://wa.me/$wa')),
           if (phone.isNotEmpty) _square(LucideIcons.phone, 'اتصل بالمحل', () => _launch('tel:$phone')),
           _square(LucideIcons.info, 'عن المحل', () => showStoreAbout(context, store)),
         ]),
@@ -411,14 +419,14 @@ class _StoreScreenState extends State<StoreScreen> {
     );
   }
 
-  Widget _square(IconData icon, String tip, VoidCallback onTap, {Color color = kNavy}) => Padding(
+  Widget _square(IconData icon, String tip, VoidCallback onTap) => Padding(
         padding: const EdgeInsetsDirectional.only(start: 8),
         child: Tooltip(
           message: tip,
           child: Material(
-            color: Colors.white,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: const BorderSide(color: kLine)),
-            child: InkWell(borderRadius: BorderRadius.circular(14), onTap: onTap, child: SizedBox(width: 48, height: 48, child: Icon(icon, size: 20, color: color))),
+            color: const Color(0x24FFFFFF),
+            borderRadius: BorderRadius.circular(16),
+            child: InkWell(borderRadius: BorderRadius.circular(16), onTap: onTap, child: SizedBox(width: 50, height: 50, child: Icon(icon, size: 20, color: Colors.white))),
           ),
         ),
       );

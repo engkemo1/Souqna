@@ -149,25 +149,25 @@ export default function VisualSearch() {
             <>
               <div onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={onDrop}
                 className="grid overflow-hidden rounded-3xl border border-line bg-elevated md:grid-cols-2">
-                <div className="grid place-items-center px-4 py-3 md:order-2 md:py-6" style={{ background: '#0B3985' }}>
-                  <img src="/brand/photo-scan.webp" alt="" width="760" height="646" decoding="async" className="h-auto w-[min(68%,240px)] md:w-full md:max-w-[440px]" />
+                <div className="hidden place-items-center px-4 md:order-2 md:grid md:py-6" style={{ background: '#0B3985' }}>
+                  <img src="/brand/photo-scan.webp" alt="" width="760" height="646" decoding="async" className="h-auto w-[min(68%,240px)] md:w-full md:max-w-[440px]" loading="lazy" />
                 </div>
-                <div className="flex flex-col justify-center p-5 sm:p-8 lg:p-12">
-                  <h1 className="font-display text-[26px] font-bold leading-[1.3] text-[#03244D] lg:text-[36px]">{ar ? <>شفت لبس عجبك؟ <span className="text-[#D94F00]">البسه زيه</span></> : t('visual.title')}</h1>
-                  <p className="mt-2 text-[15px] leading-7 text-muted lg:text-[16px]">{ar ? 'ارفع صورته، ونوريك أقرب قطع ليه في محلات بنها بأسعارها.' : t('visual.sub')}</p>
+                <div className="flex flex-col justify-center p-4 sm:p-8 lg:p-12">
+                  <h1 className="font-display text-[21px] font-bold leading-[1.3] text-[#03244D] sm:text-[26px] lg:text-[36px]">{ar ? <>شفت لبس عجبك؟ <span className="text-[#D94F00]">البسه زيه</span></> : t('visual.title')}</h1>
+                  <p className="mt-1 text-[13.5px] leading-6 text-muted sm:mt-2 sm:text-[15px] sm:leading-7 lg:text-[16px]">{ar ? 'ارفع صورته، ونوريك أقرب قطع ليه في محلات بنها بأسعارها.' : t('visual.sub')}</p>
 
                   {/* computers: one box to click, or to drop / paste a photo on. The camera button means nothing there. */}
                   <button type="button" onClick={() => input.current?.click()}
-                    className={cx('mt-6 hidden w-full flex-col items-center gap-2 rounded-2xl border-2 border-dashed px-4 py-8 text-center transition [@media(hover:hover)_and_(pointer:fine)]:flex', over ? 'border-[#D94F00] bg-[#FFF3EB]' : 'border-line-strong bg-[#F6F8FB] hover:border-[#D94F00] hover:bg-[#FFF9F5]')}>
+                    className={cx('mt-6 hidden w-full flex-col items-center gap-2 rounded-2xl border-2 border-dashed px-4 py-8 text-center transition [@media(min-width:768px)_and_(hover:hover)_and_(pointer:fine)]:flex', over ? 'border-[#D94F00] bg-[#FFF3EB]' : 'border-line-strong bg-[#F6F8FB] hover:border-[#D94F00] hover:bg-[#FFF9F5]')}>
                     <span className="inline-flex h-[52px] items-center gap-2.5 rounded-2xl bg-[#03244D] px-7 text-[16px] font-bold text-white"><ImageUp className="h-5 w-5" aria-hidden="true" />{ar ? 'اختار الصورة' : 'Choose a photo'}</span>
                     <span className="text-[14px] text-muted">{t('visual.dropHint')}</span>
                   </button>
                   {/* phones and tablets: the gallery or the camera */}
-                  <div className="mt-5 grid grid-cols-2 gap-2.5 [@media(hover:hover)_and_(pointer:fine)]:hidden">
+                  <div className="mt-3.5 grid grid-cols-2 gap-2.5 [@media(min-width:768px)_and_(hover:hover)_and_(pointer:fine)]:hidden">
                     <button type="button" onClick={() => input.current?.click()} className="inline-flex h-[54px] items-center justify-center gap-2 rounded-2xl bg-[#03244D] text-[15px] font-bold text-white transition active:scale-[.98]"><ImageUp className="h-5 w-5" aria-hidden="true" />{ar ? 'اختار الصورة' : 'Choose a photo'}</button>
                     <button type="button" onClick={() => cam.current?.click()} className="inline-flex h-[54px] items-center justify-center gap-2 rounded-2xl border border-line-strong bg-white text-[15px] font-bold text-[#03244D] transition active:scale-[.98]"><Camera className="h-5 w-5" aria-hidden="true" />{ar ? 'صوّر دلوقتي' : 'Take a photo'}</button>
                   </div>
-                  {canPasteBtn && <button type="button" onClick={pasteFromClipboard} className="mt-2 inline-flex min-h-11 items-center gap-1.5 self-center text-[14px] font-semibold text-[#03244D] underline-offset-4 hover:underline"><ClipboardPaste className="h-4 w-4" aria-hidden="true" />{t('visual.paste')}</button>}
+                  {canPasteBtn && <button type="button" onClick={pasteFromClipboard} className="mt-2 hidden min-h-11 items-center gap-1.5 self-center sm:inline-flex text-[14px] font-semibold text-[#03244D] underline-offset-4 hover:underline"><ClipboardPaste className="h-4 w-4" aria-hidden="true" />{t('visual.paste')}</button>}
                 </div>
               </div>
             </>

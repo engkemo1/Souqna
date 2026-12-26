@@ -164,7 +164,7 @@ export default function MarketHome() {
           {i === 0 && !phone && <div className="container my-4"><InviteStrip /></div>}
           {i === Math.min(2, base.deptRails.length - 1) && <>{phone && <FeaturedSlot placement="market_hero" />}{stores}</>}
           {/* UX: the photo-upload stylist is a side feature, so it sits after the first two shelves (never before products) and is desktop-only; mobile has the floating stylist button */}
-          {i === 1 && showWearThis && <div className="container hidden sm:my-8 sm:block"><WearThis className="h-full" /></div>}
+          {i === 1 && showWearThis && <div className="container hidden md:my-8 md:block"><WearThis className="h-full" /></div>}
         </Fragment>
       ))}
       {base && !base.deptRails?.length && stores}

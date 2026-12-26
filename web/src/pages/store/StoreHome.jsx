@@ -14,8 +14,8 @@ import { TrustStrip } from '../../components/store/StoreChrome.jsx';
 import VisitCard from '../../components/store/VisitCard.jsx';
 import StoreInfoBar from '../../components/store/StoreInfoBar.jsx';
 import FollowStore from '../../components/store/FollowStore.jsx';
-import StoreHero, { CategoryStories, StoreIdentityBar } from '../../components/store/StoreHero.jsx';
-import StoreFront from '../../components/store/StoreFront.jsx';
+import StoreHero, { StoreIdentityBar } from '../../components/store/StoreHero.jsx';
+import StoreFront, { StoreSections } from '../../components/store/StoreFront.jsx';
 import SmartImage from '../../components/ui/SmartImage.jsx';
 import { ErrorState } from '../../components/ui/States.jsx';
 import { useToast } from '../../components/ui/Toast.jsx';
@@ -59,7 +59,7 @@ function ProductRail({ items, slug, onQuickAdd, loading }) {
     );
   }
   return (
-    <div className="scroll-x -mx-4 gap-3 px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-x-5 sm:gap-y-10 sm:overflow-visible sm:px-0 xl:grid-cols-4 3xl:grid-cols-5 4xl:grid-cols-6">
+    <div className="scroll-x -mx-4 scroll-px-4 gap-3 px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-x-5 sm:gap-y-10 sm:overflow-visible sm:px-0 xl:grid-cols-4 3xl:grid-cols-5 4xl:grid-cols-6">
       {items.map((p, i) => (
         <div key={p.id} className="w-[46%] shrink-0 snap-start xs:w-[44%] sm:w-auto sm:[&:nth-child(n+7)]:hidden xl:[&:nth-child(n+7)]:block xl:[&:nth-child(n+9)]:hidden">
           <ProductCard product={p} slug={slug} onQuickAdd={onQuickAdd} index={i} />
@@ -236,6 +236,9 @@ export default function StoreHome() {
   const hasSlider = banners.length > 0 && store.heroMode !== 'cover';
   const standardFront = (design.hero === 'auto' ? !hasSlider : design.hero === 'slider' && !banners.length) && !customization.heroStyle && !hidden.has('hero');
 
+  // Products first: the gift, free delivery and trust strips used to be four rows between the shop's front and its first product.
+  const order = !standardFront ? allSections : explicitOrder ? allSections.filter((k) => k !== 'categories') : ['hero', 'new_arrivals', 'promos', 'best_sellers', 'on_sale', 'offers', 'free_shipping', 'trust', 'story', 'infobar', 'visit'];
+
   const renderSection = (key) => {
     if (hidden.has(key)) return null;
 
@@ -244,7 +247,7 @@ export default function StoreHome() {
         const hasBanners = banners.length > 0;
         const sliderHero = (<><HeroSlider banners={banners} slug={store.slug} /><StoreIdentityBar /></>);
         let node;
-        if (standardFront) node = <><StoreFront /><CategoryStories plain /></>;
+        if (standardFront) node = <><StoreFront /><StoreSections /></>;
         else if (design.hero === 'cover') node = <StoreHero />;
         else if (design.hero === 'full') node = <StoreHero variant="full" />;
         else if (design.hero === 'slider') node = hasBanners ? sliderHero : <StoreHero />;
@@ -291,8 +294,8 @@ export default function StoreHome() {
           );
         }
         return (
-          <section key="new_arrivals" className="container mt-14 sm:mt-20">
-            <SectionHeader eyebrow={tr(store.name)} title={t('store.newArrivals')} to={sp(store.slug, 'shop?sort=newest')} />
+          <section key="new_arrivals" className={`container ${standardFront ? 'mt-9 sm:mt-12' : 'mt-14 sm:mt-20'}`}>
+            <SectionHeader eyebrow={standardFront ? undefined : tr(store.name)} title={t('store.newArrivals')} to={sp(store.slug, 'shop?sort=newest')} />
             <ProductRail items={data?.newArrivals || []} slug={store.slug} onQuickAdd={setQuick} loading={loading && !data} />
           </section>
         );
@@ -349,7 +352,7 @@ export default function StoreHome() {
       {error ? (
         <div className="container mt-12"><ErrorState error={error} onRetry={reload} /></div>
       ) : (
-        allSections.map(renderSection)
+        order.map(renderSection)
       )}
       <QuickAddSheet slug={store.slug} product={quick} onClose={() => setQuick(null)} />
     </PageTransition>

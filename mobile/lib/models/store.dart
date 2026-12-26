@@ -24,6 +24,7 @@ class Store {
     this.nearBanha = true,
     this.logoInitials = '',
     this.logoColor = '',
+    this.brandColors = const [],
     this.description = const Bilingual(ar: '', en: ''),
     this.address = const Bilingual(ar: '', en: ''),
     this.offerBadge = '',
@@ -58,6 +59,23 @@ class Store {
   /// Shown on [logoColor] (`#RRGGBB`) when the shop has no logo picture.
   final String logoInitials;
   final String logoColor;
+
+  /// The shop's own colours (`#RRGGBB`), the strongest first: its logo's palette, then its logo and cover pictures.
+  final List<String> brandColors;
+
+  static List<String> _brandColors(Map<String, dynamic> j) {
+    final custom = j['customization'];
+    final brand = custom is Map ? custom['brand'] : null;
+    final swatches = brand is Map ? brand['swatches'] : null;
+    return [
+      if (swatches is List)
+        for (final s in swatches)
+          if (s is Map && s['hex'] is String) s['hex'] as String,
+      for (final m in [j['logo'], j['cover']])
+        if (m is Map && m['color'] is String) m['color'] as String,
+    ];
+  }
+
   final Bilingual description;
   final Bilingual address;
   final String offerBadge;
@@ -95,7 +113,8 @@ class Store {
         deliveryDays: j['deliveryDays'] is num ? (j['deliveryDays'] as num).toInt() : 1,
         nearBanha: j['nearBanha'] != false,
         logoInitials: (j['logoInitials'] ?? '').toString(),
-        logoColor: (j['logoColor'] ?? '').toString(),
+        brandColors: _brandColors(j),
+      logoColor: (j['logoColor'] ?? '').toString(),
         description: Bilingual.fromJson(j['description']),
         address: Bilingual.fromJson(j['address']),
         offerBadge: j['offerBadge'] == null ? '' : Bilingual.fromJson(j['offerBadge']).pick(),

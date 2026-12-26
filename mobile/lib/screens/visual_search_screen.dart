@@ -133,12 +133,10 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
               ],
             )
           else ...[
-            Image.asset('assets/brand/photo-scan.webp', width: 230),
-            const SizedBox(height: 6),
             const Text.rich(
               TextSpan(text: 'شفت لبس عجبك؟ ', children: [TextSpan(text: 'البسه زيه', style: TextStyle(color: Color(0xFFFF8A3D)))]),
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.w800, height: 1.4),
+              style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800, height: 1.4),
             ),
             const SizedBox(height: 4),
             const Text(
@@ -147,7 +145,7 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
               style: TextStyle(color: Color(0xFFDCE5F2), fontSize: 14, height: 1.6),
             ),
           ],
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           Row(
             children: [
               // the photo is usually a screenshot already on the phone, so the gallery comes first (as on the website)
@@ -233,7 +231,6 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
               padding: const EdgeInsets.all(16),
               child: Text(_error!, textAlign: TextAlign.center, style: const TextStyle(color: kSale, fontWeight: FontWeight.w600)),
             ),
-          if (idle) _steps(),
           if (_result != null && _result!.noMatch)
             const Padding(
               padding: EdgeInsets.all(24),
@@ -260,7 +257,7 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 4),
                     const SectionHeader(title: 'أو تصفّح الأكثر طلباً'),
                     SizedBox(
                       height: productTileHeight(context, 156),
@@ -276,6 +273,7 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
                 );
               },
             ),
+          if (idle) _steps(),
         ],
       ),
     );
