@@ -11,6 +11,7 @@ import 'state/buyer.dart';
 import 'state/cart.dart';
 import 'state/favorites.dart';
 import 'state/saved.dart';
+import 'util/my_custom_requests.dart';
 
 /// Shopper app (Twist Store). Package: com.twist.souqna
 void main() {
@@ -24,10 +25,12 @@ void main() {
   final buyer = BuyerState(api, repo)..restore();
 
   // Link this phone to its orders whenever the list of orders changes (also after the first load).
-  void syncPush() => push.registerShopper(saved.tokens, signedIn: buyer.signedIn);
+  void syncPush() => push.registerShopper([...privateTokens.value, ...saved.tokens].take(40).toList(), signedIn: buyer.signedIn);
   saved.addListener(syncPush);
   buyer.addListener(syncPush); // signing in or out changes whose alerts this phone gets
+  privateTokens.addListener(syncPush); // «تصميم خاص» and «جهاز العروسة» pages
   saved.restore();
+  loadPrivateTokens();
   push.init();
 
   runApp(

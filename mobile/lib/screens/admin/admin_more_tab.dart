@@ -32,6 +32,7 @@ import 'admin_notify_screen.dart';
 import 'admin_products_screen.dart';
 import 'admin_qr_screen.dart';
 import 'admin_reports_screen.dart';
+import 'admin_brides_screen.dart';
 import 'admin_requests_screen.dart';
 import 'admin_reviews_screen.dart';
 import 'admin_search_words_screen.dart';
@@ -76,6 +77,7 @@ const _groups = <_Group>[
     _Item('التنبيهات', 'اللي محتاج تصرّف منك دلوقتي', Icons.notifications_active_rounded, 'home', AdminAlertsScreen()),
     _Item('طلبات الانضمام', 'محلات سجّلت بنفسها: فعّل أو ارفض', Icons.how_to_reg_rounded, 'stores', AdminApplicationsScreen(), badge: 'applications'),
     _Item('طلبات العملاء', 'تصميم خاص، ومش لاقيها نوفرهالك', Icons.inbox_rounded, 'requests', AdminRequestsScreen(), badge: 'requests'),
+    _Item('جهاز العروسة', 'جهّز اختيارات لكل عروسة وانشرها ليها', Icons.diamond_rounded, 'requests', AdminBridesScreen(), badge: 'brides'),
     _Item('خدمات المحلات', 'تصوير وتصميم بنر وغلاف', Icons.handyman_rounded, 'requests', AdminServicesScreen(), badge: 'services'),
     _Item('المنتجات والمعاينة', 'راجع واعتمد وعدّل وأخفي أي منتج', Icons.inventory_2_rounded, 'catalog', AdminProductsScreen(), badge: 'products'),
     _Item('التقييمات', 'راجع ورد وأخفي', Icons.star_rounded, 'reviews', AdminReviewsScreen()),
@@ -183,6 +185,7 @@ class _AdminMoreTabState extends State<AdminMoreTab> {
       final d = await repo.alerts();
       next.addAll({
         'requests': n(d['sourcingNew']) + n(d['customNew']),
+        'brides': n(d['bridesNew']),
         'services': n(d['servicesNew']),
         'products': n(d['productsIssues']),
         'depts': n(d['deptsPending']),

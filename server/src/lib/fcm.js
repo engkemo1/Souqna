@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { initializeApp, cert, getApps, getApp } from 'firebase-admin/app';
 import { getMessaging } from 'firebase-admin/messaging';
 import { q } from '../db/index.js';
+import { knownTokens } from './known-tokens.js';
 
 q.run(`CREATE TABLE IF NOT EXISTS fcm_devices (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -125,9 +126,7 @@ export function registerShopperDevice(token, trackTokens, buyerId = null) {
   q.run(`INSERT INTO fcm_devices (token, audience, store_id, buyer_id, updated_at) VALUES (?,?,NULL,?,datetime('now'))
     ON CONFLICT(token) DO UPDATE SET audience=excluded.audience, store_id=NULL, user_id=NULL, buyer_id=excluded.buyer_id, updated_at=excluded.updated_at`, [token, 'shopper', buyerId]);
   q.run('DELETE FROM fcm_order_links WHERE token=?', [token]);
-  const known = trackTokens.length
-    ? q.all(`SELECT track_token FROM orders WHERE track_token IN (${trackTokens.map(() => '?').join(',')})`, trackTokens).map((r) => r.track_token)
-    : [];
+  const known = knownTokens(trackTokens); // orders, and the private pages of «تصميم خاص» and «جهاز العروسة»
   for (const t of known) q.run('INSERT OR IGNORE INTO fcm_order_links (track_token, token) VALUES (?,?)', [t, token]);
   return known.length;
 }

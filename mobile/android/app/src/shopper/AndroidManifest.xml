@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Shopper app only: twistegy.com cart links open the app (and apply the coupon) when it is installed.
+    <!-- Shopper app only: twistegy.com cart, order and «جهاز العروسة» links open the app (a cart link also applies its coupon) when it is installed.
          android:autoVerify needs https://twistegy.com/.well-known/assetlinks.json to list this app's signing key. -->
     <application>
         <activity android:name=".MainActivity">
@@ -15,6 +15,10 @@
                 <data android:scheme="https" android:host="www.twistegy.com" android:pathPrefix="/track"/>
                 <data android:scheme="https" android:host="twistegy.com" android:pathPrefix="/invite"/>
                 <data android:scheme="https" android:host="www.twistegy.com" android:pathPrefix="/invite"/>
+                <data android:scheme="https" android:host="twistegy.com" android:pathPrefix="/bride/"/>
+                <data android:scheme="https" android:host="www.twistegy.com" android:pathPrefix="/bride/"/>
+                <data android:scheme="https" android:host="twistegy.com" android:pathPrefix="/jihaz"/>
+                <data android:scheme="https" android:host="www.twistegy.com" android:pathPrefix="/jihaz"/>
             </intent-filter>
         </activity>
     </application>

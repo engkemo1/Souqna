@@ -64,6 +64,7 @@ import { quote } from '../lib/cart.js';
 import { computeBasketDelivery, splitSharedDeliveryFee, platformFreeApplies, shippingCampaignOnly, getPlatformFreeShipping } from '../lib/deliveryRates.js';
 import { publicCampaigns as publicSaleCampaigns, onSaleSql } from '../lib/sale-campaigns.js';
 import { notifyStore, vapidPublicKey } from '../lib/push.js';
+import { knownTokens } from '../lib/known-tokens.js';
 import { notifyAdminFcm } from '../lib/fcm.js';
 import { waMuted, sendNewOrderAlert, notifyPlatformAlert, notifyCustomerOrderPlaced, isWhatsAppConfigured, customerWaReady } from '../lib/whatsapp.js';
 import { config } from '../config.js';
@@ -2263,7 +2264,7 @@ r.get('/track/push/key', h((_req, res) => res.json({ key: vapidPublicKey() })));
 r.post('/track/push/subscribe', h((req, res) => {
   checkRateLimit(`public:track-push:${req.ip}`, { max: 60, windowMs: 10 * 60e3, code: 'rate_limited', message: 'Too many requests. Please wait a few minutes.' });
   const b = z.object({ tokens: z.array(z.string().regex(/^[A-Za-z0-9_-]{10,40}$/)).min(1).max(40), subscription: z.object({ endpoint: z.string().url().max(600), keys: z.object({ p256dh: z.string().max(200), auth: z.string().max(100) }) }) }).parse(req.body);
-  const known = q.all(`SELECT track_token FROM orders WHERE track_token IN (${b.tokens.map(() => '?').join(',')})`, b.tokens).map((x) => x.track_token);
+  const known = knownTokens(b.tokens);
   for (const t of known) q.run('INSERT OR REPLACE INTO order_push (track_token, endpoint, p256dh, auth) VALUES (?,?,?,?)', [t, b.subscription.endpoint, b.subscription.keys.p256dh, b.subscription.keys.auth]);
   res.status(201).json({ ok: true, orders: known.length });
 }));

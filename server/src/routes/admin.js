@@ -70,6 +70,7 @@ import { listCampaigns, getCampaign, saveCampaign, setCampaignStatus, deleteCamp
 import { isWhatsAppConfigured, sourcingAskReady, sendSourcingAsk, notifyPlatformDelivery, saveWaSettings, waSettingsView, sendWaTest, sendNewOrderAlert, sendCustomerOrderTest, cartWaReady, cartWaStyles, sendCartTemplate } from '../lib/whatsapp.js';
 import { mountCashierAdmin } from './admin-cashier.js';
 import { mountCustomAdmin } from './custom-design.js';
+import { mountBrideAdmin } from './bride.js';
 import { adminStoryStores, setStoriesAllowed, setAllStoriesAllowed, adminActiveStories, adminRemoveStory, addPlatformStory, searchStoryProducts, PLATFORM_MAX_ACTIVE, PLATFORM_HOURS } from '../lib/stories.js';
 import { saveStoryImage, saveStoryVideo, looksLikeVideo, deleteStoryVideo, HQ_VIDEO_MAX_SECONDS, HQ_VIDEO_MAX_BYTES } from '../lib/story-video.js';
 import { cashierAccess } from '../lib/cashier-access.js';
@@ -1650,6 +1651,8 @@ r.patch('/sourcing/:id', h((req, res) => {
 
 /* custom clothing requests («تصميم خاص») */
 mountCustomAdmin(r);
+/* «جهاز العروسة» */
+mountBrideAdmin(r);
 
 r.delete('/sourcing/:id', h((req, res) => {
   const row = q.get('SELECT id FROM sourcing_requests WHERE id=?', [Number(req.params.id)]);
@@ -1704,6 +1707,7 @@ r.get('/notifications', h((req, res) => {
     services, servicesNew: q.val("SELECT COUNT(*) FROM service_requests WHERE status='new'"),
     sourcing: q.all("SELECT id, number, title, created_at AS at FROM sourcing_requests WHERE created_at > ? ORDER BY created_at DESC LIMIT 10", [since]), sourcingNew: q.val("SELECT COUNT(*) FROM sourcing_requests WHERE status IN ('new','approved')"),
     custom: q.all("SELECT id, number, name, created_at AS at FROM custom_requests WHERE created_at > ? ORDER BY created_at DESC LIMIT 10", [since]), customNew: q.val("SELECT COUNT(*) FROM custom_requests WHERE status='new' OR (seen_at IS NULL AND status IN ('contacted','agreed') AND updated_at > created_at)"),
+    brides: q.all("SELECT id, number, name, created_at AS at FROM bride_requests WHERE created_at > ? ORDER BY created_at DESC LIMIT 10", [since]), bridesNew: q.val("SELECT COUNT(*) FROM bride_requests WHERE seen_at IS NULL AND status NOT IN ('delivered','cancelled')"),
     deptsPending: pendingDepts.length, deptPendingItems: pendingDepts.map((d) => ({ id: d.id, name: d.name_ar })),
     productsIssues: countProductsWithIssues(),
     waUpgradeNew: waAsks.length, waUpgrade: waAsks.filter((x) => x.at > since),

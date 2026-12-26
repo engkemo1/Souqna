@@ -40,6 +40,8 @@ const Request = lazy(() => import('./pages/market/Request.jsx'));
 const CustomDesign = lazy(() => import('./pages/market/CustomDesign.jsx'));
 const CustomTrack = lazy(() => import('./pages/market/CustomTrack.jsx'));
 const SizesJoin = lazy(() => import('./pages/market/SizesJoin.jsx'));
+const Bride = lazy(() => import('./pages/market/Bride.jsx'));
+const BrideBox = lazy(() => import('./pages/market/BrideBox.jsx'));
 const ServicesHub = lazy(() => import('./pages/market/ServicesHub.jsx'));
 const BanhaRunner = lazy(() => import('./pages/market/BanhaRunner.jsx'));
 const Pos = lazy(() => import('./pages/pos/Pos.jsx'));
@@ -96,6 +98,7 @@ const AdminSubscriptions = lazy(() => import('./pages/admin/Subscriptions.jsx'))
 const AdminServices = lazy(() => import('./pages/admin/Services.jsx'));
 const AdminSourcing = lazy(() => import('./pages/admin/Sourcing.jsx'));
 const AdminCustomRequests = lazy(() => import('./pages/admin/CustomRequests.jsx'));
+const AdminBrides = lazy(() => import('./pages/admin/Brides.jsx'));
 const AdminGuide = lazy(() => import('./pages/admin/AdminGuide.jsx'));
 const AdminBuyers = lazy(() => import('./pages/admin/Buyers.jsx'));
 const AdminPhotos = lazy(() => import('./pages/admin/Photos.jsx'));
@@ -189,6 +192,8 @@ const router = createBrowserRouter([
       { path: '/custom-design/new', element: <CustomDesign draw /> },
       { path: '/custom/:token', element: <CustomTrack /> },
       { path: '/sizes/:token', element: <SizesJoin /> },
+      { path: '/jihaz', element: <Bride /> },
+      { path: '/bride/:token', element: <BrideBox /> },
       { path: '/services', element: <ServicesHub /> },
       { path: '/request/:token', element: <Request /> },
       { path: '/play/banha', element: <BanhaRunner /> },
@@ -261,6 +266,8 @@ const router = createBrowserRouter([
           { path: 'services', element: <AdminServices /> },
           { path: 'sourcing', element: <AdminSourcing /> },
           { path: 'custom-requests', element: <AdminCustomRequests /> },
+          { path: 'brides', element: <AdminBrides /> },
+          { path: 'brides/:id', element: <AdminBrides /> },
           { path: 'guide', element: <AdminGuide /> },
           { path: 'buyers', element: <AdminBuyers /> },
           { path: 'photos', element: <AdminPhotos /> },

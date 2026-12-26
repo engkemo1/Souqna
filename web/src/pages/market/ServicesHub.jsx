@@ -18,6 +18,7 @@ export default function ServicesHub() {
     { key: 'visual', to: '/visual', img: '/brand/svc-visual.webp', cta: ar ? 'ارفع صورة' : 'Upload a photo', title: ar ? 'بحث بصورة' : 'Search by photo' },
     { key: 'request', to: '/request?from=home-sourcing', img: '/brand/svc-request.webp', cta: ar ? 'ابعت طلبك' : 'Send a request', title: ar ? 'مش لاقيها؟ نوفرهالك' : 'Can’t find it? We’ll get it' },
     ar && { key: 'design', to: '/custom-design', img: '/brand/svc-design.webp', cta: 'ابعت تصميمك', title: 'تصميم خاص' },
+    ar && { key: 'bride', to: '/jihaz', img: '/brand/svc-bride.webp', cta: 'اكتبي جهازك', title: 'جهاز العروسة' },
     { key: 'track', to: '/track', img: '/brand/svc-track.webp', cta: ar ? 'تتبّع الطلب' : 'Track order', title: ar ? 'تتبّع طلبي' : 'Track my order' },
   ].filter(Boolean);
 

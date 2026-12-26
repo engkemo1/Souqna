@@ -48,14 +48,14 @@ function MyRequests() {
   );
 }
 
-function Photos({ files, setFiles }) {
+export function PhotosField({ files, setFiles, label = 'ارفع صور لشكل شبه اللي في دماغك (لحد 5)' }) {
   const [urls, setUrls] = useState([]); const [busy, setBusy] = useState(false);
   useEffect(() => { const u = files.map((f) => URL.createObjectURL(f)); setUrls(u); return () => u.forEach((x) => URL.revokeObjectURL(x)); }, [files]);
   const add = async (list) => { setBusy(true); const ok = []; for (const f of [...list].slice(0, MAX_PHOTOS - files.length)) ok.push(await shrinkPhoto(f)); setFiles((x) => [...x, ...ok].slice(0, MAX_PHOTOS)); setBusy(false); };
   return (
     <div className="flex flex-wrap gap-2.5">
       {urls.map((u, i) => <span key={u} className="relative h-24 w-24 overflow-hidden rounded-2xl border border-line"><img src={u} alt={`صورة ${i + 1}`} className="h-full w-full object-cover" /><button type="button" aria-label="شيل الصورة" onClick={() => setFiles((x) => x.filter((_, j) => j !== i))} className="absolute end-1 top-1 grid h-7 w-7 place-items-center rounded-full bg-black/60 text-white"><X className="h-4 w-4" /></button></span>)}
-      {files.length < MAX_PHOTOS && <label className={cx('grid h-24 cursor-pointer place-items-center rounded-2xl border border-dashed border-line-strong text-center text-[13px] font-semibold hover:bg-surface focus-within:shadow-ring', files.length ? 'w-24' : 'w-full', busy && 'opacity-60')}><span className="flex flex-col items-center gap-1.5"><ImagePlus className="h-6 w-6 text-[#F8620A]" />{busy ? 'لحظة…' : files.length ? 'كمان صورة' : 'ارفع صور لشكل شبه اللي في دماغك (لحد 5)'}</span><input type="file" accept="image/*" multiple className="sr-only" disabled={busy} onChange={(e) => { const l = [...e.target.files]; e.target.value = ''; add(l); }} /></label>}
+      {files.length < MAX_PHOTOS && <label className={cx('grid h-24 cursor-pointer place-items-center rounded-2xl border border-dashed border-line-strong text-center text-[13px] font-semibold hover:bg-surface focus-within:shadow-ring', files.length ? 'w-24' : 'w-full', busy && 'opacity-60')}><span className="flex flex-col items-center gap-1.5"><ImagePlus className="h-6 w-6 text-[#F8620A]" />{busy ? 'لحظة…' : files.length ? 'كمان صورة' : label}</span><input type="file" accept="image/*" multiple className="sr-only" disabled={busy} onChange={(e) => { const l = [...e.target.files]; e.target.value = ''; add(l); }} /></label>}
     </div>
   );
 }
@@ -134,7 +134,7 @@ export default function CustomDesign({ draw = false }) {
             <button type="button" onClick={() => setDesigning(true)} className="mb-4 flex w-full items-center gap-3 rounded-2xl border border-[#F8620A] bg-[#FFF3EB] p-3.5 text-start transition hover:brightness-[.98]"><span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-[#F8620A] text-white"><PenTool className="h-6 w-6" /></span><span className="min-w-0 flex-1"><b className="block text-[15px] text-[#03244D]">صمّمها دلوقتي وشوف شكلها</b><span className="block text-[13px] text-[#43516a]">تيشيرت، هودي، بولو، كاب.. حط اللوجو والكلام عليها بنفسك</span></span><ChevronLeft className="h-5 w-5 shrink-0 text-[#B03A00]" /></button>
           ))}
           <p className="mb-2 text-sm font-semibold">صور <span className="font-normal text-muted">(اختياري)</span></p>
-          <Photos files={photos} setFiles={setPhotos} />
+          <PhotosField files={photos} setFiles={setPhotos} />
           <div className="mt-4"><Field label="احكيلنا عاوز إيه" optional={drawn ? 'اختياري' : undefined} error={errors.details} id="cd-details"><Textarea rows={4} value={f.details} onChange={set('details')} placeholder={HINT[f.kind] || HINT.graduation} maxLength={1500} /></Field></div>
           <div className="mt-4 grid grid-cols-2 gap-3">
             <Field label="العدد" optional="اختياري" error={errors.qty}><Input dir="ltr" inputMode="numeric" value={f.qty} onChange={(e) => setF({ ...f, qty: typePhone(e.target.value).replace(/\D/g, '').slice(0, 6) })} placeholder={tailored ? '1' : '50'} className="text-start" /></Field>

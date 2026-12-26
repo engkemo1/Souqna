@@ -7,7 +7,7 @@ import crypto from 'node:crypto';
 import sharp from 'sharp';
 import { q, db, insert, tx } from '../db/index.js';
 import { AppError } from './errors.js';
-import { notifyBuyer } from './buyers.js';
+import { notifyPrivate } from './private-push.js';
 
 export const CUSTOM_KINDS = ['graduation', 'company', 'restaurant', 'team', 'baby', 'dress', 'suit', 'event', 'other'];
 export const CUSTOM_STATUSES = ['new', 'contacted', 'quoted', 'agreed', 'in_progress', 'done', 'cancelled'];
@@ -80,7 +80,7 @@ export function requestView(x) {
 /** Sizes can change until the workshop starts cutting. */
 export const sizesOpen = (x) => !!x.sizes_token && !['in_progress', 'done', 'cancelled'].includes(x.status);
 
-const tell = (x, title, body) => { if (x.buyer_id) notifyBuyer(x.buyer_id, { kind: 'custom', title, body, url: `/custom/${x.track_token}` }); };
+const tell = (x, title, body) => notifyPrivate({ token: x.track_token, buyerId: x.buyer_id, kind: 'custom', title, body, url: `/custom/${x.track_token}` });
 
 export async function sendOffer(x, { price, deposit, days, note }, file) {
   if (['done', 'cancelled'].includes(x.status)) throw new AppError(409, 'custom_closed', 'الطلب ده مقفول. غيّر حالته الأول.');

@@ -38,6 +38,12 @@ void main() {
     expect('${at('/join?from=app').uri}', 'https://twistegy.com/join?from=app');
   });
 
+  test('the bride page opens on its own screen', () {
+    expect(at('/jihaz').kind, LinkKind.bride);
+    expect(at('/bride/AbCdEf123456').kind, LinkKind.bridePage);
+    expect(at('https://twistegy.com/bride/AbCdEf123456').a, 'AbCdEf123456');
+  });
+
   test('everything else goes outside, and a broken address does nothing', () {
     expect(at('tel:01206928670').kind, LinkKind.outside);
     expect(at('mailto:a@b.com').kind, LinkKind.outside);

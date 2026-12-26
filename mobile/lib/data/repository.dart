@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '../api/api_client.dart';
+import '../models/bride.dart';
 import '../models/address.dart';
 import '../models/bilingual.dart';
 import '../models/growth.dart';
@@ -221,6 +222,25 @@ class Repository {
 
   /// The custom requests of the signed-in shopper (empty for a guest).
   Future<List<Map<String, dynamic>>> customRequests() async => _list(_map(await _api.get('/custom-mine'))['items']);
+
+  /// «جهاز العروسة»: her list, budget and photos. Returns the number and the token of her page.
+  Future<({String number, String token})> createBride(Map<String, String> fields, {List<List<int>> photos = const []}) async {
+    final j = _map(await _api.postFiles('/brides', field: 'photos', files: [for (var i = 0; i < photos.length; i++) MapEntry('photo-${i + 1}.jpg', photos[i])], fields: fields));
+    return (number: (j['number'] ?? '').toString(), token: (j['token'] ?? '').toString());
+  }
+
+  Future<List<Map<String, dynamic>>> myBrides() async => _list(_map(await _api.get('/bride-mine'))['items']);
+  static BrideRequest _bride(Object? j) => BrideRequest.fromJson(_map(_map(j)['request']));
+  Future<BrideRequest> bride(String token) async => _bride(await _api.get('/bride/$token'));
+
+  /// How many she wants of one choice; 0 = not this one.
+  Future<BrideRequest> bridePick(String token, int option, int qty) async => _bride(await _api.post('/bride/$token/pick', {'option': option, 'qty': qty}));
+  Future<BrideRequest> brideMore(String token, int item, String note) async => _bride(await _api.post('/bride/$token/items/$item/more', {'note': note}));
+  Future<BrideRequest> brideConfirm(String token) async => _bride(await _api.post('/bride/$token/confirm'));
+  Future<BrideRequest> brideMessage(String token, String body) async => _bride(await _api.post('/bride/$token/message', {'body': body}));
+  Future<BrideRequest> brideAddItem(String token, Map<String, dynamic> item) async => _bride(await _api.post('/bride/$token/items', item));
+  Future<BrideRequest> brideEditItem(String token, int id, Map<String, dynamic> body) async => _bride(await _api.patch('/bride/$token/items/$id', body));
+  Future<BrideRequest> brideRemoveItem(String token, int id) async => _bride(await _api.delete('/bride/$token/items/$id'));
 
   /// «مش لاقيها؟ نوفرهالك»: ask Twist to source an item. Returns the request number.
   Future<String> sendSourcing(Map<String, String> fields, {List<int>? photo}) async {

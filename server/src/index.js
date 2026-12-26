@@ -17,6 +17,7 @@ import publicRoutes, { loadSharedLook } from './routes/public.js';
 import ownerRoutes from './routes/owner.js';
 import authRoutes from './routes/auth.js';
 import customDesignRoutes from './routes/custom-design.js';
+import brideRoutes from './routes/bride.js';
 import adminRoutes from './routes/admin.js';
 import cashierRoutes from './routes/cashier.js';
 import posRoutes from './routes/pos.js';
@@ -284,7 +285,7 @@ app.get('/sitemap.xml', (_req, res) => {
 app.use((req, res, next) => {
   // internal search results, request forms and store "shop" filter/sort pages are for shoppers, not for Google (they were showing up as thin duplicate pages)
   // private / transactional app screens (also disallowed in robots.txt): never index them if a crawler ignores robots
-  if (/^\/(account|market-cart|favorites|market-checkout|market-order-success|login|register|visual|track|admin|dashboard|pos|compare|room|scan|setup|invite|custom|sizes)(\/|$)/.test(req.path)) res.set('X-Robots-Tag', 'noindex');
+  if (/^\/(account|market-cart|favorites|market-checkout|market-order-success|login|register|visual|track|admin|dashboard|pos|compare|room|scan|setup|invite|custom|sizes|bride)(\/|$)/.test(req.path)) res.set('X-Robots-Tag', 'noindex');
   if (req.path === '/search' || req.path === '/request' || req.path.startsWith('/request/') || /^\/s\/[^/]+\/(shop|search|categories|favorites)\/?$/.test(req.path)) res.set('X-Robots-Tag', 'noindex, follow');
   if (req.path.startsWith('/s/')) {
     const [, , slug, ...tail] = req.path.split('/');
@@ -342,6 +343,7 @@ app.get('/api/version', (req, res) => {
 });
 app.use('/api/auth', authRoutes);
 app.use('/api', customDesignRoutes);
+app.use('/api', brideRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/cashier/v1', cashierRoutes);
 app.use('/api/pos-remote', posRemoteRoutes); // phone used as a barcode scanner for the cashier on a computer
@@ -608,13 +610,14 @@ if (fs.existsSync(config.webDist)) {
   // the offline cache would keep the page as if it were the script and the screen would break until a reload.
   app.get(/^\/assets\//, (_req, res) => res.status(404).type('text/plain').send('Not found'));
   // first path segment of every page the web app really has (App.jsx); anything else is a 404
-  const KNOWN_APP_ROUTES = /^\/(stores|search|c|market-cart|market-checkout|market-order-success|favorites|visual|login|register|setup|track|join|account|look|look-of-day|a|legal|about|categories|compare|custom-design|custom|sizes|invite|room|services|request|play|pos|scan|s|dashboard|admin)(\/|$)/;
+  const KNOWN_APP_ROUTES = /^\/(stores|search|c|market-cart|market-checkout|market-order-success|favorites|visual|login|register|setup|track|join|account|look|look-of-day|a|legal|about|categories|compare|custom-design|custom|sizes|bride|jihaz|invite|room|services|request|play|pos|scan|s|dashboard|admin)(\/|$)/;
   // public pages without their own route above: each needs its own title/description, otherwise they all repeat the home page's
   const APP_PAGE_SEO = {
     '/about': ['عن تويست | سوق الملابس أونلاين', 'تويست سوق أونلاين بيجمع محلات الملابس في مكان واحد. اطلب من بيتك، ادفع عند الاستلام، وإحنا نوصّلك.', 'عن تويست'],
     '/categories': ['كل أقسام الملابس والأزياء في بنها | Twist', 'تصفّح كل أقسام تويست: حريمي ورجالي وأطفال وأحذية وشنط وإكسسوارات من محلات بنها، واطلب أونلاين بسهولة.', 'كل الأقسام'],
     '/services': ['خدمات تويست: بحث بصورة وتصميم خاص | Twist بنها', 'خدمات تويست غير التسوّق العادي: مساعدة الستايل تويلا، البحث بصورة، طلب منتج مش لاقيه، تصميم خاص وتتبّع الطلب.', 'خدمات تويست'],
     '/custom-design': ['تصميم ملابس حسب الطلب في بنها | Twist', 'أي تصميم ملابس في دماغك بيتنفّذ لك: يونيفورم وتيشيرتات وفساتين وأكتر. ابعت فكرتك أو صورتك لتويست بنها ونتواصل معاك.', 'تصميم ملابس حسب الطلب'],
+    '/jihaz': ['جهاز العروسة من تويست | اختاري كل حاجة من مكانك', 'اكتبي اللي محتاجاه في جهازك وميزانيتك، وتويست تجهّزلك اختيارات بالصور والأسعار على قد ميزانيتك، وانتي تختاري من بيتك.', 'جهاز العروسة'],
     '/legal/privacy': ['الخصوصية وحماية البيانات | Twist بنها', 'تفاصيل الخصوصية وحماية بياناتك على منصة تويست بنها، وإزاي تتواصل معانا بخصوصها.', 'الخصوصية وحماية البيانات'],
     '/legal/terms': ['الشروط والأحكام | Twist بنها', 'شروط وأحكام استخدام منصة تويست بنها للتسوق من محلات الملابس أونلاين.', 'الشروط والأحكام'],
   };

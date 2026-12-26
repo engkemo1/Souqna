@@ -20,10 +20,10 @@ const KIND_AR = { graduation: 'دفعة تخرّج', company: 'شركة', restau
 const TONE = { new: 'warning', contacted: 'info', quoted: 'info', agreed: 'success', in_progress: 'violet', done: 'success', cancelled: 'danger' };
 
 const OFFER_AR = { sent: ['مستني رد العميل', 'info'], accepted: ['العميل وافق', 'success'], changes: ['العميل طلب تعديل', 'warning'], replaced: ['اتبدل بعرض أحدث', 'neutral'] };
-const digits = (v) => v.replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 0x0660).replace(/\D/g, '');
+export const digits = (v) => v.replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 0x0660).replace(/\D/g, '');
 const trackUrl = (r) => `${window.location.origin}/custom/${r.track_token}`;
 
-function PhotoPick({ file, onFile, label = 'صورة' }) {
+export function PhotoPick({ file, onFile, label = 'صورة' }) {
   const [url, setUrl] = useState('');
   useEffect(() => { if (!file) { setUrl(''); return undefined; } const u = URL.createObjectURL(file); setUrl(u); return () => URL.revokeObjectURL(u); }, [file]);
   if (url) return <span className="relative h-10 w-10 shrink-0 overflow-hidden rounded-lg"><img src={url} alt="" className="h-full w-full object-cover" /><button type="button" aria-label="شيل الصورة" onClick={() => onFile(null)} className="absolute inset-0 grid place-items-center bg-black/45 text-white"><X className="h-4 w-4" /></button></span>;
@@ -72,9 +72,9 @@ function OfferForm({ r, onChanged }) {
   );
 }
 
-function Chat({ r, onChanged, onZoom }) {
+export function Chat({ r, path, onChanged, onZoom }) {
   const toast = useToast(); const [body, setBody] = useState(''); const [photo, setPhoto] = useState(null); const [busy, setBusy] = useState(false);
-  const send = async (e) => { e.preventDefault(); setBusy(true); const fd = new FormData(); if (body.trim()) fd.set('body', body.trim()); if (photo) fd.set('photo', photo); try { await adminApi(`/custom-requests/${r.id}/message`, { method: 'POST', body: fd }); setBody(''); setPhoto(null); onChanged(); } catch (x) { toast({ tone: 'error', title: x.message }); } setBusy(false); };
+  const send = async (e) => { e.preventDefault(); setBusy(true); const fd = new FormData(); if (body.trim()) fd.set('body', body.trim()); if (photo) fd.set('photo', photo); try { await adminApi(`${path}/message`, { method: 'POST', body: fd }); setBody(''); setPhoto(null); onChanged(); } catch (x) { toast({ tone: 'error', title: x.message }); } setBusy(false); };
   return (
     <div>
       {r.messages.length > 0 && <ul className="mb-3 max-h-72 space-y-2 overflow-y-auto">{r.messages.map((m) => <li key={m.id} className={cx('max-w-[90%] rounded-xl px-3 py-2 text-sm', m.who === 'customer' ? 'bg-amber-50 text-amber-950' : 'ms-auto bg-surface')}><b className="text-[13px]">{m.who === 'customer' ? r.name : 'إحنا'}</b> <span className="text-xs text-muted">{fmtDateTime(m.createdAt)}</span>{m.image && <button type="button" onClick={() => onZoom(m.image)} className="mt-1 block"><img src={m.image} alt="صورة مرفقة" loading="lazy" className="max-h-32 rounded-lg" /></button>}{m.body && <p className="whitespace-pre-line break-words">{m.body}</p>}</li>)}</ul>}
@@ -94,7 +94,7 @@ function SizesBox({ r }) {
   );
 }
 
-const Fold = ({ title, open, onOpen, children }) => <details open={open} onToggle={(e) => e.currentTarget.open && onOpen?.()} className="mt-2 rounded-xl border border-line"><summary className="cursor-pointer select-none px-3 py-2.5 text-sm font-semibold">{title}</summary><div className="border-t border-line p-3">{children}</div></details>;
+export const Fold = ({ title, open, onOpen, children }) => <details open={open} onToggle={(e) => e.currentTarget.open && onOpen?.()} className="mt-2 rounded-xl border border-line"><summary className="cursor-pointer select-none px-3 py-2.5 text-sm font-semibold">{title}</summary><div className="border-t border-line p-3">{children}</div></details>;
 
 function Row({ r, pick, stores, onChanged, onZoom }) {
   const toast = useToast();
@@ -140,7 +140,7 @@ function Row({ r, pick, stores, onChanged, onZoom }) {
       </div>
       <div className="mt-3">
         {!['done', 'cancelled'].includes(r.status) && <Fold title={<span className="inline-flex items-center gap-2"><Tag className="h-4 w-4 text-[#F8620A]" />عرض السعر {r.offers.length ? `· ${fmtNum(r.offers[0].price)} ج.م · ${OFFER_AR[r.offers[0].status]?.[0]}` : '· لسه'}</span>}><OfferForm key={r.offers[0]?.id || 0} r={r} onChanged={onChanged} /></Fold>}
-        <Fold onOpen={seen} title={<span className="inline-flex items-center gap-2"><MessageCircle className="h-4 w-4 text-[#F8620A]" />الرسايل {r.messages.length ? `· ${r.messages.length}` : ''}</span>}><Chat r={r} onChanged={onChanged} onZoom={onZoom} /></Fold>
+        <Fold onOpen={seen} title={<span className="inline-flex items-center gap-2"><MessageCircle className="h-4 w-4 text-[#F8620A]" />الرسايل {r.messages.length ? `· ${r.messages.length}` : ''}</span>}><Chat r={r} path={`/custom-requests/${r.id}`} onChanged={onChanged} onZoom={onZoom} /></Fold>
         {r.sizes.people.length > 0 && <Fold title={<span className="inline-flex items-center gap-2"><Users className="h-4 w-4 text-[#F8620A]" />المقاسات · {r.sizes.people.length}{r.qty ? ` من ${r.qty}` : ''}</span>}><SizesBox r={r} /></Fold>}
         <Fold title={`المنفّذ والملاحظات ${r.agreed_price != null ? `· ${fmtNum(r.agreed_price)} ج.م` : ''}`}>
           <div className="space-y-3">

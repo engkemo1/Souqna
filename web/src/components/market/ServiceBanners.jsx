@@ -24,6 +24,7 @@ export default function ServiceBanners() {
       img: '/brand/banner-request.webp', bx: 61.6, bm: 20, bd: 36 },
     { k: 'design', to: '/custom-design', Icon: Shirt, tone: 'linear-gradient(110deg,#0b1f42 35%,#2a4f8c)', kicker: ar ? 'تصميم خاص' : 'Custom made', title: ar ? 'صمّم لبسك بنفسك' : 'Design your own clothes', body: ar ? 'يونيفورم شركتك، تيشيرتات فريقك، فستان بتصميمك. قولنا فكرتك ونجهّزها.' : 'Uniforms, team tees, dresses. Tell us the idea.', cta: ar ? 'ابعت تصميمك' : 'Send your design', tile: ar ? 'تصميم ملابس' : 'Custom design',
       img: '/brand/banner-design.webp', bx: 46.9, bm: 31, bd: 27 },
+    ...(ar ? [{ k: 'bride', full: true, noTile: true, to: '/jihaz', title: 'جهاز العروسة', cta: 'اكتبي جهازك', img: '/brand/bn-bride.webp', tone: '#0b1f42' }] : []),
     { k: 'store', to: '/join', Icon: Store, tone: 'linear-gradient(110deg,#064e3b 35%,#0f766e)', kicker: ar ? 'لصاحب المحل' : 'For store owners', title: ar ? 'عندك محل؟ افتحه أونلاين' : 'Have a store? Sell online', body: ar ? 'اعرض منتجاتك لآلاف العملاء واستقبل الطلبات من مكان واحد.' : 'Show your products to thousands of shoppers.', cta: ar ? 'افتح محلك' : 'Open your store', tile: ar ? 'افتح محلك' : 'Open a store',
       img: '/brand/banner-store.webp', bx: 50.5, bm: 15, bd: 10 },
   ];

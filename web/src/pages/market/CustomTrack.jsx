@@ -19,17 +19,17 @@ import { shrinkPhoto } from '../../lib/imageTools.js';
 import { GARMENTS, SIDE_AR, fabricName } from '../../lib/garments.js';
 import { KIND_AR, GROUP_KINDS, STATUS_AR, STEPS, stepOf, rememberRequest, forgetRequest } from '../../lib/customDesign.js';
 import { CustomShell } from './CustomDesign.jsx';
+import OrderPushBanner from '../../components/track/OrderPushBanner.jsx';
 
-const Card = ({ title, icon: Icon, end, children, className }) => <section className={cx('rounded-3xl border border-line bg-elevated p-4 sm:p-6', className)}>{title && <div className="mb-3 flex items-center justify-between gap-2"><h2 className="flex items-center gap-2 font-semibold">{Icon && <Icon className="h-5 w-5 text-[#F8620A]" />}{title}</h2>{end}</div>}{children}</section>;
-const when = (d) => { try { return new Date(`${String(d).replace(' ', 'T')}Z`).toLocaleString('ar-EG-u-nu-latn', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }); } catch { return ''; } };
+export const Card = ({ title, icon: Icon, end, children, className }) => <section className={cx('rounded-3xl border border-line bg-elevated p-4 sm:p-6', className)}>{title && <div className="mb-3 flex items-center justify-between gap-2"><h2 className="flex items-center gap-2 font-semibold">{Icon && <Icon className="h-5 w-5 text-[#F8620A]" />}{title}</h2>{end}</div>}{children}</section>;
+export const when = (d) => { try { return new Date(`${String(d).replace(' ', 'T')}Z`).toLocaleString('ar-EG-u-nu-latn', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }); } catch { return ''; } };
 
-function Steps({ status }) {
-  const at = stepOf(status);
+export function StepLine({ steps, at, done }) {
   return (
-    <ol className="mt-5 flex">{STEPS.map(([s, label], i) => (
-      <li key={s} className="relative flex min-w-0 flex-1 flex-col items-center gap-1.5 text-center" aria-current={i === at ? 'step' : undefined}>
+    <ol className="mt-5 flex">{steps.map((label, i) => (
+      <li key={label} className="relative flex min-w-0 flex-1 flex-col items-center gap-1.5 text-center" aria-current={i === at ? 'step' : undefined}>
         {i > 0 && <span className={cx('absolute start-[-50%] top-[13px] h-0.5 w-full', i <= at ? 'bg-[#F8620A]' : 'bg-line')} aria-hidden="true" />}
-        <span className={cx('relative z-[1] grid h-7 w-7 place-items-center rounded-full text-xs font-bold', i < at || status === 'done' ? 'bg-[#F8620A] text-white' : i === at ? 'bg-[#F8620A] text-white ring-4 ring-[#FFE3D1]' : 'bg-surface text-muted')}>{i < at || status === 'done' ? <Check className="h-4 w-4" /> : i + 1}</span>
+        <span className={cx('relative z-[1] grid h-7 w-7 place-items-center rounded-full text-xs font-bold', i < at || done ? 'bg-[#F8620A] text-white' : i === at ? 'bg-[#F8620A] text-white ring-4 ring-[#FFE3D1]' : 'bg-surface text-muted')}>{i < at || done ? <Check className="h-4 w-4" /> : i + 1}</span>
         <span className={cx('text-xs leading-tight sm:text-[13px]', i <= at ? 'font-semibold' : 'text-muted')}>{label}</span>
       </li>
     ))}</ol>
@@ -87,12 +87,12 @@ function Sizes({ x, act, remove }) {
   );
 }
 
-function Messages({ x, act, onZoom }) {
+export function Messages({ x, act, onZoom, title = 'كلّمنا على الطلب' }) {
   const [body, setBody] = useState(''); const [photo, setPhoto] = useState(null); const [busy, setBusy] = useState(false); const [url, setUrl] = useState('');
   useEffect(() => { if (!photo) { setUrl(''); return undefined; } const u = URL.createObjectURL(photo); setUrl(u); return () => URL.revokeObjectURL(u); }, [photo]);
   const send = async (e) => { e.preventDefault(); if (!body.trim() && !photo) return; setBusy(true); const fd = new FormData(); if (body.trim()) fd.set('body', body.trim()); if (photo) fd.set('photo', photo); const ok = await act('/message', fd); setBusy(false); if (ok) { setBody(''); setPhoto(null); } };
   return (
-    <Card title="كلّمنا على الطلب" icon={MessageCircle}>
+    <Card title={title} icon={MessageCircle}>
       {x.messages.length > 0 && <ul className="mb-4 space-y-2.5">{x.messages.map((m) => <li key={m.id} className={cx('flex', m.who === 'customer' ? 'justify-start' : 'justify-end')}><div className={cx('max-w-[85%] rounded-2xl px-3.5 py-2.5 text-[15px] leading-6', m.who === 'customer' ? 'bg-[#03244D] text-white' : 'bg-surface')}>{m.who === 'team' && <b className="block text-[13px] text-[#B03A00]">فريق تويست</b>}{m.image && <button type="button" onClick={() => onZoom(m.image)} className="my-1 block"><img src={m.image} alt="صورة مرفقة" className="max-h-56 rounded-xl" /></button>}{m.body && <p className="whitespace-pre-line break-words">{m.body}</p>}<span className={cx('mt-0.5 block text-xs', m.who === 'customer' ? 'text-white/70' : 'text-muted')}>{when(m.createdAt)}</span></div></li>)}</ul>}
       <form onSubmit={send}>
         {url && <span className="relative mb-2 inline-block h-20 w-20 overflow-hidden rounded-xl"><img src={url} alt="" className="h-full w-full object-cover" /><button type="button" aria-label="شيل الصورة" onClick={() => setPhoto(null)} className="absolute end-1 top-1 grid h-6 w-6 place-items-center rounded-full bg-black/60 text-white"><X className="h-3.5 w-3.5" /></button></span>}
@@ -124,9 +124,10 @@ export default function CustomTrack() {
         <Card>
           <p className="text-sm text-muted"><span dir="ltr">{x.number}</span> · {when(x.createdAt)}</p>
           <h1 className="mt-1 font-display text-xl font-bold sm:text-2xl">{x.item || KIND_AR[x.kind]}</h1>
-          {x.status === 'cancelled' ? <p className="mt-3 inline-flex rounded-full bg-red-50 px-3.5 py-1.5 text-sm font-semibold text-red-700">{STATUS_AR.cancelled}</p> : <><p className="mt-1 text-[15px] font-semibold text-[#B03A00]">{STATUS_AR[x.status]}</p><Steps status={x.status} /></>}
+          {x.status === 'cancelled' ? <p className="mt-3 inline-flex rounded-full bg-red-50 px-3.5 py-1.5 text-sm font-semibold text-red-700">{STATUS_AR.cancelled}</p> : <><p className="mt-1 text-[15px] font-semibold text-[#B03A00]">{STATUS_AR[x.status]}</p><StepLine steps={STEPS.map(([, l]) => l)} at={stepOf(x.status)} done={x.status === 'done'} /></>}
           <div className="mt-5 flex flex-wrap gap-2 border-t border-line pt-4"><Button size="sm" variant="secondary" icon={Copy} onClick={() => navigator.clipboard?.writeText(`${window.location.origin}${path}`).then(() => toast({ title: 'اللينك اتنسخ' })).catch(() => {})}>احفظ لينك الطلب</Button><Button size="sm" variant="ghost" icon={MessageCircle} href={`https://wa.me/${SALES_WHATSAPP}?text=${encodeURIComponent(`بخصوص طلب التصميم ${x.number}`)}`} target="_blank" rel="noreferrer">واتساب</Button></div>
         </Card>
+        <OrderPushBanner tokens={[x.token]} text="عاوز يوصلك إشعار أول ما عرض السعر أو الرد ييجي؟" />
         <Offer x={x} act={act} onZoom={setZoom} />
         <Sizes x={x} act={act} remove={remove} />
         <Messages x={x} act={act} onZoom={setZoom} />

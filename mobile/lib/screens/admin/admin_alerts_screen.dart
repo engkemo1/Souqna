@@ -5,6 +5,7 @@ import '../../data/admin_repository.dart';
 import '../../theme.dart';
 import '../../widgets/app_chrome.dart';
 import '../../widgets/app_states.dart';
+import 'admin_brides_screen.dart';
 import 'admin_deliveries_screen.dart';
 import 'admin_departments_screen.dart';
 import 'admin_product_review_screen.dart';
@@ -49,6 +50,7 @@ class _AdminAlertsScreenState extends State<AdminAlertsScreen> {
       depts: _i(n['deptsPending']),
       sourcing: _i(n['sourcingNew']),
       custom: _i(n['customNew']),
+      brides: _i(n['bridesNew']),
       services: _i(n['servicesNew']),
     );
   }
@@ -81,6 +83,7 @@ class _AdminAlertsScreenState extends State<AdminAlertsScreen> {
               if (a.productIssues > 0) _row(Icons.inventory_2_outlined, 'منتجات فيها مشاكل', 'قسم غلط، صور ضعيفة، بيانات ناقصة', a.productIssues, kOrangeInk, () => _open(const AdminProductReviewScreen())),
               if (a.depts > 0) _row(Icons.category_outlined, 'أقسام جديدة مستنية موافقة', 'وافق أو ارفض', a.depts, kOrangeInk, () => _open(const AdminDepartmentsScreen())),
               if (a.custom > 0) _row(Icons.checkroom_outlined, 'طلبات تصميم خاص جديدة', 'كلّم العميل وحدّد السعر', a.custom, kOrangeInk, () => _open(const AdminRequestsScreen())),
+              if (a.brides > 0) _row(Icons.diamond_outlined, 'جهاز العروسة', 'طلب جديد أو رد مستنيك', a.brides, kOrangeInk, () => _open(const AdminBridesScreen())),
               if (a.sourcing > 0) _row(Icons.search, 'طلبات «مش لاقيها»', 'دوّر على المنتج وابعت السعر', a.sourcing, kOrangeInk, () => _open(const AdminRequestsScreen())),
               if (a.services > 0) _row(Icons.build_outlined, 'طلبات خدمات من المحلات', 'تصوير وتصميم بنر وغلاف', a.services, kOrangeInk, () => _open(const AdminServicesScreen())),
             ];
@@ -127,6 +130,7 @@ class _Alerts {
     required this.depts,
     required this.sourcing,
     required this.custom,
+    required this.brides,
     required this.services,
   });
 
@@ -137,5 +141,6 @@ class _Alerts {
   final int depts;
   final int sourcing;
   final int custom;
+  final int brides;
   final int services;
 }

@@ -42,6 +42,7 @@ class _ServiceBannersState extends State<ServiceBanners> {
     _Slide('assets/brand/seasonal-eid.webp', '/search', from: DateTime(2027, 3, 5), until: DateTime(2027, 3, 20)),
     const _Slide('assets/brand/banner-request.webp', '/request', title: 'مش لاقيها؟ نوفرهالك', sub: 'ابعت صورة أو وصف ونوفرهالك', cta: 'ابعت طلبك', color: Color(0xFF8E3406)),
     const _Slide('assets/brand/banner-design.webp', '/custom-design', title: 'صمّم لبسك بنفسك', sub: 'فساتين، بدل، تيشيرتات، يونيفورم', cta: 'ابعت تصميمك', color: Color(0xFF022240)),
+    const _Slide('assets/brand/bn-bride.webp', '/jihaz'),
     const _Slide('assets/brand/banner-store.webp', '/join'),
   ];
 

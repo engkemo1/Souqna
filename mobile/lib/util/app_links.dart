@@ -4,6 +4,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../config/app_config.dart';
 import '../screens/about_screen.dart';
+import '../screens/bride_box_screen.dart';
+import '../screens/bride_form_screen.dart';
 import '../screens/cart_screen.dart';
 import '../screens/custom_design_screen.dart';
 import '../screens/departments_screen.dart';
@@ -62,6 +64,10 @@ Future<void> openAppLink(BuildContext context, String href, {bool external = fal
       push(SourcingScreen(title: q['title'] ?? ''));
     case LinkKind.customDesign:
       push(CustomDesignScreen(kind: q['kind']));
+    case LinkKind.bride:
+      push(const BrideFormScreen());
+    case LinkKind.bridePage:
+      push(BrideBoxScreen(token: link.a));
     case LinkKind.services:
       push(const ServicesScreen());
     case LinkKind.trackLookup:

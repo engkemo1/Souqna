@@ -1,5 +1,6 @@
 import '../api/api_client.dart';
 import '../models/admin_extra.dart';
+import '../models/bride.dart';
 
 num _n(Object? v) => v is num ? v : (num.tryParse('${v ?? ''}') ?? 0);
 String _s(Object? v) => v == null ? '' : v.toString();
@@ -498,6 +499,31 @@ class AdminRepository {
     final j = _map(await _api.get(sourcing ? '/admin/sourcing' : '/admin/custom-requests'));
     return _list(j['items']).map((e) => AdminRequest(raw: e, sourcing: sourcing)).toList();
   }
+
+  // ---- «جهاز العروسة» ----
+  static BrideRequest _bride(Object? j) => BrideRequest.fromJson(_map(_map(j)['request']));
+  Future<({List<Map<String, dynamic>> items, Map<String, dynamic> counts})> brides(String status) async {
+    final j = _map(await _api.get('/admin/brides', query: {'status': status}));
+    return (items: _list(j['items']), counts: _map(j['counts']));
+  }
+
+  Future<({BrideRequest request, List<Map<String, dynamic>> suppliers})> bride(int id) async {
+    final j = _map(await _api.get('/admin/brides/$id', query: {'seen': '1'}));
+    return (request: _bride(j), suppliers: _list(j['suppliers']));
+  }
+
+  Future<BrideRequest> brideCall(String method, int id, {String path = '', Object? body}) async => _bride(await adminCall(method, '/brides/$id$path', body: body));
+
+  /// A new choice for one thing of her list, with photos taken on the spot.
+  Future<BrideRequest> addBrideOption(int id, int item, Map<String, String> fields, List<List<int>> photos) async => _bride(await _api.postFiles(
+        '/admin/brides/$id/items/$item/options',
+        field: 'photos',
+        files: [for (var i = 0; i < photos.length; i++) MapEntry('option-${i + 1}.jpg', photos[i])],
+        fields: fields,
+      ));
+
+  /// Choices used for other brides before, to use again.
+  Future<List<Map<String, dynamic>>> brideLibrary(String term) async => _list(_map(await _api.get('/admin/brides/library', query: {'q': term}))['items']);
 
   /// Sends the customer a price he can accept from his page. [photo] shows how the piece will look.
   Future<void> sendCustomOffer(int id, {required int price, int? deposit, int? days, String note = '', List<int>? photo}) async {

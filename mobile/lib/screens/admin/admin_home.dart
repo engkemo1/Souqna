@@ -6,6 +6,8 @@ import 'package:provider/provider.dart';
 
 import '../../push/admin_push.dart';
 import '../../state/admin_session.dart';
+import 'admin_brides_screen.dart';
+import 'admin_requests_screen.dart';
 import 'admin_more_tab.dart';
 import 'admin_order_sheet.dart';
 import 'admin_deliveries_screen.dart';
@@ -63,6 +65,11 @@ class _AdminHomeState extends State<AdminHome> {
     if ('${m.data['app'] ?? ''}' == 'owner') return; // a shop alert that reached this phone: not ours to open
     final url = '${m.data['url'] ?? ''}';
     final id = int.tryParse(RegExp(r'/admin/orders/(\d+)').firstMatch(url)?.group(1) ?? '');
+    final bride = int.tryParse(RegExp(r'/admin/brides/(\d+)').firstMatch(url)?.group(1) ?? '');
+    if (bride != null || url.startsWith('/admin/custom-requests')) {
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => bride != null ? AdminBrideScreen(id: bride) : const AdminRequestsScreen()));
+      return;
+    }
     final Widget? screen = url.startsWith('/admin/applications')
         ? const AdminApplicationsScreen()
         : url.startsWith('/admin/deliveries')

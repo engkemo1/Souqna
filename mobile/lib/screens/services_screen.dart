@@ -24,6 +24,7 @@ class ServicesScreen extends StatelessWidget {
       _Service(image: 'svc-art-request', title: 'مش لاقيها؟', sub: 'نوفرهالك ونأكد السعر', cta: 'ابعت طلبك', href: '/request'),
       _Service(image: 'svc-art-design', title: 'تصميم خاص', sub: 'بنصمم لك أي لبس', cta: 'ابعت تصميمك', href: '/custom-design'),
     ];
+    const bride = _Service(image: 'svc-bride', title: 'جهاز العروسة', sub: '', cta: 'اكتبي جهازك', href: '/jihaz');
     final w = MediaQuery.of(context).size.width;
     final cardW = (w - 16 * 2 - 12) / 2;
     return Scaffold(
@@ -41,6 +42,8 @@ class ServicesScreen extends StatelessWidget {
               for (final s in items) SizedBox(width: cardW, child: _GridCard(service: s, onTap: () => _go(context, s.href))),
             ],
           ),
+          const SizedBox(height: 12),
+          _ServiceCard(service: bride, onTap: () => _go(context, bride.href)),
           const SizedBox(height: 12),
           _ServiceCard(service: const _Service(image: 'svc-track', title: 'تتبّع طلبي', sub: '', cta: 'تتبّع الطلب', href: '/track'), onTap: () => _go(context, '/track')),
           const SizedBox(height: 14),

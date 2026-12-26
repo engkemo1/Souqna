@@ -12,6 +12,8 @@ enum LinkKind {
   visual,
   request,
   customDesign,
+  bride,
+  bridePage,
   services,
   trackLookup,
   track,
@@ -75,6 +77,8 @@ class LinkTarget {
         return second.isEmpty ? to(LinkKind.departments) : to(LinkKind.search, a: second);
       case 'track':
         return second.length >= 8 ? to(LinkKind.track, a: second) : to(LinkKind.trackLookup);
+      case 'bride':
+        return second.length >= 8 ? to(LinkKind.bridePage, a: second) : to(LinkKind.bride);
       case 'account':
         return to(q['tab'] == 'orders' ? LinkKind.orders : LinkKind.account);
     }
@@ -86,6 +90,7 @@ class LinkTarget {
       'visual' => to(LinkKind.visual),
       'request' => to(LinkKind.request),
       'custom-design' => to(LinkKind.customDesign),
+      'jihaz' => to(LinkKind.bride),
       'services' => to(LinkKind.services),
       'market-cart' || 'cart' || 'market-checkout' => to(LinkKind.cart),
       'invite' => to(LinkKind.invite),

@@ -66,5 +66,9 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>عشان تصوّر المنتج أو القطعة اللي عاوزها.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>عشان تختار صور من موبايلك.</string>
 </dict>
 </plist>

@@ -466,7 +466,7 @@ class _AdminProductEditScreenState extends State<AdminProductEditScreen> {
               ]),
             ),
             const SizedBox(height: 6),
-            Text('اضغط على صورة عشان تبقى الأساسية. X لحذفها (بيتنفذ مع الحفظ).${_cols.isEmpty ? '' : ' اختار لون كل صورة من تحتها.'}', style: TextStyle(color: kMuted, fontSize: 11.5)),
+            Text('اضغط على صورة عشان تبقى الأساسية. X لحذفها (بيتنفذ مع الحفظ).${_cols.isEmpty ? '' : ' اختار لون كل صورة من تحتها.'}', style: const TextStyle(color: kMuted, fontSize: 11.5)),
             const SizedBox(height: 8),
             Row(children: [
               Expanded(child: OutlinedButton.icon(onPressed: busy ? null : () => _addPhotos(camera: false), icon: _busy == 'upload' ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.add_photo_alternate_outlined, size: 18), label: const Text('ضيف صور'))),

@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// A «تصميم خاص» request this phone sent. Its token opens the private page: price offer, messages and sizes.
@@ -39,11 +40,21 @@ const customStepLabels = <String, String>{
   'cancelled': 'ملغي',
 };
 
-const _key = 'custom.requests';
+const _customKey = 'custom.requests';
+const _brideKey = 'bride.requests';
+const _draftKey = 'bride.draft';
 
-Future<List<MyCustomRequest>> loadMyCustomRequests() async {
+/// The tokens of these private pages. The phone registers them with its orders, so their alerts reach it without an account.
+final privateTokens = ValueNotifier<List<String>>(const []);
+
+Future<void> loadPrivateTokens() async {
+  final all = [...await _load(_brideKey), ...await _load(_customKey)];
+  privateTokens.value = [for (final r in all) r.token];
+}
+
+Future<List<MyCustomRequest>> _load(String key) async {
   try {
-    final raw = (await SharedPreferences.getInstance()).getString(_key);
+    final raw = (await SharedPreferences.getInstance()).getString(key);
     final list = raw == null ? const [] : jsonDecode(raw);
     return list is List ? list.map(MyCustomRequest.tryFromJson).whereType<MyCustomRequest>().toList() : const [];
   } catch (_) {
@@ -51,11 +62,39 @@ Future<List<MyCustomRequest>> loadMyCustomRequests() async {
   }
 }
 
-Future<void> rememberCustomRequest(MyCustomRequest r) async {
+Future<void> _remember(String key, MyCustomRequest r) async {
   try {
-    final all = [r, ...(await loadMyCustomRequests()).where((x) => x.token != r.token)].take(15);
-    await (await SharedPreferences.getInstance()).setString(_key, jsonEncode([for (final x in all) x.toJson()]));
+    final all = [r, ...(await _load(key)).where((x) => x.token != r.token)].take(15);
+    await (await SharedPreferences.getInstance()).setString(key, jsonEncode([for (final x in all) x.toJson()]));
+    if (!privateTokens.value.contains(r.token)) privateTokens.value = [r.token, ...privateTokens.value];
   } catch (_) {
     // the request itself is already with Twist
+  }
+}
+
+Future<List<MyCustomRequest>> loadMyCustomRequests() => _load(_customKey);
+Future<void> rememberCustomRequest(MyCustomRequest r) => _remember(_customKey, r);
+
+/// «جهاز العروسة»: the same, for the bride's page.
+Future<List<MyCustomRequest>> loadMyBrides() => _load(_brideKey);
+Future<void> rememberBride({required String number, required String token}) => _remember(_brideKey, MyCustomRequest(number: number, token: token, title: 'جهاز العروسة'));
+
+/// A list like this is written over days: what she typed waits for her on the phone. Null clears it.
+Future<void> saveBrideDraft(Map<String, dynamic>? draft) async {
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    draft == null ? await prefs.remove(_draftKey) : await prefs.setString(_draftKey, jsonEncode(draft));
+  } catch (_) {
+    // the form keeps working without a saved copy
+  }
+}
+
+Future<Map<String, dynamic>?> loadBrideDraft() async {
+  try {
+    final raw = (await SharedPreferences.getInstance()).getString(_draftKey);
+    final j = raw == null ? null : jsonDecode(raw);
+    return j is Map<String, dynamic> ? j : null;
+  } catch (_) {
+    return null;
   }
 }
