@@ -172,6 +172,13 @@
     {"op": "rename", "slug": "makeup", "name_ar": "مكياج وأظافر", "name_en": "Makeup & nails"},
     {"op": "rename", "slug": "beauty_body_care", "name_ar": "عناية بالجسم وهدايا", "name_en": "Body care & gifts"},
     {"op": "rename", "slug": "acc_backpacks", "name_ar": "شنط ضهر وشنط أطفال", "name_en": "Backpacks & kids bags"},
-    {"op": "reparent", "slug": "c24_mvzewr02", "parent_slug": "kids", "parent_may_have_products": true}
+    {"op": "reparent", "slug": "c24_mvzewr02", "parent_slug": "kids", "parent_may_have_products": true},
+    {"op": "rehome", "from": "kids_baby", "link": "kids", "rest": "kids_other", "to": {
+      "kids_dresses": [248, 646, 793, 825, 834, 839],
+      "kids_girls_knit": [649],
+      "kids_girls_jackets": [783, 1023, 1025],
+      "kids_baby_acc": [360, 396, 397, 407, 462, 491, 512, 513, 522, 525, 543, 548, 774, 1306],
+      "kids_other": [150, 641, 698, 934]
+    }}
   ]
 }

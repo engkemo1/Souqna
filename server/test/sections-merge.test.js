@@ -34,6 +34,29 @@ test('products that lost their section before are listed and left alone; they do
   assert.equal(q.get('SELECT department AS d FROM products WHERE id=?', [gone]).d, 'mg_deleted_long_ago');
   assert.deepEqual(rollback(db, JSON.parse(JSON.stringify(r.rollback))), { ok: true }); assert.equal(snap(), b); q.run('DELETE FROM products WHERE id=?', [gone]);
 });
+test('products of a deleted section get a real one, shops forget its name, and it can be undone', () => {
+  const a = prod('mg_gone', null), b2 = prod('mg_gone', own), c = prod('mg_gone', null); const was = q.get('SELECT departments AS d FROM stores WHERE id=?', [s]).d;
+  q.run('UPDATE stores SET departments=? WHERE id=?', [`${was}mg_gone,`, s]); const b = snap();
+  const ops = [...plan.operations, { op: 'rehome', from: 'mg_gone', link: 'women', rest: 'mg_top', to: { mg_top: [a, 987654] } }];
+  const r = runCleanup(db, { run_key: 'mg-3', operations: ops }, { apply: true, backupVerified: true });
+  assert.deepEqual(r.errors, []); assert.equal(r.already_lost.length, 3); assert.equal(r.lost_after, 0);
+  assert.deepEqual([a, b2, c].map((id) => q.get('SELECT department AS d FROM products WHERE id=?', [id]).d), ['mg_top', 'mg_top', 'mg_top']);
+  assert.equal(q.get('SELECT category_id AS c FROM products WHERE id=?', [b2]).c, own);
+  assert.equal(q.get('SELECT departments AS d FROM stores WHERE id=?', [s]).d.includes('mg_gone'), false); assert.equal(resolveAlias(db, 'mg_gone'), 'women');
+  assert.deepEqual(runCleanup(db, { run_key: 'mg-3', operations: ops }).errors, []); // again: harmless
+  assert.deepEqual(rollback(db, JSON.parse(JSON.stringify(r.rollback))), { ok: true }); assert.equal(snap(), b);
+  q.run('DELETE FROM products WHERE id IN (?,?,?)', [a, b2, c]); q.run('UPDATE stores SET departments=? WHERE id=?', [was, s]);
+});
+test('starting the server never files a product in a deleted section, nor moves one out of an exact section', async () => {
+  const { backfillDepartments, inferDepartment } = await import('../src/lib/departments.js');
+  const gone = q.get("SELECT * FROM departments WHERE slug='kids_baby'"); q.run("DELETE FROM departments WHERE slug='kids_baby'");
+  const was = q.get('SELECT departments AS d FROM stores WHERE id=?', [s]).d; q.run('UPDATE stores SET departments=? WHERE id=?', [',kids,kids_girls,kids_baby,', s]);
+  assert.notEqual(inferDepartment('مشاية بيبي', ['kids', 'kids_girls', 'kids_baby']), 'kids_baby'); assert.notEqual(inferDepartment('مشاية بيبي', ['kids', 'kids_girls', 'kids_baby']), 'kids_newborn');
+  const ids = [['kids_dresses', 'فستان بيبي مقاس سنة'], ['kids_baby_acc', 'مشاية بيبي حديثي الولادة'], ['kids_girls', 'فستان للبيبي']].map(([d, name]) => { const id = prod(d, null); q.run('UPDATE products SET name_ar=? WHERE id=?', [name, id]); return id; });
+  backfillDepartments();
+  assert.deepEqual(ids.map((id) => q.get('SELECT department AS d FROM products WHERE id=?', [id]).d), ['kids_dresses', 'kids_baby_acc', 'kids_girls']);
+  q.run('DELETE FROM products WHERE id IN (?,?,?)', ids); q.run('UPDATE stores SET departments=? WHERE id=?', [was, s]); if (gone) insert('departments', { ...gone });
+});
 test('merge, then undo', () => {
   const b = snap(); const r = runCleanup(db, plan, { apply: true, backupVerified: true });
   assert.deepEqual(r.errors, []);

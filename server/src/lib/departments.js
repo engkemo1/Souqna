@@ -121,8 +121,9 @@ export function inferDepartment(text, allowed) {
   const t = norm(text);
   // Prefer an age-specific baby section over the generic boys/girls section. Without this,
   // a shop that sells both baby and girls' clothes files a "2Y baby romper" under girls.
-  const available = new Set(allowed);
-  if ([...available].some((slug) => slug === 'kids' || slug.startsWith('kids_'))) for (const slug of ['kids_newborn', 'kids_baby']) available.add(slug);
+  const live = new Set(q.all("SELECT slug FROM departments WHERE active=1 AND slug IN ('kids_newborn','kids_baby')").map((d) => d.slug)); // the baby section can be deleted: never send a product to it then
+  const available = new Set([...allowed].filter((slug) => (slug !== 'kids_baby' && slug !== 'kids_newborn') || live.has(slug)));
+  if ([...available].some((slug) => slug === 'kids' || slug.startsWith('kids_'))) for (const slug of live) available.add(slug);
   const babyText = t
     .replace(/baby\s*-?\s*(?:doll|blue|pink)|بيبي\s*دول|بيبي\s*(?:بلو|بينك|بنك)/g, ' ');
   const babyTokens = babyText.replace(/[^a-z0-9\u0600-\u06FF]+/g, ' ');
@@ -142,7 +143,8 @@ export function inferDepartment(text, allowed) {
     for (const slug of ['kids_newborn', 'kids_baby', 'kids']) if (available.has(slug)) return slug;
   }
   if ((babyOk && hasBabyCue) || babyAge) {
-    for (const slug of ['kids_baby', 'kids_newborn', 'kids']) if (available.has(slug)) return slug;
+    // no baby section any more: the usual words below decide. «مشاية بيبي» or a size-1Y dress is not a newborn's.
+    if (available.has('kids_baby')) return 'kids_baby';
   }
   for (const [slugs, words] of HINTS) {
     if (!words.some((w) => babyTokens.includes(norm(w)))) continue;
@@ -162,13 +164,13 @@ export function hasOlderChildSizes(text) {
  * Fills missing legacy departments and corrects only strongly identified baby/newborn misfilings.
  * - moves kids products with clear baby/newborn evidence into «رضع» / «حديثي الولادة»;
  * - moves a product OUT of those two when its sizes reach 3 years or older (it stays in the kids family);
- * - never touches products filed under a non-kids section.
+ * - never touches products filed under a non-kids section, nor one that already sits in an exact kids section («فساتين بناتي», «مستلزمات أطفال»…).
  * `dryRun` changes nothing; `report` (array) receives {id, name, from, to} for every product that is (or would be) moved.
  */
 export function backfillDepartments({ dryRun = false, report = null } = {}) {
-  let n = 0;
+  let n = 0; const real = new Set(q.all('SELECT slug FROM departments WHERE active=1').map((d) => d.slug));
   for (const s of q.all('SELECT id, departments FROM stores')) {
-    const allowed = String(s.departments || '').split(',').filter(Boolean);
+    const allowed = String(s.departments || '').split(',').filter((d) => d && real.has(d));
     const sellsKids = allowed.some((d) => d === 'kids' || d.startsWith('kids_'));
     if (!allowed.length) continue;
     const candidates = sellsKids
@@ -197,7 +199,7 @@ export function backfillDepartments({ dryRun = false, report = null } = {}) {
       if (demote) d = allowed.includes('kids') ? 'kids' : (['kids_boys', 'kids_girls'].find((x) => allowed.includes(x)) || null);
       if (!d) continue;
       const babyDept = d === 'kids_baby' || d === 'kids_newborn';
-      if (p.department && !/^kids(_|$)/.test(p.department) && p.department !== d) continue; // never pull an adult-section product into kids
+      if (p.department && !['kids', 'kids_boys', 'kids_girls', 'kids_baby', 'kids_newborn'].includes(p.department)) continue; // a chosen section stays; // never pull an adult-section product into kids
       if (p.department && !babyDept && p.department !== d && !demote) continue;
       if (p.department !== d) {
         if (report) report.push({ id: p.id, name: p.name_ar || p.name_en, from: p.department || null, to: d });

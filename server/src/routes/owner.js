@@ -880,7 +880,8 @@ r.get('/products/:id', h((req, res) => {
 const colorSchema = z.object({ name_ar: z.string().trim().min(1).max(30), name_en: z.string().trim().min(1).max(30), hex: z.string().regex(/^#[0-9a-fA-F]{6}$/) });
 /** A product's department must be one the store sells in; single-department stores default to it. */
 function productDepartment(storeId, wanted, text = '', modaKey = null, audience = null) {
-  const mine = decodeDepartments(q.val('SELECT departments FROM stores WHERE id=?', [storeId]));
+  const real = new Set(q.all('SELECT slug FROM departments').map((d) => d.slug));
+  const mine = decodeDepartments(q.val('SELECT departments FROM stores WHERE id=?', [storeId])).filter((x) => real.has(x)); // never file a product in a section that was deleted
   const babyHint = inferDepartment(text, mine);
   if (['kids_baby', 'kids_newborn'].includes(babyHint) && (!wanted || ['kids', 'kids_boys', 'kids_girls'].includes(wanted))) wanted = babyHint;
   if (!wanted && modaKey) wanted = deriveDepartment(modaKey, audienceOrNull(audience), mine) || null; // من النوع والفئة: صاحب المحل مش محتاج يختار القسم

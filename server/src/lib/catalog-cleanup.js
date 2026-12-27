@@ -38,6 +38,7 @@ export function runCleanup(db, plan, { apply = false, backupVerified = false } =
   // products whose section was deleted long before this run: they are reported, never touched, and do not stop the plan. One more of them does.
   const lostQ = "FROM products p LEFT JOIN stores s ON s.id=p.store_id WHERE p.department IS NOT NULL AND p.department<>'' AND NOT EXISTS (SELECT 1 FROM departments d WHERE d.slug=p.department)";
   const lost = all(`SELECT p.id, p.name_ar AS name, p.status, s.slug AS store, p.department ${lostQ} ORDER BY p.department, p.id`);
+  let still = lost.length;
   const lostNow = () => get(`SELECT COUNT(*) n ${lostQ}`).n;
   const dept = (slug) => get('SELECT * FROM departments WHERE slug=?', [slug]);
   const kids = (slug) => all('SELECT * FROM departments WHERE parent_slug=?', [slug]);
@@ -208,6 +209,30 @@ export function runCleanup(db, plan, { apply = false, backupVerified = false } =
           if (kids(from.slug).some((k) => k.active)) { bad(`${from.slug} still has active sub-sections`); continue; }
           const n = merge(from, to, o);
           actions.push({ op: 'merge', from: from.slug, name: from.name_ar, to: to.slug, into: to.name_ar, products: n });
+        } else if (o.op === 'rehome') { // products left behind by a section that was deleted: { target: [ids] }, and `rest` for any other one found there
+          if (dept(o.from)) { actions.push({ op: 'rehome', from: o.from, to: o.rest, skipped: 'the section exists' }); continue; }
+          const goal = new Map(Object.entries(o.to).flatMap(([slug, ids]) => ids.map((id) => [id, slug])));
+          const wrong = [...new Set([...goal.values(), o.rest])].filter((x) => !dept(x)?.active); if (wrong.length) { bad(`target ${wrong.join()} is missing or closed`); continue; }
+          const count = new Map(); const oldCat = o.from.replace(/_/g, '-');
+          for (const r of all(FULL, [o.from])) {
+            const to = goal.get(r.id) || o.rest; keep(r);
+            const cat = r.category_id ? get('SELECT slug FROM categories WHERE id=?', [r.category_id]) : null;
+            run('UPDATE products SET department=?, category_id=? WHERE id=?', [to, !cat || cat.slug === oldCat ? mirror(r.store_id, to) : r.category_id, r.id]);
+            fill(r, to);
+            const st = get('SELECT id, departments FROM stores WHERE id=?', [r.store_id]);
+            if (!dec(st.departments).includes(to)) { rollbackDoc.stores.push({ ...st }); run('UPDATE stores SET departments=? WHERE id=?', [enc([...dec(st.departments), to]), st.id]); }
+            count.set(to, (count.get(to) || 0) + 1); mergedInto.add(to);
+          }
+          for (const st of all("SELECT id, departments FROM stores WHERE departments LIKE '%,' || ? || ',%'", [o.from])) { // the deleted name leaves every shop's list
+            const left = dec(st.departments).filter((x) => x !== o.from); if (!left.length) left.push(o.rest);
+            rollbackDoc.stores.push({ ...st }); run('UPDATE stores SET departments=? WHERE id=?', [enc(left), st.id]);
+          }
+          db.exec(CATEGORY_TABLES_SQL);
+          for (const alias of new Set([o.from, publicSlug(o.from)])) { // its old links
+            if (get('SELECT 1 FROM category_aliases WHERE alias=?', [alias])) continue;
+            const r = addAlias(db, { alias, kind: 'slug_en', to_slug: o.link, reason: 'merged' }); if (!r.ok) bad(r.error); else if (!r.skipped) rollbackDoc.created_aliases.push(alias);
+          }
+          for (const [to, n] of count) actions.push({ op: 'rehome', from: o.from, to, into: dept(to).name_ar, products: n });
         } else if (o.op === 'deactivate' || o.op === 'activate') {
           const d = dept(o.slug); if (!d) { bad(`unknown department ${o.slug}`); continue; }
           if (o.op === 'deactivate') {
@@ -230,7 +255,7 @@ export function runCleanup(db, plan, { apply = false, backupVerified = false } =
       if (!runKey) errors.push('apply requires plan.run_key (names this migration run in the history)');
       else for (const act of actions) {
         if (act.op === 'attr') continue; // a filter, not a move
-        const a = act.op === 'merge' ? { ...act, op: 'move_products' } : act; // the history table knows a merge as products moving
+        const a = act.op === 'merge' || act.op === 'rehome' ? { ...act, op: 'move_products' } : act; // the history table knows a merge as products moving
         if (a.skipped) continue;
         const slugOf = a.op === 'alias' ? a.alias : (a.slug || a.from);
         const target = a.op === 'move_products' || a.op === 'merge' ? a.to : (a.op === 'alias' ? a.to : a.slug);
@@ -243,6 +268,7 @@ export function runCleanup(db, plan, { apply = false, backupVerified = false } =
     if (after.products !== before.products) errors.push(`product count changed ${before.products} -> ${after.products}`);
     if (after.orders !== before.orders) errors.push('order count changed');
     if (after.stores !== before.stores) errors.push('store count changed');
+    still = all(`SELECT p.id ${lostQ}`).length;
     const orphans = lostNow() - lost.length;
     if (orphans > 0) errors.push(`${orphans} more products reference a missing department`);
     const inactive = get(inactiveQ).n;
@@ -265,7 +291,7 @@ export function runCleanup(db, plan, { apply = false, backupVerified = false } =
     run('UPDATE category_migrations SET status=? WHERE run_key=? AND status=\'committed\'', [good ? 'verified' : 'failed', String(plan.run_key).trim()]);
     if (!good) errors.push('post-commit verification failed; history marked failed');
   }
-  return { ok: !errors.length, applied, dry_run: !apply, errors, already_lost: lost.map((p) => `${p.department} | ${p.status} | ${p.store} | ${p.id} | ${p.name}`), actions, before, after, rollback: applied ? rollbackDoc : null };
+  return { ok: !errors.length, applied, dry_run: !apply, errors, lost_after: still, already_lost: lost.map((p) => `${p.department} | ${p.status} | ${p.store} | ${p.id} | ${p.name}`), actions, before, after, rollback: applied ? rollbackDoc : null };
 }
 
 export function rollback(db, doc) {
