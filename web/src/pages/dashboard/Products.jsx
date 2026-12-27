@@ -434,7 +434,7 @@ export default function Products() {
   return (
     <PageTransition>
       <PageHeader title={t('products.title')} subtitle={c ? `${formatNumber(c.all, lang)} ${t('dash.totalProducts')}` : ' '}
-        actions={<div className="flex gap-2">{!noProductsAtAll && <Button variant={selecting ? 'secondary' : 'outline'} icon={selecting ? X : CheckSquare} onClick={() => (selecting ? stopSelecting() : setSelecting(true))}>{selecting ? (lang === 'ar' ? 'إلغاء التحديد' : 'Cancel') : (lang === 'ar' ? 'تحديد منتجات' : 'Select')}</Button>}<Button icon={Plus} to={`${base}/products/new`} variant={quickOpen ? 'outline' : 'primary'} className="hidden md:inline-flex">{t('products.add')}</Button>{quickOpen && <Button icon={Zap} to={`${base}/products/quick`}>{lang === 'ar' ? 'إضافة سريعة' : 'Quick add'}</Button>}</div>} />
+        actions={<div className="flex gap-2">{!noProductsAtAll && <Button variant={selecting ? 'secondary' : 'outline'} icon={selecting ? X : CheckSquare} onClick={() => (selecting ? stopSelecting() : setSelecting(true))}>{selecting ? (lang === 'ar' ? 'إلغاء التحديد' : 'Cancel') : (lang === 'ar' ? 'تحديد منتجات' : 'Select')}</Button>}<Button icon={Plus} to={`${base}/products/${quickOpen ? 'quick' : 'new'}`} className={base === '/dashboard' ? 'hidden md:inline-flex' : ''}>{t('products.add')}</Button></div>} />
 
       {noProductsAtAll ? (
         <EmptyState icon={Package} title={t('products.empty')} body={t('products.emptyBody')} action={<Button size="lg" icon={Plus} to={`${base}/products/${quickOpen ? 'quick' : 'new'}`}>{t('products.add')}</Button>} />

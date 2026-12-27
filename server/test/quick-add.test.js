@@ -17,7 +17,9 @@ const { insert, q } = await import('../src/db/index.js');
 const { nounOf } = await import('../src/lib/quick-add.js');
 const { stockStatus } = await import('../src/lib/serialize.js');
 
-const app = express(); app.use(express.json()); app.use('/api/admin', adminRoutes); app.use(errorHandler);
+const { default: ownerRoutes } = await import('../src/routes/owner.js');
+const { signToken } = await import('../src/lib/auth.js');
+const app = express(); app.use(express.json()); app.use('/api/admin', adminRoutes); app.use('/api/owner', ownerRoutes); app.use(errorHandler);
 const server = createServer(app); await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const root = `http://127.0.0.1:${server.address().port}/api/admin`;
 test.after(() => new Promise((r) => server.close(r)));
@@ -25,19 +27,35 @@ const call = async (method, url, body) => { const res = await fetch(root + url, 
 
 const ownerId = insert('users', { name: 'O', email: 'o@qa.test', password_hash: 'x' });
 const leaf = q.all("SELECT slug, name_ar FROM departments d WHERE active=1 AND visibility<>'hidden' AND parent_slug IS NOT NULL AND NOT EXISTS (SELECT 1 FROM departments k WHERE k.parent_slug=d.slug AND k.active=1) LIMIT 3");
-const mkStore = (slug) => insert('stores', { owner_id: ownerId, slug, code: slug.toUpperCase(), name_ar: slug, name_en: slug, shipping_fee: 0, status: 'active', phone: '01011112222', whatsapp: '01011112222', departments: `,${leaf[2].slug},` });
+const owners = {}; // each shop signs in with its own account
+const mkStore = (slug) => insert('stores', { owner_id: (owners[slug] = slug === 'qa-a' ? ownerId : insert('users', { name: slug, email: `${slug}@qa.test`, password_hash: 'x' })), slug, code: slug.toUpperCase(), name_ar: slug, name_en: slug, shipping_fee: 0, status: 'active', phone: '01011112222', whatsapp: '01011112222', departments: `,${leaf[2].slug},` });
 const A = mkStore('qa-a'); const B = mkStore('qa-b');
 let n = 0;
 const mk = (store, extra) => { n += 1; return insert('products', { store_id: store, slug: `qa${n}`, name_ar: `م${n}`, name_en: `P${n}`, price: 100, status: 'active', track_stock: 0, stock: 0, ...extra }); };
 for (let i = 0; i < 4; i++) mk(A, { department: leaf[0].slug, name_ar: `سوت شتوي ${i}`, sizes_json: '["M","L"]', colors_json: '[{"hex":"#1c1c1e","name_ar":"أسود","name_en":"Black"}]' });
 mk(A, { department: leaf[1].slug, sizes_json: '["Free size"]', colors_json: '[{"hex":"#1C1C1E","name_ar":"أسود","name_en":"Black"},{"hex":"#FFFFFF","name_ar":"أبيض","name_en":"White"}]' });
 const other = mk(B, { department: leaf[1].slug, sizes_json: '["44"]', track_stock: 1, stock: 7 });
-const as = (s, m, u, b) => call(m, `/stores/${s}/as/products${u}`, b);
+const team = (s, m, u, b) => call(m, `/stores/${s}/as/products${u}`, b); // our team, from the admin
+const as = async (s, method, u, body) => { // the shop itself
+  const token = signToken(q.get('SELECT * FROM users WHERE id=?', [owners[s]]));
+  const res = await fetch(`${root.replace(/admin$/, 'owner')}/products${u}`, { method, headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: body ? JSON.stringify(body) : undefined });
+  const text = await res.text(); let json = null; try { json = JSON.parse(text); } catch { /* */ } return { status: res.status, json, text };
+};
 
 test('off for every shop until the admin opens it', async () => {
   assert.deepEqual((await as('qa-a', 'GET', '/quick-add')).json, { enabled: false });
   const r = (await call('GET', '/products/quick-add')).json;
   assert.equal(r.mode, 'off'); assert.ok(r.items.every((x) => !x.on));
+});
+
+test('our team has it for every shop, whatever the switch says, and its work is not counted as the shops\' speed', async () => {
+  assert.deepEqual((await team('qa-b', 'GET', '/quick-add/on')).json, { enabled: true });
+  assert.equal((await team('qa-b', 'GET', '/quick-add')).json.enabled, true);
+  assert.equal((await team('qa-b', 'POST', '/quick-add/opened')).status, 204);
+  assert.equal((await team('qa-b', 'POST', '/quick-add/done', { productId: other, seconds: 9, photos: 1 })).status, 204);
+  assert.equal((await team('qa-b', 'GET', '/quick-add/recent')).json.items.length, 1); // still in its own «آخر اللي ضفته»
+  const r = (await call('GET', '/products/quick-add')).json;
+  assert.deepEqual([r.mode, r.added, r.opens], ['off', 0, 0]);
 });
 
 test('open for one shop: that shop gets its own habits, the other still sees nothing', async () => {
@@ -70,6 +88,39 @@ test('a quick product is saved by the normal route, without a count, and is in s
   assert.equal((await as('qa-a', 'GET', '/quick-add/recent')).json.items[0].soldOut, true);
   await as('qa-a', 'POST', `/quick-add/${id}/sold-out`, { out: false });
   assert.equal(stockStatus(row()), 'in');
+});
+
+const photo = (store) => insert('media', { store_id: store, key: randomUUID(), width: 10, height: 10, sizes: '["sm"]', original_ext: 'jpg' });
+const body = (media, extra) => ({ name_ar: 'فستان سواريه', price: 500, department: leaf[0].slug, media, primary_media_id: media[0], status: 'active', track_stock: false, stock: 0, colors: [], sizes: ['M', 'L'], variants: [{ color: null, size: 'M', stock: 0 }, { color: null, size: 'L', stock: 0 }], ...extra });
+const count = (s) => q.val('SELECT COUNT(*) FROM products WHERE store_id=?', [s]);
+
+test('«انشر» pressed again after a lost answer saves the same product, never a second one', async () => {
+  const m = [photo(A), photo(A)]; const before = count(A);
+  const one = await as('qa-a', 'POST', '', body(m)); assert.equal(one.status, 201, one.text);
+  const two = await as('qa-a', 'POST', '', body(m, { price: 450 })); assert.equal(two.status, 201, two.text);
+  assert.equal(two.json.product.id, one.json.product.id); assert.equal(count(A), before + 1);
+  assert.equal(q.val('SELECT price FROM products WHERE id=?', [one.json.product.id]), 450);
+  assert.equal(q.val('SELECT COUNT(*) FROM variants WHERE product_id=?', [one.json.product.id]), 2);
+  // other photos, or no photos at all: really another product, even with the same name
+  const three = await as('qa-a', 'POST', '', body([photo(A)])); assert.notEqual(three.json.product.id, one.json.product.id);
+  const d1 = await as('qa-a', 'POST', '', body([], { status: 'draft' })); const d2 = await as('qa-a', 'POST', '', body([], { status: 'draft' })); assert.notEqual(d1.json.product.id, d2.json.product.id);
+  q.run('DELETE FROM products WHERE id IN (?,?,?,?)', [one.json.product.id, three.json.product.id, d1.json.product.id, d2.json.product.id]);
+});
+
+test('a product whose photos are gone is not published without them', async () => {
+  const before = count(A);
+  const r = await as('qa-a', 'POST', '', body([photo(A), 999999])); assert.equal(r.status, 422); assert.match(r.text, /photos_gone/);
+  assert.equal((await as('qa-a', 'POST', '', body([photo(B)]))).status, 422); // nor with another shop's photo
+  assert.equal(count(A), before);
+});
+
+test('«رجع» tells the shoppers who asked for it', async () => {
+  const id = mk(A, { department: leaf[0].slug }); const buyer = insert('buyers', { name: 'B', phone: '01099998888', password_hash: 'x' });
+  insert('buyer_watches', { buyer_id: buyer, product_id: id });
+  const told = () => q.val("SELECT COUNT(*) FROM buyer_notifications WHERE buyer_id=? AND kind='stock'", [buyer]);
+  await as('qa-a', 'POST', `/quick-add/${id}/sold-out`, { out: false }); assert.equal(told(), 0); // it was never sold out
+  await as('qa-a', 'POST', `/quick-add/${id}/sold-out`, { out: true }); await as('qa-a', 'POST', `/quick-add/${id}/sold-out`, { out: false }); assert.equal(told(), 1);
+  q.run('DELETE FROM products WHERE id=?', [id]);
 });
 
 test('counted pieces are never wiped, and one shop cannot touch another', async () => {

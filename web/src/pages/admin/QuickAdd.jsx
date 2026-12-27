@@ -25,7 +25,7 @@ export default function AdminQuickAdd() {
   const h = now.sections;
   return (
     <div className="max-w-4xl space-y-6">
-      <PageHeader title="الإضافة السريعة" subtitle="شاشة أقصر لإضافة المنتجات. مقفولة لحد ما تفتحها، والشاشة القديمة موجودة زي ما هي." actions={<Button loading={busy} disabled={!dirty || (mode === 'some' && !on.size)} onClick={save}>حفظ</Button>} className="!mb-0" />
+      <PageHeader title="الإضافة السريعة" subtitle="المحل اللي تفتحهاله، «إضافة منتج» عنده بتبقى الشاشة القصيرة بدل القديمة. اقفلها ترجع القديمة فورًا. إنت من الأدمن شايفها دايمًا." actions={<Button loading={busy} disabled={!dirty || (mode === 'some' && !on.size)} onClick={save}>حفظ</Button>} className="!mb-0" />
       <Segmented value={mode} onChange={setMode} ariaLabel="مين يشوفها" options={[{ value: 'off', label: 'مقفولة' }, { value: 'some', label: `محلات محددة (${fmtNum(on.size)})` }, { value: 'all', label: 'كل المحلات' }]} />
       <div className="grid grid-cols-3 gap-3"><Fact label="منتجات اتضافت بيها" value={fmtNum(now.added)} /><Fact label="وقت المنتج الواحد" value={time(now.seconds)} /><Fact label="مرات الفتح" value={fmtNum(now.opens)} /></div>
       {mode === 'some' && (

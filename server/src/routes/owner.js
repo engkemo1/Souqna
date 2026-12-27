@@ -1061,9 +1061,20 @@ export function saveProduct(storeId, data, existing) {
   });
 }
 
+/** The answer got lost on a weak connection and «انشر» was pressed again: the very same uploaded photos within the hour are the same product, so it is saved again instead of twice. */
+function justAdded(storeId, media) {
+  if (!media.length) return null;
+  const same = q.all(`SELECT p.* FROM products p JOIN product_media pm ON pm.product_id=p.id AND pm.media_id=?
+    WHERE p.store_id=? AND p.status<>'archived' AND datetime(p.created_at) > datetime('now','-1 hour') ORDER BY p.id DESC`, [media[0], storeId]);
+  const want = [...media].sort((a, b) => a - b).join();
+  return same.find((p) => q.all('SELECT media_id FROM product_media WHERE product_id=? ORDER BY media_id', [p.id]).map((x) => x.media_id).join() === want) || null;
+}
+
 r.post('/products', h((req, res) => {
   const data = productSchema.parse(req.body);
-  const id = saveProduct(req.store.id, data, null);
+  const gone = data.media.filter((m) => !q.val('SELECT id FROM media WHERE id=? AND store_id=?', [m, req.store.id]));
+  if (gone.length) throw new AppError(422, 'photos_gone', 'فيه صور قديمة اتمسحت. شيل الصور اللي مش ظاهرة وضيفها تاني.', { media: 'required' }); // never publish a product that lost its photos
+  const id = saveProduct(req.store.id, data, justAdded(req.store.id, data.media));
   if (req.adminStore) update('products', id, { admin_review_status: 'approved', admin_reviewed_at: nowIso() });
   invalidateModaCatalogue();
   triggerReindex();

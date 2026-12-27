@@ -197,7 +197,7 @@ class _AdminQuickAddScreenState extends State<AdminQuickAddScreen> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
           children: [
-            const Text('شاشة أقصر لإضافة المنتجات. مقفولة لحد ما تفتحها، والشاشة القديمة موجودة زي ما هي.', style: TextStyle(color: kMuted, fontSize: 13)),
+            const Text('المحل اللي تفتحهاله، «إضافة منتج» عنده بتبقى الشاشة القصيرة بدل القديمة. اقفلها ترجع القديمة فورًا.', style: TextStyle(color: kMuted, fontSize: 13)),
             const SizedBox(height: 12),
             Row(children: [_choice('off', 'مقفولة'), _choice('some', 'محلات محددة'), _choice('all', 'كل المحلات')]),
             const SizedBox(height: 12),

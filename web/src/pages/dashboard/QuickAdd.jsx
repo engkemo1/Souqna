@@ -283,7 +283,9 @@ export default function QuickAdd() {
       if (status === 'draft') { nav(`${base}/products/${id}`); return; }
       await api('/owner/products/quick-add/done', { method: 'POST', body: { productId: id, seconds, photos: f.media.length } }).catch(() => {});
       setDone({ id, name, image: f.media[0], review: r.product.status === 'draft' }); setTick((x) => x + 1); setBack(false); window.scrollTo({ top: 0 });
-    } catch (err) { toast({ tone: 'error', title: errorMessage(t, err) }); } finally { setSaving(''); }
+    } catch (err) {
+      if (err.code === 'photos_gone') { setErrs({ media: err.message }); document.getElementById('qa-media')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); } else toast({ tone: 'error', title: errorMessage(t, err) });
+    } finally { setSaving(''); }
   };
   const again = (same) => {
     setF(same ? { ...f, media: [], colors: [], details: [], named: false, name: '', desc: '', grid: {}, qty: '' } : { ...EMPTY, count: f.count, noReturn: f.noReturn });
@@ -296,8 +298,8 @@ export default function QuickAdd() {
   };
 
   if (loading && !info) return <div className="mx-auto max-w-2xl space-y-4"><Skeleton className="h-10 w-48" /><Skeleton className="h-40" /><Skeleton className="h-40" /></div>;
-  if (error && !info) return <ErrorState error={error} onRetry={reload} />;
-  if (!info?.enabled) return <EmptyState icon={Plus} title="الإضافة السريعة لسه مش مفتوحة لمحلك" body="ضيف منتجك من الشاشة الكاملة." action={<Button to={`${base}/products/new`}>منتج جديد</Button>} />;
+  if (error && !info) return <div><ErrorState error={error} onRetry={reload} /><p className="text-center"><Link to={`${base}/products/new?full=1`} className="inline-flex h-11 items-center text-sm font-semibold text-brand">ضيف من الشاشة الكاملة</Link></p></div>;
+  if (!info?.enabled) return <EmptyState icon={Plus} title="ضيف منتجك من الشاشة الكاملة" action={<Button to={`${base}/products/new?full=1`}>منتج جديد</Button>} />;
 
   if (done) return (
     <div className="mx-auto max-w-2xl">
@@ -320,7 +322,7 @@ export default function QuickAdd() {
 
   return (
     <div className="mx-auto max-w-2xl pb-28 md:pb-0">
-      <PageHeader title="إضافة سريعة" subtitle="شاشة واحدة واختيارات جاهزة من شغلك" back={`${base}/products`} actions={<Button size="sm" variant="secondary" icon={SlidersHorizontal} to={`${base}/products/new`}>الشاشة الكاملة</Button>} className="!mb-4" />
+      <PageHeader title="إضافة منتج" subtitle="شاشة واحدة واختيارات جاهزة من شغلك" back={`${base}/products`} className="!mb-4" />
       {back && <div className="mb-4 flex items-center justify-between gap-3 rounded-2xl bg-secondary px-4 py-3 text-sm"><span>رجّعنالك المنتج اللي كنت بتضيفه.</span><button type="button" onClick={() => { forget(); setBack(false); again(false); }} className="h-9 shrink-0 font-semibold text-brand">ابدأ من جديد</button></div>}
       <div className="space-y-4">
         <Photos f={f} set={set} jobs={jobs} add={addPhotos} retry={send} drop={(j) => setJobs((l) => l.filter((x) => x.key !== j.key))} error={errs.media} />
@@ -371,7 +373,7 @@ export default function QuickAdd() {
         <div className="rounded-2xl border border-line bg-elevated p-4"><Switch checked={f.noReturn} onChange={(v) => set({ noReturn: v })} label="المنتج ده مفيهوش استرجاع" /></div>
         <button type="button" onClick={() => publish('draft')} disabled={!!saving || uploading} className="flex min-h-12 w-full items-center justify-between rounded-2xl px-4 text-sm font-semibold text-muted hover:bg-fg/[0.04] disabled:opacity-50"><span className="flex items-center gap-2"><SlidersHorizontal className="h-4 w-4" />تفاصيل أكتر (عرض بوقت، الخامة، الغسيل…)</span><span>بيتحفظ مسودة</span></button>
       </div>
-      <div className="fixed inset-x-0 bottom-[calc(64px+var(--safe-b,0px))] z-30 border-t border-line bg-canvas/95 px-4 py-3 backdrop-blur md:sticky md:inset-x-auto md:bottom-0 md:mt-4 md:rounded-t-2xl md:border md:border-b-0">
+      <div className={cx('fixed inset-x-0 z-30 border-t border-line bg-canvas/95 px-4 py-3 backdrop-blur md:sticky md:inset-x-auto md:bottom-0 md:mt-4 md:rounded-t-2xl md:border md:border-b-0', base === '/dashboard' ? 'bottom-[calc(64px+var(--safe-b,0px))]' : 'bottom-0 pb-[calc(12px+var(--safe-b,0px))] md:pb-3')}>
         <div className="mx-auto max-w-2xl"><Button full size="lg" loading={saving === 'active'} disabled={uploading || !!saving} onClick={() => publish('active')} icon={uploading ? Loader2 : undefined}>{uploading ? 'الصور بتترفع…' : 'انشر المنتج'}</Button></div>
       </div>
       <Recent base={base} tick={tick} />

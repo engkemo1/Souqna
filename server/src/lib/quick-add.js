@@ -185,17 +185,17 @@ export function quickAddInfo(store) {
 }
 
 export function quickAddOpened(storeId) { const m = read('quick_add_opens', {}); m[storeId] = (Number(m[storeId]) || 0) + 1; write('quick_add_opens', m); }
-export function quickAddDone(storeId, { productId, seconds, photos }) {
+export function quickAddDone(storeId, { productId, seconds, photos, admin = false }) {
   const log = read('quick_add_log', []);
   if (log.some((x) => x.p === productId)) return;
-  log.push({ s: storeId, p: productId, t: seconds, n: photos, at: new Date().toISOString().slice(0, 16) });
+  log.push({ s: storeId, p: productId, t: seconds, n: photos, at: new Date().toISOString().slice(0, 16), ...(admin ? { a: 1 } : {}) });
   write('quick_add_log', log.slice(-LOG_MAX));
 }
 export const quickAddIds = (storeId, limit = 12) => read('quick_add_log', []).filter((x) => x.s === storeId).slice(-limit).reverse().map((x) => x.p);
 
 const median = (l) => { const a = [...l].sort((x, y) => x - y); return a.length ? a[a.length >> 1] : null; };
 export function quickAddReport() {
-  const set = quickAddSettings(); const log = read('quick_add_log', []); const opens = read('quick_add_opens', {});
+  const set = quickAddSettings(); const log = read('quick_add_log', []).filter((x) => !x.a); /* what the shops added, not what our team added for them */ const opens = read('quick_add_opens', {});
   const stores = q.all("SELECT s.id, s.slug, s.name_ar, (SELECT COUNT(*) FROM products p WHERE p.store_id=s.id AND p.status<>'archived') AS products FROM stores s WHERE s.status='active' ORDER BY s.name_ar");
   const of = (l) => ({ added: l.length, seconds: median(l.map((x) => x.t).filter((t) => t > 0)) });
   return {

@@ -67,6 +67,7 @@ const Orders = lazy(() => import('./pages/dashboard/Orders.jsx'));
 const OrderDetail = lazy(() => import('./pages/dashboard/OrderDetail.jsx'));
 const Products = lazy(() => import('./pages/dashboard/Products.jsx'));
 const ProductEditor = lazy(() => import('./pages/dashboard/ProductEditor.jsx'));
+const NewProduct = lazy(() => import('./pages/dashboard/NewProduct.jsx'));
 const QuickAdd = lazy(() => import('./pages/dashboard/QuickAdd.jsx'));
 const Offers = lazy(() => import('./pages/dashboard/Offers.jsx'));
 const Promotions = lazy(() => import('./pages/dashboard/Promotions.jsx'));
@@ -225,7 +226,7 @@ const router = createBrowserRouter([
           { path: 'orders', element: <Orders /> },
           { path: 'orders/:id', element: <OrderDetail /> },
           { path: 'products', element: <Products /> },
-          { path: 'products/new', element: <ProductEditor /> },
+          { path: 'products/new', element: <NewProduct /> },
           { path: 'products/quick', element: <QuickAdd /> },
           { path: 'products/:id', element: <ProductEditor /> },
           { path: 'offers', element: <Offers /> },
@@ -304,7 +305,7 @@ const router = createBrowserRouter([
             element: <StoreManage />,
             children: [
               { path: 'products', element: <Products /> },
-              { path: 'products/new', element: <ProductEditor /> },
+              { path: 'products/new', element: <NewProduct /> },
               { path: 'products/quick', element: <QuickAdd /> },
               { path: 'products/:id', element: <ProductEditor /> },
               { path: '*', element: <ManageToProducts /> },

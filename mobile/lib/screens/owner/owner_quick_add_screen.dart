@@ -858,8 +858,8 @@ class _OwnerQuickAddScreenState extends State<OwnerQuickAddScreen> {
       },
       child: Scaffold(
         backgroundColor: kBg,
-        appBar: navyAppBar(title: 'إضافة سريعة', actions: [
-          if (done == null)
+        appBar: navyAppBar(title: 'إضافة منتج', actions: [
+          if (_failed != null) // the way out when this screen cannot load
             TextButton(
               style: TextButton.styleFrom(foregroundColor: Colors.white),
               onPressed: () => _leaveTo(const AddProductScreen()),

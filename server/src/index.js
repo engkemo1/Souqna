@@ -710,7 +710,7 @@ export function startServer(existingServer) {
     startAutoRecovery(); // optional automatic cart reminders (off until the admin turns it on); JOURNEY_AUTO=0 turns it off for good
     startLateOrderAlerts(); // nudges stores (push) and the admin (WhatsApp) about orders nobody answered; LATE_ALERTS=0 turns it off
     startIndexNow(SITE_ORIGIN, newUrlsSince);
-    scheduleManagedInterval('orphan_media_cleanup', () => purgeOrphanMedia({ maxAgeHours: 24 }), 6 * 3600_000, { ttlMs: 300_000 });
+    scheduleManagedInterval('orphan_media_cleanup', () => purgeOrphanMedia({ maxAgeHours: 7 * 24 }) /* a half-filled «إضافة منتج» comes back for 3 days: its photos must still be there */, 6 * 3600_000, { ttlMs: 300_000 });
   }
   registerDefaultProviders(); // registration only — no provider call is made at startup
   if (existingServer) {
