@@ -28,6 +28,12 @@ test('a target that shops could not pick is refused, and nothing is written', ()
   const b = snap(); const r = runCleanup(db, { run_key: 'mg-0', operations: [plan.operations[0]] }, { apply: true, backupVerified: true });
   assert.equal(r.ok, false); assert.equal(snap(), b);
 });
+test('products that lost their section before are listed and left alone; they do not block the plan', () => {
+  const gone = prod('mg_deleted_long_ago', null); const b = snap(); const r = runCleanup(db, plan, { apply: true, backupVerified: true });
+  assert.deepEqual(r.errors, []); assert.equal(r.applied, true); assert.equal(r.already_lost.length, 1); assert.match(r.already_lost[0], /^mg_deleted_long_ago \| /);
+  assert.equal(q.get('SELECT department AS d FROM products WHERE id=?', [gone]).d, 'mg_deleted_long_ago');
+  assert.deepEqual(rollback(db, JSON.parse(JSON.stringify(r.rollback))), { ok: true }); assert.equal(snap(), b); q.run('DELETE FROM products WHERE id=?', [gone]);
+});
 test('merge, then undo', () => {
   const b = snap(); const r = runCleanup(db, plan, { apply: true, backupVerified: true });
   assert.deepEqual(r.errors, []);

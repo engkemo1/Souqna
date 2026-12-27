@@ -35,6 +35,10 @@ export function runCleanup(db, plan, { apply = false, backupVerified = false } =
   const before = snapshot();
   const inactiveQ = 'SELECT COUNT(*) n FROM products p JOIN departments d ON d.slug=p.department WHERE d.active=0';
   const inactiveBefore = get(inactiveQ).n;
+  // products whose section was deleted long before this run: they are reported, never touched, and do not stop the plan. One more of them does.
+  const lostQ = "FROM products p LEFT JOIN stores s ON s.id=p.store_id WHERE p.department IS NOT NULL AND p.department<>'' AND NOT EXISTS (SELECT 1 FROM departments d WHERE d.slug=p.department)";
+  const lost = all(`SELECT p.id, p.name_ar AS name, p.status, s.slug AS store, p.department ${lostQ} ORDER BY p.department, p.id`);
+  const lostNow = () => get(`SELECT COUNT(*) n ${lostQ}`).n;
   const dept = (slug) => get('SELECT * FROM departments WHERE slug=?', [slug]);
   const kids = (slug) => all('SELECT * FROM departments WHERE parent_slug=?', [slug]);
   const depthOf = (slug) => { let n = 0; for (let c = dept(slug); c && c.parent_slug && n < 20; c = dept(c.parent_slug)) n++; return n; };
@@ -239,8 +243,8 @@ export function runCleanup(db, plan, { apply = false, backupVerified = false } =
     if (after.products !== before.products) errors.push(`product count changed ${before.products} -> ${after.products}`);
     if (after.orders !== before.orders) errors.push('order count changed');
     if (after.stores !== before.stores) errors.push('store count changed');
-    const orphans = get('SELECT COUNT(*) n FROM products p WHERE department IS NOT NULL AND department<>\'\' AND NOT EXISTS (SELECT 1 FROM departments d WHERE d.slug=p.department)').n;
-    if (orphans) errors.push(`${orphans} products reference a missing department`);
+    const orphans = lostNow() - lost.length;
+    if (orphans > 0) errors.push(`${orphans} more products reference a missing department`);
     const inactive = get(inactiveQ).n;
     if (inactive > inactiveBefore) errors.push('products would sit in an inactive department');
     return after;
@@ -255,13 +259,13 @@ export function runCleanup(db, plan, { apply = false, backupVerified = false } =
   } catch (e) { try { db.exec('ROLLBACK'); } catch {} errors.push(e.message); }
   const applied = apply && !errors.length;
   if (applied) { // only now (committed) re-check the invariants and mark the history verified
-    const orphans = get("SELECT COUNT(*) n FROM products p WHERE department IS NOT NULL AND department<>'' AND NOT EXISTS (SELECT 1 FROM departments d WHERE d.slug=p.department)").n;
+    const orphans = lostNow() > lost.length;
     const fin = snapshot();
     const good = !orphans && fin.products === before.products;
     run('UPDATE category_migrations SET status=? WHERE run_key=? AND status=\'committed\'', [good ? 'verified' : 'failed', String(plan.run_key).trim()]);
     if (!good) errors.push('post-commit verification failed; history marked failed');
   }
-  return { ok: !errors.length, applied, dry_run: !apply, errors, actions, before, after, rollback: applied ? rollbackDoc : null };
+  return { ok: !errors.length, applied, dry_run: !apply, errors, already_lost: lost.map((p) => `${p.department} | ${p.status} | ${p.store} | ${p.id} | ${p.name}`), actions, before, after, rollback: applied ? rollbackDoc : null };
 }
 
 export function rollback(db, doc) {

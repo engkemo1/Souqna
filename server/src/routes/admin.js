@@ -2339,6 +2339,8 @@ r.delete('/departments/:id', h((req, res) => {
   const used = q.val("SELECT COUNT(*) FROM stores WHERE departments LIKE '%,' || ? || ',%'", [d.slug]);
   if (q.val('SELECT COUNT(*) FROM departments WHERE parent_slug=?', [d.slug])) throw new AppError(409, 'department_has_children', 'Delete or move the sections under it first.');
   if (used) throw new AppError(409, 'department_in_use', `${used} stores use this department — deactivate it instead, or move the stores first.`);
+  const inside = q.val('SELECT COUNT(*) FROM products WHERE department=?', [d.slug]); // drafts and hidden shops count too: a product must never point at a section that is gone
+  if (inside) throw new AppError(409, 'has_products', `This section has ${inside} products. Choose another section to move them to.`, { count: inside });
   q.run('DELETE FROM departments WHERE id=?', [d.id]);
   res.json({ departments: adminDepartments() });
 }));
@@ -2368,6 +2370,7 @@ r.post('/departments/:id/reject', h((req, res) => {
   const d = pendingDept(req.params.id);
   const stores = q.all('SELECT DISTINCT store_id FROM categories WHERE slug=?', [d.slug.replace(/_/g, '-')]).map((x) => x.store_id);
   if (q.val('SELECT COUNT(*) FROM departments WHERE parent_slug=?', [d.slug])) throw new AppError(409, 'department_has_children', 'Other sections are under it.');
+  q.run('UPDATE products SET department=? WHERE department=?', [d.parent_slug || null, d.slug]);
   q.run('DELETE FROM departments WHERE id=?', [d.id]);
   for (const sid of stores) notifyStore(sid, { title: 'القسم الجديد', body: `قسم «${d.name_ar}» هيفضل ظاهر في متجرك بس، مش في سوق تويست.`, url: '/dashboard/products' });
   res.json({ departments: adminDepartments() });
