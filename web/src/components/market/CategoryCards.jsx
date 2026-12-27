@@ -84,7 +84,7 @@ export function CircleRail({ items, label, active, backTo, onPick }) {
   const stopClick = (e) => { if (drag.current.moved) { e.preventDefault(); drag.current.moved = false; } };
   return (
     <div ref={box} role="list" aria-label={label} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerLeave={up} onClickCapture={stopClick}
-      className="-mx-4 flex cursor-grab snap-x gap-4 overflow-x-auto px-4 pb-2 no-scrollbar select-none active:cursor-grabbing sm:mx-0 sm:gap-6 sm:px-0">
+      className="-mx-4 flex cursor-grab snap-x items-start gap-4 overflow-x-auto px-4 pb-2 no-scrollbar select-none active:cursor-grabbing sm:mx-0 sm:gap-6 sm:px-0">
       {items.map((c) => (
         onPick ? (
           <button key={c.slug} type="button" role="listitem" onClick={() => onPick(active === c.slug ? '' : c.slug)} aria-pressed={active === c.slug} className="group w-[76px] shrink-0 snap-start text-center sm:w-[96px] focus-visible:outline-none">
