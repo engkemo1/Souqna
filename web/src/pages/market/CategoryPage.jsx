@@ -16,7 +16,7 @@ import { useI18n } from '../../lib/i18n.jsx';
 import { useDepartments } from '../../lib/departments.js';
 import KindChips, { sectionKinds } from '../../components/market/KindChips.jsx';
 import { ageLabel } from '../../lib/childSize.js';
-import { PROFILES } from '@souqna/shared/catalog';
+import { PROFILES, sectionPageDescription, sectionPageTitle, sectionTitle } from '@souqna/shared/catalog';
 import NotFound from '../NotFound.jsx';
 import StylistChat from '../../components/market/StylistChat.jsx';
 import { DEPT_BANNERS } from '../../lib/deptBanners.js';
@@ -24,23 +24,22 @@ import { DEPT_BANNERS } from '../../lib/deptBanners.js';
 const SITE = typeof window !== 'undefined' ? window.location.origin : '';
 
 /** Title / description / canonical / BreadcrumbList for the current section. Server-rendered too (for crawlers); this keeps client navigation in sync. */
-function useSeo({ dept, trail, lang, canonical }) {
+function useSeo({ dept, trail, lang, canonical, kind }) {
   useEffect(() => {
     if (!dept) return undefined;
     const own = deptName(dept, lang);
-    const par = trail.length >= 2 ? deptName(trail[trail.length - 2], lang) : '';
-    const name = par && !own.includes(par) ? `${own} ${par}` : own; // keeps same-named sections under different parents apart
-    const title = dept.seo?.title?.[lang] || dept.seo?.title?.ar || (lang === 'ar' ? (`${name} في بنها | أسعار وموديلات | Twist`.length > 65 ? `${name} في بنها | Twist` : `${name} في بنها | أسعار وموديلات | Twist`) : `${name} in Banha | Prices & Styles | Twist`); // same rule as the server
-    const desc = dept.seo?.description?.[lang] || dept.seo?.description?.ar || dept.description?.[lang] || dept.description?.ar || (lang === 'ar' ? `تسوق ${name} من محلات بنها على Twist: قارن الأسعار والموديلات من محلات كتير في مكان واحد واطلب أونلاين بسهولة.` : `Shop ${name} from many Banha stores on Twist: compare prices and styles in one place and order online.`);
-    const url = `${SITE}/c/${canonical || dept.slug}`;
+    const name = kind ? kind.name : lang === 'ar' && trail.length > 1 ? sectionTitle(own, trail[0].slug) : own; // the same rule as the server's page
+    const title = (!kind && (dept.seo?.title?.[lang] || dept.seo?.title?.ar)) || (lang === 'ar' ? sectionPageTitle(name) : `${name} in Banha | Prices & Styles | Twist`); // same rule as the server
+    const desc = (!kind && (dept.seo?.description?.[lang] || dept.seo?.description?.ar || dept.description?.[lang] || dept.description?.ar)) || (lang === 'ar' ? sectionPageDescription(name) : `Shop ${name} from many Banha stores on Twist: compare prices and styles in one place and order online.`);
+    const url = `${SITE}/c/${canonical || dept.slug}${kind ? `/${kind.v}` : ''}`;
     document.title = title;
     const meta = (sel, make) => { let el = document.head.querySelector(sel); if (!el) { el = make(); document.head.appendChild(el); } return el; };
     meta('meta[name="description"]', () => Object.assign(document.createElement('meta'), { name: 'description' })).setAttribute('content', desc);
     meta('link[rel="canonical"]', () => Object.assign(document.createElement('link'), { rel: 'canonical' })).setAttribute('href', url);
     const ld = meta('script[data-twist-breadcrumb]', () => { const s = document.createElement('script'); s.type = 'application/ld+json'; s.dataset.twistBreadcrumb = '1'; return s; });
-    ld.textContent = JSON.stringify({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [{ name: lang === 'ar' ? 'الرئيسية' : 'Home', item: `${SITE}/` }, ...trail.map((c) => ({ name: deptName(c, lang), item: `${SITE}/c/${c.slug}` }))].map((x, i) => ({ '@type': 'ListItem', position: i + 1, name: x.name, item: x.item })) });
+    ld.textContent = JSON.stringify({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [{ name: lang === 'ar' ? 'الرئيسية' : 'Home', item: `${SITE}/` }, ...trail.map((c) => ({ name: deptName(c, lang), item: `${SITE}/c/${c.slug}` })), ...(kind ? [{ name: kind.name, item: url }] : [])].map((x, i) => ({ '@type': 'ListItem', position: i + 1, name: x.name, item: x.item })) });
     return () => { document.head.querySelector('script[data-twist-breadcrumb]')?.remove(); };
-  }, [dept, trail, lang, canonical]);
+  }, [dept, trail, lang, canonical, kind]);
 }
 
 /* ---- Amazon-style department page: tiles to shop by type, then white shelves (best sellers, new, deals, one per sub-section) ---- */
@@ -138,11 +137,11 @@ const rankOf = (d) => { const h = `${d.slug || ''} ${d.name?.ar || ''} ${d.name?
 const byPriority = (a, b) => rankOf(a) - rankOf(b) || (b.product_count || 0) - (a.product_count || 0);
 
 export default function CategoryPage() {
-  const { slug } = useParams();
+  const { slug, kind: kindV = '' } = useParams(); // /c/women_underwear/pajama: one kind of the section («بيجامات») is a page of its own
   const { t, lang } = useI18n();
   const { data, error, loading, reload } = useApi(`/departments/${encodeURIComponent(slug)}`);
   const navigate = useNavigate();
-  useEffect(() => { if (data?.canonical && data.redirected_from === slug && data.canonical !== slug) navigate(`/c/${data.canonical}`, { replace: true }); }, [data?.canonical, data?.redirected_from, slug, navigate]); // an old link lands on the canonical section — only for the answer to THIS url (while the next section loads, the previous answer is still on screen and must not bounce the click back)
+  useEffect(() => { if (data?.canonical && data.redirected_from === slug && data.canonical !== slug) navigate(`/c/${data.canonical}${kindV || data.redirected_kind ? `/${kindV || data.redirected_kind}` : ''}`, { replace: true }); }, [data?.canonical, data?.redirected_from, data?.redirected_kind, slug, kindV, navigate]); // an old link lands on the canonical section — only for the answer to THIS url (while the next section loads, the previous answer is still on screen and must not bounce the click back)
   const dept = data?.department;
   const { tops, list } = useDepartments();
   const trail = useMemo(() => data?.breadcrumb || [], [data]);
@@ -150,19 +149,19 @@ export default function CategoryPage() {
   const [term, setTerm] = useState('');
   const [sort, setSort] = useState('relevance');
   const [selectedChild, setSelectedChild] = useState('');
-  const [kind, setKind] = useState({ dept: '', key: '', v: '' }); // «النوع» of the open section: قميص، تيشيرت…
+  const kind = useMemo(() => (kindV && (data?.kinds || []).find((k) => k.v === kindV)) || null, [data, kindV]);
   const [age, setAge] = useState(''); // «تسوّق بالعمر» (kids): an age bucket from the size facet
   const [flat, setFlat] = useState(false); // false = shelves per sub-section (default for big sections), true = one list of everything
   const dq = useDebounced(term.trim(), 250);
   const activeDepartment = selectedChild || slug; // the search endpoint understands the readable slug too
-  const key = new URLSearchParams({ q: dq, department: activeDepartment, sort, ...(age ? { sizes: age } : {}), ...(kind.v && kind.dept === activeDepartment ? { [`a_${kind.key}`]: kind.v } : {}) }).toString();
+  const key = new URLSearchParams({ q: dq, department: activeDepartment, sort, ...(age ? { sizes: age } : {}), ...(kindV && !selectedChild ? { kind: kindV } : {}) }).toString();
   const prods = useApi(`/search?${key}`);
   const [more, setMore] = useState({ key: '', items: [], page: 1 });
   const [busy, setBusy] = useState(false);
   const [quick, setQuick] = useState(null);
-  useSeo({ dept, trail, lang, canonical: data?.canonical });
+  useSeo({ dept, trail, lang, canonical: data?.canonical, kind });
   const view = useMemo(() => ({ term, sort, selectedChild, age, more, flat }), [term, sort, selectedChild, age, more, flat]);
-  useViewMemory(`c:${slug}`, view,
+  useViewMemory(`c:${slug}/${kindV}`, view,
     (s) => { setTerm(s.term); setSort(s.sort); setSelectedChild(s.selectedChild); setAge(s.age); setMore(s.more); setFlat(!!s.flat); }, // back: same filters, same products, same place
     () => { setTerm(''); setSort('relevance'); setSelectedChild(''); setAge(''); setFlat(false); }); // a fresh visit starts clean (the scroll to top is done by the app root)
 
@@ -186,7 +185,7 @@ export default function CategoryPage() {
   if (error?.status === 404) return <NotFound />;
   const prof = PROFILES[dept?.profile];
   const ratio = (prof?.ratio || '4/5').replace('/', ' / ');
-  const kindFacet = !(children.length > 1 && !selectedChild) ? sectionKinds(prods.data?.facets?.attrs) : null; // a section with sub-sections is browsed by them
+  const kindFacet = !(children.length > 1 && !selectedChild) && data?.kinds?.length !== 0 ? sectionKinds((prods.data?.facets?.attrs || []).filter((f) => f.options.some((o) => o.page))) : null; // a section with sub-sections is browsed by them
   const ageOptions = (prods.data?.facets?.sizes || []).filter((x) => x.grp === 'age');
   const items = [...(prods.data?.items || []), ...(more.key === key ? more.items : [])];
   const page = more.key === key ? more.page : 1;
@@ -229,7 +228,7 @@ export default function CategoryPage() {
               <div className="overflow-hidden rounded-2xl shadow-[0_14px_30px_-18px_rgba(11,31,66,.75)] ring-1 ring-black/5 sm:rounded-3xl">
                 <img src={DEPT_BANNERS[dept.slug]} alt={deptName(dept, lang)} width="1584" height="672" decoding="async" fetchpriority="high" className="block h-auto w-full" />
               </div>
-              <h1 className="sr-only">{deptName(dept, lang)}</h1>
+              <h1 className="sr-only">{kind ? kind.name : deptName(dept, lang)}</h1>
             </section>
             ) : hasPic ? (
             <section className="relative isolate overflow-hidden bg-[#EAF0F8]">
@@ -244,7 +243,7 @@ export default function CategoryPage() {
                     </span>
                   ))}
                 </nav>
-                <h1 className="font-display text-2xl font-black text-white drop-shadow sm:text-5xl">{deptName(dept, lang)}</h1>
+                <h1 className="font-display text-2xl font-black text-white drop-shadow sm:text-5xl">{kind ? kind.name : deptName(dept, lang)}</h1>
                 {desc && <p className="mt-2 max-w-2xl text-sm leading-7 text-white/90 sm:text-base">{desc}</p>}
               </div>
             </section>
@@ -260,7 +259,7 @@ export default function CategoryPage() {
                     </span>
                   ))}
                 </nav>
-                  <h1 className="font-display text-2xl font-black leading-tight text-[#03244D] sm:text-4xl">{deptName(dept, lang)}</h1>
+                  <h1 className="font-display text-2xl font-black leading-tight text-[#03244D] sm:text-4xl">{kind ? kind.name : deptName(dept, lang)}</h1>
                   {total > 0 && <p className="mt-1 text-[13px] font-semibold text-muted">{lang === 'ar' ? `${new Intl.NumberFormat('ar-EG-u-nu-latn').format(total)} منتج` : `${total} items`}</p>}
                   {desc && <p className="mt-2 line-clamp-2 max-w-2xl text-[13px] leading-6 text-muted sm:line-clamp-none sm:text-base sm:leading-7">{desc}</p>}
                 </div>
@@ -273,7 +272,7 @@ export default function CategoryPage() {
               {circles.length > 0 && <section aria-label={lang === 'ar' ? 'الأقسام' : 'Sections'} className="mb-6"><CircleRail items={circles} active={selectedChild} onPick={(c) => (grouped ? document.getElementById(`shelf-${c}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }) : setSelectedChild(c))} label={lang === 'ar' ? 'الأقسام' : 'Sections'} /></section>}
               {related.length > 0 && <section aria-label={lang === 'ar' ? 'قد يهمك أيضًا' : 'You may also like'} className="mb-5 flex flex-wrap items-center gap-2"><span className="text-sm font-bold text-fg">{lang === 'ar' ? 'قد يهمك أيضًا:' : 'You may also like:'}</span>{related.map((d) => <Link key={d.slug} to={`/c/${d.slug}`} className="inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-elevated px-4 py-2 text-sm font-semibold transition hover:border-brand hover:text-brand">{deptName(d, lang)}<ChevronLeft className="h-3.5 w-3.5 ltr:rotate-180" aria-hidden="true" /></Link>)}</section>}
 
-              {kindFacet && <KindChips facet={kindFacet} value={kind.dept === activeDepartment ? kind.v : ''} onPick={(v) => setKind({ dept: activeDepartment, key: kindFacet.key, v })} lang={lang} className="mb-5" />}
+              {kindFacet && <KindChips facet={kindFacet} value={selectedChild ? '' : kindV} onPick={(v) => navigate(`/c/${activeDepartment}${v ? `/${v}` : ''}`, { replace: !selectedChild, state: { keepScroll: true } })} lang={lang} className="mb-5" />}
               {(ageOptions.length > 1 || age) && (
                 <section aria-label={lang === 'ar' ? 'تسوّق بالعمر' : 'Shop by age'} className="mb-5">
                   <p className="mb-2 text-sm font-bold text-fg">{lang === 'ar' ? 'تسوّق بالعمر' : 'Shop by age'}</p>
@@ -299,7 +298,7 @@ export default function CategoryPage() {
                   <Select size="sm" value={sort} onChange={(e) => setSort(e.target.value)} className="sm:ms-auto sm:w-52 [&_select]:h-11" aria-label={t('common.sort')}>
                     {['relevance', 'best', 'price_asc', 'price_desc', 'newest'].map((s) => <option key={s} value={s}>{t(`search.sort.${s}`)}</option>)}
                   </Select>
-                  <Button to={`/search?department=${encodeURIComponent(activeDepartment)}${age ? `&sizes=${encodeURIComponent(age)}` : ''}${kind.v && kind.dept === activeDepartment ? `&a_${kind.key}=${kind.v}` : ''}`} variant="secondary" icon={SlidersHorizontal}>{lang === 'ar' ? 'فلاتر القسم' : 'Section filters'}</Button>
+                  <Button to={`/search?department=${encodeURIComponent(activeDepartment)}${age ? `&sizes=${encodeURIComponent(age)}` : ''}${kind && !selectedChild ? `&a_${kind.key}=${kind.v}` : ''}`} variant="secondary" icon={SlidersHorizontal}>{lang === 'ar' ? 'فلاتر القسم' : 'Section filters'}</Button>
                 </div>
                 {shelfDepts.length >= 2 && !selectedChild && !dq && !age && (
                   <div role="group" aria-label={lang === 'ar' ? 'طريقة العرض' : 'View'} className="mb-4 inline-flex rounded-full bg-secondary p-1 text-[13px] font-bold">

@@ -55,7 +55,7 @@ Future<void> openAppLink(BuildContext context, String href, {bool external = fal
     case LinkKind.product:
       push(ProductScreen(storeSlug: link.a, storeName: '', productSlug: link.b));
     case LinkKind.search:
-      push(SearchScreen(department: link.a.isEmpty ? null : link.a, query: q['q'] ?? '', sale: q['sale'] == '1', sort: q['sort'] ?? 'relevance'));
+      push(SearchScreen(department: link.a.isEmpty ? null : link.a, kind: link.b, query: q['q'] ?? '', sale: q['sale'] == '1', sort: q['sort'] ?? 'relevance'));
     case LinkKind.departments:
       push(const DepartmentsScreen());
     case LinkKind.visual:

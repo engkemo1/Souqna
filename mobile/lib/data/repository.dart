@@ -139,6 +139,7 @@ class Repository {
     int page = 1,
     SearchFilters filters = const SearchFilters(),
     bool prefix = false,
+    String kind = '',
   }) async =>
       SearchPage.fromJson(await _keptGet('/search', query: {
         'page': '$page',
@@ -148,6 +149,7 @@ class Repository {
         if (department != null && department.isNotEmpty) 'department': department,
         if (sale) 'sale': '1',
         if (prefix) 'prefix': '1',
+        if (kind.isNotEmpty) 'kind': kind,
         ...filters.toQuery(),
       }));
 

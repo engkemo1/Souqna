@@ -32,6 +32,16 @@ export const READABLE_SLUGS = {
   c31_mw2dm0ym: 'men_sherwal',
   sherwal: 'kids_sherwal',
   chirldren: 'kids_boys_girls',
+  c55_mwdxo1jx: 'kids_boys_pullovers',
+  c57_mwjrt03k: 'prayer_dresses',
+  c67_mwmi3dvt: 'kids_girls_suits',
+  c86_mx2l2hl5: 'kids_warm_wear',
+  c91_mx401jvz: 'kids_girls_tracksuits',
+  c86_mx59pjop: 'kids_boys_tracksuits',
+  c86_mx5aw6rh: 'kids_girls_outfits',
+  c81_mww8ojmy: 'kids_turtlenecks',
+  c81_mxcc7cwf: 'kids_twins',
+  custom_mws98u5i: 'bride_accessories',
 };
 const BY_READABLE = Object.fromEntries(Object.entries(READABLE_SLUGS).map(([k, v]) => [v, k]));
 /** the public (readable) slug for a stored section slug */

@@ -137,14 +137,14 @@ import CampaignLayer from './components/campaign/CampaignLayer.jsx';
 import SiteMessage from './components/market/SiteMessage.jsx';
 
 function Root() {
-  const { pathname } = useLocation();
+  const { pathname, state } = useLocation();
   const navType = useNavigationType();
   useEffect(() => {
     trackSiteVisit(pathname);
     trackPageEvents(pathname);
     journeyPage(pathname);
     pxPageView();
-    if (navType !== 'POP') window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); // «back» keeps its place (the list pages restore it themselves)
+    if (navType !== 'POP' && !state?.keepScroll) window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); // «back» keeps its place (the list pages restore it themselves)
   }, [pathname]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Suspense fallback={<RouteFallback />}>
@@ -165,7 +165,7 @@ const router = createBrowserRouter([
       { path: '/', element: <MarketHome /> },
       { path: '/stores', element: <StoresDirectory /> },
       { path: '/search', element: <MarketSearch /> },
-      { path: '/c/:slug', element: <CategoryPage /> },
+      { path: '/c/:slug/:kind?', element: <CategoryPage /> },
       { path: '/categories', element: <Departments /> },
       { path: '/market-cart', element: <MarketCart /> },
       { path: '/market-checkout', element: <MarketCheckout /> },

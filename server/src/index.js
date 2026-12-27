@@ -6,6 +6,8 @@ import express from 'express';
 import helmet from 'helmet';
 import { publicSlug, storedSlug } from './lib/seo-slugs.js';
 import { resolveAlias } from './lib/category-aliases.js';
+import { alikeProducts, indexableKinds, itemListLd, kindIndexable, kindPages, kindPath, movedPath, sectionPhoto, sectionProducts, storeProducts } from './lib/seo-sections.js';
+import { sectionPageDescription, sectionPageTitle, sectionTitle } from '@souqna/shared/catalog';
 import { prewarm } from './lib/micro-cache.js';
 import compression from 'compression';
 import cors from 'cors';
@@ -165,7 +167,7 @@ if (indexNowKey()) app.get(`/${indexNowKey()}.txt`, (_req, res) => res.type('tex
 
 // pages to announce to search engines: the fixed pages on the first run, then only stores/products created since `since`
 function newUrlsSince(since) {
-  const urls = since ? [] : [`${SITE_ORIGIN}/`, `${SITE_ORIGIN}/join`, `${SITE_ORIGIN}/stores`, ...indexableDepartments().map((d) => `${SITE_ORIGIN}/c/${encodeURIComponent(publicSlug(d.slug))}`)];
+  const urls = since ? [] : [`${SITE_ORIGIN}/`, `${SITE_ORIGIN}/join`, `${SITE_ORIGIN}/stores`, ...indexableDepartments().map((d) => `${SITE_ORIGIN}/c/${encodeURIComponent(publicSlug(d.slug))}`), ...indexableKinds().map((k) => `${SITE_ORIGIN}${kindPath(k.slug, k.v)}`)];
   const cond = since ? 'AND s.created_at > ?' : '';
   urls.push(...q.all(`SELECT s.slug FROM stores s WHERE s.status='active' AND s.hidden=0 AND s.search_indexable=1 ${cond}
     AND EXISTS (SELECT 1 FROM products p WHERE p.store_id=s.id AND p.status='active') ORDER BY s.id LIMIT 5000`, since ? [since] : []).map(({ slug }) => `${SITE_ORIGIN}/s/${encodeURIComponent(slug)}`));
@@ -268,6 +270,7 @@ const indexableDepartments = () => browsableDepartments().filter((d) => d.produc
 app.get('/sitemap.xml', (_req, res) => {
   const entries = [{ loc: `${SITE_ORIGIN}/` }, { loc: `${SITE_ORIGIN}/join` }, { loc: `${SITE_ORIGIN}/stores` }, ...Object.keys(POLICY_PAGES).map((k) => ({ loc: `${SITE_ORIGIN}/${k}` }))];
   entries.push(...indexableDepartments().map((d) => ({ loc: `${SITE_ORIGIN}/c/${encodeURIComponent(publicSlug(d.slug))}` })));
+  entries.push(...indexableKinds().map((k) => ({ loc: `${SITE_ORIGIN}${kindPath(k.slug, k.v)}` })));
   const stores = q.all(`SELECT s.slug, (SELECT MAX(p.updated_at) FROM products p WHERE p.store_id=s.id AND p.status='active') AS lastmod FROM stores s
     WHERE s.status='active' AND s.hidden=0 AND s.search_indexable=1
     AND EXISTS (SELECT 1 FROM products p WHERE p.store_id=s.id AND p.status='active') ORDER BY s.id LIMIT 49990`);
@@ -382,8 +385,12 @@ if (fs.existsSync(config.webDist)) {
   };
   app.use(express.static(config.webDist, { index: false, maxAge: '1h', setHeaders: (res, p) => { if (p.includes('/assets/')) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable'); if (/\/(sw\.js|offline\.html)$|\.webmanifest$/.test(p)) res.setHeader('Cache-Control', 'no-cache'); } }));
   const esc = (x) => String(x).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-  const withSeo = (html, { title, description, url, image, h1, intro }) => html
-    .replace('<div id="root"></div>', h1 ? `<div id="root"><div style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap"><h1>${esc(h1)}</h1>${intro ? `<p>${esc(intro)}</p>` : ''}<nav><a href="/">تويست بنها</a> <a href="/stores">محلات الملابس في بنها</a></nav></div></div>` : '<div id="root"></div>')
+  // plain links to the pages around this one: a crawler that does not run scripts still finds every section and product
+  const linkList = (links) => (links?.length ? `<ul>${links.map(([href, text]) => `<li><a href="${esc(href)}">${esc(text)}</a></li>`).join('')}</ul>` : '');
+  const productLinks = (list) => list.map((p) => [p.path, `${p.name} - ${p.price} ج.م`]);
+  const sectionLinks = () => [...browsableDepartments().map((d) => [kindPath(d.slug), d.name.ar]), ...indexableKinds().map((k) => [kindPath(k.slug, k.v), k.name])];
+  const withSeo = (html, { title, description, url, image, h1, intro, links }) => html
+    .replace('<div id="root"></div>', h1 ? `<div id="root"><div style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap"><h1>${esc(h1)}</h1>${intro ? `<p>${esc(intro)}</p>` : ''}<nav><a href="/">تويست بنها</a> <a href="/stores">محلات الملابس في بنها</a> <a href="/categories">كل الأقسام</a>${linkList(links)}</nav></div></div>` : '<div id="root"></div>')
     .replace(/<title>.*?<\/title>/, `<title>${esc(title)}</title>`)
     .replace(/<meta name="description" content="[^"]*"\s*\/>/, `<meta name="description" content="${esc(description)}" />`)
     .replace(/<link rel="canonical" href="[^"]*"\s*\/>/, `<link rel="canonical" href="${esc(url)}" />`)
@@ -420,7 +427,7 @@ if (fs.existsSync(config.webDist)) {
       if (red) return res.redirect(red.status_code || 301, red.target_path);
     } catch { /* ignore */ }
 
-    const item = q.get(`SELECT p.id, p.status, p.name_ar, p.seo_title, p.seo_description, p.description_ar, p.price, p.stock, p.track_stock, p.rating, p.rating_count, p.sku, s.name_ar AS store_name_ar, s.status AS store_status
+    const item = q.get(`SELECT p.id, p.status, p.name_ar, p.seo_title, p.seo_description, p.description_ar, p.price, p.stock, p.track_stock, p.rating, p.rating_count, p.sku, p.department, s.name_ar AS store_name_ar, s.status AS store_status
       FROM products p JOIN stores s ON s.id=p.store_id
       WHERE s.slug=? AND p.slug=?`, [req.params.slug, req.params.pslug]);
 
@@ -448,7 +455,8 @@ if (fs.existsSync(config.webDist)) {
     // same name AND price in the same store (e.g. 3 listings of one dress): number the 2nd, 3rd... so titles/descriptions stay unique
     const twin = sameName > 1 && !item.seo_title ? (q.get("SELECT COUNT(*) AS n FROM products p JOIN stores s ON s.id=p.store_id WHERE s.slug=? AND p.name_ar=? AND p.price=? AND p.status='active' AND p.id<?", [req.params.slug, item.name_ar, item.price, item.id])?.n || 0) : 0;
     const model = twin > 0 ? ` (موديل ${twin + 1})` : '';
-    const baseTitle = item.seo_title ? `${item.seo_title}${model} | ${item.store_name_ar}` : `${item.name_ar}${model} - ${item.price} ج.م | ${item.store_name_ar}`; // the price in the title lifts the click rate in search results
+    const shortName = trunc(item.name_ar, 55); // a whole description pasted as the name would push the price and the shop out of the result
+    const baseTitle = item.seo_title ? `${item.seo_title}${model} | ${item.store_name_ar}` : `${shortName}${model} - ${item.price} ج.م | ${item.store_name_ar}`; // the price in the title lifts the click rate in search results
     const title = baseTitle.length + 13 > 60 ? baseTitle : `${baseTitle} | Twist بنها`;
     const baseDesc = String(item.seo_description || item.description_ar || '').replace(/\s+/g, ' ').trim();
     const autoDesc = `${item.name_ar}${model} من ${item.store_name_ar} في بنها بسعر ${item.price} ج.م. توصيل خلال ١-٣ أيام. اطلب أونلاين من Twist.`;
@@ -481,27 +489,33 @@ if (fs.existsSync(config.webDist)) {
       { '@type': 'ListItem', position: 1, name: 'الرئيسية', item: `${SITE_ORIGIN}/` },
       { '@type': 'ListItem', position: 2, name: item.store_name_ar, item: `${SITE_ORIGIN}/s/${encodeURIComponent(req.params.slug)}` },
       { '@type': 'ListItem', position: 3, name: item.name_ar, item: url }] };
-    res.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=1800').type('html').send(withLd(withSeo(html, { title, description, url, image, h1: item.name_ar, intro: description }), [product, crumbs]));
+    res.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=1800').type('html').send(withLd(withSeo(html, { title, description, url, image, h1: item.name_ar, intro: description, links: [[`/s/${encodeURIComponent(req.params.slug)}`, item.store_name_ar], ...productLinks(alikeProducts(item.id, item.department))] }), [product, crumbs]));
   });
-  app.get('/c/:slug', (req, res) => {
+  app.get('/c/:slug/:kind?', (req, res) => {
     const pub = publicSlug(req.params.slug);
-    if (pub !== req.params.slug) return res.redirect(301, `/c/${encodeURIComponent(pub)}`); // an old opaque URL (/c/c18_mvtnfs0s) moves permanently to its readable one
+    if (pub !== req.params.slug && !resolveAlias(db, pub)) return res.redirect(301, `/c/${encodeURIComponent(pub)}${req.params.kind ? `/${encodeURIComponent(req.params.kind)}` : ''}`); // an old opaque URL (/c/c18_mvtnfs0s) moves permanently to its readable one
     const all = customerDepartments(); const by = new Map(all.map((d) => [d.slug, d]));
     const d = by.get(storedSlug(req.params.slug));
     const moved = d ? null : resolveAlias(db, req.params.slug); // a section that was merged into another: its old address moves there for good
-    if (moved && by.has(moved)) return res.redirect(301, `/c/${encodeURIComponent(publicSlug(moved))}`);
+    if (moved && by.has(moved)) return res.redirect(301, movedPath(db, req.params.slug) || kindPath(moved));
+    const kinds = d ? kindPages(d.slug) : [];
+    const kind = req.params.kind ? kinds.find((k) => k.v === req.params.kind) : null;
+    if (d && req.params.kind && !kind) { logNotFound(req); return notFoundPage(res); }
+    if (kind && !kind.n) return res.redirect(302, kindPath(d.slug)); // sold out for now: the section, until it is back
     const html = readIndexHtml();
     if (!d) return res.status(404).set('X-Robots-Tag', 'noindex').type('html').send(html);
     const trail = []; for (let c = d, i = 0; c && i < 10; c = by.get(c.parent), i++) trail.unshift(c);
-    const url = `${SITE_ORIGIN}/c/${encodeURIComponent(publicSlug(d.slug))}`;
-    const par = trail.length >= 2 ? trail[trail.length - 2].name.ar : ''; const dn = par && !d.name.ar.includes(par) ? `${d.name.ar} ${par}` : d.name.ar; // same name under two parents (جاكيتات حريمي / رجالي) must not give two identical titles
-    const longTitle = `${dn} في بنها | أسعار وموديلات | Twist`;
-    const title = d.seo?.title?.ar || (longTitle.length > 65 ? `${dn} في بنها | Twist` : longTitle); // Google cuts longer titles
-    const description = d.seo?.description?.ar || d.description?.ar || `تسوق ${dn} من محلات بنها على Twist: قارن الأسعار والموديلات من محلات كتير في مكان واحد واطلب أونلاين بسهولة.`;
-    const image = d.images?.hero ? `${d.images.hero.startsWith('http') ? '' : SITE_ORIGIN}${d.images.hero}` : `${SITE_ORIGIN}/brand/twist-share.png`;
-    const ld = { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [{ name: 'الرئيسية', item: `${SITE_ORIGIN}/` }, ...trail.map((c) => ({ name: c.name.ar, item: `${SITE_ORIGIN}/c/${encodeURIComponent(publicSlug(c.slug))}` }))].map((x, i) => ({ '@type': 'ListItem', position: i + 1, name: x.name, item: x.item })) };
-    if (!(d.product_count > 0) || isThinDept(d)) res.set('X-Robots-Tag', 'noindex, follow'); // thin sections stay reachable but out of search engines
-    const out = withSeo(html, { title, description, url, image, h1: d.name.ar, intro: description }).replace('</head>', `<script type="application/ld+json" data-twist-breadcrumb="1">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script></head>`);
+    const url = `${SITE_ORIGIN}${kindPath(d.slug, kind?.v)}`;
+    const dn = kind ? kind.name : trail.length > 1 ? sectionTitle(d.name.ar, trail[0].slug) : d.name.ar; // same name under two parents (جاكيتات حريمي / رجالي) must not give two identical titles
+    const title = (!kind && d.seo?.title?.ar) || sectionPageTitle(dn);
+    const description = (!kind && (d.seo?.description?.ar || d.description?.ar)) || sectionPageDescription(dn);
+    const products = sectionProducts(d.slug, kind);
+    const image = d.images?.hero ? `${d.images.hero.startsWith('http') ? '' : SITE_ORIGIN}${d.images.hero}` : sectionPhoto(d.slug, products) || `${SITE_ORIGIN}/brand/twist-share.png`;
+    const ld = { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [{ name: 'الرئيسية', item: `${SITE_ORIGIN}/` }, ...trail.map((c) => ({ name: c.name.ar, item: `${SITE_ORIGIN}${kindPath(c.slug)}` })), ...(kind ? [{ name: kind.name, item: url }] : [])].map((x, i) => ({ '@type': 'ListItem', position: i + 1, name: x.name, item: x.item })) };
+    if (kind ? !kindIndexable(kind, d.product_count) : !(d.product_count > 0) || isThinDept(d)) res.set('X-Robots-Tag', 'noindex, follow'); // thin sections stay reachable but out of search engines
+    const near = [...all.filter((x) => (x.parent === d.slug || (d.parent && x.parent === d.parent && x.slug !== d.slug)) && !isThinDept(x)).map((x) => [kindPath(x.slug), x.name.ar]), ...kinds.filter((k) => kindIndexable(k, d.product_count) && k.v !== kind?.v).map((k) => [kindPath(d.slug, k.v), k.name]), ...(kind ? [[kindPath(d.slug), d.name.ar]] : [])];
+    const page = withSeo(html, { title, description, url, image, h1: kind ? kind.name : d.name.ar, intro: description, links: [...near, ...productLinks(products)] });
+    const out = (products.length ? withLd(page, [itemListLd(dn, SITE_ORIGIN, products)]) : page).replace('</head>', `<script type="application/ld+json" data-twist-breadcrumb="1">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script></head>`);
     res.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=1800').type('html').send(out);
   });
   app.get('/s/:slug', (req, res, next) => {
@@ -525,7 +539,7 @@ if (fs.existsSync(config.webDist)) {
     const crumbs = { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
       { '@type': 'ListItem', position: 1, name: 'الرئيسية', item: `${SITE_ORIGIN}/` },
       { '@type': 'ListItem', position: 2, name: store.name_ar, item: url }] };
-    res.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=1800').type('html').send(withLd(withSeo(html, { title, description, url, image, h1: store.name_ar, intro: description }), [storeLd, crumbs]));
+    res.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=1800').type('html').send(withLd(withSeo(html, { title, description, url, image, h1: store.name_ar, intro: description, links: productLinks(storeProducts(store.id)) }), [storeLd, crumbs]));
   });
   app.get('/look-of-day/:index', async (req, res, next) => {
     try {
@@ -547,7 +561,8 @@ if (fs.existsSync(config.webDist)) {
     const title = 'كل محلات الملابس في بنها | Twist';
     const description = 'تصفّح كل محلات الملابس والأزياء في بنها على Twist: رجالي وحريمي وأطفال ورياضي. اختار محلك واطلب أونلاين.';
     const html = readIndexHtml();
-    res.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=1800').type('html').send(withSeo(html, { title, description, url: `${SITE_ORIGIN}/stores`, image: `${SITE_ORIGIN}/brand/twist-share.png`, h1: 'كل محلات الملابس في بنها', intro: description }));
+    res.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=1800').type('html').send(withSeo(html, { title, description, url: `${SITE_ORIGIN}/stores`, image: `${SITE_ORIGIN}/brand/twist-share.png`, h1: 'كل محلات الملابس في بنها', intro: description,
+      links: q.all("SELECT s.slug, s.name_ar FROM stores s WHERE s.status='active' AND s.hidden=0 AND s.search_indexable=1 AND EXISTS (SELECT 1 FROM products p WHERE p.store_id=s.id AND p.status='active') ORDER BY s.id").map((s) => [`/s/${encodeURIComponent(s.slug)}`, s.name_ar]) }));
   });
   app.get('/join', (_req, res) => {
     const title = 'Twist بنها | افتح متجرك الإلكتروني لمحلك';
@@ -629,7 +644,7 @@ if (fs.existsSync(config.webDist)) {
     if (/\.[a-z0-9]{2,5}$/i.test(req.path) && !/^\/(s|c|a|look|track)\//.test(req.path)) return res.status(404).type('text/plain').send('Not found'); // a missing file (image, script...) is not an HTML page
     if (!hit && req.path !== '/' && !KNOWN_APP_ROUTES.test(req.path)) return notFoundPage(res); // unknown URL: real 404 + noindex
     if (!hit && req.path === '/') {
-      const homeHtml = readIndexHtml(true).replace('<div id="root"></div>', '<div id="root"><div style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap"><h1>كل محلات الملابس في بنها في مكان واحد</h1><p>تويست (Twist) بنها: اكتشف الموضة، قارن الأسعار واطلب أونلاين من محلات الملابس.</p><nav><a href="/stores">محلات الملابس في بنها</a></nav></div></div>');
+      const homeHtml = readIndexHtml(true).replace('<div id="root"></div>', '<div id="root"><div style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap"><h1>كل محلات الملابس في بنها في مكان واحد</h1><p>تويست (Twist) بنها: اكتشف الموضة، قارن الأسعار واطلب أونلاين من محلات الملابس.</p><nav><a href="/stores">محلات الملابس في بنها</a> <a href="/categories">كل الأقسام</a>' + linkList(sectionLinks()) + '</nav></div></div>');
       return res.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=1800').type('html').send(homeHtml);
     }
     if (!hit) {
@@ -637,7 +652,7 @@ if (fs.existsSync(config.webDist)) {
       const self = `${SITE_ORIGIN}${req.path === '/' ? '/' : req.path.replace(/\/+$/, '')}`;
       const generic = readIndexHtml().replace(/<link rel="canonical" href="[^"]*"\s*\/>/, `<link rel="canonical" href="${esc(self)}" />`).replace(/<meta property="og:url" content="[^"]*"\s*\/>/, `<meta property="og:url" content="${esc(self)}" />`);
       const own = APP_PAGE_SEO[req.path.replace(/\/+$/, '')];
-      if (own) return res.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=1800').type('html').send(withSeo(readIndexHtml(), { title: own[0], description: own[1], url: self, image: `${SITE_ORIGIN}/brand/twist-share.png`, h1: own[2], intro: own[1] }));
+      if (own) return res.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=1800').type('html').send(withSeo(readIndexHtml(), { title: own[0], description: own[1], url: self, image: `${SITE_ORIGIN}/brand/twist-share.png`, h1: own[2], intro: own[1], links: req.path.startsWith('/categories') ? sectionLinks() : undefined }));
       return res.set('Cache-Control', 'no-cache').type('html').send(generic);
     }
     const html = readIndexHtml()

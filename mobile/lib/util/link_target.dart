@@ -74,7 +74,7 @@ class LinkTarget {
         if (parts.length >= 4 && parts[2] == 'p') return to(LinkKind.product, a: second, b: parts[3]);
         return to(LinkKind.store, a: second);
       case 'c':
-        return second.isEmpty ? to(LinkKind.departments) : to(LinkKind.search, a: second);
+        return second.isEmpty ? to(LinkKind.departments) : to(LinkKind.search, a: second, b: parts.length > 2 ? parts[2] : ''); // /c/<section>/<kind>
       case 'track':
         return second.length >= 8 ? to(LinkKind.track, a: second) : to(LinkKind.trackLookup);
       case 'bride':

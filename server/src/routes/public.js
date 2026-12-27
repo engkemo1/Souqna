@@ -11,6 +11,7 @@ import { z } from 'zod';
 import { q, tx, insert, json, db } from '../db/index.js';
 import { movedSection, resolveAlias } from '../lib/category-aliases.js';
 import { publicSlug, storedSlug } from '../lib/seo-slugs.js';
+import { kindPages } from '../lib/seo-sections.js';
 import { randomBytes } from 'node:crypto';
 import { h, notFound, badRequest, AppError } from '../lib/errors.js';
 import { adminSetStatus } from './admin-orders.js';
@@ -174,7 +175,8 @@ r.get('/departments/:slug', h((req, res) => {
   const all = listDepartments(); const by = new Map(all.map((d) => [d.slug, d]));
   const reqSlug = String(req.params.slug);
   let d = by.get(storedSlug(reqSlug)); let redirectedFrom = publicSlug(reqSlug) !== reqSlug ? reqSlug : null; // an opaque stored slug in the URL -> the page replaces it with the readable one
-  if (!d) { const canon = resolveAlias(db, req.params.slug); if (canon && by.get(canon)) { redirectedFrom = String(req.params.slug); d = by.get(canon); } } // old URL -> canonical section (the page replaces its URL)
+  let kind = null; // the kind an old section became («بيجامات» inside «بيجامات وملابس بيت ونوم»)
+  if (!d) { const canon = resolveAlias(db, req.params.slug); if (canon && by.get(canon)) { redirectedFrom = String(req.params.slug); d = by.get(canon); const m = movedSection(db, reqSlug); if (m) kind = kindPages(canon).find((k) => m.attrs[k.key] === k.v && k.n > 0)?.v || null; } } // old URL -> canonical section (the page replaces its URL)
   if (!d || d.visibility === 'hidden') throw new AppError(404, 'not_found', 'Section not found.');
   const visible = new Set(customerDepartments().map((x) => x.slug));
   if (!visible.has(d.slug)) { // an existing but empty section (e.g. a link to «ترنج» before it has products): land on the nearest section that has products instead of a dead 404 page
@@ -185,7 +187,7 @@ r.get('/departments/:slug', h((req, res) => {
   const crumbs = []; for (let c = d, i = 0; c && i < 10; c = by.get(c.parent), i++) crumbs.unshift({ slug: publicSlug(c.slug), name: c.name });
   cache(res, 60);
   const covers = sectionCovers(); const withCover = (x) => { const o = publicDept(x); if (covers[x.slug]) o.cover = covers[x.slug]; return o; }; // a real product photo: shown when a section has no stored picture, and preferred on the small round tiles
-  res.json({ department: withCover(d), canonical: publicSlug(d.slug), redirected_from: redirectedFrom, breadcrumb: crumbs, children: all.filter((x) => x.parent === d.slug && visible.has(x.slug)).map(withCover),
+  res.json({ department: withCover(d), canonical: publicSlug(d.slug), redirected_from: redirectedFrom, redirected_kind: kind || undefined, kinds: kindPages(d.slug).filter((k) => k.n > 0), breadcrumb: crumbs, children: all.filter((x) => x.parent === d.slug && visible.has(x.slug)).map(withCover),
     // the other sections under the same parent, so a leaf page can keep showing its siblings as the filter row
     siblings: d.parent ? all.filter((x) => x.parent === d.parent && visible.has(x.slug)).map(withCover) : [] });
 }));
@@ -523,6 +525,9 @@ r.get('/search', h((req, res) => {
   const deptSlug = (() => { const raw = storedSlug(String(department)).replace(/[^a-z0-9_]/g, ''); return department && !(raw && q.get('SELECT 1 FROM departments WHERE slug=? AND active=1', [raw])) ? (resolveAlias(db, department) || raw) : raw; })();
   // an old link to a section that became a filter («قمصان» → «بلوزات وتيشيرتات وقمصان» + النوع: قميص) still opens exactly those products
   let moved = department && String(department) !== deptSlug ? movedSection(db, department) : null;
+  // ?kind=pajama (the page /c/<section>/<kind>): the filter it stands for
+  const kindAsked = !moved && deptSlug && req.query.kind ? kindPages(deptSlug).find((k) => k.v === String(req.query.kind)) : null;
+  if (kindAsked) moved = { department: deptSlug, attrs: { [kindAsked.key]: kindAsked.v }, audience: null };
   // «تصميمات جاهزة» (باكدج كتب الكتاب، مروحة اليد…) قسم مستقل: بيظهر في صفحته بس، مش في العروض ولا في تصفّح باقي الأقسام.
   // البحث بالكلمة (زي «باكدج») لسه بيلاقيها، إلا لو العروض.
   if (!ids && !deptSlug.startsWith('ready_designs') && (!String(term).trim() || sale === '1')) {
@@ -567,7 +572,7 @@ r.get('/search', h((req, res) => {
       ...(isNewborn ? [...kidList, ...NB_ESSENTIAL.map((w) => `%${w}%`), ...NB_GEAR.map((w) => `%${w}%`)] : []),
     ];
   }
-  if (moved && (moved.audience || Object.keys(moved.attrs).length)) { // nothing of that kind right now: show the whole section rather than an empty page
+  if (moved && !kindAsked && (moved.audience || Object.keys(moved.attrs).length)) { // nothing of that kind right now: show the whole section rather than an empty page
     const w = Object.keys(moved.attrs).map((k) => `json_extract(p.attrs_json, '$.' || ?)=?`); const v = Object.entries(moved.attrs).flat();
     if (moved.audience) { w.push('p.audience IN (?,\'unisex\')'); v.push(moved.audience); }
     if (!q.val(`SELECT 1 FROM products p JOIN stores s ON s.id=p.store_id WHERE p.status='active' AND s.status='active' AND s.hidden=0 AND ${deptIn} AND ${w.join(' AND ')} LIMIT 1`, [...deptParams, ...v])) moved = { ...moved, attrs: {}, audience: null };

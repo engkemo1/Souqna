@@ -40,7 +40,11 @@ class SearchScreen extends StatefulWidget {
     this.sale = false,
     this.sort = 'relevance',
     this.autofocus = false,
+    this.kind = '',
   });
+
+  /// One kind of the section («بيجامات» inside «بيجامات وملابس بيت»), from a link like /c/<section>/<kind>.
+  final String kind;
 
   final String? title;
   final String? department;
@@ -66,6 +70,9 @@ class _SearchScreenState extends State<SearchScreen> {
 
   /// The section this page is about (an old link can lead to a section that has moved).
   late String? _base = widget.department;
+
+  /// Asked for once: the answer says which filter it is, and from then on it is a normal filter.
+  late String _kind = widget.kind;
   late String _sort = _sortLabels.containsKey(widget.sort) ? widget.sort : 'relevance';
   SearchFilters _filters = const SearchFilters();
 
@@ -156,7 +163,7 @@ class _SearchScreenState extends State<SearchScreen> {
       _error = null;
     });
     Future<SearchPage> ask({required bool prefix}) =>
-        repo.searchPage(query: _query, department: _dept, sale: widget.sale, sort: _sort, page: page, filters: _filters, prefix: prefix);
+        repo.searchPage(query: _query, department: _dept, sale: widget.sale, sort: _sort, page: page, filters: _filters, prefix: prefix, kind: _kind);
     try {
       var prefix = !reset && _prefix;
       var result = await ask(prefix: prefix);
@@ -175,7 +182,9 @@ class _SearchScreenState extends State<SearchScreen> {
           _items.clear();
           _head = result;
           final moved = result.moved;
-          if (moved != null && moved.department != _dept) {
+          final asked = _kind.isNotEmpty;
+          _kind = '';
+          if (moved != null && (moved.department != _dept || asked)) {
             // the answer is already filtered: only show what is chosen, so it can be changed or removed
             _dept = moved.department;
             _base = moved.department;
@@ -294,6 +303,7 @@ class _SearchScreenState extends State<SearchScreen> {
   void _setDept(String? slug) {
     if (slug == _dept) return;
     setState(() {
+      _kind = '';
       _dept = slug;
       _filters = _filters.copyWith(attrs: const {}); // the extra filters belong to the old section
     });
