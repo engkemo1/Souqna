@@ -8,6 +8,7 @@ import 'push/push_service.dart';
 import 'screens/owner/change_password_screen.dart';
 import 'screens/owner/owner_home.dart';
 import 'screens/owner/owner_login_screen.dart';
+import 'screens/owner/owner_waiting_screen.dart';
 import 'state/session.dart';
 import 'widgets/app_states.dart';
 
@@ -68,6 +69,7 @@ class _OwnerRoot extends StatefulWidget {
 class _OwnerRootState extends State<_OwnerRoot> with WidgetsBindingObserver {
   late final SessionState _session = context.read<SessionState>();
   bool _wasIn = false;
+  bool _wasWaiting = false;
 
   @override
   void initState() {
@@ -93,6 +95,11 @@ class _OwnerRootState extends State<_OwnerRoot> with WidgetsBindingObserver {
     final isIn = _session.isOwner;
     if (_wasIn && !isIn && mounted) Navigator.of(context).popUntil((r) => r.isFirst);
     _wasIn = isIn;
+    // Approved while the app was open: the shop area opens by itself, say why.
+    if (isIn && _wasWaiting && !_session.waiting && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(duration: Duration(seconds: 8), content: Text('مبروك 🎉 محلك اتفعّل. ابدأ بإضافة أول منتج.')));
+    }
+    _wasWaiting = isIn && _session.waiting;
   }
 
   @override
@@ -107,8 +114,8 @@ class _OwnerRootState extends State<_OwnerRoot> with WidgetsBindingObserver {
     if (!session.isOwner) {
       return const OwnerLoginScreen();
     }
-    return session.mustChangePassword
-        ? const ChangePasswordScreen(forced: true)
-        : const OwnerHome();
+    if (session.mustChangePassword) return const ChangePasswordScreen(forced: true);
+    // Not approved yet: the request only. Nothing can be added until the team says yes.
+    return session.waiting ? const OwnerWaitingScreen() : const OwnerHome();
   }
 }

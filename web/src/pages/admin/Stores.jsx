@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Plus, ExternalLink, LogIn, Link2, Package, Trash2, Pin, Copy, Pencil, Search, Check, X, ChevronDown, Phone, MessageCircle } from 'lucide-react';
 import { PageHeader, FilterTabs, SearchInput } from '../../components/dash/Kit.jsx';
 import Button from '../../components/ui/Button.jsx';
@@ -11,6 +12,7 @@ import Skeleton from '../../components/ui/Skeleton.jsx';
 import { useToast } from '../../components/ui/Toast.jsx';
 import { cx } from '../../components/ui/cx.js';
 import { tokenStore } from '../../lib/api.js';
+import { isWaiting } from '../../lib/storeJoin.js';
 import { adminApi, adminUpload, useAdminApi, fmtMoney, fmtNum, fmtDateTime, useAdminDepartments, waLink } from './adminApi.js';
 import ZoomImage from '../../components/admin/ZoomImage.jsx';
 import { LocationPicker } from '../../components/ui/MapView.jsx';
@@ -409,7 +411,7 @@ function EditSheet({ store, onClose, onChanged, depts }) {
   const [prod, setProd] = useState(null);
   const [del, setDel] = useState('');
   const [link, setLink] = useState(null);
-  if (store && key !== store.slug) { setKey(store.slug); setLink(null); setDel(''); setF({ slug: store.slug, name_ar: store.name_ar, name_en: store.name_en, phone: store.phone || '', delivery_zone: store.delivery_zone || '', departments: store.departments, lat: store.lat ?? null, lng: store.lng ?? null, hidden: store.hidden, show_when_empty: store.show_when_empty, featured: store.featured, auto_whatsapp: store.auto_whatsapp, suspended: store.status !== 'active', owner_disabled: store.owner_disabled, sort_order: store.sort_order, logo_initials: store.logo_initials || (store.name_ar || store.name_en || '').trim().replace(/\s+/g, '').slice(0, 2), logo_color: store.logo_color || '#1B1B1B' }); }
+  if (store && key !== store.slug) { setKey(store.slug); setLink(null); setDel(''); setF({ slug: store.slug, name_ar: store.name_ar, name_en: store.name_en, phone: store.phone || '', delivery_zone: store.delivery_zone || '', departments: store.departments, lat: store.lat ?? null, lng: store.lng ?? null, hidden: store.hidden, show_when_empty: store.show_when_empty, featured: store.featured, auto_whatsapp: store.auto_whatsapp, suspended: store.status === 'suspended', owner_disabled: store.owner_disabled, sort_order: store.sort_order, logo_initials: store.logo_initials || (store.name_ar || store.name_en || '').trim().replace(/\s+/g, '').slice(0, 2), logo_color: store.logo_color || '#1B1B1B' }); }
   if (!store || !f) return <Sheet open={false} onClose={onClose} />;
   const patch = async (body, label) => {
     setBusy(label || 'save');
@@ -419,7 +421,7 @@ function EditSheet({ store, onClose, onChanged, depts }) {
     if (!f.departments.length) { toast({ tone: 'error', title: 'اختار قسم واحد على الأقل' }); return; }
     const newSlug = String(f.slug || '').trim().toLowerCase();
     if (newSlug && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(newSlug)) { toast({ tone: 'error', title: 'رابط المتجر: حروف إنجليزية وأرقام وشرطات بس' }); return; }
-    const ok = await patch({ ...(newSlug && newSlug !== store.slug ? { slug: newSlug } : {}), name_ar: f.name_ar, name_en: f.name_en, phone: f.phone, delivery_zone: f.delivery_zone, departments: f.departments, lat: f.lat ?? null, lng: f.lng ?? null, hidden: f.hidden, show_when_empty: f.show_when_empty, featured: f.featured, auto_whatsapp: f.auto_whatsapp, status: f.suspended ? 'suspended' : 'active', owner_disabled: f.owner_disabled, sort_order: Number(f.sort_order) || 0, logo_initials: f.logo_initials, logo_color: f.logo_color });
+    const ok = await patch({ ...(newSlug && newSlug !== store.slug ? { slug: newSlug } : {}), name_ar: f.name_ar, name_en: f.name_en, phone: f.phone, delivery_zone: f.delivery_zone, departments: f.departments, lat: f.lat ?? null, lng: f.lng ?? null, hidden: f.hidden, show_when_empty: f.show_when_empty, featured: f.featured, auto_whatsapp: f.auto_whatsapp, ...(isWaiting(store) ? {} : { status: f.suspended ? 'suspended' : 'active' }), owner_disabled: f.owner_disabled, sort_order: Number(f.sort_order) || 0, logo_initials: f.logo_initials, logo_color: f.logo_color });
     if (ok) { toast({ title: 'اتحفظ' }); onClose(); }
   };
   const setup = async () => { try { const r = await adminApi(`/stores/${store.slug}/setup-link`, { method: 'POST', body: {} }); setLink(r.url); navigator.clipboard?.writeText(r.url); toast({ title: 'اتعمل لينك تفعيل واتنسخ' }); } catch (x) { toast({ tone: 'error', title: x.message }); } };
@@ -467,7 +469,7 @@ function EditSheet({ store, onClose, onChanged, depts }) {
             <Switch checked={!!f.show_when_empty} onChange={(v) => setF({ ...f, show_when_empty: v })} label="إظهار حتى لو فاضي" />
             <Switch checked={f.featured} onChange={(v) => setF({ ...f, featured: v })} label="محل مميز ★" />
             <Switch checked={f.auto_whatsapp} onChange={(v) => setF({ ...f, auto_whatsapp: v })} label="إشعار واتساب تلقائي للمحل" />
-            <Switch checked={f.suspended} onChange={(v) => setF({ ...f, suspended: v })} label="إيقاف المحل" description="بيختفي من الموقع والعملاء مش هيقدروا يطلبوا" />
+            {isWaiting(store) ? <p className="rounded-xl bg-[#FFF1E6] px-3 py-2.5 text-sm font-medium text-[#9A3412]">المحل ده لسه مستني الموافقة ومش بيقدر يضيف حاجة. <Link to="/admin/applications" className="font-bold underline">راجع طلبه</Link></p> : <Switch checked={f.suspended} onChange={(v) => setF({ ...f, suspended: v })} label="إيقاف المحل" description="بيختفي من الموقع والعملاء مش هيقدروا يطلبوا" />}
             <Switch checked={f.owner_disabled} onChange={(v) => setF({ ...f, owner_disabled: v })} label="تعطيل دخول الصاحب" />
           </div>
           <div className="flex flex-wrap gap-2">
@@ -509,11 +511,12 @@ export default function Stores() {
   const [generalRate, setGeneralRate] = useState(null); // the platform's current general commission (it can change in settings, so it is read, not hard-coded)
   useEffect(() => { let live = true; adminApi('/commission?days=30').then((r) => { if (live) setGeneralRate(r?.settings?.defaultRate ?? null); }).catch(() => {}); return () => { live = false; }; }, []);
   const stores = data?.stores || [];
-  const counts = useMemo(() => ({ all: stores.length, active: stores.filter((s) => s.status === 'active' && !s.hidden).length, hidden: stores.filter((s) => s.hidden).length, suspended: stores.filter((s) => s.status !== 'active').length, platform: stores.filter((s) => s.lat == null).length }), [stores]);
+  const counts = useMemo(() => ({ all: stores.length, active: stores.filter((s) => s.status === 'active' && !s.hidden).length, hidden: stores.filter((s) => s.hidden).length, suspended: stores.filter((s) => s.status === 'suspended').length, waiting: stores.filter(isWaiting).length, platform: stores.filter((s) => s.lat == null).length }), [stores]);
   const shown = stores.filter((s) => {
     if (tab === 'active' && !(s.status === 'active' && !s.hidden)) return false;
     if (tab === 'hidden' && !s.hidden) return false;
-    if (tab === 'suspended' && s.status === 'active') return false;
+    if (tab === 'suspended' && s.status !== 'suspended') return false;
+    if (tab === 'waiting' && !isWaiting(s)) return false;
     if (tab === 'platform' && s.lat != null) return false;
     const x = term.trim().toLowerCase();
     return !x || [s.name_ar, s.name_en, s.slug, s.owner_name, s.owner_email, s.phone].some((v) => String(v || '').toLowerCase().includes(x));
@@ -539,7 +542,7 @@ export default function Stores() {
       <PageHeader title="المحلات" subtitle={`${fmtNum(stores.length)} محل على المنصة`} actions={<div className="flex gap-2"><Button variant={selecting ? 'primary' : 'secondary'} icon={Check} onClick={() => (selecting ? exitSel() : setSelecting(true))}>{selecting ? 'خلّصت' : 'تحديد محلات'}</Button><Button icon={Plus} onClick={() => setCreate(true)}>محل جديد</Button></div>} />
       <div className="mb-4 space-y-3">
         <SearchInput value={term} onChange={setTerm} placeholder="ابحث بالاسم أو الإيميل أو التليفون" />
-        <FilterTabs value={tab} onChange={setTab} options={[{ value: 'all', label: 'الكل', count: counts.all }, { value: 'active', label: 'ظاهر', count: counts.active }, { value: 'hidden', label: 'مخفي', count: counts.hidden }, { value: 'suspended', label: 'موقوف', count: counts.suspended }, { value: 'platform', label: 'بدون موقع', count: counts.platform }]} />
+        <FilterTabs value={tab} onChange={setTab} options={[{ value: 'all', label: 'الكل', count: counts.all }, { value: 'active', label: 'ظاهر', count: counts.active }, { value: 'hidden', label: 'مخفي', count: counts.hidden }, { value: 'suspended', label: 'موقوف', count: counts.suspended }, ...(counts.waiting ? [{ value: 'waiting', label: 'مستني الموافقة', count: counts.waiting }] : []), { value: 'platform', label: 'بدون موقع', count: counts.platform }]} />
       </div>
       {selecting && (
         <BulkBar
@@ -598,7 +601,8 @@ export default function Stores() {
                   {selecting && <span className={cx('grid h-5 w-5 shrink-0 place-items-center rounded-md border', sel.includes(s.slug) ? 'border-brand bg-brand text-white' : 'border-line')}>{sel.includes(s.slug) && <Check className="h-3.5 w-3.5" />}</span>}
                   <div className="min-w-0 flex-1">
                     <p className="flex flex-wrap items-center gap-2 font-semibold">{s.name_ar}
-                      {s.status !== 'active' && <Badge tone="danger" size="sm">موقوف</Badge>}
+                      {s.status === 'suspended' && <Badge tone="danger" size="sm">موقوف</Badge>}
+                      {isWaiting(s) && <Badge tone="warning" size="sm">{s.status === 'rejected' ? 'طلبه محتاج تعديل' : 'مستني الموافقة'}</Badge>}
                       {s.hidden && <Badge size="sm">مخفي</Badge>}
                       {s.featured && <Badge tone="warning" size="sm">★ مميز</Badge>}
                       {s.lat == null && <Badge tone="warning" size="sm">📍 بدون موقع</Badge>}

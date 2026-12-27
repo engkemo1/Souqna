@@ -104,7 +104,7 @@ export const fmtMoney = (n) => `${new Intl.NumberFormat('ar-EG').format(Math.rou
 export const fmtNum = (n) => new Intl.NumberFormat('ar-EG').format(Math.round(n || 0));
 export const fmtDateTime = (s) => {
   if (!s) return '—';
-  const d = new Date(`${String(s).replace(' ', 'T')}Z`);
+  const d = new Date(`${String(s).replace(' ', 'T').replace(/Z$/, '')}Z`); // both «2026-12-27 10:00:00» and the full ISO form
   return d.toLocaleString('ar-EG', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 };
 export const ORDER_STATUS_AR = { pending: 'جديد', confirmed: 'متأكد', processing: 'جاهز / قيد التجهيز', shipped: 'في الطريق', delivered: 'تم التسليم', cancelled: 'ملغي' };

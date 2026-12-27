@@ -7,7 +7,7 @@ import Button from '../ui/Button.jsx';
 import { useToast } from '../ui/Toast.jsx';
 
 /** Turn the dashboard into an app on the phone + get a notification the moment an order arrives. */
-export default function AppAlertsCard({ className = '', hideWhenDone = false }) {
+export default function AppAlertsCard({ className = '', hideWhenDone = false, title, body }) {
   const { t } = useI18n();
   const toast = useToast();
   const base = useDashBase();
@@ -39,8 +39,8 @@ export default function AppAlertsCard({ className = '', hideWhenDone = false }) 
       <div className="flex items-start gap-3">
         <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-brand">{push.enabled ? <Bell className="h-5 w-5" /> : <BellOff className="h-5 w-5" />}</span>
         <div className="min-w-0 flex-1">
-          <p className="font-semibold">{allDone ? t('pwa.allDone') : t('pwa.title')}</p>
-          <p className="mt-0.5 text-[13px] leading-relaxed text-muted">{t('pwa.body')}</p>
+          <p className="font-semibold">{allDone ? t('pwa.allDone') : title || t('pwa.title')}</p>
+          <p className="mt-0.5 text-[13px] leading-relaxed text-muted">{body || t('pwa.body')}</p>
         </div>
       </div>
 

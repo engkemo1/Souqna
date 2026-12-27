@@ -22,7 +22,7 @@ export const NAV_GROUPS = [
     { to: '/admin/services', icon: Wrench, label: 'خدمات المحلات', badge: 'services', desc: 'طلبات المحلات علينا: تصوير، تصميم بنر وغلاف. افتح الطلب ورد عليه.' },
   ] },
   { label: 'المحلات والمنتجات', items: [
-    { to: '/admin/applications', icon: UserCog, label: 'طلبات الانضمام', desc: 'المحلات اللي سجّلت بنفسها: راجع الطلب وفعّل المحل أو ارفضه بسبب.' },
+    { to: '/admin/applications', icon: UserCog, label: 'طلبات الانضمام', badge: 'joins', desc: 'المحلات اللي سجّلت بنفسها: راجع الطلب وفعّل المحل أو ارفضه بسبب.' },
     { to: '/admin/stores', icon: Store, label: 'المحلات', desc: 'كل المحلات المسجلة: فعّل المحل أو أوقفه وادخل على إدارته.' },
     { to: '/admin/subscriptions', icon: CreditCard, label: 'اشتراكات المحلات', desc: 'باقات الاشتراك: مين مشترك وإمتى بيخلص وتجديد الباقة.' },
     { to: '/admin/products', icon: Package, label: 'المنتجات والمعاينة', badge: 'products', desc: 'كل المنتجات ومراجعتها: فلتر بالمشكلة (قسم غلط، صورة ضعيفة، اسم مش واضح) وعدّل أو اعتمد.' },

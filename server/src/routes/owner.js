@@ -15,6 +15,8 @@ import { ownerView as waProductsView } from '../lib/wa-quota.js';
 import { h, notFound, badRequest, AppError } from '../lib/errors.js';
 import { cashierAccess } from '../lib/cashier-access.js';
 import { requireOwner } from '../lib/auth.js';
+import { approvedOnly } from '../lib/store-gate.js';
+import applicationRouter from './owner-application.js';
 import { shopGuard, recordReason, cancelReasonKeys, CANCEL_REASONS } from '../lib/order-guard.js';
 import { assertNoOpenSwap, assertLinesNotSwapping, closeSwapsOnCancel, openSwaps, swapBlocked, reportMissing, withdrawMissing } from '../lib/order-swap.js';
 import { staffAllowed, listStaff, addStaff, updateStaff, removeStaff, PERMS } from '../lib/store-staff.js';
@@ -64,6 +66,9 @@ function serializeOwnerModeration(p) {
 const r = Router();
 // Store-owner JWT, or — when mounted under /api/admin/stores/:slug/as — the platform admin acting on that store (key-checked upstream).
 r.use((req, res, next) => (req.adminStore ? next() : requireOwner(req, res, next)));
+// A shop the team has not approved yet can look around and fix its request, but cannot add or change anything.
+r.use(approvedOnly);
+r.use(applicationRouter);
 
 // A staff member (orders / catalog / manager) only reaches what their role allows.
 r.use((req, res, next) => (req.staffPerm && !staffAllowed(req.staffPerm, req.method, req.path) ? next(new AppError(403, 'staff_forbidden', 'This account is not allowed to do that. Ask the store owner.')) : next()));

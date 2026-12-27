@@ -198,7 +198,7 @@ r.post('/logout', h((_req, res) => {
 r.get('/me', requireOwner, h((req, res) => {
   const token = signToken(req.user, { adminVisit: req.adminVisit });
   setAuthCookie(res, token);
-  res.json({ user: req.user, store: serializeStore(req.store), token });
+  res.json({ user: { ...req.user, adminVisit: req.adminVisit }, store: serializeStore(req.store), token });
 }));
 
 export default r;

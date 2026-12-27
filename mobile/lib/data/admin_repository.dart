@@ -362,8 +362,10 @@ class AdminRepository {
 
   // ---- shop sign-up requests
   Future<Map<String, dynamic>> applications(String status) async => _map(await _api.get('/admin/applications', query: {'status': status}));
-  Future<void> approveApplication(int id) => _api.post('/admin/applications/$id/approve', <String, dynamic>{});
-  Future<void> rejectApplication(int id, String reason) => _api.post('/admin/applications/$id/reject', {'reason': reason});
+
+  /// Both answers return the ready WhatsApp message for the owner: {phone, text}.
+  Future<Map<String, dynamic>> approveApplication(int id) async => _map(_map(await _api.post('/admin/applications/$id/approve', <String, dynamic>{}))['message']);
+  Future<Map<String, dynamic>> rejectApplication(int id, String reason) async => _map(_map(await _api.post('/admin/applications/$id/reject', {'reason': reason}))['message']);
 
   Future<Map<String, dynamic>> insights(int days) async => _map(await _api.get('/admin/insights', query: {'days': '$days'}));
 

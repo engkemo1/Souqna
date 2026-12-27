@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { h, AppError } from '../lib/errors.js';
 import { requireOwner } from '../lib/auth.js';
+import { approvedOnly } from '../lib/store-gate.js';
 import { posGate, bootstrap, openReservations, saveSale, saveReturn, readSale, daySummary, listSales, saleIdByNumber, resolveRegister, openShift, addCashMovement, closeShift, readShift, receiveStock } from '../lib/pos.js';
 import { refreshCatalogueCache } from '../lib/cashier-sync.js';
 import { q } from '../db/index.js';
@@ -11,6 +12,7 @@ import { createPairing, revokePairing } from '../lib/pos-remote.js';
 /** Twist cashier API (store owner sign-in). Mounted at /api/pos. */
 const r = Router();
 r.use(requireOwner);
+r.use(approvedOnly); // a shop still waiting for approval sells nothing
 // The cashier handles money and sales totals: the owner and managers only.
 r.use((req, _res, next) => next(req.staffPerm && req.staffPerm !== 'manager' ? new AppError(403, 'staff_forbidden', 'This account is not allowed to use the cashier.') : undefined));
 

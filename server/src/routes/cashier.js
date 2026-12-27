@@ -4,6 +4,8 @@ import { h, AppError } from '../lib/errors.js';
 import { cashierAccess } from '../lib/cashier-access.js';
 import { storeFromKey, pushStock, pushSale, refreshCatalogueCache } from '../lib/cashier-sync.js';
 import { checkRateLimit } from '../lib/rate-limit.js';
+import { isWaiting, waitingError } from '../lib/store-gate.js';
+import { q } from '../db/index.js';
 
 /**
  * Public API a store's own cashier can call with its private key.
@@ -23,6 +25,8 @@ r.use(h((req, _res, next) => {
   const key = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
   const storeId = storeFromKey(key);
   if (!storeId) throw new AppError(401, 'invalid_key', 'Invalid or revoked key.');
+  const store = q.get('SELECT status FROM stores WHERE id=?', [storeId]);
+  if (isWaiting(store)) throw waitingError(store);
   const access = cashierAccess(storeId);
   if (!access.allowed) throw new AppError(403, `cashier_${access.state}`, access.state === 'expired' ? 'The cashier subscription for this store has ended. Your data is kept; contact Twist to renew.' : 'Cashier sync is not active for this store.');
   if (access.state === 'grace') _res.setHeader('X-Cashier-Subscription', `grace; ended=${access.endsAt}`);

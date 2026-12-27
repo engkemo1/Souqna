@@ -5,6 +5,7 @@ import '../../data/admin_repository.dart';
 import '../../theme.dart';
 import '../../widgets/app_chrome.dart';
 import '../../widgets/app_states.dart';
+import 'admin_applications_screen.dart';
 import 'admin_brides_screen.dart';
 import 'admin_deliveries_screen.dart';
 import 'admin_departments_screen.dart';
@@ -51,6 +52,7 @@ class _AdminAlertsScreenState extends State<AdminAlertsScreen> {
       sourcing: _i(n['sourcingNew']),
       custom: _i(n['customNew']),
       brides: _i(n['bridesNew']),
+      joins: _i(n['applicationsNew']),
       services: _i(n['servicesNew']),
     );
   }
@@ -80,6 +82,7 @@ class _AdminAlertsScreenState extends State<AdminAlertsScreen> {
             final rows = <Widget>[
               if (a.lateDeliveries > 0) _row(Icons.timer_off_outlined, 'توصيلات متأخرة', 'عدّت 24 ساعة أو فات ميعادها', a.lateDeliveries, kSale, () => _open(const AdminDeliveriesScreen())),
               if (a.noCourier > 0) _row(Icons.two_wheeler_outlined, 'توصيلات من غير مندوب', 'عيّن مندوب لكل واحدة', a.noCourier, kSale, () => _open(const AdminDeliveriesScreen())),
+              if (a.joins > 0) _row(Icons.how_to_reg_rounded, 'محلات مستنية موافقتك', 'مش بيقدروا يضيفوا حاجة غير لما توافق', a.joins, kOrangeInk, () => _open(const AdminApplicationsScreen())),
               if (a.productIssues > 0) _row(Icons.inventory_2_outlined, 'منتجات فيها مشاكل', 'قسم غلط، صور ضعيفة، بيانات ناقصة', a.productIssues, kOrangeInk, () => _open(const AdminProductReviewScreen())),
               if (a.depts > 0) _row(Icons.category_outlined, 'أقسام جديدة مستنية موافقة', 'وافق أو ارفض', a.depts, kOrangeInk, () => _open(const AdminDepartmentsScreen())),
               if (a.custom > 0) _row(Icons.checkroom_outlined, 'طلبات تصميم خاص جديدة', 'كلّم العميل وحدّد السعر', a.custom, kOrangeInk, () => _open(const AdminRequestsScreen())),
@@ -131,6 +134,7 @@ class _Alerts {
     required this.sourcing,
     required this.custom,
     required this.brides,
+    required this.joins,
     required this.services,
   });
 
@@ -142,5 +146,6 @@ class _Alerts {
   final int sourcing;
   final int custom;
   final int brides;
+  final int joins;
   final int services;
 }

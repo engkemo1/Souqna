@@ -42,9 +42,12 @@ class SessionState extends ChangeNotifier {
   OwnerUser? user;
   Store? store;
 
-  /// Self-service sign-up: a new shop is 'pending' (hidden from shoppers) until Twist approves it.
+  /// Self-service sign-up: a new shop is 'pending' (hidden from shoppers, adds nothing) until Twist approves it.
   String storeStatus = 'active';
   String? reviewNote;
+
+  /// The join request is not approved yet: the shop sees its request, not its panel.
+  bool get waiting => storeStatus == 'pending' || storeStatus == 'rejected';
 
   bool get isOwner => user != null && _api.token != null;
   bool get mustChangePassword => user?.mustChangePassword ?? false;

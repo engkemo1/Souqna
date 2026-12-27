@@ -26,6 +26,7 @@ final _filters = <String, (String, bool Function(AdminStoreRow))>{
   'attention': ('محتاج متابعة', (s) => s.flags.any((f) => f != 'quiet')),
   'quiet': ('من غير طلبات', (s) => s.flags.contains('quiet')),
   'hidden': ('مخفي', (s) => s.hidden),
+  'waiting': ('مستني الموافقة', (s) => s.status == 'pending' || s.status == 'rejected'),
   'stopped': ('موقوف', (s) => s.status == 'suspended'),
   'featured': ('مميز', (s) => s.featured),
 };
@@ -260,7 +261,7 @@ class _StoreCard extends StatelessWidget {
     final tags = <Widget>[
       if (s.status == 'pending') _statusTag('مستني الموافقة', kOrangeInk),
       if (s.status == 'suspended') _statusTag('موقوف', kSale),
-      if (s.status == 'rejected') _statusTag('مرفوض', kSale),
+      if (s.status == 'rejected') _statusTag('طلبه محتاج تعديل', kSale),
       if (s.hidden) _statusTag('مخفي', kMuted),
       for (final f in s.flags)
         if (_flagLabels[f] != null) _statusTag(f == 'overdue' ? '${s.overdue} متأخر' : _flagLabels[f]!.$1, _flagLabels[f]!.$2),

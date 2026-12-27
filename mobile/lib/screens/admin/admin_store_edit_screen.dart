@@ -154,7 +154,7 @@ class _AdminStoreEditScreenState extends State<AdminStoreEditScreen> {
     _phone.text = _t(s['phone']);
     _zone.text = _t(s['delivery_zone']);
     _sort.text = _t(s['sort_order']);
-    _status = _t(s['status']) == 'suspended' ? 'suspended' : 'active';
+    _status = _t(s['status']).isEmpty ? 'active' : _t(s['status']); // a waiting shop keeps its status: saving its details is not an approval
     _delivery = _t(s['delivery_mode']) == 'platform' ? 'platform' : 'store';
     _hidden = s['hidden'] == true;
     _featured = s['featured'] == true;
@@ -545,7 +545,9 @@ class _AdminStoreEditScreenState extends State<AdminStoreEditScreen> {
                 _sec('الحالة والتوصيل', Icons.tune_rounded, [
                   const Text('الحالة', style: TextStyle(fontWeight: FontWeight.w800, color: kNavy)),
                   const SizedBox(height: 8),
-                  Wrap(spacing: 8, children: [
+                  if (_status == 'pending' || _status == 'rejected')
+                    const Text('لسه مستني الموافقة. راجع طلبه من «طلبات الانضمام».', style: TextStyle(color: kOrangeInk, fontWeight: FontWeight.w700))
+                  else Wrap(spacing: 8, children: [
                     ChoiceChip(label: const Text('نشط'), selected: _status == 'active', onSelected: (_) => setState(() => _status = 'active')),
                     ChoiceChip(label: const Text('موقوف'), selected: _status == 'suspended', onSelected: (_) => setState(() => _status = 'suspended')),
                   ]),

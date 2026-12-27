@@ -52,6 +52,8 @@ import { staffOfDeletedStore } from '../lib/store-staff.js';
 import adminPushRoutes from './admin-push.js';
 import adminNotifyRoutes from './admin-notify.js';
 import adminApplicationRoutes from './admin-applications.js';
+import { isWaiting } from '../lib/store-gate.js';
+import { approveStore } from '../lib/store-applications.js';
 import { notifyOrderFcm } from '../lib/fcm.js';
 import { notifyOrderDevices } from '../lib/buyers.js';
 import adminWheelRoutes from './admin-wheel.js';
@@ -1711,7 +1713,8 @@ r.get('/notifications', h((req, res) => {
     deptsPending: pendingDepts.length, deptPendingItems: pendingDepts.map((d) => ({ id: d.id, name: d.name_ar })),
     productsIssues: countProductsWithIssues(),
     waUpgradeNew: waAsks.length, waUpgrade: waAsks.filter((x) => x.at > since),
-    newStores: q.all('SELECT id, name_ar FROM stores WHERE created_at > ? ORDER BY id DESC LIMIT 10', [since]),
+    applicationsNew: q.val("SELECT COUNT(*) FROM stores WHERE status='pending'"),
+    newStores: q.all('SELECT id, name_ar, status FROM stores WHERE created_at > ? ORDER BY id DESC LIMIT 10', [since]),
     items, readyItems, now: new Date().toISOString().slice(0, 19).replace('T', ' '),
     open: q.val("SELECT COUNT(*) FROM orders WHERE delivery_by='platform' AND status NOT IN ('delivered','cancelled')"),
     ready: q.val("SELECT COUNT(*) FROM orders WHERE delivery_by='platform' AND status='processing'"),
@@ -1728,7 +1731,7 @@ r.get('/overview', h((_req, res) => {
   const today = days[days.length - 1];
   const t = byDay.get(today) || { orders: 0, revenue: 0 };
   const totals = {
-    stores: q.val("SELECT COUNT(*) FROM stores WHERE status='active'"), storesHidden: q.val("SELECT COUNT(*) FROM stores WHERE status='active' AND hidden=1"), storesSuspended: q.val("SELECT COUNT(*) FROM stores WHERE status<>'active'"),
+    stores: q.val("SELECT COUNT(*) FROM stores WHERE status='active'"), storesHidden: q.val("SELECT COUNT(*) FROM stores WHERE status='active' AND hidden=1"), storesSuspended: q.val("SELECT COUNT(*) FROM stores WHERE status='suspended'"),
     products: q.val("SELECT COUNT(*) FROM products WHERE status='active'"),
     orders: q.val('SELECT COUNT(*) FROM orders'), revenue: q.val("SELECT COALESCE(SUM(total),0) FROM orders WHERE status<>'cancelled'"),
     customers: q.val('SELECT COUNT(*) FROM customers'),
@@ -1841,9 +1844,12 @@ r.post('/stores/bulk', h((req, res) => {
   let done = 0;
   tx(() => {
     for (const slug of new Set(body.slugs)) {
-      const st = q.get('SELECT id FROM stores WHERE slug=?', [slug]);
+      const st = q.get('SELECT id, status FROM stores WHERE slug=?', [slug]);
       if (!st) continue;
-      if (body.action === 'hide' || body.action === 'show') update('stores', st.id, { hidden: body.action === 'hide' ? 1 : 0 });
+      // a shop that is still waiting for its answer: activating it IS the approval (its owner is told), and there is nothing to suspend yet
+      if (isWaiting(st) && body.action === 'suspend') continue;
+      if (isWaiting(st) && body.action === 'activate') approveStore(st.id);
+      else if (body.action === 'hide' || body.action === 'show') update('stores', st.id, { hidden: body.action === 'hide' ? 1 : 0 });
       else if (body.action === 'suspend' || body.action === 'activate') update('stores', st.id, { status: body.action === 'suspend' ? 'suspended' : 'active' });
       else if (body.action === 'feature' || body.action === 'unfeature') update('stores', st.id, { featured: body.action === 'feature' ? 1 : 0 });
       else if (body.action === 'hide_empty') {
@@ -1873,8 +1879,9 @@ r.patch('/stores/:slug', h((req, res) => {
     logo_initials: z.string().trim().max(2).optional(), logo_color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
     slug: z.string().trim().toLowerCase().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'slug_invalid').min(2).max(40).optional(),
   }).parse(req.body);
-  const store = q.get('SELECT id, owner_id FROM stores WHERE slug=?', [req.params.slug]);
+  const store = q.get('SELECT id, owner_id, status FROM stores WHERE slug=?', [req.params.slug]);
   if (!store) throw new AppError(404, 'not_found', 'Store not found.');
+  if (isWaiting(store)) delete body.status; // a join request is answered from «طلبات الانضمام» only, never as a side effect of saving the shop's details
   const patch = {};
   if (body.slug && body.slug !== req.params.slug) {
     if (q.get('SELECT id FROM stores WHERE slug=?', [body.slug])) throw new AppError(422, 'validation_failed', 'This store link is already used.', { slug: 'slug_taken' });

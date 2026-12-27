@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { api } from '../../lib/api.js';
+import { isWaiting } from '../../lib/storeJoin.js';
+import WaitingRoom from './WaitingRoom.jsx';
 import { useToast } from '../../components/ui/Toast.jsx';
 import { Link, NavLink, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
@@ -8,7 +10,7 @@ import {
 import { useAuth } from '../../lib/auth.jsx';
 import { ErrorState } from '../../components/ui/States.jsx';
 import { useI18n } from '../../lib/i18n.jsx';
-import { useApi } from '../../lib/hooks.js';
+import { invalidate, useApi } from '../../lib/hooks.js';
 import { useTheme, DASHBOARD_THEME } from '../../lib/theme.js';
 import { BrandMark } from '../../components/market/Brand.jsx';
 import { StoreLogo } from '../../components/store/StoreChrome.jsx';
@@ -181,30 +183,36 @@ function MobileNav({ pending }) {
   );
 }
 
-/** A new shop is hidden from shoppers until the platform approves it: say so clearly, and notice the moment it goes live. */
-function ReviewBanner() {
+/** Notices the answer to the join request while the page is open: the dashboard opens by itself when the shop is approved. */
+function useApprovalWatch() {
   const { store, refreshSession } = useAuth();
   const toast = useToast();
   const status = store?.status;
   const prev = useRef(status);
+  const waiting = isWaiting(store);
   useEffect(() => {
-    if (status !== 'pending') return undefined;
-    const id = setInterval(() => { refreshSession(); }, 60000);
-    return () => clearInterval(id);
-  }, [status, refreshSession]);
+    if (!waiting) return undefined;
+    const look = () => { if (document.visibilityState !== 'hidden') refreshSession(); };
+    const id = setInterval(look, 30000);
+    document.addEventListener('visibilitychange', look);
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', look); };
+  }, [waiting, refreshSession]);
   useEffect(() => {
-    if (prev.current === 'pending' && status === 'active') toast({ title: 'محلك اتفعّل 🎉', description: 'دلوقتي الزباين يقدروا يشوفوا محلك ومنتجاتك.', duration: 8000 });
+    if (['pending', 'rejected'].includes(prev.current) && status === 'active') {
+      invalidate('/owner');
+      toast({ title: 'محلك اتفعّل 🎉', description: 'لوحة محلك اتفتحت. ابدأ بإضافة أول منتج.', duration: 10000, tone: 'success' });
+    }
     prev.current = status;
   }, [status, toast]);
-  if (status !== 'pending' && status !== 'rejected') return null;
-  const wa = `https://wa.me/201206928670?text=${encodeURIComponent(`أهلاً Twist، بخصوص طلب محل «${store?.name?.ar || store?.name || ''}».`)}`;
-  return status === 'pending' ? (
+}
+
+/** Only the Twist team sees this: a shop opened from the admin before it was approved. */
+function TeamBanner() {
+  const { store } = useAuth();
+  if (!isWaiting(store)) return null;
+  return (
     <div role="status" className="bg-[#FFF1E6] px-4 py-3 text-center text-sm font-semibold text-[#9A3412]">
-      محلك قيد المراجعة ⏳ فريق Twist هيفعّله خلال ساعات. تقدر تضيف منتجاتك وتجهّز كل حاجة دلوقتي، والزباين هيشوفوه أول ما يتفعّل.
-    </div>
-  ) : (
-    <div role="alert" className="bg-sale px-4 py-3 text-center text-sm font-semibold text-on-sale">
-      طلب محلك محتاج تعديل{store?.reviewNote ? `: ${store.reviewNote}` : ''}. <a href={wa} target="_blank" rel="noreferrer" className="underline">كلّمنا على واتساب</a>
+      المحل ده لسه متوافقش عليه. انت داخل من الأدمن وتقدر تجهّزه، وصاحبه مش هيقدر يضيف غير بعد الموافقة. <a href="/admin/applications" className="underline">طلبات الانضمام</a>
     </div>
   );
 }
@@ -215,7 +223,9 @@ export default function DashboardLayout() {
   const { t } = useI18n();
   useTheme(DASHBOARD_THEME);
   const navGroups = useNav();
-  const { data: counts } = useApi(user && user.staffPerm !== 'catalog' ? `/owner/orders?limit=1&_=${pathname.startsWith('/dashboard/orders') ? 'o' : 'x'}` : null);
+  const waiting = isWaiting(store) && !user?.adminVisit;
+  useApprovalWatch();
+  const { data: counts } = useApi(user && !waiting && user.staffPerm !== 'catalog' ? `/owner/orders?limit=1&_=${pathname.startsWith('/dashboard/orders') ? 'o' : 'x'}` : null);
   const pending = counts?.counts?.pending || 0;
 
   useEffect(() => { document.title = `${t('dash.overview')} · ${t('app.name')}`; }, [t]);
@@ -223,7 +233,7 @@ export default function DashboardLayout() {
   // New-order alerts: poll the store's feed, beep and toast for orders that arrive after the page opened.
   const toast = useToast();
   useEffect(() => {
-    if (!user || !store) return undefined;
+    if (!user || !store || waiting) return undefined;
     let since = null;
     let alive = true;
     const beep = () => {
@@ -248,7 +258,7 @@ export default function DashboardLayout() {
     tick();
     const id = setInterval(tick, 20000);
     return () => { alive = false; clearInterval(id); };
-  }, [user, store, toast]);
+  }, [user, store, toast, waiting]);
   useEffect(() => {
     document.documentElement.style.setProperty('--toast-offset', 'calc(var(--bottom-nav-h) + 16px)');
     return () => document.documentElement.style.removeProperty('--toast-offset');
@@ -257,6 +267,8 @@ export default function DashboardLayout() {
   if (!ready) return <div className="grid min-h-dvh place-items-center"><Skeleton className="h-10 w-40" /></div>;
   if (offline && !user) return <div className="grid min-h-dvh place-items-center px-5"><ErrorState error={{ code: 'network' }} onRetry={refreshSession} /></div>;
   if (!user || !store) return <Navigate to={`/login?next=${encodeURIComponent(pathname + search)}`} replace />;
+  // Not approved yet: the request page only, whatever address was opened. Nothing can be added until the team says yes.
+  if (waiting) return <><WaitingRoom /><ForcedPasswordChangeModal /></>;
   // A staff account is sent home from any page its role cannot open (the server refuses the data anyway).
   if (user.staffPerm === 'orders' || user.staffPerm === 'catalog') {
     const ok = navGroups.flatMap((g) => g.items).map((it) => it.to).concat('/dashboard/more');
@@ -269,7 +281,7 @@ export default function DashboardLayout() {
       <Sidebar pending={pending} />
       <MobileTop />
       <div className="md:ps-[76px] lg:ps-[264px]">
-        <ReviewBanner />
+        <TeamBanner />
         {user.role === 'demo' && (
           <div role="status" className="bg-btn px-4 py-2 text-center text-sm font-semibold text-on-btn">{t('dash.demoBanner')}</div>
         )}

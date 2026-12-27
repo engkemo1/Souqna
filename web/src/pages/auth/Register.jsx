@@ -8,18 +8,16 @@ import Button from '../../components/ui/Button.jsx';
 import { errorMessage, fieldErrors } from '../../components/ui/States.jsx';
 import AuthShell from './AuthShell.jsx';
 import { typePhone } from '../../lib/phone.js';
+import { CITIES, KINDS } from '../../lib/storeJoin.js';
 
-/* Shop sign-up: one short screen (name, shop name, phone, password). The shop opens straight away, but stays hidden from
-   shoppers until the Twist team approves it (usually within a few hours). */
-
-const KINDS = ['ملابس حريمي', 'ملابس رجالي', 'ملابس أطفال', 'أحذية', 'شنط وإكسسوار', 'عبايات وحجاب', 'تجميل', 'غير كده'];
-const CITIES = [['Banha', 'بنها'], ['طوخ', 'طوخ'], ['قليوب', 'قليوب'], ['شبرا الخيمة', 'شبرا الخيمة'], ['القاهرة', 'القاهرة'], ['أخرى', 'مدينة تانية']];
+/* Shop sign-up: one short screen (name, shop name, phone, password) that sends a join request. The shop can sign in straight away
+   and follow its request, but adds nothing until the Twist team approves it (usually within a few hours). */
 
 export default function Register() {
   const { t } = useI18n();
   const { register, user, store } = useAuth();
   const navigate = useNavigate();
-  const [form, setForm] = useState({ name: '', store_name: '', phone: '', password: '', city: 'Banha', kind: '', instagram: '', email: '' });
+  const [form, setForm] = useState({ name: '', store_name: '', phone: '', password: '', city: 'Banha', kind: '', address: '', instagram: '', email: '' });
   const [more, setMore] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -50,10 +48,10 @@ export default function Register() {
 
   return (
     <AuthShell>
-      <h1 className="font-display text-3xl font-bold">افتح محلك على Twist</h1>
-      <p className="mt-2 text-muted">دقيقتين وتبقى جاهز. مجاناً، ومن غير بطاقة ائتمان.</p>
+      <h1 className="font-display text-3xl font-bold">سجّل محلك على Twist</h1>
+      <p className="mt-2 text-muted">ابعت طلبك في دقيقتين. مجاناً، ومن غير بطاقة ائتمان.</p>
       <ul className="mt-4 grid gap-1.5 text-sm text-muted">
-        {['تدخل لوحة محلك فوراً وتضيف منتجاتك', 'فريقنا بيراجع الطلب ويفعّل محلك خلال ساعات', 'أول ما يتفعّل يوصلك إشعار والزباين يشوفوك'].map((x) => (
+        {['طلبك بيوصل لفريقنا على طول', 'بنراجعه ونرد عليك خلال ساعات', 'أول ما نوافق تضيف منتجاتك والزباين يشوفوك'].map((x) => (
           <li key={x} className="flex items-center gap-2"><Check className="h-4 w-4 shrink-0 text-brand" />{x}</li>
         ))}
       </ul>
@@ -83,14 +81,15 @@ export default function Register() {
                 {CITIES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
               </select>
             </Field>
+            <Field label="عنوان المحل"><Input value={form.address} maxLength={200} placeholder="الشارع وأقرب علامة" onChange={set('address')} /></Field>
             <Field label="انستجرام أو فيسبوك المحل"><Input dir="ltr" placeholder="instagram.com/..." value={form.instagram} onChange={set('instagram')} className="text-start" /></Field>
             <Field label="الإيميل" error={fe.email} hint="لو سبته فاضي هتدخل برقم الموبايل"><Input type="email" autoComplete="email" dir="ltr" value={form.email} onChange={set('email')} className="text-start" /></Field>
           </div>
         )}
 
         {error && !Object.keys(fieldErrors(t, error)).length && <p role="alert" className="rounded-xl bg-sale/10 px-4 py-3 text-sm font-medium text-sale">{errorMessage(t, error)}</p>}
-        <Button type="submit" full size="lg" loading={busy}>افتح محلي</Button>
-        <p className="text-center text-xs text-muted">بالضغط على الزر انت بتوافق إن بيانات محلك تتراجع من فريق Twist قبل ظهوره للزباين.</p>
+        <Button type="submit" full size="lg" loading={busy}>ابعت طلب الانضمام</Button>
+        <p className="text-center text-xs text-muted">فريق Twist هيراجع بيانات محلك قبل ما تقدر تضيف منتجات.</p>
       </form>
       <p className="mt-6 text-center text-sm text-muted">{t('auth.haveAccount')} <Link to="/login" className="font-semibold text-brand hover:underline">{t('auth.login')}</Link></p>
     </AuthShell>

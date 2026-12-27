@@ -9,6 +9,7 @@ import '../../util/app_links.dart';
 import '../../util/format.dart';
 import '../../widgets/app_states.dart';
 import '../../widgets/order_item_photo.dart';
+import 'admin_applications_screen.dart';
 import 'admin_open_store_panel.dart';
 import 'admin_orders_tab.dart';
 import 'admin_products_screen.dart';
@@ -165,6 +166,17 @@ class _StoreHubState extends State<_StoreHub> {
               onChanged: _busy ? null : (v) => _save({'featured': v}, () => _featured = v),
             ),
             if (_error != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(_error!, style: const TextStyle(color: kSale, fontWeight: FontWeight.w700))),
+            if (_status == 'pending' || _status == 'rejected')
+              FilledButton.icon(
+                onPressed: () {
+                  final nav = Navigator.of(context);
+                  final changed = widget.onChanged; // this sheet is gone by the time the requests screen closes
+                  nav.pop();
+                  nav.push(MaterialPageRoute<void>(builder: (_) => const AdminApplicationsScreen())).then((_) => changed());
+                },
+                icon: const Icon(Icons.how_to_reg_rounded, size: 19),
+                label: const Text('راجع طلب الانضمام'),
+              ),
             if (_status == 'active' || _status == 'suspended')
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(foregroundColor: active ? kSale : kOk),

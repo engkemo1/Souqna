@@ -18,6 +18,7 @@ import { triggerReindex } from './visual.js';
 import { decodeDepartments } from '@souqna/shared';
 import { productSchema, saveProduct } from '../routes/owner.js';
 import { notifyPlatformAlert } from './whatsapp.js';
+import { isWaiting } from './store-gate.js';
 import { quotaFor, usedThisMonth, quotaLeft, productsEnabled, storeEnabled, messageFor, requestUpgrade, noteRejected, alertCapOk, COMPANY_NUMBER } from './wa-quota.js';
 
 export const LIFE_DAYS = 14;
@@ -328,6 +329,7 @@ async function handleMessage(m) {
     if (m.type === 'image' || m.type === 'text') await reply(m.from, `أهلاً بيك في تويست 👋\nالرقم ده لأصحاب المحلات المسجّلين بس.\nلو عندك محل وعايز تنضم: سجّل من الموقع twistegy.com أو كلّم فريقنا على واتساب: https://wa.me/${COMPANY_NUMBER}\nولو بتدوّر على منتج، ادخل الموقع وهتلاقي مساعد تويستا يساعدك.`, m.id);
     return;
   }
+  if (isWaiting(store)) { if (m.type === 'image' || m.type === 'text') await reply(m.from, `طلب محلك «${store.name_ar}» لسه بيتراجع. أول ما نوافق عليه هتقدر تضيف منتجاتك من هنا ومن لوحة المحل.`, m.id); return; }
   if (!productsEnabled() || !storeEnabled(store.id)) { if (m.type === 'image' || m.type === 'text') await reply(m.from, messageFor('off'), m.id); return; }
   const btn = m.interactive?.button_reply?.id || m.button?.payload || '';
   if (/^wp:/.test(btn)) { await handleProductButton(store, m, btn).catch((e) => console.error(`[wa] product button failed: ${e.message}`)); return; }

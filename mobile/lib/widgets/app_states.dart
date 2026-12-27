@@ -10,6 +10,8 @@ const _codeMessages = <String, String>{
   'session_expired': 'انتهت الجلسة. سجّل دخول تاني.',
   'no_store': 'مفيش محل مربوط بالحساب ده.',
   'password_change_required': 'غيّر الباسورد المؤقت الأول.',
+  'store_pending': 'طلب محلك لسه بيتراجع. هتقدر تضيف وتعدّل أول ما نوافق عليه.',
+  'store_rejected': 'طلب محلك محتاج تعديل. عدّله وابعته تاني عشان نفعّله.',
   'account_disabled': 'الحساب ده متوقف. كلّم Twist.',
   'invalid_credentials': 'الإيميل أو الباسورد غلط.',
   'rate_limited': 'محاولات كتير. استنى شوية وحاول تاني.',

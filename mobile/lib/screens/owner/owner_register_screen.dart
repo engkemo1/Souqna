@@ -6,12 +6,11 @@ import '../../api/api_client.dart';
 import '../../state/session.dart';
 import '../../theme.dart';
 import '../../util/phone.dart';
+import '../../util/store_join.dart';
 import '../../widgets/app_states.dart';
 import '../../widgets/auth_shell.dart';
 
-const _kinds = ['ملابس حريمي', 'ملابس رجالي', 'ملابس أطفال', 'أحذية', 'شنط وإكسسوار', 'عبايات وحجاب', 'تجميل', 'غير كده'];
-
-/// A shop signs up by itself: name, shop name, phone, password. It opens right away but stays hidden from shoppers until Twist approves it.
+/// A shop asks to join: name, shop name, phone, password. It can sign in and follow its request, but adds nothing until Twist approves it.
 class OwnerRegisterScreen extends StatefulWidget {
   const OwnerRegisterScreen({super.key});
 
@@ -25,6 +24,7 @@ class _OwnerRegisterScreenState extends State<OwnerRegisterScreen> {
   final _store = TextEditingController();
   final _phone = TextEditingController();
   final _password = TextEditingController();
+  final _address = TextEditingController();
   String _kind = '';
   bool _busy = false;
   bool _hide = true;
@@ -37,6 +37,7 @@ class _OwnerRegisterScreenState extends State<OwnerRegisterScreen> {
     _store.dispose();
     _phone.dispose();
     _password.dispose();
+    _address.dispose();
     super.dispose();
   }
 
@@ -61,6 +62,7 @@ class _OwnerRegisterScreenState extends State<OwnerRegisterScreen> {
         'phone': cleanPhone(_phone.text),
         'password': _password.text,
         if (_kind.isNotEmpty) 'kind': _kind,
+        if (_address.text.trim().isNotEmpty) 'address': _address.text.trim(),
       });
       // The owner app's root switches to the shop area by itself; close this screen so it shows.
       if (mounted) Navigator.of(context).pop();
@@ -80,10 +82,10 @@ class _OwnerRegisterScreenState extends State<OwnerRegisterScreen> {
   @override
   Widget build(BuildContext context) {
     return AuthShell(
-      title: 'افتح محلك على تويست',
-      subtitle: 'دقيقتين وتبقى جاهز. مجاناً، ومن غير بطاقة ائتمان',
+      title: 'سجّل محلك على تويست',
+      subtitle: 'ابعت طلبك في دقيقتين. مجاناً، ومن غير بطاقة ائتمان',
       icon: LucideIcons.store,
-      footer: 'محلك بيظهر للزباين بعد ما فريق تويست يراجعه (خلال ساعات)، وتقدر تجهّز منتجاتك من دلوقتي',
+      footer: 'فريق تويست بيراجع الطلب خلال ساعات، وأول ما نوافق تقدر تضيف منتجاتك',
       child: Form(
         key: _form,
         child: Column(
@@ -142,7 +144,7 @@ class _OwnerRegisterScreenState extends State<OwnerRegisterScreen> {
               spacing: 8,
               runSpacing: 8,
               children: [
-                for (final k in _kinds)
+                for (final k in joinKinds)
                   ChoiceChip(
                     label: Text(k),
                     selected: _kind == k,
@@ -150,6 +152,12 @@ class _OwnerRegisterScreenState extends State<OwnerRegisterScreen> {
                     onSelected: (_) => setState(() => _kind = _kind == k ? '' : k),
                   ),
               ],
+            ),
+            const SizedBox(height: 14),
+            TextFormField(
+              controller: _address,
+              maxLength: 200,
+              decoration: const InputDecoration(labelText: 'عنوان المحل (اختياري)', helperText: 'بيخلّينا نوافق أسرع', counterText: '', prefixIcon: Icon(LucideIcons.mapPin, size: 19)),
             ),
             if (_error != null) AuthError(_error!),
             const SizedBox(height: 22),
@@ -159,7 +167,7 @@ class _OwnerRegisterScreenState extends State<OwnerRegisterScreen> {
                 onPressed: _busy ? null : _submit,
                 child: _busy
                     ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                    : const Text('افتح محلي', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                    : const Text('ابعت طلب الانضمام', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
               ),
             ),
           ],

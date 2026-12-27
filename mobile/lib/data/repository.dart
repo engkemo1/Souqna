@@ -498,7 +498,13 @@ class Repository {
     return OwnerSession.fromJson(j);
   }
 
-  /// A new shop signs up (phone + password + shop name). Hidden from shoppers until Twist approves it.
+  /// The shop's join request while it waits for Twist: its details and the answer.
+  Future<Map<String, dynamic>> ownerApplication() async => _map(await _api.get('/owner/application'));
+
+  /// Completes the request; after a rejection it also sends it again.
+  Future<Map<String, dynamic>> sendOwnerApplication(Map<String, dynamic> body) async => _map(await _api.put('/owner/application', body));
+
+  /// A new shop signs up (phone + password + shop name). It adds nothing and shoppers do not see it until Twist approves it.
   Future<OwnerSession> registerStore(Map<String, dynamic> body) async {
     return OwnerSession.fromJson(_map(await _api.post('/auth/register', body)));
   }
