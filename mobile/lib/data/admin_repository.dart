@@ -575,6 +575,12 @@ class AdminRepository {
     return _list(j['items']).map(AdminCourier.fromJson).toList();
   }
 
+  // ---- «إضافة سريعة»: which shops see it, how long adding takes, and the state of the sections
+  Future<Map<String, dynamic>> quickAdd() async => _map(await _api.get('/admin/products/quick-add'));
+
+  /// [mode]: off / some / all. Returns the fresh report.
+  Future<Map<String, dynamic>> saveQuickAdd(String mode, List<int> stores) async => _map(await _api.put('/admin/products/quick-add', {'mode': mode, 'stores': stores}));
+
   // ---- wheel of fortune
   Future<Map<String, dynamic>> wheel() async => _map(await _api.get('/admin/wheel'));
 

@@ -38,7 +38,7 @@ export default function AdminQuickAdd() {
         <h2 className="text-lg font-bold">حالة الأقسام</h2>
         <p className="mt-1 text-sm text-muted">{fmtNum(h.leaves)} قسم المحل بيختار منهم: {fmtNum(h.empty.length)} فاضي، و{fmtNum(h.thin)} فيه أقل من {fmtNum(h.min)} منتجات.</p>
         {h.twins.length > 0 && <div className="mt-4"><h3 className="font-semibold">أقسام مكررة</h3><ul className="mt-2 space-y-1.5 text-sm text-muted">{h.twins.map((g) => <li key={g[0].slug}>{g.map((s) => `${s.name} (${fmtNum(s.n)})`).join('  =  ')}</li>)}</ul></div>}
-        {h.blocked.length > 0 && <div className="mt-4"><h3 className="font-semibold">أقسام فيها منتجات والمحل مش قادر يختارها من الشاشة القديمة</h3><p className="mt-1 text-[13px] text-muted">السبب إن اتضاف تحتها قسم فرعي.</p><Names list={h.blocked} /></div>}
+        {h.blocked.length > 0 && <div className="mt-4"><h3 className="font-semibold">أقسام فيها منتجات واتضاف تحتها قسم فرعي</h3><Names list={h.blocked} /></div>}
         {h.empty.length > 0 && <details className="mt-4"><summary className="cursor-pointer font-semibold">الأقسام الفاضية ({fmtNum(h.empty.length)})</summary><Names list={h.empty} /></details>}
       </section>
     </div>

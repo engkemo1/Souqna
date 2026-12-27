@@ -31,6 +31,7 @@ import 'admin_new_store_screen.dart';
 import 'admin_notify_screen.dart';
 import 'admin_products_screen.dart';
 import 'admin_qr_screen.dart';
+import 'admin_quick_add_screen.dart';
 import 'admin_reports_screen.dart';
 import 'admin_brides_screen.dart';
 import 'admin_requests_screen.dart';
@@ -109,6 +110,7 @@ const _groups = <_Group>[
   _Group('المحلات والمنتجات', Icons.store_mall_directory_rounded, [
     _Item('محل جديد', 'افتح حساب وابعت بيانات الدخول', Icons.add_business_rounded, 'stores', AdminNewStoreScreen()),
     _Item('اشتراكات المحلات', 'مين دفع ومين متأخر', Icons.payments_rounded, 'stores', AdminSubscriptionsScreen()),
+    _Item('الإضافة السريعة', 'افتحها لمحلات تختارها وشوف وقت المنتج', Icons.flash_on_rounded, 'catalog', AdminQuickAddScreen()),
     _Item('الأقسام', 'إظهار وإخفاء وترتيب', Icons.category_rounded, 'catalog', AdminDepartmentsScreen(), badge: 'depts'),
     _Item('ستوري المحلات', 'شوف وامسح أي ستوري', Icons.auto_awesome_motion_rounded, 'catalog', AdminStoriesScreen()),
     _Item('مكتبة الصور', 'صور الأقسام وأحدث صور المنتجات', Icons.photo_library_rounded, 'catalog', AdminImageLibraryScreen()),
