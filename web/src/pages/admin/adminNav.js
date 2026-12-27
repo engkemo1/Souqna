@@ -1,4 +1,4 @@
-import { UserCog, Bell, Gem } from 'lucide-react';
+import { UserCog, Bell, Gem, Zap } from 'lucide-react';
 import { Star, ListChecks, Percent, BarChart3, Ticket, Camera, Tags, LayoutDashboard, Store, ShoppingBag, Truck, MapPin, Wallet, PackagePlus, Package, Users, Megaphone, ScanSearch, Sparkles, CreditCard, Eye, TrendingUp, AlertTriangle, History, MessageCircle, Shirt, BookOpen, Wrench, Images, Film, Banknote, Bike, Activity, MessagesSquare, GraduationCap, Plug, Server, Compass, Gift, HeartHandshake } from 'lucide-react';
 
 /**
@@ -26,6 +26,7 @@ export const NAV_GROUPS = [
     { to: '/admin/stores', icon: Store, label: 'المحلات', desc: 'كل المحلات المسجلة: فعّل المحل أو أوقفه وادخل على إدارته.' },
     { to: '/admin/subscriptions', icon: CreditCard, label: 'اشتراكات المحلات', desc: 'باقات الاشتراك: مين مشترك وإمتى بيخلص وتجديد الباقة.' },
     { to: '/admin/products', icon: Package, label: 'المنتجات والمعاينة', badge: 'products', desc: 'كل المنتجات ومراجعتها: فلتر بالمشكلة (قسم غلط، صورة ضعيفة، اسم مش واضح) وعدّل أو اعتمد.' },
+    { to: '/admin/quick-add', icon: Zap, label: 'الإضافة السريعة', desc: 'افتح شاشة الإضافة القصيرة لمحلات تختارها، وشوف وقت إضافة المنتج وحالة الأقسام.' },
     { to: '/admin/departments', icon: Tags, label: 'الأقسام', badge: 'depts', desc: 'أقسام السوق: وافق على الأقسام الجديدة أو ارفضها ورتّب الموجود.' },
     { to: '/admin/image-library', icon: Images, label: 'مكتبة صور الأقسام', desc: 'الصور اللي بتظهر على الأقسام: ارفع صورة أو غيّر اللي موجودة.' },
     { to: '/admin/photos', icon: Camera, label: 'أحدث الصور', desc: 'آخر صور رفعتها المحلات للمراجعة السريعة.' },
@@ -79,7 +80,7 @@ export function navSection(to) {
     '': 'home', alerts: 'home', guide: '*', orders: 'orders', deliveries: 'deliveries',
     sourcing: 'requests', 'custom-requests': 'requests', brides: 'requests', services: 'requests',
     stores: 'stores', manage: 'stores', subscriptions: 'stores', applications: 'stores',
-    products: 'catalog', departments: 'catalog', 'image-library': 'catalog', photos: 'catalog', stories: 'catalog',
+    products: 'catalog', 'quick-add': 'catalog', departments: 'catalog', 'image-library': 'catalog', photos: 'catalog', stories: 'catalog',
     buyers: 'customers',
     sales: 'marketing', coupons: 'marketing', wheel: 'marketing', 'growth-tools': 'marketing', notifications: 'marketing', featured: 'marketing', ads: 'marketing', advertisers: 'marketing', campaigns: 'marketing',
     'delivery-zones': 'network', 'delivery-rates': 'network', 'delivery-people': 'network',

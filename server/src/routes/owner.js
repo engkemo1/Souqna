@@ -25,6 +25,8 @@ import { addStory, ownStories, removeStory, activeCount, storiesAllowed, STORY_M
 import { saveStoryVideo, deleteStoryVideo, looksLikeVideo, VIDEO_MAX_SECONDS, VIDEO_MAX_BYTES } from '../lib/story-video.js';
 import promotionsRouter from './owner-promotions.js';
 import deskRouter from './owner-desk.js';
+import { ownerQuickAdd } from './quick-add.js';
+import { pickableSections, sectionTakesProducts } from '../lib/quick-add.js';
 import { looksOf } from '../lib/product-colors.js';
 import { isLate, lateSql, noteOf, notesFor, segmentCounts, segmentSql, slowSql } from '../lib/owner-desk.js';
 import { orderPromotions } from '../lib/promotions/orders.js';
@@ -74,6 +76,7 @@ r.use(applicationRouter);
 r.use((req, res, next) => (req.staffPerm && !staffAllowed(req.staffPerm, req.method, req.path) ? next(new AppError(403, 'staff_forbidden', 'This account is not allowed to do that. Ask the store owner.')) : next()));
 r.use('/promotions', promotionsRouter);
 r.use(deskRouter);
+r.use(ownerQuickAdd); // «الإضافة السريعة»: off unless the admin opens it for the shop
 r.get('/product-types', h((_req, res) => res.json(productTypeTree())));
 r.get('/moda-types', h((_req, res) => {
   const K = loadKnowledge();
@@ -885,7 +888,7 @@ function productDepartment(storeId, wanted, text = '', modaKey = null, audience 
     if (!mine.includes(wanted)) {
       // any active LEAF section of the platform tree may be used; the store then sells in it (unknown / inactive / parent sections stay invalid)
       const d = q.get('SELECT slug FROM departments WHERE slug=? AND active=1 AND visibility<>\'hidden\'', [wanted]);
-      if (!d || q.get('SELECT 1 FROM departments WHERE parent_slug=? AND active=1', [wanted])) throw badRequest('invalid_department', 'Pick one of your store departments.');
+      if (!d || (q.get('SELECT 1 FROM departments WHERE parent_slug=? AND active=1', [wanted]) && !sectionTakesProducts(wanted))) throw badRequest('invalid_department', 'Pick one of your store departments.');
       q.run('UPDATE stores SET departments=? WHERE id=?', [encodeDepartments([...mine, wanted]), storeId]);
     }
     return wanted;
@@ -1615,7 +1618,9 @@ r.get('/category-picker', h((req, res) => {
   const by = new Map(all.map((d) => [d.slug, d]));
   const hasKids = new Set(all.map((d) => d.parent).filter(Boolean));
   const crumb = (d) => { const out = []; for (let c = d, i = 0; c && i < 6; c = by.get(c.parent), i++) out.unshift(c.name); return out; };
-  const item = (d) => ({ slug: d.slug, name: d.name, parent: d.parent, leaf: !hasKids.has(d.slug), breadcrumb: crumb(d), profile: d.profile_effective });
+  const open = new Set(pickableSections().map((s) => s.slug));
+  // self: it has sub-sections and still takes products itself («لانجيري» with «بدلة رقص» under it): the pickers offer it too
+  const item = (d) => ({ slug: d.slug, name: d.name, parent: d.parent, leaf: !hasKids.has(d.slug), self: hasKids.has(d.slug) && open.has(d.slug), breadcrumb: crumb(d), profile: d.profile_effective });
   const usage = q.all('SELECT department_slug, uses, last_used_at FROM merchant_category_usage WHERE store_id=?', [req.store.id]).filter((u) => by.has(u.department_slug));
   const recent = [...usage].sort((a, b) => String(b.last_used_at).localeCompare(String(a.last_used_at))).slice(0, 6).map((u) => item(by.get(u.department_slug)));
   const frequent = [...usage].sort((a, b) => b.uses - a.uses).slice(0, 6).map((u) => item(by.get(u.department_slug)));
@@ -1623,7 +1628,7 @@ r.get('/category-picker', h((req, res) => {
   let suggestions = [];
   if (text) {
     const toks = text.split(' ').filter((t) => t.length > 1); const hints = toks.map((t) => SYN[t]).filter(Boolean);
-    suggestions = all.filter((d) => !hasKids.has(d.slug)).map((d) => {
+    suggestions = all.filter((d) => !hasKids.has(d.slug) || open.has(d.slug)).map((d) => {
       const hay = crNorm(`${d.name.ar} ${d.name.en} ${d.slug.replace(/_/g, ' ')}`);
       let score = 0; for (const t of toks) if (hay.includes(t)) score += 2; for (const x of hints) if (d.slug.includes(x)) score += 3;
       return { d, score };

@@ -10,10 +10,10 @@ import '../../widgets/app_chrome.dart';
 import '../../widgets/app_states.dart';
 import '../../widgets/order_tile.dart';
 import 'order_detail_screen.dart';
-import 'add_product_screen.dart';
 import 'overview_extras.dart';
 import 'owner_desk_card.dart';
 import 'owner_offers_screen.dart';
+import 'owner_quick_add_screen.dart';
 import 'owner_stories_screen.dart';
 import '../../state/session.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -35,6 +35,7 @@ class _OverviewTabState extends State<OverviewTab> {
   @override
   void initState() {
     super.initState();
+    context.read<Repository>().loadQuickAddOn();
     _future = context.read<Repository>().overviewRaw(range: _range);
   }
 
@@ -102,7 +103,7 @@ class _OverviewTabState extends State<OverviewTab> {
         const DashHeading('اعمل بسرعة'),
         Row(
           children: [
-            _Quick(LucideIcons.plus, 'منتج جديد', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AddProductScreen()))),
+            _Quick(LucideIcons.plus, 'منتج جديد', () => openAddProduct(context)),
             const SizedBox(width: 10),
             _Quick(LucideIcons.sparkles, 'ستوري', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OwnerStoriesScreen()))),
             const SizedBox(width: 10),

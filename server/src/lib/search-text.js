@@ -358,7 +358,7 @@ const isSoft = (tk) => SOFT_WORDS.has(tk.raw) || (tk.groups || []).some((gi) => 
 export function prepareRow(r) {
   const words = (t) => ` ${norm(t).split(' ').map(stripAl).join(' ')} `;
   return {
-    id: r.id, department: r.department || null, category: r.category_id ?? null, store: r.store_id ?? null,
+    id: r.id, kind: r.kind || null, department: r.department || null, category: r.category_id ?? null, store: r.store_id ?? null,
     lead1: words(norm(r.name_ar || '').split(' ').slice(0, 1).join(' ')), lead2: words(norm(r.name_ar || '').split(' ').slice(0, 2).join(' ')), // the product's first word(s): «جاكت قطيفه» beats «فستان بناتي مع جاكت»
     name: words(`${r.name_ar || ''} ${r.name_en || ''} ${r.search_alt || ''}`), // search_alt = keywords in the other language (lib/search-alt.js)
     desc: words(`${r.description_ar || ''} ${r.description_en || ''} ${r.badge_text || ''}`),
@@ -379,6 +379,8 @@ const has = (hay, alt) => {
  * everything filed under that section. The search starts strict and widens only when nothing matches:
  *   1 every word in a name / section / category / store · 2 …or in a description · 3 drop the "describing" words (colour, material, who it is for)
  *   · 4 at least one word.
+ * `lookup.kinds` (optional) = Map(section -> [{ v, find }]): a section of several kinds («بلوزات وتيشيرتات وقمصان»). A word that names one of its kinds finds the
+ * rows of that kind (`row.kind`) only, not everything in the section.
  * Returns { level, hits: [{id, score}] } best first.
  */
 export function matchProducts(tokens, rows, lookup) {
@@ -387,10 +389,16 @@ export function matchProducts(tokens, rows, lookup) {
     const nm = (list, key, cols) => new Set(list.filter((r) => cols.some((c) => r[c] && has(` ${norm(r[c]).split(' ').map(stripAl).join(' ')} `, alt))).map((r) => r[key]));
     return { alt, depts: nm(lookup.depts, 'slug', ['name_ar', 'name_en', 'slug']), cats: nm(lookup.cats, 'id', ['name_ar', 'name_en']), stores: nm(lookup.stores, 'id', ['name_ar', 'name_en']) };
   }));
+  const kinds = tokens.map((tk) => new Map([...(lookup.kinds || [])].map(([slug, list]) => [slug, new Set(list.filter((o) => tk.alts.some((alt) => has(` ${norm(o.find).split(' ').map(stripAl).join(' ')} `, alt))).map((o) => o.v))]).filter(([, set]) => set.size)));
   const hit = (row, ti) => { // best score of token ti on this row: [primary score, description score]
     let best = 0; let desc = 0;
+    const named = kinds[ti].get(row.department); // the word names a kind of this row's section
+    const ofKind = !!named && named.has(row.kind);
     sets[ti].forEach((st, idx) => {
       if (has(row.name, st.alt)) best = Math.max(best, (idx === 0 ? 13 : 10) + (row.lead1 && has(row.lead1, st.alt) ? 2 : row.lead2 && has(row.lead2, st.alt) ? 1 : 0));
+      else if (ofKind) best = Math.max(best, 7);
+      else if (named && row.kind) { /* another kind of the same section: its section's name must not bring it */ }
+      else if (named) best = Math.max(best, 4); // its kind was never said: still found, after the sure ones
       else if (row.department && st.depts.has(row.department)) best = Math.max(best, 7);
       else if (row.category !== null && st.cats.has(row.category)) best = Math.max(best, 6);
       else if (row.store !== null && st.stores.has(row.store)) best = Math.max(best, 3);

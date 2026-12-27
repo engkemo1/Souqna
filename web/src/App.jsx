@@ -67,6 +67,7 @@ const Orders = lazy(() => import('./pages/dashboard/Orders.jsx'));
 const OrderDetail = lazy(() => import('./pages/dashboard/OrderDetail.jsx'));
 const Products = lazy(() => import('./pages/dashboard/Products.jsx'));
 const ProductEditor = lazy(() => import('./pages/dashboard/ProductEditor.jsx'));
+const QuickAdd = lazy(() => import('./pages/dashboard/QuickAdd.jsx'));
 const Offers = lazy(() => import('./pages/dashboard/Offers.jsx'));
 const Promotions = lazy(() => import('./pages/dashboard/Promotions.jsx'));
 const PromotionEditor = lazy(() => import('./pages/dashboard/PromotionEditor.jsx'));
@@ -86,6 +87,7 @@ const StoreDesigner = lazy(() => import('./pages/dashboard/StoreDesigner.jsx'));
 const AdminApp = lazy(() => import('./pages/admin/AdminApp.jsx'));
 const AdminOverview = lazy(() => import('./pages/admin/Overview.jsx'));
 const AdminStores = lazy(() => import('./pages/admin/Stores.jsx'));
+const AdminQuickAdd = lazy(() => import('./pages/admin/QuickAdd.jsx'));
 const AdminProducts = lazy(() => import('./pages/admin/AdminProducts.jsx'));
 const AdminDepartments = lazy(() => import('./pages/admin/Departments.jsx'));
 const AdminImageLibrary = lazy(() => import('./pages/admin/ImageLibrary.jsx'));
@@ -224,6 +226,7 @@ const router = createBrowserRouter([
           { path: 'orders/:id', element: <OrderDetail /> },
           { path: 'products', element: <Products /> },
           { path: 'products/new', element: <ProductEditor /> },
+          { path: 'products/quick', element: <QuickAdd /> },
           { path: 'products/:id', element: <ProductEditor /> },
           { path: 'offers', element: <Offers /> },
           { path: 'promotions', element: <Promotions /> },
@@ -255,6 +258,7 @@ const router = createBrowserRouter([
           { path: 'staff', element: <AdminStaff /> },
           { path: 'stores', element: <AdminStores /> },
           { path: 'products', element: <AdminProducts /> },
+          { path: 'quick-add', element: <AdminQuickAdd /> },
           { path: 'departments', element: <AdminDepartments /> },
           { path: 'image-library', element: <AdminImageLibrary /> },
           { path: 'orders', element: <AdminOrders /> },
@@ -301,6 +305,7 @@ const router = createBrowserRouter([
             children: [
               { path: 'products', element: <Products /> },
               { path: 'products/new', element: <ProductEditor /> },
+              { path: 'products/quick', element: <QuickAdd /> },
               { path: 'products/:id', element: <ProductEditor /> },
               { path: '*', element: <ManageToProducts /> },
             ],

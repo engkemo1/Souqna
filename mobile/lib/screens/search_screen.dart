@@ -63,6 +63,9 @@ class _SearchScreenState extends State<SearchScreen> {
 
   late String _query = widget.query.trim();
   late String? _dept = widget.department;
+
+  /// The section this page is about (an old link can lead to a section that has moved).
+  late String? _base = widget.department;
   late String _sort = _sortLabels.containsKey(widget.sort) ? widget.sort : 'relevance';
   SearchFilters _filters = const SearchFilters();
 
@@ -171,6 +174,13 @@ class _SearchScreenState extends State<SearchScreen> {
         if (reset) {
           _items.clear();
           _head = result;
+          final moved = result.moved;
+          if (moved != null && moved.department != _dept) {
+            // the answer is already filtered: only show what is chosen, so it can be changed or removed
+            _dept = moved.department;
+            _base = moved.department;
+            _filters = _filters.copyWith(attrs: {for (final e in moved.attrs.entries) e.key: {e.value}}, audience: moved.audience.isEmpty ? null : moved.audience);
+          }
           _prefix = prefix;
         }
         final seen = _items.map((e) => e.id).toSet();
@@ -228,7 +238,7 @@ class _SearchScreenState extends State<SearchScreen> {
       return;
     }
     _query = term;
-    _dept = widget.department;
+    _dept = _base;
     _filters = const SearchFilters(); // a new word starts clean: the old size may not exist for it
     if (_ideasMode) {
       _gen++;
@@ -293,8 +303,28 @@ class _SearchScreenState extends State<SearchScreen> {
   /// The sections worth offering: the open section's own sub-sections, or the main sections a typed word was found in.
   List<Department> _subSections() {
     final counts = _head?.facets.departments ?? const <String, int>{};
-    final list = _departments.where((d) => d.parent == widget.department && ((counts[d.slug] ?? 0) > 0 || d.slug == _dept)).toList();
-    return list.length < 2 && _dept == widget.department ? const [] : list;
+    final list = _departments.where((d) => d.parent == _base && ((counts[d.slug] ?? 0) > 0 || d.slug == _dept)).toList();
+    return list.length < 2 && _dept == _base ? const [] : list;
+  }
+
+  /// What the open section is made of («النوع»: قميص، تيشيرت…), one tap away when it has no sections under it.
+  AttrFacet? _kinds() {
+    if (_dept == null) return null;
+    final attrs = _head?.facets.attrs ?? const <AttrFacet>[];
+    AttrFacet? pick;
+    for (final a in attrs) {
+      if (a.key == 'kind') pick = a;
+    }
+    for (final a in attrs) {
+      if (a.name == 'النوع') pick ??= a;
+    }
+    return pick != null && pick.options.where((o) => o.count > 0).length > 1 ? pick : null;
+  }
+
+  void _setKind(String key, String? value) {
+    final attrs = {..._filters.attrs}..remove(key);
+    if (value != null) attrs[key] = {value};
+    _setFilters(_filters.copyWith(attrs: attrs));
   }
 
   // ---- build ------------------------------------------------------------------
@@ -370,6 +400,8 @@ class _SearchScreenState extends State<SearchScreen> {
     String counted(String name, int n) => n == 0 ? name : '$name ($n)';
     final f = _filters;
     final subs = _subSections();
+    final kinds = subs.isEmpty || _dept != _base ? _kinds() : null;
+    final chosen = kinds == null ? const <String>{} : (f.attrs[kinds.key] ?? const <String>{});
     return Container(
       color: Colors.white,
       padding: const EdgeInsets.only(bottom: 6),
@@ -396,8 +428,21 @@ class _SearchScreenState extends State<SearchScreen> {
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 children: [
-                  _section('الكل', _dept == widget.department, () => _setDept(widget.department)),
+                  _section('الكل', _dept == _base, () => _setDept(_base)),
                   for (final d in subs) _section(d.name.pick(), _dept == d.slug, () => _setDept(d.slug)),
+                ],
+              ),
+            ),
+          if (kinds != null)
+            SizedBox(
+              height: 42,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                children: [
+                  _section('كل الأنواع', chosen.isEmpty, () => _setKind(kinds.key, null)),
+                  for (final o in kinds.options)
+                    if (o.count > 0 || chosen.contains(o.key)) _section(o.label, chosen.contains(o.key), () => _setKind(kinds.key, chosen.contains(o.key) ? null : o.key)),
                 ],
               ),
             ),

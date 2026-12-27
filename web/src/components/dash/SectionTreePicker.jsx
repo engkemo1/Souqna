@@ -27,14 +27,14 @@ export default function SectionTreePicker({ items = [], value = '', onPick, erro
   const term = nz(q);
   const picked = value ? by.get(value) : null;
   const pick = (d) => { autoDone.current = true; onPick?.(d.slug, trailOf(d.slug)[0]?.slug || d.slug); setOpen(false); setQ(''); setNode(''); };
-  const hits = term ? items.filter((d) => d.leaf && nz(`${d.name?.ar} ${d.name?.en} ${trailOf(d.slug).map((x) => x.name?.ar).join(' ')}`).includes(term)).slice(0, 10) : [];
+  const hits = term ? items.filter((d) => (d.leaf || d.self) && nz(`${d.name?.ar} ${d.name?.en} ${trailOf(d.slug).map((x) => x.name?.ar).join(' ')}`).includes(term)).slice(0, 10) : [];
   const list = kids.get(node) || [];
   // Sections whose name shares a word with the product name (plural/singular tolerant: فستان ~ فساتين). One clear match is picked automatically.
   const skel = (w) => (w[0] || '') + w.slice(1).replace(/[اويىه]/g, '');
   const suggestions = useMemo(() => {
     const words = nz(productName).split(' ').filter((w) => w.length >= 3);
     if (!words.length) return [];
-    return items.filter((d) => d.leaf && nz(d.name?.ar).split(' ').some((n) => n.length >= 3 && words.some((w) => n.startsWith(w) || w.startsWith(n) || (skel(w).length >= 3 && skel(w) === skel(n))))).slice(0, 4);
+    return items.filter((d) => (d.leaf || d.self) && nz(d.name?.ar).split(' ').some((n) => n.length >= 3 && words.some((w) => n.startsWith(w) || w.startsWith(n) || (skel(w).length >= 3 && skel(w) === skel(n))))).slice(0, 4);
   }, [items, productName]);
   const autoDone = useRef(false);
   const [autoSlug, setAutoSlug] = useState('');
@@ -47,7 +47,7 @@ export default function SectionTreePicker({ items = [], value = '', onPick, erro
   const trail = node ? trailOf(node) : [];
   const skelAll = (s) => { const n = nz(s).replace(/(^| )ال/g, '$1').replace(/\s+/g, ''); return (n[0] || '') + n.slice(1).replace(/[اويىه]/g, ''); };
   const dupOf = (name) => { const k = skelAll(name); return k.length >= 2 ? items.find((d) => skelAll(d.name?.ar) === k || (d.name?.en && skelAll(d.name.en) === k)) : null; };
-  const useExisting = (d) => { setAdding(null); setQ(''); if (d.leaf) pick(d); else setNode(d.slug); };
+  const useExisting = (d) => { setAdding(null); setQ(''); if (d.leaf || d.self) pick(d); else setNode(d.slug); };
   const dup = adding ? dupOf(adding.name) : null;
   const submitAdd = async () => { if (dup) { useExisting(dup); return; } setBusy(true); const ok = await onAddSection?.(adding); setBusy(false); if (ok) { setAdding(null); setQ(''); } };
   const btn = 'flex min-h-[3rem] items-center justify-between gap-2 rounded-xl border border-line-strong px-3.5 py-2 text-start text-sm font-medium transition hover:border-fg active:scale-[0.98]';
@@ -88,9 +88,10 @@ export default function SectionTreePicker({ items = [], value = '', onPick, erro
               {trail.map((d, i) => <span key={d.slug} className="inline-flex items-center gap-1"><ChevronLeft className="h-3.5 w-3.5 text-muted ltr:rotate-180" aria-hidden="true" />{i === trail.length - 1 ? <span className="font-bold">{nm(d)}</span> : <button type="button" onClick={() => setNode(d.slug)} className="font-semibold text-brand">{nm(d)}</button>}</span>)}
             </div>
           )}
-          {node && list.length === 1 && <p className="rounded-xl bg-secondary px-3 py-2 text-[13px] text-muted">{L('القسم ده مفيهوش غير اختيار واحد. لو مش مناسب لمنتجك، اطلب إضافة قسم تحت.', 'Only one choice here. If it does not fit, request a new section below.')}</p>}
+          {node && list.length === 1 && !by.get(node)?.self && <p className="rounded-xl bg-secondary px-3 py-2 text-[13px] text-muted">{L('القسم ده مفيهوش غير اختيار واحد. لو مش مناسب لمنتجك، اطلب إضافة قسم تحت.', 'Only one choice here. If it does not fit, request a new section below.')}</p>}
           <p className="text-[13px] text-muted">{node ? L('اختار القسم الأنسب:', 'Pick the closest section:') : L('اختار القسم الرئيسي، وبعدين القسم اللي تحته:', 'Pick a main section, then the one under it:')}</p>
           <div className="grid grid-cols-2 gap-2 lg:grid-cols-3">
+            {by.get(node)?.self && <button type="button" onClick={() => pick(by.get(node))} className={cx(btn, value === node && 'border-fg bg-fg text-canvas')}><span className="truncate">{nm(by.get(node))}</span></button>}
             {list.map((d) => (
               <button key={d.slug} type="button" onClick={() => (d.leaf ? pick(d) : setNode(d.slug))} className={cx(btn, value === d.slug && 'border-fg bg-fg text-canvas')}>
                 <span className="truncate">{nm(d)}</span>{d.leaf ? (value === d.slug ? <Check className="h-4 w-4 shrink-0" /> : null) : <ChevronLeft className="h-4 w-4 shrink-0 text-muted ltr:rotate-180" aria-hidden="true" />}
@@ -106,7 +107,7 @@ export default function SectionTreePicker({ items = [], value = '', onPick, erro
           {dup && (
             <div role="status" className="rounded-xl bg-brand/10 px-3 py-2.5 text-[13px]">
               <p className="font-semibold">{L(`القسم ده موجود: «${nm(dup)}»`, `This section already exists: “${nm(dup)}”`)}{trailOf(dup.slug).length > 1 && <span className="font-normal text-muted"> ({trailOf(dup.slug).slice(0, -1).map(nm).join(' › ')})</span>}</p>
-              <button type="button" onClick={() => useExisting(dup)} className="mt-1.5 inline-flex h-9 items-center rounded-full bg-brand px-4 text-sm font-semibold text-white">{dup.leaf ? L('اختاره', 'Use it') : L('افتحه واختار اللي تحته', 'Open it and pick inside')}</button>
+              <button type="button" onClick={() => useExisting(dup)} className="mt-1.5 inline-flex h-9 items-center rounded-full bg-brand px-4 text-sm font-semibold text-white">{dup.leaf || dup.self ? L('اختاره', 'Use it') : L('افتحه واختار اللي تحته', 'Open it and pick inside')}</button>
             </div>
           )}
           <div className="flex gap-2"><button type="button" disabled={busy || !!dup} onClick={submitAdd} className="h-10 flex-1 rounded-xl bg-fg text-sm font-semibold text-canvas disabled:opacity-40">{busy ? '…' : L('إضافة', 'Add')}</button><button type="button" onClick={() => setAdding(null)} className="h-10 rounded-xl px-4 text-sm font-semibold text-muted hover:bg-fg/5">{L('إلغاء', 'Cancel')}</button></div>

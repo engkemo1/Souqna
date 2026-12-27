@@ -875,6 +875,58 @@ class Repository {
   Future<Map<String, dynamic>> bulkOwnerProducts(List<int> ids, String action, {int? percent, int? endsAt, String? status}) async =>
       _map(await _api.post('/owner/products/bulk', {'ids': ids, 'action': action, if (percent != null) 'percent': percent, if (endsAt != null) 'endsAt': endsAt, if (status != null) 'status': status}));
 
+  // ---- «إضافة سريعة»: off unless the platform opened it for this shop ----
+
+  /// Asked once by the owner's home and products tabs; while false every «add product» button opens the full editor as always.
+  bool quickAddOn = false;
+  Future<void> loadQuickAddOn() async {
+    try {
+      quickAddOn = _map(await _api.get('/owner/products/quick-add/on'))['enabled'] == true;
+    } catch (_) {
+      quickAddOn = false;
+    }
+  }
+
+  /// The shop's own sections, size sets and colours (`GET /owner/products/quick-add`).
+  Future<Map<String, dynamic>> ownerQuickAdd() async => _map(await _api.get('/owner/products/quick-add'));
+
+  /// `better`: the section the name fits more, or null. `taken`: another product has this name.
+  Future<Map<String, dynamic>> ownerQuickAddCheck(String name, String department) async =>
+      _map(await _api.get('/owner/products/quick-add/check', query: {'name': name, 'department': department}));
+
+  Future<List<Map<String, dynamic>>> ownerQuickAddRecent() async => _list(_map(await _api.get('/owner/products/quick-add/recent'))['items']);
+
+  Future<void> ownerQuickAddOpened() async {
+    try {
+      await _api.post('/owner/products/quick-add/opened');
+    } catch (_) {/* only a counter */}
+  }
+
+  /// How long adding it took, and that this shop uses the section.
+  Future<void> ownerQuickAddDone(int id, {required int seconds, required int photos, String? department}) async {
+    try {
+      await _api.post('/owner/products/quick-add/done', {'productId': id, 'seconds': seconds, 'photos': photos});
+      if (department != null) await _api.post('/owner/category-usage', {'department': department});
+    } catch (_) {/* only a counter */}
+  }
+
+  Future<void> ownerQuickAddSoldOut(int id, bool out) async {
+    await _api.post('/owner/products/quick-add/$id/sold-out', {'out': out});
+  }
+
+  /// A section the shop could not find: goes to the platform to review.
+  Future<void> requestOwnerSection(String name) async {
+    await _api.post('/owner/category-requests', {'name_ar': name.length > 40 ? name.substring(0, 40) : name, 'note': 'من الإضافة السريعة'});
+  }
+
+  /// One product photo; returns the stored photo (`id`, `base`…).
+  Future<Map<String, dynamic>> uploadQuickPhoto(String filename, List<int> bytes) async {
+    final j = _map(await _api.postFiles('/owner/media?kind=product', field: 'files', files: [MapEntry(filename, bytes)]));
+    final list = _list(j['media']);
+    if (list.isEmpty) throw const FormatException('no photo in the answer');
+    return list.first;
+  }
+
   /// Creates a product (`POST /owner/products`).
   Future<int?> createOwnerProduct(Map<String, dynamic> body) async {
     final j = _map(await _api.post('/owner/products', body));

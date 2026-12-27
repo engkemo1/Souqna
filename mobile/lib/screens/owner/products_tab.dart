@@ -10,8 +10,8 @@ import '../../widgets/app_states.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/net_image.dart';
 import '../../widgets/product_look.dart';
-import 'add_product_screen.dart';
 import 'edit_product_screen.dart';
+import 'owner_quick_add_screen.dart';
 import 'owner_restock_screen.dart';
 
 const _filters = <(String, String, String?)>[
@@ -178,6 +178,7 @@ class _ProductsTabState extends State<ProductsTab> {
       if (_scroll.hasClients && _scroll.position.pixels > _scroll.position.maxScrollExtent - 300) _fetch(reset: false);
     });
     _fetch(reset: true);
+    context.read<Repository>().loadQuickAddOn();
     context.read<Repository>().ownerStore().then((st) {
       if (!mounted) return;
       final n = st['name'];
@@ -378,7 +379,7 @@ class _ProductsTabState extends State<ProductsTab> {
   }
 
   Future<void> _add() async {
-    final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => const AddProductScreen()));
+    final ok = await openAddProduct(context);
     if (ok == true) _fetch(reset: true);
   }
 

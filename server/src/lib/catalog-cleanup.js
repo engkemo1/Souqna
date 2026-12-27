@@ -3,10 +3,15 @@
  * written by a human (plan.json). Dry-run by default; apply runs in ONE transaction, verifies invariants, and returns a
  * rollback document (old values of everything touched) that `rollback()` can restore.
  *
- * Operations: rename | reparent | create | move_products | deactivate | activate
+ * Operations: rename | reparent | create | move_products | deactivate | activate | merge | attr
+ * attr {slug,key,ar,en,options:[{v,ar,en,one?,words?}],own?}: a filter of the section («النوع»: قميص، تيشيرت…). Products already there get the option whose word is in their
+ *   name, else `own`. A merge into it does the same, else its `set`: what used to be a sub-section stays a filter.
+ * merge {from,to,set?,audience?}: the products of `from` go to `to`, the shops that sell in `from` sell in `to`, old links lead to `to`, and `from` is switched off (kept, so it can come back).
  * Never deletes departments/products/orders. Products only move by an explicit from->to (optionally a product_ids list).
  */
 import { CATEGORY_TABLES_SQL, addAlias } from './category-aliases.js';
+import { publicSlug } from './seo-slugs.js';
+import { PROFILE_ATTRS, PROFILES, ROOT_PROFILES, DEFAULT_PROFILE } from '@souqna/shared';
 const MAX_DEPTH = 6;
 const enc = (list) => (list.length ? `,${[...new Set(list)].join(',')},` : '');
 const dec = (s) => String(s || '').split(',').filter(Boolean);
@@ -17,7 +22,7 @@ export function runCleanup(db, plan, { apply = false, backupVerified = false } =
   const get = (sql, p = []) => db.prepare(sql).get(...p);
   const run = (sql, p = []) => db.prepare(sql).run(...p);
   const ops = Array.isArray(plan?.operations) ? plan.operations : [];
-  const errors = []; const actions = []; const rollbackDoc = { run_key: plan?.run_key || null, departments: [], products: [], stores: [], created_departments: [], created_categories: [], categories: [] };
+  const errors = []; const actions = []; const rollbackDoc = { run_key: plan?.run_key || null, departments: [], products: [], stores: [], created_departments: [], created_categories: [], categories: [], deleted_categories: [], aliases: [], created_aliases: [], attributes: [] };
   if (apply && !backupVerified) return { ok: false, applied: false, errors: ['apply requires backupVerified (a verified production backup)'], actions };
 
   const snapshot = () => ({
@@ -59,6 +64,77 @@ export function runCleanup(db, plan, { apply = false, backupVerified = false } =
     }
   };
 
+  const has = (t) => get("SELECT COUNT(*) n FROM sqlite_master WHERE type='table' AND name=?", [t]).n > 0;
+  const mergedInto = new Set();
+  const filters = new Map(); // section -> the attr operations defined for it in this plan
+  const words = (s) => normName(s).split(/[^a-z0-9\u0600-\u06ff]+/).filter(Boolean);
+  /** the option a product's own name asks for: whole words only, so «بجيبين» is not «جيبة» */
+  const fromName = (f, name) => { const ws = words(name); const text = ` ${ws.join(' ')} `; return f.options.find((x) => (x.words || []).some((w) => { const k = normName(w); return k.includes(' ') ? text.includes(` ${k}`) : ws.some((t) => t === k || t === `ال${k}` || (k.length >= 4 && t.startsWith(k))); }))?.v || null; };
+  const fill = (p, slug, fallback = {}, audience = null) => { // never replaces what the shop chose itself
+    const old = (() => { try { return JSON.parse(p.attrs_json || '{}') || {}; } catch { return {}; } })(); const next = { ...old };
+    for (const f of filters.get(slug) || []) if (next[f.key] == null || next[f.key] === '') { const v = fromName(f, p.name_ar) || fallback[f.key] || f.own; if (v) next[f.key] = v; }
+    for (const [k, v] of Object.entries(fallback)) if (next[k] == null || next[k] === '') next[k] = v;
+    const json = Object.keys(next).length ? JSON.stringify(next) : null;
+    if (JSON.stringify(old) !== JSON.stringify(next)) run('UPDATE products SET attrs_json=? WHERE id=?', [json, p.id]);
+    if (audience && !p.audience) run('UPDATE products SET audience=? WHERE id=?', [audience, p.id]);
+  };
+  const keep = (r) => rollbackDoc.products.push({ id: r.id, department: r.department, category_id: r.category_id, attrs_json: r.attrs_json, audience: r.audience });
+  const FULL = 'SELECT id, store_id, name_ar, department, category_id, attrs_json, audience FROM products WHERE department=?';
+  const defineFilter = (d, o) => {
+    db.exec("CREATE INDEX IF NOT EXISTS idx_category_attributes_dept ON category_attributes(department_slug)");
+    const chain = []; for (let c = d, i = 0; c && i < 9; c = c.parent_slug ? dept(c.parent_slug) : null, i++) chain.push(c);
+    const put = (key, a, sort) => {
+      const row = get('SELECT * FROM category_attributes WHERE department_slug=? AND key=?', [d.slug, key]);
+      rollbackDoc.attributes.push({ slug: d.slug, key, row: row ? { ...row } : null });
+      if (row) run('UPDATE category_attributes SET type=?, label_ar=?, label_en=?, options_json=?, sort=?, active=1 WHERE id=?', [a.type, a.ar, a.en, JSON.stringify(a.options || []), sort, row.id]);
+      else run('INSERT INTO category_attributes (department_slug, key, type, label_ar, label_en, options_json, sort) VALUES (?,?,?,?,?,?,?)', [d.slug, key, a.type, a.ar, a.en, JSON.stringify(a.options || []), sort]);
+    };
+    // a section with no filters written anywhere above it lives on the built-in ones: write them down first, or the new one would replace them all
+    if (!chain.some((c) => get('SELECT 1 FROM category_attributes WHERE department_slug=?', [c.slug]))) {
+      const profile = chain.find((c) => c.profile && PROFILES[c.profile])?.profile || ROOT_PROFILES[chain[chain.length - 1].slug] || DEFAULT_PROFILE;
+      (PROFILE_ATTRS[profile] || []).forEach((a, i) => { if (a.key !== o.key) put(a.key, a, i); });
+    }
+    put(o.key, { type: 'select', ar: o.ar, en: o.en, options: o.options.map(({ words: _w, ...x }) => x) }, -10);
+  };
+  const merge = (from, to, { set = {}, audience = null } = {}) => {
+    const oldCat = from.slug.replace(/_/g, '-');
+    saveDept(from.slug); saveDept(to.slug);
+    const rows = all(FULL, [from.slug]);
+    for (const r of rows) {
+      keep(r);
+      const cat = r.category_id ? get('SELECT slug FROM categories WHERE id=?', [r.category_id]) : null;
+      // a product the shop filed in a section of its own keeps it; only the copy of the closed section is replaced
+      const next = !cat || cat.slug === oldCat ? mirror(r.store_id, to.slug) : r.category_id;
+      run('UPDATE products SET department=?, category_id=? WHERE id=?', [to.slug, next, r.id]);
+      fill(r, to.slug, set, audience);
+    }
+    for (const s of all("SELECT id, departments FROM stores WHERE departments LIKE '%,' || ? || ',%'", [from.slug])) {
+      rollbackDoc.stores.push({ id: s.id, departments: s.departments });
+      run('UPDATE stores SET departments=? WHERE id=?', [enc(dec(s.departments).map((x) => (x === from.slug ? to.slug : x))), s.id]);
+    }
+    // the closed section's own (now empty) entry in each shop
+    for (const c of all('SELECT * FROM categories WHERE slug=?', [oldCat])) {
+      if (get('SELECT 1 FROM products WHERE category_id=?', [c.id])) continue;
+      for (const k of all('SELECT id, parent_id, name_ar, name_en FROM categories WHERE parent_id=?', [c.id])) { rollbackDoc.categories.push({ ...k }); run('UPDATE categories SET parent_id=? WHERE id=?', [c.parent_id, k.id]); }
+      rollbackDoc.deleted_categories.push({ ...c }); run('DELETE FROM categories WHERE id=?', [c.id]);
+    }
+    if (has('merchant_category_usage')) {
+      run("INSERT INTO merchant_category_usage (store_id, department_slug, uses, last_used_at) SELECT store_id, ?, uses, last_used_at FROM merchant_category_usage WHERE department_slug=? ON CONFLICT(store_id, department_slug) DO UPDATE SET uses=uses+excluded.uses, last_used_at=MAX(last_used_at, excluded.last_used_at)", [to.slug, from.slug]);
+      run('DELETE FROM merchant_category_usage WHERE department_slug=?', [from.slug]);
+    }
+    if (from.sizes_json && from.sizes_json !== '[]' && (!to.sizes_json || to.sizes_json === '[]')) run('UPDATE departments SET sizes_json=? WHERE slug=?', [from.sizes_json, to.slug]);
+    run('UPDATE departments SET active=0 WHERE slug=?', [from.slug]);
+    db.exec(CATEGORY_TABLES_SQL);
+    for (const a of all("SELECT id, department_id FROM category_aliases WHERE department_id=?", [from.id])) { rollbackDoc.aliases.push({ ...a }); run('UPDATE category_aliases SET department_id=? WHERE id=?', [to.id, a.id]); }
+    for (const alias of new Set([from.slug, publicSlug(from.slug)])) {
+      if (get('SELECT 1 FROM category_aliases WHERE alias=?', [alias])) continue;
+      const r = addAlias(db, { alias, kind: 'slug_en', to_slug: to.slug, reason: Object.keys(set).length || audience ? `merged:${new URLSearchParams({ ...set, ...(audience ? { audience } : {}) })}` : 'merged' });
+      if (r.ok && !r.skipped) rollbackDoc.created_aliases.push(alias);
+    }
+    mergedInto.add(to.slug);
+    return rows.length;
+  };
+
   const body = () => {
     for (const [i, o] of ops.entries()) {
       const at = `op#${i + 1} ${o.op}`;
@@ -77,7 +153,7 @@ export function runCleanup(db, plan, { apply = false, backupVerified = false } =
           if (p && (p.slug === d.slug || isDescendant(p.slug, d.slug))) { bad('cycle'); continue; }
           if ((p ? depthOf(p.slug) + 1 : 0) + subtreeHeight(d.slug) > MAX_DEPTH) { bad('too deep'); continue; }
           if (dupSibling(o.parent_slug || null, d.name_ar, d.slug)) { bad(`duplicate sibling name "${d.name_ar}" under ${o.parent_slug || 'root'}`); continue; }
-          if (p && get('SELECT 1 FROM products WHERE department=?', [p.slug])) { bad(`parent ${p.slug} has its own products; move them first`); continue; }
+          if (p && !o.parent_may_have_products && get('SELECT 1 FROM products WHERE department=?', [p.slug])) { bad(`parent ${p.slug} has its own products; move them first`); continue; }
           saveDept(d.slug); run('UPDATE departments SET parent_slug=? WHERE slug=?', [o.parent_slug || null, d.slug]); syncMirrorParent(d.slug);
           actions.push({ op: 'reparent', slug: d.slug, from: d.parent_slug, to: o.parent_slug || null });
         } else if (o.op === 'create') {
@@ -113,6 +189,21 @@ export function runCleanup(db, plan, { apply = false, backupVerified = false } =
             if (!dec(s.departments).includes(to.slug)) { rollbackDoc.stores.push({ id: s.id, departments: s.departments }); run('UPDATE stores SET departments=? WHERE id=?', [enc([...dec(s.departments), to.slug]), s.id]); }
           }
           actions.push({ op: 'move_products', from: from.slug, to: to.slug, products: rows.length, reason: o.reason || null });
+        } else if (o.op === 'attr') {
+          const d = dept(o.slug); if (!d || !d.active) { bad(`unknown department ${o.slug}`); continue; }
+          if (!Array.isArray(o.options) || !o.options.length || (o.own && !o.options.some((x) => x.v === o.own))) { bad('options are missing, or `own` is not one of them'); continue; }
+          defineFilter(d, o);
+          filters.set(d.slug, [...(filters.get(d.slug) || []), o]);
+          const rows = all(FULL, [d.slug]); for (const r of rows) { keep(r); fill(r, d.slug); }
+          actions.push({ op: 'attr', slug: d.slug, name: d.name_ar, key: o.key, products: rows.length });
+        } else if (o.op === 'merge') {
+          const from = dept(o.from); const to = dept(o.to);
+          if (!from || !from.active) { actions.push({ op: 'merge', from: o.from, to: o.to, skipped: from ? 'already closed' : 'not found' }); continue; }
+          if (!to || !to.active) { bad(`target ${o.to} is missing or closed`); continue; }
+          if (from.slug === to.slug || isDescendant(to.slug, from.slug)) { bad('cannot merge a section into itself or into one below it'); continue; }
+          if (kids(from.slug).some((k) => k.active)) { bad(`${from.slug} still has active sub-sections`); continue; }
+          const n = merge(from, to, o);
+          actions.push({ op: 'merge', from: from.slug, name: from.name_ar, to: to.slug, into: to.name_ar, products: n });
         } else if (o.op === 'deactivate' || o.op === 'activate') {
           const d = dept(o.slug); if (!d) { bad(`unknown department ${o.slug}`); continue; }
           if (o.op === 'deactivate') {
@@ -128,15 +219,18 @@ export function runCleanup(db, plan, { apply = false, backupVerified = false } =
         } else bad('unknown operation');
       } catch (e) { bad(e.message); }
     }
+    for (const s of mergedInto) if (dept(s).active && kids(s).some((k) => k.active)) errors.push(`${s} received products but still has sub-sections: shops could not pick it`);
     if (apply && !errors.length) {
       db.exec(CATEGORY_TABLES_SQL);
       const runKey = String(plan.run_key || '').trim();
       if (!runKey) errors.push('apply requires plan.run_key (names this migration run in the history)');
-      else for (const a of actions) {
+      else for (const act of actions) {
+        if (act.op === 'attr') continue; // a filter, not a move
+        const a = act.op === 'merge' ? { ...act, op: 'move_products' } : act; // the history table knows a merge as products moving
         if (a.skipped) continue;
         const slugOf = a.op === 'alias' ? a.alias : (a.slug || a.from);
-        const target = a.op === 'move_products' ? a.to : (a.op === 'alias' ? a.to : a.slug);
-        const od = dept(a.op === 'move_products' ? a.from : (a.op === 'alias' ? a.to : a.slug)); const nd = dept(target);
+        const target = a.op === 'move_products' || a.op === 'merge' ? a.to : (a.op === 'alias' ? a.to : a.slug);
+        const od = dept(a.op === 'move_products' || a.op === 'merge' ? a.from : (a.op === 'alias' ? a.to : a.slug)); const nd = dept(target);
         run(`INSERT OR IGNORE INTO category_migrations (run_key, old_department_id, old_name_ar, old_slug, new_department_id, new_name_ar, new_slug, type, reason, affected_products, status) VALUES (?,?,?,?,?,?,?,?,?,?, 'committed')`,
           [runKey, od?.id ?? null, a.op === 'rename' ? a.from : od?.name_ar ?? null, a.op === 'alias' ? slugOf : (a.op === 'move_products' ? a.from : a.slug), nd?.id ?? null, nd?.name_ar ?? null, a.op === 'move_products' ? a.to : (a.op === 'reparent' ? (a.to || '') : (a.op === 'alias' ? a.to : a.slug)), a.op, a.reason || (a.op === 'reparent' ? `parent ${a.from || 'root'} -> ${a.to || 'root'}` : null), a.products || 0]);
       }
@@ -173,11 +267,22 @@ export function runCleanup(db, plan, { apply = false, backupVerified = false } =
 export function rollback(db, doc) {
   db.exec('BEGIN');
   try {
-    for (const p of doc.products || []) db.prepare('UPDATE products SET department=?, category_id=? WHERE id=?').run(p.department, p.category_id, p.id);
-    for (const s of doc.stores || []) db.prepare('UPDATE stores SET departments=? WHERE id=?').run(s.departments, s.id);
-    for (const c of doc.categories || []) db.prepare('UPDATE categories SET parent_id=?, name_ar=?, name_en=? WHERE id=?').run(c.parent_id, c.name_ar, c.name_en, c.id);
+    for (const c of [...(doc.deleted_categories || [])].reverse()) { const k = Object.keys(c); db.prepare(`INSERT OR IGNORE INTO categories (${k.join(',')}) VALUES (${k.map(() => '?').join(',')})`).run(...k.map((x) => c[x])); }
+    // newest change first: a product moved twice goes back to where it started
+    for (const p of [...(doc.products || [])].reverse()) {
+      db.prepare('UPDATE products SET department=?, category_id=? WHERE id=?').run(p.department, p.category_id, p.id);
+      if (p.attrs_json !== undefined) db.prepare('UPDATE products SET attrs_json=?, audience=? WHERE id=?').run(p.attrs_json, p.audience, p.id);
+    }
+    for (const a of [...(doc.attributes || [])].reverse()) {
+      db.prepare('DELETE FROM category_attributes WHERE department_slug=? AND key=?').run(a.slug, a.key);
+      if (a.row) { const k = Object.keys(a.row); db.prepare(`INSERT INTO category_attributes (${k.join(',')}) VALUES (${k.map(() => '?').join(',')})`).run(...k.map((x) => a.row[x])); }
+    }
+    for (const s of [...(doc.stores || [])].reverse()) db.prepare('UPDATE stores SET departments=? WHERE id=?').run(s.departments, s.id);
+    for (const c of [...(doc.categories || [])].reverse()) db.prepare('UPDATE categories SET parent_id=?, name_ar=?, name_en=? WHERE id=?').run(c.parent_id, c.name_ar, c.name_en, c.id);
     for (const id of doc.created_categories || []) if (!db.prepare('SELECT 1 FROM products WHERE category_id=?').get(id)) db.prepare('DELETE FROM categories WHERE id=?').run(id);
-    for (const d of doc.departments || []) db.prepare('UPDATE departments SET name_ar=?, name_en=?, parent_slug=?, active=?, sort=? WHERE slug=?').run(d.name_ar, d.name_en, d.parent_slug, d.active, d.sort, d.slug);
+    for (const d of doc.departments || []) db.prepare('UPDATE departments SET name_ar=?, name_en=?, parent_slug=?, active=?, sort=?, sizes_json=COALESCE(?, sizes_json) WHERE slug=?').run(d.name_ar, d.name_en, d.parent_slug, d.active, d.sort, d.sizes_json ?? null, d.slug);
+    for (const a of doc.created_aliases || []) db.prepare("DELETE FROM category_aliases WHERE alias=? AND reason LIKE 'merged%'").run(a);
+    for (const a of [...(doc.aliases || [])].reverse()) db.prepare('UPDATE category_aliases SET department_id=? WHERE id=?').run(a.department_id, a.id);
     for (const slug of doc.created_departments || []) if (!db.prepare('SELECT 1 FROM products WHERE department=?').get(slug)) db.prepare('DELETE FROM departments WHERE slug=?').run(slug);
     if (doc.run_key) db.prepare("UPDATE category_migrations SET status='rolled_back' WHERE run_key=? AND status IN ('committed','verified')").run(doc.run_key);
     db.exec('COMMIT'); return { ok: true };

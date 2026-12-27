@@ -7,6 +7,7 @@ import { Link, NavLink, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   LayoutDashboard, ShoppingBag, Package, Users, BarChart3, TicketPercent, Percent, Images, FolderTree, Palette, Wand2, Settings, LogOut, ExternalLink, QrCode, Plus, Menu, Camera, Star, ScanBarcode, UserCog, Wallet, PackageSearch, MessageSquareText } from 'lucide-react';
+import { useQuickAdd } from '../../lib/useQuickAdd.js';
 import { useAuth } from '../../lib/auth.jsx';
 import { ErrorState } from '../../components/ui/States.jsx';
 import { useI18n } from '../../lib/i18n.jsx';
@@ -147,6 +148,7 @@ function MobileNav({ pending }) {
   const { t } = useI18n();
   const { user } = useAuth();
   const perm = user?.staffPerm;
+  const quick = useQuickAdd(perm !== 'orders'); // orders staff do not add products
   const items = [
     { to: '/dashboard', end: true, icon: LayoutDashboard, label: t('dash.overview') },
     { to: '/dashboard/orders', icon: ShoppingBag, label: t('dash.orders'), n: pending },
@@ -159,7 +161,7 @@ function MobileNav({ pending }) {
       <ul className="grid h-16" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
         {items.map((it, i) => it.fab ? (
           <li key="fab" className="grid place-items-center">
-            <Link to="/dashboard/products/new" aria-label={t('dash.addProduct')} className="-mt-6 grid h-14 w-14 place-items-center rounded-2xl bg-primary text-on-primary shadow-lift ring-4 ring-canvas transition active:scale-90">
+            <Link to={quick ? '/dashboard/products/quick' : '/dashboard/products/new'} aria-label={t('dash.addProduct')} className="-mt-6 grid h-14 w-14 place-items-center rounded-2xl bg-primary text-on-primary shadow-lift ring-4 ring-canvas transition active:scale-90">
               <Plus className="h-6 w-6" strokeWidth={2.5} />
             </Link>
           </li>

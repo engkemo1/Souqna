@@ -85,7 +85,11 @@ class SearchPage {
     this.facets = const SearchFacets(),
     this.didYouMean,
     this.store,
+    this.moved,
   });
+
+  /// The asked section is now a filter of another one («قمصان» → «بلوزات وتيشيرتات وقمصان» + النوع: قميص).
+  final ({String department, Map<String, String> attrs, String audience})? moved;
 
   final List<ProductCard> items;
   final int total;
@@ -101,6 +105,7 @@ class SearchPage {
   factory SearchPage.fromJson(Map<String, dynamic> j) {
     final store = _map(j['matchedStore']);
     final fixed = j['didYouMean'];
+    final moved = _map(j['moved']);
     return SearchPage(
       items: _list(j['items']).map(ProductCard.tryFromJson).whereType<ProductCard>().toList(),
       total: _int(j['total']),
@@ -108,6 +113,7 @@ class SearchPage {
       facets: SearchFacets.fromJson(j['facets']),
       didYouMean: fixed is String && fixed.isNotEmpty ? fixed : null,
       store: store['slug'] is String ? (slug: store['slug'] as String, name: Bilingual.fromJson(store['name']).pick()) : null,
+      moved: moved['department'] is String ? (department: moved['department'] as String, attrs: {for (final e in _map(moved['attrs']).entries) e.key: '${e.value}'}, audience: '${moved['audience'] ?? ''}') : null,
     );
   }
 }

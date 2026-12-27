@@ -7,6 +7,7 @@ import { api } from '../../lib/api.js';
 import { useI18n } from '../../lib/i18n.jsx';
 import { useAuth } from '../../lib/auth.jsx';
 import { useDashBase } from '../../lib/dashBase.js';
+import { useQuickAdd } from '../../lib/useQuickAdd.js';
 import { formatMoney, formatNumber } from '../../lib/format.js';
 import { PageHeader, FilterTabs, Pagination, SearchInput, ListSkeleton } from '../../components/dash/Kit.jsx';
 import SmartImage from '../../components/ui/SmartImage.jsx';
@@ -357,6 +358,7 @@ function BulkOfferSheet({ open, ids, base, onClose, onDone }) {
 
 export default function Products() {
   const base = useDashBase();
+  const quickOpen = useQuickAdd();
   const { t, tr, lang } = useI18n();
   const { store } = useAuth();
   const toast = useToast();
@@ -432,10 +434,10 @@ export default function Products() {
   return (
     <PageTransition>
       <PageHeader title={t('products.title')} subtitle={c ? `${formatNumber(c.all, lang)} ${t('dash.totalProducts')}` : ' '}
-        actions={<div className="flex gap-2">{!noProductsAtAll && <Button variant={selecting ? 'secondary' : 'outline'} icon={selecting ? X : CheckSquare} onClick={() => (selecting ? stopSelecting() : setSelecting(true))}>{selecting ? (lang === 'ar' ? 'إلغاء التحديد' : 'Cancel') : (lang === 'ar' ? 'تحديد منتجات' : 'Select')}</Button>}<Button icon={Plus} to={`${base}/products/new`} className="hidden md:inline-flex">{t('products.add')}</Button></div>} />
+        actions={<div className="flex gap-2">{!noProductsAtAll && <Button variant={selecting ? 'secondary' : 'outline'} icon={selecting ? X : CheckSquare} onClick={() => (selecting ? stopSelecting() : setSelecting(true))}>{selecting ? (lang === 'ar' ? 'إلغاء التحديد' : 'Cancel') : (lang === 'ar' ? 'تحديد منتجات' : 'Select')}</Button>}<Button icon={Plus} to={`${base}/products/new`} variant={quickOpen ? 'outline' : 'primary'} className="hidden md:inline-flex">{t('products.add')}</Button>{quickOpen && <Button icon={Zap} to={`${base}/products/quick`}>{lang === 'ar' ? 'إضافة سريعة' : 'Quick add'}</Button>}</div>} />
 
       {noProductsAtAll ? (
-        <EmptyState icon={Package} title={t('products.empty')} body={t('products.emptyBody')} action={<Button size="lg" icon={Plus} to={`${base}/products/new`}>{t('products.add')}</Button>} />
+        <EmptyState icon={Package} title={t('products.empty')} body={t('products.emptyBody')} action={<Button size="lg" icon={Plus} to={`${base}/products/${quickOpen ? 'quick' : 'new'}`}>{t('products.add')}</Button>} />
       ) : (
         <>
           {(c?.weak > 0 || weakOnly) && (

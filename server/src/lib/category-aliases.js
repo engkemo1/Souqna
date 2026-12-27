@@ -51,6 +51,15 @@ export function addAlias(db, { alias, kind, to_slug, reason = null }) {
   return { ok: true, alias: a, to: dest.slug };
 }
 
+/** Where an old section went, with the filter that now stands for it: «قمصان» → { department: 'women_tops', attrs: { kind: 'shirt' } }. Null when it was not merged. */
+export function movedSection(db, raw) {
+  const to = resolveAlias(db, raw); if (!to) return null;
+  const why = db.prepare("SELECT reason FROM category_aliases WHERE alias=? AND status='active' AND reason LIKE 'merged%'").get(normAlias(raw))?.reason;
+  if (!why) return null;
+  const { audience = null, ...attrs } = Object.fromEntries(new URLSearchParams(why.slice(7)));
+  return { department: to, attrs, audience };
+}
+
 /** Canonical ACTIVE department for an old URL segment, or null. A live department slug always wins over an alias. */
 export function resolveAlias(db, raw) {
   const a = normAlias(raw);

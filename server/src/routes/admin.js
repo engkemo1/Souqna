@@ -52,6 +52,7 @@ import { staffOfDeletedStore } from '../lib/store-staff.js';
 import adminPushRoutes from './admin-push.js';
 import adminNotifyRoutes from './admin-notify.js';
 import adminApplicationRoutes from './admin-applications.js';
+import { adminQuickAdd } from './quick-add.js';
 import { isWaiting } from '../lib/store-gate.js';
 import { approveStore } from '../lib/store-applications.js';
 import { notifyOrderFcm } from '../lib/fcm.js';
@@ -162,6 +163,7 @@ r.use((req, _res, next) => {
 r.post('/staff/login', staffLogin);
 r.use(adminStaffRoutes);
 r.use(auditMiddleware);
+r.use(adminQuickAdd); // before the products routes: /products/quick-add is not a product id
 r.use(insightsRoutes);
 r.use(featuredRoutes);
 r.use(adminProductsRoutes);

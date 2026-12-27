@@ -236,6 +236,8 @@ export async function backfillProductTypes() {
 export const deptProfile = (slug) => inheritance().profile(slug);
 /** Attribute definitions in effect for a department (inherited root -> node, child overrides). */
 export const deptAttrDefs = (slug) => inheritance().attrs(slug);
+/** The same for many departments: reads the tree once. */
+export const deptAttrReader = () => inheritance().attrs;
 
 /** Sections customers may see: not hidden, and either something in them (products / shops) or the admin said "show when empty". */
 /** A section with only a handful of products looks abandoned (famous shops keep ~10+ per deepest category), so customers are not sent into it: it stays reachable by URL and search, just not listed or linked. The admin's "show when empty" overrides. */

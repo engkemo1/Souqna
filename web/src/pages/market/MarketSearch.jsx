@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { SearchX, SlidersHorizontal, X, Store, MapPin, MessageCircle, Sparkles } from 'lucide-react';
 import { useApi, useDebounced } from '../../lib/hooks.js';
 import { useI18n } from '../../lib/i18n.jsx';
+import KindChips, { sectionKinds } from '../../components/market/KindChips.jsx';
 import { useDepartments } from '../../lib/departments.js';
 import { formatNumber, formatMoney } from '../../lib/format.js';
 import { px } from '../../lib/pixel.js';
@@ -95,6 +96,12 @@ export default function MarketSearch() {
   const [barKey, setBarKey] = useState(0);
   useEffect(() => { if (q !== liveQ.current) { liveQ.current = q; setBarKey((k) => k + 1); setIsLive(false); } }, [q]); // q changed from outside the box (did-you-mean, back button): rebuild the box
   const set = (patch) => { const n = new URLSearchParams(params); for (const [k, v] of Object.entries(patch)) (v ? n.set(k, v) : n.delete(k)); setParams(n, { replace: true }); };
+  // an old link to a section that is now a filter («قمصان»): write the new address, so the chosen section and its filter show and can be removed
+  const moved = data?.moved;
+  useEffect(() => {
+    if (!moved || loading || !department || moved.department === department) return;
+    set({ department: moved.department, ...(moved.audience ? { audience: moved.audience } : {}), ...Object.fromEntries(Object.entries(moved.attrs).map(([k, v]) => [`a_${k}`, v])) });
+  }, [moved, loading, department]); // eslint-disable-line react-hooks/exhaustive-deps
   const loadMore = async () => {
     setBusy(true);
     try { const r = await api(`/search?${key}&page=${page + 1}`); setMore({ key, items: [...(more.key === key ? more.items : []), ...r.items], page: page + 1 }); } catch { /* ignore */ }
@@ -144,7 +151,10 @@ export default function MarketSearch() {
   const typeChips = typeTiles.length > 1
     ? typeTiles.map((d) => ({ k: d.slug, name: `${deptName(d, lang)}${sameName(d) && rootOf(d.slug) ? ` · ${label(rootOf(d.slug))}` : ''}`, n: deptN.get(d.slug), go: () => set({ department: d.slug, category: '', ...resetAttrs }) }))
     : oldCats.slice(0, 12).map((c) => ({ k: c.key, name: c.name[lang] || c.name.ar, n: c.n, go: () => set({ category: c.key }) }));
-  const typeRow = !params.get('category') && (typeTiles.length > 1 || oldCats.length > 1) ? (
+  // a section with no sections under it: its own kinds (قميص، تيشيرت، بلوزة…) one tap away, the same filter as «النوع» in the side column
+  const kindFacet = department && typeTiles.length < 2 ? sectionKinds(data?.facets?.attrs) : null;
+  const kindRow = kindFacet ? <KindChips facet={kindFacet} value={params.get(`a_${kindFacet.key}`) || ''} onPick={(v) => set({ [`a_${kindFacet.key}`]: v })} lang={lang} className="mb-5" /> : null;
+  const typeRow = kindRow || (!params.get('category') && (typeTiles.length > 1 || oldCats.length > 1) ? (
     <>
     <section className="mb-4 sm:hidden" aria-label={t('search.shopByCategory')}>
       <div className="scroll-x -mx-4 gap-2 px-4">
@@ -176,8 +186,10 @@ export default function MarketSearch() {
       </div>
     </section>
     </>
-  ) : null;
-  const panel = <SearchFilters params={params} set={set} facets={data?.facets} departments={list} label={label} activeCount={activeCount} onClear={clearFilters} />;
+  ) : null);
+  // the filters of one section («النوع»: قميص) mean nothing in another
+  const setFilter = (patch) => set('department' in patch ? { ...resetAttrs, ...patch } : patch);
+  const panel = <SearchFilters params={params} set={setFilter} facets={data?.facets} departments={list} label={label} activeCount={activeCount} onClear={clearFilters} />;
 
   return (
     <div className="min-h-dvh">

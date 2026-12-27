@@ -637,7 +637,7 @@ export default function ProductEditor() {
   const { data: tree } = useApi('/owner/product-types');
   const { data: pubDepts, reload: reloadPubDepts } = useApi('/departments?all=1&attrs=1');
   const { data: pickerData, reload: reloadPicker } = useApi('/owner/category-picker');
-  const sectionOptions = useMemo(() => (pickerData?.departments || []).filter((d) => d.leaf).map((d) => ({ slug: d.slug, ar: d.name?.ar || '', en: d.name?.en || '', crumb: (d.breadcrumb || []).map((n) => n?.ar).filter(Boolean).join(' › ') })), [pickerData]);
+  const sectionOptions = useMemo(() => (pickerData?.departments || []).filter((d) => d.leaf || d.self).map((d) => ({ slug: d.slug, ar: d.name?.ar || '', en: d.name?.en || '', crumb: (d.breadcrumb || []).map((n) => n?.ar).filter(Boolean).join(' › ') })), [pickerData]);
   const [f, setF] = useState(EMPTY);
   const deptDefs = (pubDepts?.departments || []).find((d) => d.slug === f.department)?.attrs || [];
   const [initial, setInitial] = useState(EMPTY);

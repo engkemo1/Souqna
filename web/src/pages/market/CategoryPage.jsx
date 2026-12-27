@@ -14,6 +14,7 @@ import { useViewMemory } from '../../lib/viewMemory.js';
 import { api } from '../../lib/api.js';
 import { useI18n } from '../../lib/i18n.jsx';
 import { useDepartments } from '../../lib/departments.js';
+import KindChips, { sectionKinds } from '../../components/market/KindChips.jsx';
 import { ageLabel } from '../../lib/childSize.js';
 import { PROFILES } from '@souqna/shared/catalog';
 import NotFound from '../NotFound.jsx';
@@ -149,11 +150,12 @@ export default function CategoryPage() {
   const [term, setTerm] = useState('');
   const [sort, setSort] = useState('relevance');
   const [selectedChild, setSelectedChild] = useState('');
+  const [kind, setKind] = useState({ dept: '', key: '', v: '' }); // «النوع» of the open section: قميص، تيشيرت…
   const [age, setAge] = useState(''); // «تسوّق بالعمر» (kids): an age bucket from the size facet
   const [flat, setFlat] = useState(false); // false = shelves per sub-section (default for big sections), true = one list of everything
   const dq = useDebounced(term.trim(), 250);
   const activeDepartment = selectedChild || slug; // the search endpoint understands the readable slug too
-  const key = new URLSearchParams({ q: dq, department: activeDepartment, sort, ...(age ? { sizes: age } : {}) }).toString();
+  const key = new URLSearchParams({ q: dq, department: activeDepartment, sort, ...(age ? { sizes: age } : {}), ...(kind.v && kind.dept === activeDepartment ? { [`a_${kind.key}`]: kind.v } : {}) }).toString();
   const prods = useApi(`/search?${key}`);
   const [more, setMore] = useState({ key: '', items: [], page: 1 });
   const [busy, setBusy] = useState(false);
@@ -184,6 +186,7 @@ export default function CategoryPage() {
   if (error?.status === 404) return <NotFound />;
   const prof = PROFILES[dept?.profile];
   const ratio = (prof?.ratio || '4/5').replace('/', ' / ');
+  const kindFacet = !(children.length > 1 && !selectedChild) ? sectionKinds(prods.data?.facets?.attrs) : null; // a section with sub-sections is browsed by them
   const ageOptions = (prods.data?.facets?.sizes || []).filter((x) => x.grp === 'age');
   const items = [...(prods.data?.items || []), ...(more.key === key ? more.items : [])];
   const page = more.key === key ? more.page : 1;
@@ -270,6 +273,7 @@ export default function CategoryPage() {
               {circles.length > 0 && <section aria-label={lang === 'ar' ? 'الأقسام' : 'Sections'} className="mb-6"><CircleRail items={circles} active={selectedChild} onPick={(c) => (grouped ? document.getElementById(`shelf-${c}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }) : setSelectedChild(c))} label={lang === 'ar' ? 'الأقسام' : 'Sections'} /></section>}
               {related.length > 0 && <section aria-label={lang === 'ar' ? 'قد يهمك أيضًا' : 'You may also like'} className="mb-5 flex flex-wrap items-center gap-2"><span className="text-sm font-bold text-fg">{lang === 'ar' ? 'قد يهمك أيضًا:' : 'You may also like:'}</span>{related.map((d) => <Link key={d.slug} to={`/c/${d.slug}`} className="inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-elevated px-4 py-2 text-sm font-semibold transition hover:border-brand hover:text-brand">{deptName(d, lang)}<ChevronLeft className="h-3.5 w-3.5 ltr:rotate-180" aria-hidden="true" /></Link>)}</section>}
 
+              {kindFacet && <KindChips facet={kindFacet} value={kind.dept === activeDepartment ? kind.v : ''} onPick={(v) => setKind({ dept: activeDepartment, key: kindFacet.key, v })} lang={lang} className="mb-5" />}
               {(ageOptions.length > 1 || age) && (
                 <section aria-label={lang === 'ar' ? 'تسوّق بالعمر' : 'Shop by age'} className="mb-5">
                   <p className="mb-2 text-sm font-bold text-fg">{lang === 'ar' ? 'تسوّق بالعمر' : 'Shop by age'}</p>
@@ -295,7 +299,7 @@ export default function CategoryPage() {
                   <Select size="sm" value={sort} onChange={(e) => setSort(e.target.value)} className="sm:ms-auto sm:w-52 [&_select]:h-11" aria-label={t('common.sort')}>
                     {['relevance', 'best', 'price_asc', 'price_desc', 'newest'].map((s) => <option key={s} value={s}>{t(`search.sort.${s}`)}</option>)}
                   </Select>
-                  <Button to={`/search?department=${encodeURIComponent(activeDepartment)}${age ? `&sizes=${encodeURIComponent(age)}` : ''}`} variant="secondary" icon={SlidersHorizontal}>{lang === 'ar' ? 'فلاتر القسم' : 'Section filters'}</Button>
+                  <Button to={`/search?department=${encodeURIComponent(activeDepartment)}${age ? `&sizes=${encodeURIComponent(age)}` : ''}${kind.v && kind.dept === activeDepartment ? `&a_${kind.key}=${kind.v}` : ''}`} variant="secondary" icon={SlidersHorizontal}>{lang === 'ar' ? 'فلاتر القسم' : 'Section filters'}</Button>
                 </div>
                 {shelfDepts.length >= 2 && !selectedChild && !dq && !age && (
                   <div role="group" aria-label={lang === 'ar' ? 'طريقة العرض' : 'View'} className="mb-4 inline-flex rounded-full bg-secondary p-1 text-[13px] font-bold">

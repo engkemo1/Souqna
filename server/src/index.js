@@ -5,6 +5,7 @@ import path from 'node:path';
 import express from 'express';
 import helmet from 'helmet';
 import { publicSlug, storedSlug } from './lib/seo-slugs.js';
+import { resolveAlias } from './lib/category-aliases.js';
 import { prewarm } from './lib/micro-cache.js';
 import compression from 'compression';
 import cors from 'cors';
@@ -487,6 +488,8 @@ if (fs.existsSync(config.webDist)) {
     if (pub !== req.params.slug) return res.redirect(301, `/c/${encodeURIComponent(pub)}`); // an old opaque URL (/c/c18_mvtnfs0s) moves permanently to its readable one
     const all = customerDepartments(); const by = new Map(all.map((d) => [d.slug, d]));
     const d = by.get(storedSlug(req.params.slug));
+    const moved = d ? null : resolveAlias(db, req.params.slug); // a section that was merged into another: its old address moves there for good
+    if (moved && by.has(moved)) return res.redirect(301, `/c/${encodeURIComponent(publicSlug(moved))}`);
     const html = readIndexHtml();
     if (!d) return res.status(404).set('X-Robots-Tag', 'noindex').type('html').send(html);
     const trail = []; for (let c = d, i = 0; c && i < 10; c = by.get(c.parent), i++) trail.unshift(c);

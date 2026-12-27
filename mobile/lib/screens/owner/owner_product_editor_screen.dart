@@ -717,7 +717,7 @@ class _OwnerProductEditorScreenState extends State<OwnerProductEditorScreen> {
       data = await context.read<Repository>().ownerCategoryPicker(name: _nameAr.text);
     } catch (_) {}
     if (!mounted) return;
-    final all = _l(data['departments']).whereType<Map>().where((d) => d['leaf'] == true).map((d) => Map<String, dynamic>.from(d)).toList();
+    final all = _l(data['departments']).whereType<Map>().where((d) => d['leaf'] == true || d['self'] == true).map((d) => Map<String, dynamic>.from(d)).toList();
     final suggestions = _l(data['suggestions']).whereType<Map>().map((d) => Map<String, dynamic>.from(d)).toList();
     final recent = _l(data['recent']).whereType<Map>().map((d) => Map<String, dynamic>.from(d)).toList();
     String crumb(Map d) => _l(d['breadcrumb']).whereType<Map>().map((x) => _s(x['ar'])).where((x) => x.isNotEmpty).join(' › ');

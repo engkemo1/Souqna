@@ -3,12 +3,13 @@ import crypto from 'node:crypto';
 import { Router } from 'express';
 import multer from 'multer';
 import sharp from 'sharp';
-import { listDepartments, customerDepartments, isThinDept, MIN_SECTION_PRODUCTS, deptSubtree, deptAncestors, deptAttrDefs, deptProfile } from '../lib/departments.js';
+import { listDepartments, customerDepartments, isThinDept, MIN_SECTION_PRODUCTS, deptSubtree, deptAncestors, deptAttrDefs, deptAttrReader, deptProfile } from '../lib/departments.js';
+import { sectionType } from '../lib/quick-add.js';
 import { ageSizeFromText, ageGuessFromText } from '../lib/age-size.js';
 import { sizeFacets, sizeFilterSets, babySizes, newbornSizes, olderKidSizes, AGE_BUCKETS } from '../lib/size-normalize.js';
 import { z } from 'zod';
 import { q, tx, insert, json, db } from '../db/index.js';
-import { resolveAlias } from '../lib/category-aliases.js';
+import { movedSection, resolveAlias } from '../lib/category-aliases.js';
 import { publicSlug, storedSlug } from '../lib/seo-slugs.js';
 import { randomBytes } from 'node:crypto';
 import { h, notFound, badRequest, AppError } from '../lib/errors.js';
@@ -247,13 +248,17 @@ const searchLookups = () => {
   if (now - searchCache.at < 20000) return searchCache;
   const fp = searchFingerprint();
   if (searchCache.fp === fp && now - searchCache.built < 300000) { searchCache.at = now; return searchCache; }
-  const prods = q.all("SELECT p.id, p.name_ar, p.name_en, p.description_ar, p.description_en, p.badge_text, p.search_alt, p.department, p.category_id, p.store_id FROM products p JOIN stores s ON s.id=p.store_id WHERE p.status='active' AND s.status='active' AND s.hidden=0");
+  const prods = q.all("SELECT p.id, p.name_ar, p.name_en, p.description_ar, p.description_en, p.badge_text, p.search_alt, p.department, p.category_id, p.store_id, p.attrs_json FROM products p JOIN stores s ON s.id=p.store_id WHERE p.status='active' AND s.status='active' AND s.hidden=0");
   setExtraGroups(synonymGroups());
   const depts = q.all('SELECT slug, name_ar, name_en FROM departments WHERE active=1');
+  // sections made of several kinds (options that carry their search words): «قميص» must find the shirts of «بلوزات وتيشيرتات وقمصان», not the whole section
+  const defsOf = deptAttrReader(); const kinds = new Map(); const kindKey = new Map();
+  for (const d of depts) { const f = sectionType(defsOf(d.slug)); const list = (f?.options || []).filter((o) => o.find); if (list.length) { kinds.set(d.slug, list); kindKey.set(d.slug, f.key); } }
+  for (const p of prods) if (kindKey.has(p.department)) p.kind = json(p.attrs_json, {})?.[kindKey.get(p.department)] || null;
   const cats = q.all("SELECT c.id, c.name_ar, c.name_en FROM categories c WHERE EXISTS (SELECT 1 FROM products p WHERE p.category_id=c.id AND p.status='active')");
   const stores = q.all("SELECT id, name_ar, name_en FROM stores WHERE status='active' AND hidden=0");
   searchCache = {
-    at: Date.now(), built: Date.now(), fp, rows: prods.map(prepareRow), depts, cats, stores,
+    at: Date.now(), built: Date.now(), fp, rows: prods.map(prepareRow), depts, cats, stores, kinds,
     vocab: vocabFrom([...prods.flatMap((n) => [n.name_ar, n.name_en, n.search_alt]), ...depts.flatMap((d) => [d.name_ar, d.name_en]), ...cats.flatMap((c) => [c.name_ar, c.name_en])]),
   };
   return searchCache;
@@ -515,7 +520,9 @@ r.get('/search', h((req, res) => {
   const catClause = catKey ? `EXISTS (SELECT 1 FROM categories c WHERE c.id=p.category_id AND ${NORM('c.name_ar')}=?)` : null;
   const baseWhere = [...where]; const baseParams = [...params];
   if (catClause) { baseWhere.push(catClause); baseParams.push(catKey); } // department / store counts respect the chosen category
-  const deptSlug = (() => { const raw = storedSlug(String(department)).replace(/[^a-z0-9_]/g, ''); return department && !(raw && q.get('SELECT 1 FROM departments WHERE slug=?', [raw])) ? (resolveAlias(db, department) || raw) : raw; })();
+  const deptSlug = (() => { const raw = storedSlug(String(department)).replace(/[^a-z0-9_]/g, ''); return department && !(raw && q.get('SELECT 1 FROM departments WHERE slug=? AND active=1', [raw])) ? (resolveAlias(db, department) || raw) : raw; })();
+  // an old link to a section that became a filter («قمصان» → «بلوزات وتيشيرتات وقمصان» + النوع: قميص) still opens exactly those products
+  let moved = department && String(department) !== deptSlug ? movedSection(db, department) : null;
   // «تصميمات جاهزة» (باكدج كتب الكتاب، مروحة اليد…) قسم مستقل: بيظهر في صفحته بس، مش في العروض ولا في تصفّح باقي الأقسام.
   // البحث بالكلمة (زي «باكدج») لسه بيلاقيها، إلا لو العروض.
   if (!ids && !deptSlug.startsWith('ready_designs') && (!String(term).trim() || sale === '1')) {
@@ -560,10 +567,16 @@ r.get('/search', h((req, res) => {
       ...(isNewborn ? [...kidList, ...NB_ESSENTIAL.map((w) => `%${w}%`), ...NB_GEAR.map((w) => `%${w}%`)] : []),
     ];
   }
+  if (moved && (moved.audience || Object.keys(moved.attrs).length)) { // nothing of that kind right now: show the whole section rather than an empty page
+    const w = Object.keys(moved.attrs).map((k) => `json_extract(p.attrs_json, '$.' || ?)=?`); const v = Object.entries(moved.attrs).flat();
+    if (moved.audience) { w.push('p.audience IN (?,\'unisex\')'); v.push(moved.audience); }
+    if (!q.val(`SELECT 1 FROM products p JOIN stores s ON s.id=p.store_id WHERE p.status='active' AND s.status='active' AND s.hidden=0 AND ${deptIn} AND ${w.join(' AND ')} LIMIT 1`, [...deptParams, ...v])) moved = { ...moved, attrs: {}, audience: null };
+  }
   if (deptSlug) { where.push(deptIn); params.push(...deptParams); }
   if (storeSlug) { where.push('s.slug=?'); params.push(storeSlug); }
   const preAud = { where: [...where], params: [...params] }; // the audience facet ignores its own filter
-  const audKey = AUDIENCE_KEYS.has(String(req.query.audience || '')) ? String(req.query.audience) : '';
+  const wantAud = String(req.query.audience || moved?.audience || '');
+  const audKey = AUDIENCE_KEYS.has(wantAud) ? wantAud : '';
   if (audKey) {
     // "رجالي" = every product made for men, whatever its department (shoes, jalabiya, accessories…), plus unisex ones;
     // old products with no audience yet fall back to their department.
@@ -587,7 +600,7 @@ r.get('/search', h((req, res) => {
   const attrSel = new Map();
   for (const d of attrDefs) {
     const allowed = d.type === 'text' ? null : new Set(d.options.map((x) => x.v));
-    const vals = String(req.query[`a_${d.key}`] || '').split(',').map((x) => x.trim().slice(0, 40)).filter((x) => x && (!allowed || allowed.has(x))).slice(0, 8);
+    const vals = String(req.query[`a_${d.key}`] || moved?.attrs[d.key] || '').split(',').map((x) => x.trim().slice(0, 40)).filter((x) => x && (!allowed || allowed.has(x))).slice(0, 8);
     if (vals.length) attrSel.set(d.key, vals);
   }
   const preAttr = { where: [...where], params: [...params] };
@@ -719,7 +732,7 @@ r.get('/search', h((req, res) => {
     } catch (_) {}
   }
   cache(res, 20);
-  res.json({ items, total, didYouMean, matchedStore, match: plan ? (plan.level === 1 ? 'exact' : plan.level === 2 ? 'wide' : 'partial') : undefined, page: pg, pages: Math.max(1, Math.ceil(total / limit)), price: { min: price?.min ?? 0, max: price?.max ?? 0 }, facets: { departments, stores, sizes: facetSizes, colors: facetColors, categories, audiences, materials, attrs: attrFacets } });
+  res.json({ items, total, didYouMean, matchedStore, moved: moved || undefined, match: plan ? (plan.level === 1 ? 'exact' : plan.level === 2 ? 'wide' : 'partial') : undefined, page: pg, pages: Math.max(1, Math.ceil(total / limit)), price: { min: price?.min ?? 0, max: price?.max ?? 0 }, facets: { departments, stores, sizes: facetSizes, colors: facetColors, categories, audiences, materials, attrs: attrFacets } });
 }));
 
 /* ---------------------------------------------------------- visual search: "snap it, find it in Banha" */
