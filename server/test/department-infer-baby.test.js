@@ -8,6 +8,8 @@ import { randomUUID } from 'node:crypto';
 process.env.DB_FILE = path.join(os.tmpdir(), `souqna-infer-${randomUUID()}.db`);
 process.env.JWT_SECRET = `in-${randomUUID()}-min32charslong-xxxxxxxx`; process.env.NODE_ENV = 'test';
 const { inferDepartment } = await import('../src/lib/departments.js');
+const { insert, q } = await import('../src/db/index.js');
+for (const slug of ['kids_baby', 'kids_newborn']) if (!q.get('SELECT 1 FROM departments WHERE slug=?', [slug])) insert('departments', { slug, name_ar: slug, name_en: slug, sizes_json: '[]', sort: 900, active: 1, parent_slug: 'kids' }); // a product is only ever sent to a section that exists
 const allowed = ['kids', 'kids_boys', 'kids_girls', 'kids_baby', 'kids_newborn', 'women', 'men', 'women_dresses', 'men_pants', 'men_tops'];
 
 test('clear baby / newborn evidence is classified', () => {

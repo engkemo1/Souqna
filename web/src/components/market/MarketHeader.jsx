@@ -53,7 +53,7 @@ export default function MarketHeader({ bottomNav = true, autoHide = false }) {
     <header className={cx('sticky top-0 z-40 bg-white/95 transition-all duration-300 backdrop-blur-md', autoHide && scrollingDown && !mobileMenuOpen && 'max-md:-translate-y-full', scrolled ? 'shadow-sm border-b border-line' : 'border-b border-line/60')}>
       <div className="container flex h-16 items-center justify-between gap-3 lg:h-[72px]">
         {/* Brand */}
-        <Brand />
+        <Brand className="max-[374px]:[&>img]:h-12 max-[339px]:[&>img]:h-10" />
 
         <form role="search" onSubmit={(event) => { event.preventDefault(); const value = query.trim(); saveRecent(value); try { document.activeElement?.blur?.(); } catch { /* no focused field */ } navigate(value ? `/search?${new URLSearchParams({ q: value })}` : '/search'); }} className="relative mx-4 hidden max-w-xl flex-1 md:block">
           <Search className="pointer-events-none absolute end-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
@@ -61,7 +61,7 @@ export default function MarketHeader({ bottomNav = true, autoHide = false }) {
         </form>
 
         {/* Action icons & owner CTA */}
-        <nav className="flex items-center gap-1 sm:gap-2">
+        <nav className="flex items-center sm:gap-2">
           <button type="button" onClick={() => setMobileMenuOpen((open) => !open)} aria-expanded={mobileMenuOpen} aria-label={mobileMenuOpen ? (lang === 'ar' ? 'إغلاق القائمة' : 'Close menu') : (lang === 'ar' ? 'فتح القائمة' : 'Open menu')} className="grid h-10 w-10 place-items-center rounded-full text-fg transition hover:bg-fg/[0.06] md:hidden">
             {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
@@ -78,7 +78,7 @@ export default function MarketHeader({ bottomNav = true, autoHide = false }) {
           </Link>
 
           {/* Wishlist / Heart */}
-          <Link to="/favorites" aria-label={t('store.favorites')} title={t('store.favorites')} className="hidden h-10 w-10 place-items-center rounded-full text-fg transition hover:bg-fg/[0.06] sm:grid">
+          <Link to="/favorites" aria-label={t('store.favorites')} title={t('store.favorites')} className={cx('h-10 w-10 place-items-center rounded-full text-fg transition hover:bg-fg/[0.06] sm:grid', showBar ? 'grid' : 'hidden')}>
             <Heart className="h-5 w-5" strokeWidth={1.75} />
           </Link>
 

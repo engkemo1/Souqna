@@ -22,6 +22,7 @@ import '../widgets/app_chrome.dart';
 import '../widgets/app_states.dart';
 import '../widgets/area_suggestions.dart';
 import '../widgets/net_image.dart';
+import '../widgets/ship_to_card.dart';
 import 'order_done_screen.dart';
 
 final _egyptPhone = RegExp(r'^01[0125][0-9]{8}$');
@@ -73,6 +74,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   String _lastCity = ''; // the listener also fires when only the cursor moves
   String _confirmedArea = ''; // an unknown area the shopper said is right
   List<Map<String, dynamic>> _areas = const [];
+  Map<String, num> _govFees = const {}; // governorates with one fixed delivery price
   List<BuyerAddress> _myAddresses = const [];
 
   Map<String, Quote> _quotes = {};
@@ -168,8 +170,16 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   Future<void> _loadAreas() async {
     try {
-      final areas = await _repo.deliveryAreas();
-      if (mounted) setState(() => _areas = areas);
+      final prices = await _repo.deliveryPrices();
+      final at = await readShipTo(); // the place chosen on the product page or in the basket
+      if (!mounted) return;
+      setState(() {
+        _areas = prices.areas;
+        _govFees = prices.governorates;
+        if (at != null && _city.text.trim().isEmpty && _address.text.trim().isEmpty) _gov = at.gov;
+      });
+      if (at != null && at.city.isNotEmpty && _city.text.trim().isEmpty && _address.text.trim().isEmpty) _city.text = at.city;
+      _scheduleFee(now: true);
     } catch (_) {
       // Quick picks are optional: the shopper can always type the area.
     }
@@ -302,10 +312,18 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   // ---- delivery fee ------------------------------------------------------------
 
+  /// Outside the price sheet the governorate alone is enough for a price: no need to type the area first.
+  String get _feeCity {
+    final city = _city.text.trim();
+    if (city.length >= 2) return city;
+    return _gov != 'Qalyubia' && _govFees.containsKey(_gov) ? govName(_gov) : '';
+  }
+
   void _scheduleFee({bool now = false}) {
     _feeTimer?.cancel();
     if (_quotes.isEmpty) return;
-    if (_city.text.trim().length < 2) {
+    if (_feeCity.isEmpty) {
+      _feeSeq++; // an answer still on its way belongs to the place that was removed
       if (_fee != null || _loadingFee) {
         setState(() {
           _fee = null;
@@ -329,7 +347,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       final phone = _digits(_phone.text.trim());
       final fee = await _repo.marketDeliveryFee(
         governorate: _gov,
-        city: _city.text.trim(),
+        city: _feeCity,
         phone: _egyptPhone.hasMatch(phone) ? phone : null,
         shipments: _shipMode,
         stores: [
@@ -720,7 +738,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   Widget _bottomBar() {
     final fee = _fee;
-    final waitingFee = _needsFee && (_loadingFee || (fee == null && _city.text.trim().length >= 2 && !_feeFailed));
+    final waitingFee = _needsFee && (_loadingFee || (fee == null && _feeCity.isNotEmpty && !_feeFailed));
     final disabled = _placing || _loadingQuotes || _quotes.isEmpty || _hasErrors;
     return Container(
       decoration: const BoxDecoration(
@@ -904,12 +922,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     } else if (_loadingFee) {
       value = 'بنحسب…';
     } else if (_feeFailed) {
-      value = 'تعذّر الحساب';
+      value = 'دوس «اطلب دلوقتي» نحسبها تاني';
       color = kSale;
     } else if (_fee == null) {
       value = 'اكتب منطقتك';
     } else if (_fee!.pending) {
-      value = 'هنحدده معاك بالتليفون';
+      value = 'متاح، وهنتفق معاك عليه';
     } else if (_fee!.fee == 0) {
       value = 'مجاناً';
       color = kOk;

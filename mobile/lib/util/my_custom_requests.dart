@@ -42,13 +42,14 @@ const customStepLabels = <String, String>{
 
 const _customKey = 'custom.requests';
 const _brideKey = 'bride.requests';
+const _sourcingKey = 'sourcing.requests';
 const _draftKey = 'bride.draft';
 
 /// The tokens of these private pages. The phone registers them with its orders, so their alerts reach it without an account.
 final privateTokens = ValueNotifier<List<String>>(const []);
 
 Future<void> loadPrivateTokens() async {
-  final all = [...await _load(_brideKey), ...await _load(_customKey)];
+  final all = [...await _load(_brideKey), ...await _load(_customKey), ...await _load(_sourcingKey)];
   privateTokens.value = [for (final r in all) r.token];
 }
 
@@ -78,6 +79,10 @@ Future<void> rememberCustomRequest(MyCustomRequest r) => _remember(_customKey, r
 /// «جهاز العروسة»: the same, for the bride's page.
 Future<List<MyCustomRequest>> loadMyBrides() => _load(_brideKey);
 Future<void> rememberBride({required String number, required String token}) => _remember(_brideKey, MyCustomRequest(number: number, token: token, title: 'جهاز العروسة'));
+
+/// «مش لاقيها؟ نوفرهالك»: the page where the price arrives and missing details are completed.
+Future<List<MyCustomRequest>> loadMySourcing() => _load(_sourcingKey);
+Future<void> rememberSourcing(MyCustomRequest r) => _remember(_sourcingKey, r);
 
 /// A list like this is written over days: what she typed waits for her on the phone. Null clears it.
 Future<void> saveBrideDraft(Map<String, dynamic>? draft) async {

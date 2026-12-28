@@ -502,6 +502,14 @@ class AdminRepository {
     return _list(j['items']).map((e) => AdminRequest(raw: e, sourcing: sourcing)).toList();
   }
 
+  /// One step on a «مش لاقيها» request. The answer is the request as it is now.
+  Future<AdminRequest> sourcingCall(int id, String method, String path, [Object? body]) async => AdminRequest(raw: _map(_map(await adminCall(method, '/sourcing/$id$path', body: body))['item']), sourcing: true);
+
+  Future<AdminRequest> sourcingPhoto(int id, List<int> photo) async => AdminRequest(
+        raw: _map(_map(await _api.postFiles('/admin/sourcing/$id/message', field: 'photo', files: [MapEntry('photo.jpg', photo)]))['item']),
+        sourcing: true,
+      );
+
   // ---- «جهاز العروسة» ----
   static BrideRequest _bride(Object? j) => BrideRequest.fromJson(_map(_map(j)['request']));
   Future<({List<Map<String, dynamic>> items, Map<String, dynamic> counts})> brides(String status) async {
@@ -650,6 +658,9 @@ class AdminRepository {
 
   Future<void> saveMultiStoreRule({required int extraFee, required int farExtraFee, required num sameZoneKm, required num farKm}) =>
       _api.put('/admin/delivery-rates/multi-store', {'extraFee': extraFee, 'farExtraFee': farExtraFee, 'sameZoneKm': sameZoneKm, 'farKm': farKm});
+
+  /// One fixed price per governorate (0 = no price) for every area that is not on the list.
+  Future<void> saveGovernorateFees(Map<String, int> fees) => _api.put('/admin/delivery-rates/governorates', {'fees': fees});
 
   Future<void> deleteDeliveryRate(int id) async {
     await _api.delete('/admin/delivery-rates/$id');

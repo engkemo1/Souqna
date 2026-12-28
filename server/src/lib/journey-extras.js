@@ -6,7 +6,7 @@
 import { q, db } from '../db/index.js';
 import { cairoNow } from './sameDay.js';
 import { rangeOf, kindOf } from './journey-insights.js';
-import { scoreOf } from './journey-score.js';
+import { scoreOf, LEFT_REASONS } from './journey-score.js';
 import { sendOffer } from './journey-offers.js';
 import { silentOn, setSilentOn, pruneMessages } from './site-messages.js';
 
@@ -178,6 +178,10 @@ export function extras({ range = '7d' } = {}) {
     checkouts: co.n || 0, ordered: co.ordered || 0, untouched: Math.max(0, (co.n || 0) - touchedAny),
     items: [...F.values()].map((f) => ({ key: f.key, label: f.label, touched: f.touched.size, filled: [...f.filled.values()].filter(Boolean).length, leftHere: f.leftHere })).filter((f) => f.touched > 0 || f.leftHere > 0),
   };
+
+  // what shoppers themselves said stopped them
+  const said = new Map(q.all(`SELECT e.label AS k, COUNT(DISTINCT e.sid) AS n FROM visit_events e JOIN visit_sessions s ON s.id=e.sid WHERE e.type='reason' AND ${W} GROUP BY e.label`, P).map((r) => [r.k, r.n]));
+  out.leftReasons = Object.entries(LEFT_REASONS).map(([key, label]) => ({ key, label, n: said.get(key) || 0 })).filter((r) => r.n).sort((a, b) => b.n - a.n);
 
   // first-load speed
   const pf = q.all(`SELECT e.path AS path, e.n AS ms, s.device AS device FROM visit_events e JOIN visit_sessions s ON s.id=e.sid WHERE e.type='perf' AND ${W} LIMIT 20000`, P);

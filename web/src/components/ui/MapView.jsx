@@ -564,6 +564,7 @@ export function DeliveryMap({ zones, dest, height = 280, destLabel = 'عنوان
     });
 
     // visit the nearest zone first, finishing at the customer
+    const dist2 = (a, b) => (a[0] - b[0]) ** 2 + ((a[1] - b[1]) * 0.86) ** 2; // enough to compare: a degree of longitude is shorter in Egypt
     const route = [];
     const left = centers.slice();
     let cur = dest ? [dest.lat, dest.lng] : left[0];

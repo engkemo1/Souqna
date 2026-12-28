@@ -55,6 +55,7 @@ function OtherShops({ productId, storeSlug }) {
 }
 import { displaySize, ageLabel, ageText } from '../../lib/childSize.js';
 import { pickSrc } from '../../lib/image.js';
+import ShipTo from '../../components/market/ShipTo.jsx';
 import FreeShipNudge from '../../components/store/FreeShipNudge.jsx';
 import { SALES_WHATSAPP } from '../../config/contact.js';
 
@@ -375,6 +376,7 @@ export default function Product() {
           </ul>
 
           <FreeShipNudge store={store} product={p} qty={qty} />
+          <ShipTo className="mt-3" free={store.freeShippingOver > 0 && p.price * qty >= store.freeShippingOver} />
 
           <ul className="mt-3 grid gap-3 rounded-2xl bg-secondary p-4 text-[14px] leading-6 text-on-secondary">
             {storeArrivalLines(store, lang === 'ar').map((l) => (

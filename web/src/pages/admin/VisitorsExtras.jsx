@@ -121,6 +121,9 @@ export default function ExtrasSection({ range, onOpen, onSearch }) {
         )}
       </Panel>
 
+      <Panel title="العملاء قالوا إيه اللي وقفهم؟" subtitle="سؤال بضغطة واحدة بيظهر للي رجع من الدفع للسلة">
+        {!x.leftReasons?.length ? <Empty>لسه محدش جاوب.</Empty> : <ul className="space-y-2">{x.leftReasons.map((r) => <li key={r.key} className="flex items-center justify-between gap-3 text-sm"><span className="font-medium">{r.label}</span><b className="tabular">{fmtNum(r.n)}</b></li>)}</ul>}
+      </Panel>
       <Panel title="فين بيقفلوا في صفحة الدفع؟" subtitle="كل خانة: كام واحد لمسها، كام كتب فيها، وكام قفل الصفحة وهو عندها">
         {!x.fields.checkouts ? <Empty>لسه محدش دخل صفحة الدفع في الفترة دي.</Empty> : (
           <>

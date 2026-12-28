@@ -5,7 +5,6 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../../config/app_config.dart';
-import '../../config/contact.dart';
 import '../../data/admin_repository.dart';
 import '../../models/admin_extra.dart';
 import '../../theme.dart';
@@ -15,6 +14,7 @@ import '../../widgets/app_states.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/net_image.dart';
 import '../../widgets/pick.dart';
+import 'admin_sourcing_screen.dart';
 
 /// Requests that come from the shopper app: custom design / manufacturing, and "can't find it, source it".
 class AdminRequestsScreen extends StatelessWidget {
@@ -77,6 +77,11 @@ class _RequestsListState extends State<_RequestsList> with AutomaticKeepAliveCli
       builder: (_) => _EditSheet(request: r, labels: _labels),
     );
     if (changed == true) _refresh();
+  }
+
+  Future<void> _open(AdminRequest r) async {
+    await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => AdminSourcingScreen(request: r)));
+    if (mounted) _refresh();
   }
 
   Future<void> _sheet(Widget sheet) async {
@@ -149,6 +154,9 @@ class _RequestsListState extends State<_RequestsList> with AutomaticKeepAliveCli
               final r = items[i];
               final fresh = r.status == 'new' || r.unread;
               final offer = r.offers.isEmpty ? null : r.offers.first;
+              if (r.sourcing) {
+                return SourcingCard(request: r, pick: pickBox(r.id), onOpen: () => _open(r));
+              }
               return Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
@@ -211,14 +219,13 @@ class _RequestsListState extends State<_RequestsList> with AutomaticKeepAliveCli
                       children: [
                         IconButton(onPressed: () => openAppLink(context, 'tel:${r.phone}', external: true), icon: const Icon(Icons.phone_outlined, color: kNavy), tooltip: 'اتصل'),
                         IconButton(
-                          onPressed: () => openAppLink(context, 'https://wa.me/${_wa(r.phone)}${_waText(r)}', external: true),
+                          onPressed: () => openAppLink(context, 'https://wa.me/${waNumber(r.phone)}${_waText(r)}', external: true),
                           icon: const Icon(Icons.chat_outlined, color: Color(0xFF1FA855)),
                           tooltip: 'واتساب',
                         ),
-                        if (!r.sourcing)
-                          IconButton(onPressed: () => _talk(r), icon: Icon(Icons.forum_outlined, color: r.unread ? kOrange : kNavy), tooltip: 'الرسايل'),
+                        IconButton(onPressed: () => _talk(r), icon: Icon(Icons.forum_outlined, color: r.unread ? kOrange : kNavy), tooltip: 'الرسايل'),
                         const Spacer(),
-                        if (!r.sourcing && r.status != 'done' && r.status != 'cancelled') ...[
+                        if (r.status != 'done' && r.status != 'cancelled') ...[
                           FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(0, 44), padding: const EdgeInsets.symmetric(horizontal: 14)), onPressed: () => _sheet(_OfferSheet(request: r)), child: const Text('عرض سعر')),
                           const SizedBox(width: 6),
                         ],
@@ -242,14 +249,6 @@ class _RequestsListState extends State<_RequestsList> with AutomaticKeepAliveCli
     final offered = r.offers.isNotEmpty && r.offers.first['status'] == 'sent';
     final text = offered ? 'أهلاً ${r.name}، عرض السعر لطلب التصميم جاهز. شوفه ووافق أو اطلب تعديل من هنا:' : 'أهلاً ${r.name}، بخصوص طلب التصميم من Twist. تابع طلبك من هنا:';
     return '?text=${Uri.encodeComponent('$text\n${AppConfig.apiBase}${r.trackPath}')}';
-  }
-
-  /// 01xxxxxxxxx -> 201xxxxxxxxx for wa.me
-  String _wa(String phone) {
-    final d = phone.replaceAll(RegExp(r'\D'), '');
-    if (d.startsWith('20')) return d;
-    if (d.startsWith('0')) return '2$d';
-    return d.isEmpty ? Contact.whatsapp : d;
   }
 }
 
@@ -320,7 +319,7 @@ class _EditSheetState extends State<_EditSheet> {
               ],
             ),
             const SizedBox(height: 12),
-            TextField(controller: _price, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: widget.request.sourcing ? 'سعر العرض (ج.م)' : 'السعر المتفق عليه (ج.م)')),
+            TextField(controller: _price, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'السعر المتفق عليه (ج.م)')),
             const SizedBox(height: 12),
             TextField(controller: _note, minLines: 2, maxLines: 4, decoration: const InputDecoration(labelText: 'ملاحظة داخلية')),
             if (_error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_error!, style: const TextStyle(color: kSale))),

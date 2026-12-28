@@ -63,7 +63,7 @@ import { getModaPrompts } from '../lib/modaPrompts.js';
 import { AUDIENCE_KEYS } from '../lib/product-types.js';
 import { loadKnowledge as loadModaKnowledge } from '../lib/moda/knowledge.js';
 import { quote } from '../lib/cart.js';
-import { computeBasketDelivery, splitSharedDeliveryFee, platformFreeApplies, shippingCampaignOnly, getPlatformFreeShipping } from '../lib/deliveryRates.js';
+import { computeBasketDelivery, splitSharedDeliveryFee, platformFreeApplies, shippingCampaignOnly, getPlatformFreeShipping, getGovernorateFees } from '../lib/deliveryRates.js';
 import { publicCampaigns as publicSaleCampaigns, onSaleSql } from '../lib/sale-campaigns.js';
 import { notifyStore, vapidPublicKey } from '../lib/push.js';
 import { knownTokens } from '../lib/known-tokens.js';
@@ -1872,6 +1872,7 @@ r.get('/marketplace/delivery-areas', h((_req, res) => {
       lat: r.lat == null ? null : Number(r.lat),
       lng: r.lng == null ? null : Number(r.lng),
     })),
+    governorates: getGovernorateFees(), // a fixed price for the rest of each governorate, when the admin set one
   });
 }));
 
@@ -2393,64 +2394,7 @@ r.post('/track/lookup', h((req, res) => {
   res.json({ order: trackPayload(o), siblings });
 }));
 
-/* ---------------------------------------------------------- "not in Banha? we get it for you" (platform sourcing, inspection before handover) */
-const SOURCING_STATUSES = ['new', 'quoted', 'approved', 'ordered', 'arrived', 'delivered', 'cancelled'];
-const sourcingUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 8 * 1024 * 1024, files: 1 } });
-const sourcingOut = (x) => ({ number: x.number, token: x.track_token, title: x.title, details: x.details, status: x.status, quotePrice: x.quote_price, note: x.admin_note, createdAt: x.created_at, updatedAt: x.updated_at, photo: x.photo || null, firstName: String(x.name).split(' ')[0] });
-
-r.post('/sourcing', sourcingUpload.single('photo'), h(async (req, res) => {
-  const sourcingBucket = `public:sourcing:${req.ip}`;
-  checkRateLimit(sourcingBucket, { max: 6, windowMs: 3600e3, record: false, code: 'rate_limited', message: 'Too many requests, try again later.' });
-  const clean = (v) => (v === undefined || v === '' ? undefined : v);
-  const b = z.object({
-    title: z.string().trim().min(3).max(120), details: z.string().trim().max(800).optional(), link: z.preprocess(clean, z.string().trim().url().max(400).optional()),
-    size: z.string().trim().max(30).optional(), color: z.string().trim().max(40).optional(), budget: z.preprocess(clean, z.coerce.number().int().min(0).max(1e6).optional()),
-    name: z.string().trim().min(2).max(60), phone: z.string().trim().min(8).max(20), governorate: z.string().trim().max(40).optional(), city: z.string().trim().max(60).optional(),
-    address: z.string().trim().min(6).max(200), source: z.string().trim().max(20).optional(),
-  }).parse(req.body);
-  if (!/^01[0-9]{9}$/.test(normPhone(b.phone))) throw new AppError(422, 'validation_failed', 'Enter a valid Egyptian mobile number.', { phone: 'phone_invalid' });
-  let photo = null;
-  if (req.file) {
-    try { photo = `data:image/jpeg;base64,${(await sharp(req.file.buffer).rotate().resize({ width: 900, height: 900, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 72, mozjpeg: true }).toBuffer()).toString('base64')}`; }
-    catch { throw new AppError(400, 'invalid_image', 'This file is not a supported image.'); }
-  }
-  recordRateLimitHit(sourcingBucket);
-  const number = `RQ-${new Date().toISOString().slice(2, 10).replace(/-/g, '')}-${crypto.randomInt(1000, 9999)}`;
-  const track = crypto.randomBytes(12).toString('base64url');
-  const now = nowIso();
-  insert('sourcing_requests', { number, track_token: track, title: b.title, details: b.details || null, link: b.link || null, size: b.size || null, color: b.color || null, budget: b.budget ?? null, photo,
-    name: b.name, phone: normPhone(b.phone), governorate: b.governorate || null, city: b.city || null, address: b.address, source: b.source || null, created_at: now, updated_at: now });
-  try { notifyPlatformAlert(`📦 طلب من برّه بنها جديد ${number}\n${b.title}${b.budget != null ? `\nالميزانية: ${b.budget} ج.م` : ''}\nالعميل: ${b.name} (${normPhone(b.phone)})\n${[b.city, b.governorate].filter(Boolean).join('، ')}\nالتفاصيل: ${config.siteUrl}/admin/sourcing`); } catch { /* alert is best-effort */ }
-  res.status(201).json({ number, token: track });
-}));
-
-r.get('/sourcing/:token', h((req, res) => {
-  const recent = trackGuard(req);
-  const x = /^[A-Za-z0-9_-]{10,40}$/.test(req.params.token) ? q.get('SELECT * FROM sourcing_requests WHERE track_token=?', [req.params.token]) : null;
-  if (!x) trackMiss(req, recent);
-  res.json({ request: sourcingOut(x) });
-}));
-
-/** The request's photo as a plain image URL (so it can be shared in a WhatsApp message to shops). The token is an unguessable secret, like the tracking link. */
-r.get('/sourcing/:token/photo', h((req, res) => {
-  const recent = trackGuard(req);
-  const x = /^[A-Za-z0-9_-]{10,40}$/.test(req.params.token) ? q.get('SELECT photo FROM sourcing_requests WHERE track_token=?', [req.params.token]) : null;
-  const m = x?.photo ? /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec(x.photo) : null;
-  if (!m) trackMiss(req, recent);
-  res.set('Content-Type', m[1]).set('Cache-Control', 'private, max-age=3600').send(Buffer.from(m[2], 'base64'));
-}));
-
-/** The customer accepts or declines the price we quoted. */
-r.post('/sourcing/:token/respond', h((req, res) => {
-  const recent = trackGuard(req);
-  const x = /^[A-Za-z0-9_-]{10,40}$/.test(req.params.token) ? q.get('SELECT * FROM sourcing_requests WHERE track_token=?', [req.params.token]) : null;
-  if (!x) trackMiss(req, recent);
-  const { accept } = z.object({ accept: z.boolean() }).parse(req.body);
-  if (x.status !== 'quoted') throw new AppError(409, 'sourcing_not_quoted', 'There is no price to answer yet.');
-  q.run('UPDATE sourcing_requests SET status=?, updated_at=? WHERE id=?', [accept ? 'approved' : 'cancelled', nowIso(), x.id]);
-  res.json({ ok: true });
-}));
-
+/* «مش لاقيها؟ نوفرهالك» lives in routes/sourcing.js */
 /* custom clothing requests («تصميم خاص») live in routes/custom-design.js */
 
 export default r;

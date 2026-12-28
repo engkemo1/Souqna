@@ -10,7 +10,8 @@ import { useToast } from '../../components/ui/Toast.jsx';
 import PlaceAutocomplete from '../../components/ui/PlaceAutocomplete.jsx';
 import { CheckoutLocationPicker } from '../../components/ui/MapView.jsx';
 import { calcDistanceKm, BANHA_COORDS } from '../../lib/egyptPlaces.js';
-import { adminApi, useAdminApi, fmtMoney } from './adminApi.js';
+import { useI18n } from '../../lib/i18n.jsx';
+import { adminApi, useAdminApi, fmtMoney, fmtNum } from './adminApi.js';
 
 const blank = { governorate: GOVERNORATES[0], city: '', fee: '', distanceKm: '' };
 
@@ -59,6 +60,35 @@ function PlatformFreeShipping() {
       <Switch checked={on} onChange={setOn} label="تفعيل الشحن المجاني من Twist" />
       {on && <Field className="mt-3 sm:max-w-xs" label="لو إجمالي السلة وصل لـ" hint="اكتب 0 عشان يبقى مجاني على كل الطلبات"><Input inputMode="numeric" suffix="ج.م" value={over} onChange={(e) => setOver(e.target.value.replace(/\D/g, ''))} /></Field>}
       <div className="mt-4 flex flex-wrap items-center gap-3"><Button onClick={save} loading={busy}>حفظ</Button><Button variant="outline" onClick={closeAll}>قفل الشحن المجاني لكل المحلات</Button></div>
+    </Panel>
+  );
+}
+
+/** One fixed price per governorate for every area that is not in the list below. Without it the shopper sees no price at all outside Banha. */
+function GovernorateFees({ fees, suggested = {}, agreed = {}, reload }) {
+  const toast = useToast(); const { t } = useI18n();
+  const [v, setV] = useState({}); const [all, setAll] = useState(''); const [busy, setBusy] = useState(false);
+  useEffect(() => { setV(Object.fromEntries(Object.entries(fees || {}).map(([k, n]) => [k, String(n)]))); }, [fees]);
+  const num = (s) => s.replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, '').slice(0, 4);
+  const missing = GOVERNORATES.filter((g) => !Number(v[g])).length;
+  const save = async () => {
+    setBusy(true);
+    try { await adminApi('/delivery-rates/governorates', { method: 'PUT', body: { fees: Object.fromEntries(GOVERNORATES.map((g) => [g, Number(v[g] || 0)])) } }); toast({ title: 'اتحفظ. السعر بقى بيظهر للعميل على طول' }); reload(); }
+    catch (e) { toast({ tone: 'error', title: e.message || 'حصلت مشكلة' }); }
+    setBusy(false);
+  };
+  return (
+    <Panel title="سعر الشحن لكل محافظة" className="mb-5">
+      <p className="mb-4 text-sm leading-6 text-muted">لأي منطقة مش في «الأسعار المسجلة» تحت. لو لسه مش عارف السعر سيبها فاضية: العميل بيكمّل الطلب وإنت بتتفق معاه. «المقترحة» محسوبة على سعر مايلرز المنشور من القاهرة بالضريبة لحد ٢ كيلو، وبوسطة أغلى بحوالي ١٥ لـ ٣٠ ج.م. مش بتشتغل غير لما تدوس حفظ، فاتأكد من سعر شركتك الأول.</p>
+      <div className="mb-4 flex flex-wrap items-end gap-2">
+        <Field label="نفس السعر للمحافظات الفاضية" className="w-52"><Input inputMode="numeric" suffix="ج.م" value={all} onChange={(e) => setAll(num(e.target.value))} /></Field>
+        <Button type="button" variant="outline" onClick={() => setV((x) => ({ ...Object.fromEntries(Object.entries(suggested).map(([g, n]) => [g, String(n)])), ...Object.fromEntries(Object.entries(x).filter(([, n]) => Number(n))) }))}>املا بأسعار السوق المقترحة</Button>
+        <Button type="button" variant="outline" disabled={!Number(all)} onClick={() => setV((x) => ({ ...Object.fromEntries(GOVERNORATES.filter((g) => g !== 'Qalyubia').map((g) => [g, all])), ...Object.fromEntries(Object.entries(x).filter(([, n]) => Number(n))) }))}>املاهم</Button>
+      </div>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        {GOVERNORATES.map((g) => <Field key={g} label={g === 'Qalyubia' ? 'باقي القليوبية' : t(`gov.${g}`)} hint={agreed[g] ? `آخر اتفاق ${fmtMoney(agreed[g].last)}` : undefined}><Input inputMode="numeric" suffix="ج.م" placeholder="من غير سعر" value={v[g] || ''} onChange={(e) => setV({ ...v, [g]: num(e.target.value) })} /></Field>)}
+      </div>
+      <div className="mt-4 flex flex-wrap items-center gap-3"><Button onClick={save} loading={busy}>حفظ الأسعار</Button>{missing > 0 && <span className="text-[13px] text-muted">{fmtNum(missing)} محافظة من غير سعر</span>}</div>
     </Panel>
   );
 }
@@ -219,6 +249,8 @@ export default function DeliveryRates() {
       <div className="mb-5 rounded-2xl bg-amber-50/80 p-4 text-sm leading-6 text-amber-900 border border-amber-200/60">
         💡 <strong>نصيحة التسعير:</strong> المسافات مسجلة تقريبياً من وسط بنها. يمكنك كتابة أي شارع أو منطقة (زي شبرا الخيمة، كفر ابوزكري، مسجد الخضر، شارع كلية التجارة) وسيتم حساب المسافة والسعر تلقائياً، أو يمكنك إدخال سعر ثابت بدلاً من المسافة.
       </div>
+
+      <GovernorateFees fees={data?.governorateFees} suggested={data?.suggestedFees} agreed={data?.agreedFees} reload={reload} />
 
       <PlatformFreeShipping />
 

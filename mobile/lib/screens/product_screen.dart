@@ -21,6 +21,7 @@ import '../widgets/app_chrome.dart';
 import '../widgets/app_states.dart';
 import '../widgets/personal_shelves.dart' show rememberViewed;
 import '../widgets/product_gallery.dart';
+import '../widgets/ship_to_card.dart';
 import '../widgets/product_options.dart';
 import '../widgets/product_reviews.dart';
 import '../widgets/product_tile.dart';
@@ -337,6 +338,7 @@ class _ProductScreenState extends State<ProductScreen> {
                 ProductGallery(urls: _photos(p), previews: _photos(p, size: 'sm'), controller: _gallery, index: _photo, onChanged: (i) => setState(() => _photo = i)),
                 _Section(top: 0, child: _summary(p)),
                 _Section(child: _options(p, soldOut: soldOut, left: left, qty: qty, maxQty: maxQty)),
+                const _Section(child: ShipToCard()),
                 _Section(title: 'التوصيل والضمان', child: _promises(p)),
                 _Section(child: _seller()),
                 if (p.description.pick().trim().isNotEmpty) _Section(title: 'الوصف', child: _LongText(p.description.pick().trim())),

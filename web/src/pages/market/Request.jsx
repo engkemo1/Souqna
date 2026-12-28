@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { PackagePlus, ShieldCheck, Truck, Eye, ImagePlus, X, Check, Copy, MessageCircle, ArrowRight } from 'lucide-react';
+import { PackagePlus, ShieldCheck, Truck, Eye, ImagePlus, X, Check, Copy, MessageCircle, ArrowRight, PencilLine, Tag, ExternalLink } from 'lucide-react';
 import { GOVERNORATES } from '@souqna/shared';
 import { api } from '../../lib/api.js';
 import { useApi } from '../../lib/hooks.js';
 import { useTitle } from '../../lib/useTitle.js';
 import { useI18n } from '../../lib/i18n.jsx';
 import { formatMoney } from '../../lib/format.js';
+import { shrinkPhoto } from '../../lib/imageTools.js';
 import MarketHeader from '../../components/market/MarketHeader.jsx';
+import OrderPushBanner from '../../components/track/OrderPushBanner.jsx';
 import Button from '../../components/ui/Button.jsx';
+import Sheet from '../../components/ui/Sheet.jsx';
 import Skeleton from '../../components/ui/Skeleton.jsx';
 import { Field, Input, Textarea, Select } from '../../components/ui/Field.jsx';
 import { ErrorState, errorMessage, fieldErrors } from '../../components/ui/States.jsx';
@@ -17,19 +20,21 @@ import { SALES_WHATSAPP } from '../../config/contact.js';
 import { visualHandoff } from '../../lib/visualHandoff.js';
 import { cx } from '../../components/ui/cx.js';
 import { typePhone } from '../../lib/phone.js';
+import { Card, Messages, StepLine } from './CustomTrack.jsx';
 
 const CK = 'bo.request.contact';
 const loadContact = () => { try { return JSON.parse(localStorage.getItem(CK) || '{}'); } catch { return {}; } };
-
-async function shrink(file, max = 1400) {
-  try {
-    const bmp = await createImageBitmap(file); const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
-    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
-    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-    const blob = await new Promise((res) => c.toBlob(res, 'image/jpeg', 0.82));
-    return blob ? new File([blob], 'item.jpg', { type: 'image/jpeg' }) : file;
-  } catch { return file; }
-}
+/** The requests sent from this browser: he has no account, and a lost link would be a lost request. */
+const RK = 'bo.request.mine';
+const mineList = () => { try { const l = JSON.parse(localStorage.getItem(RK) || '[]'); return Array.isArray(l) ? l.filter((x) => x?.token) : []; } catch { return []; } };
+const saveMine = (l) => { try { localStorage.setItem(RK, JSON.stringify(l.slice(0, 10))); } catch { /* private mode */ } };
+const remember = (x) => saveMine([{ token: x.token, title: x.title, number: x.number }, ...mineList().filter((y) => y.token !== x.token)]);
+const digits = (v) => v.replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 0x0660).replace(/\D/g, '');
+/** What the item is and who wears it: [value, Arabic, English]. */
+const KINDS = [['clothes', 'لبس', 'Clothes'], ['shoes', 'جزمة', 'Shoes'], ['bags', 'شنطة', 'Bag'], ['beauty', 'تجميل', 'Beauty'], ['accessories', 'إكسسوار', 'Accessory'], ['other', 'حاجة تانية', 'Other']];
+const AUDIENCES = [['women', 'حريمي', 'Women'], ['men', 'رجالي', 'Men'], ['girls', 'بناتي', 'Girls'], ['boys', 'ولادي', 'Boys'], ['baby', 'بيبي', 'Baby']];
+const ASK_EN = { photo: 'A clearer photo', link: 'A link, if you saw it online', details: 'More description: material or model', brand: 'The brand', size: 'The size', color: 'The colour', audience: 'Who it is for', qty: 'How many pieces', budget: 'Your budget' };
+const useL = () => { const { lang } = useI18n(); return (ar, en) => (lang === 'ar' ? ar : en); };
 
 function Shell({ children }) {
   const { t } = useI18n();
@@ -45,33 +50,71 @@ function Promise3() {
   );
 }
 
+/** One tap instead of typing. Tapping the chosen one again clears it. */
+function Chips({ label, options, value, onChange }) {
+  const L = useL();
+  return (
+    <div role="group" aria-label={label}>
+      <p className="mb-2 text-sm font-medium">{label}</p>
+      <div className="flex flex-wrap gap-2">{options.map(([v, ar, en]) => <button key={v} type="button" aria-pressed={value === v} onClick={() => onChange(value === v ? '' : v)} className={cx('min-h-11 rounded-full border px-4 text-sm font-semibold transition-colors', value === v ? 'border-[#03244D] bg-[#03244D] text-white' : 'border-line-strong bg-elevated hover:border-fg')}>{L(ar, en)}</button>)}</div>
+    </div>
+  );
+}
+
+/** Up to `max` photos: the front, the label, the sole… the more he shows, the surer we are it is the same item. */
+function Photos({ files, onChange, max = 4, required }) {
+  const L = useL(); const { t } = useI18n(); const [urls, setUrls] = useState([]);
+  useEffect(() => { const u = files.map((f) => URL.createObjectURL(f)); setUrls(u); return () => u.forEach((x) => URL.revokeObjectURL(x)); }, [files]);
+  const add = async (e) => { const picked = [...(e.target.files || [])].slice(0, max - files.length); e.target.value = ''; const ready = await Promise.all(picked.map((f) => shrinkPhoto(f))); if (ready.length) onChange([...files, ...ready].slice(0, max)); };
+  return (
+    <div>
+      <p className="text-sm font-medium">{L('صور المنتج', 'Photos of the item')} {!required && <span className="font-normal text-muted">({t('req.optional')})</span>}</p>
+      <p className="mb-2 mt-0.5 text-[13px] text-muted">{L('سكرين شوت من النت ينفع. وصورة الماركة أو التيكت بتفرق.', 'A screenshot works. A photo of the label helps a lot.')}</p>
+      <div className="grid grid-cols-4 gap-2">
+        {urls.map((u, i) => <span key={u} className="relative aspect-square overflow-hidden rounded-xl bg-surface"><img src={u} alt="" className="h-full w-full object-cover" /><button type="button" aria-label={L('شيل الصورة', 'Remove photo')} onClick={() => onChange(files.filter((_, n) => n !== i))} className="absolute end-1 top-1 grid h-8 w-8 place-items-center rounded-full bg-black/60 text-white"><X className="h-4 w-4" /></button></span>)}
+        {files.length < max && <label className={cx('flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-line-strong text-center text-sm font-semibold focus-within:shadow-ring hover:bg-fg/[0.04]', files.length ? 'aspect-square' : 'col-span-4 min-h-24')}><ImagePlus className="h-6 w-6 text-[#F8620A]" />{files.length ? L('كمان', 'More') : L('ضيف صور', 'Add photos')}<input type="file" accept="image/*" multiple className="sr-only" onChange={add} /></label>}
+      </div>
+    </div>
+  );
+}
+
+const sizeWords = (kind, L) => ({
+  shoes: [L('المقاس', 'Size'), '42'], beauty: [L('الحجم', 'Volume'), '50 ml'], bags: [L('الحجم', 'Size'), L('وسط', 'Medium')], accessories: [L('المقاس', 'Size'), ''],
+}[kind] || [L('المقاس', 'Size'), 'L']);
+
 function RequestForm() {
-  const { t } = useI18n();
+  const { t } = useI18n(); const L = useL();
   const [sp] = useSearchParams();
   const toast = useToast();
   const saved = useRef(loadContact()).current;
-  const [f, setF] = useState({ title: sp.get('title') || '', details: '', link: '', size: '', color: '', budget: '', name: saved.name || '', phone: saved.phone || '', governorate: saved.governorate || 'Qalyubia', city: saved.city || '', address: saved.address || '' });
-  const [photo, setPhoto] = useState(() => {
+  const [f, setF] = useState({ title: sp.get('title') || '', kind: '', audience: '', brand: '', details: '', link: '', size: '', color: '', qty: '', budget: '', name: saved.name || '', phone: saved.phone || '', governorate: saved.governorate || 'Qalyubia', city: saved.city || '', address: saved.address || '' });
+  const [photos, setPhotos] = useState(() => {
     // coming from «صوّرها ولاقيها»: reuse the customer's search photo so they don't have to upload it again
     const b = sp.get('from') === 'visual' ? visualHandoff.blob : null; visualHandoff.blob = null;
-    return b ? new File([b], 'item.jpg', { type: 'image/jpeg' }) : null;
+    return b ? [new File([b], 'item.jpg', { type: 'image/jpeg' })] : [];
   });
-  const [preview, setPreview] = useState('');
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState({});
   const [sent, setSent] = useState(null);
-  useEffect(() => { if (!photo) { setPreview(''); return undefined; } const u = URL.createObjectURL(photo); setPreview(u); return () => URL.revokeObjectURL(u); }, [photo]);
+  const proof = useRef(null); const [before] = useState(mineList);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const enough = photos.length > 0 || f.link.trim() || f.details.trim().length >= 8;
 
   const submit = async (e) => {
-    e.preventDefault(); setBusy(true); setErrors({});
+    e.preventDefault(); setErrors({});
+    // A name alone («جاكيت») cannot be found by anybody: one of these three has to say which one.
+    if (!enough) {
+      setErrors({ proof: L('عشان نجيب نفس الحاجة: ضيف صورة، أو لينك، أو اكتب وصفها.', 'So we find the right one: add a photo, a link, or describe it.') });
+      proof.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return;
+    }
+    setBusy(true);
     const fd = new FormData();
     Object.entries({ ...f, source: sp.get('from') || '' }).forEach(([k, v]) => { if (String(v).trim()) fd.set(k, String(v).trim()); });
-    if (photo) fd.set('photo', photo);
+    photos.forEach((p) => fd.append('photos', p));
     try {
       const r = await api('/sourcing', { method: 'POST', body: fd });
       try { localStorage.setItem(CK, JSON.stringify({ name: f.name, phone: f.phone, governorate: f.governorate, city: f.city, address: f.address })); } catch { /* ignore */ }
-      setSent(r);
+      remember({ ...r, title: f.title }); setSent(r); window.scrollTo(0, 0);
     } catch (x) { setErrors(fieldErrors(t, x)); toast({ tone: 'error', title: errorMessage(t, x) }); }
     setBusy(false);
   };
@@ -89,9 +132,11 @@ function RequestForm() {
             <Button variant="outline" icon={Copy} onClick={() => navigator.clipboard?.writeText(link).then(() => toast({ title: t('common.copied') })).catch(() => {})}>{t('req.copy')}</Button>
           </div>
         </div>
+        <div className="mt-4"><OrderPushBanner tokens={[sent.token]} text={L('عاوز يوصلك إشعار أول ما السعر يجهز؟', 'Get a notification when the price is ready?')} /></div>
       </Shell>
     );
   }
+  const [sizeLabel, sizePh] = sizeWords(f.kind, L);
   return (
     <Shell>
       <div className="text-center">
@@ -99,28 +144,29 @@ function RequestForm() {
         <h1 className="mt-4 font-display text-2xl font-bold sm:text-3xl">{t('req.title')}</h1>
         <p className="mt-2 text-muted">{t('req.sub')}</p>
       </div>
+      {before.length > 0 && <Card title={L('طلباتك', 'Your requests')} icon={PackagePlus} className="mt-5"><ul className="divide-y divide-line">{before.slice(0, 5).map((x) => <li key={x.token}><Link to={`/request/${x.token}`} className="flex min-h-12 items-center justify-between gap-3 font-semibold hover:text-[#B03A00]"><span className="truncate">{x.title}</span><span className="shrink-0 text-sm text-muted">{L('تابعه', 'Track')}</span></Link></li>)}</ul></Card>}
       <Promise3 />
-      <form onSubmit={submit} className="mt-6 space-y-4 rounded-3xl border border-line bg-elevated p-5 sm:p-6">
+      <form onSubmit={submit} className="mt-6 space-y-5 rounded-3xl border border-line bg-elevated p-5 sm:p-6">
+        <h2 className="text-lg font-bold">{L('المنتج', 'The item')}</h2>
         <Field label={t('req.what')} error={errors.title}><Input value={f.title} onChange={set('title')} placeholder={t('req.whatPh')} required minLength={3} maxLength={120} /></Field>
-        <Field label={t('req.details')} optional={t('req.optional')}><Textarea rows={3} value={f.details} onChange={set('details')} placeholder={t('req.detailsPh')} maxLength={800} /></Field>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label={t('req.size')} optional={t('req.optional')}><Input value={f.size} onChange={set('size')} maxLength={30} /></Field>
-          <Field label={t('req.color')} optional={t('req.optional')}><Input value={f.color} onChange={set('color')} maxLength={40} /></Field>
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label={t('req.budget')} optional={t('req.optional')}><Input dir="ltr" inputMode="numeric" value={f.budget} onChange={(e) => setF({ ...f, budget: e.target.value.replace(/\D/g, '') })} className="text-start" /></Field>
+        <Chips label={L('نوعه', 'Type')} options={KINDS} value={f.kind} onChange={(kind) => setF({ ...f, kind })} />
+        {f.kind !== 'beauty' && <Chips label={L('لمين؟', 'Who is it for?')} options={AUDIENCES} value={f.audience} onChange={(audience) => setF({ ...f, audience })} />}
+        <div ref={proof} className={cx('space-y-4 rounded-2xl', errors.proof && !enough && 'ring-2 ring-red-500 ring-offset-4')}>
+          {errors.proof && !enough && <p role="alert" className="text-sm font-semibold text-red-700">{errors.proof}</p>}
+          <Photos files={photos} onChange={setPhotos} required />
           <Field label={t('req.link')} optional={t('req.optional')} error={errors.link}><Input dir="ltr" type="url" value={f.link} onChange={set('link')} placeholder="https://" className="text-start" /></Field>
+          <Field label={t('req.details')} optional={t('req.optional')}><Textarea rows={3} value={f.details} onChange={set('details')} placeholder={L('الخامة، الموديل، شفته فين، أي حاجة مميزة فيه…', 'Material, model, where you saw it, anything special…')} maxLength={800} /></Field>
         </div>
-        <div>
-          <p className="mb-1.5 text-sm font-medium">{t('req.photo')} <span className="font-normal text-muted">({t('req.optional')})</span></p>
-          {preview ? (
-            <span className="relative inline-block h-28 w-28 overflow-hidden rounded-xl"><img src={preview} alt="" className="h-full w-full object-cover" /><button type="button" aria-label="remove" onClick={() => setPhoto(null)} className="absolute end-1 top-1 grid h-6 w-6 place-items-center rounded-full bg-black/60 text-white"><X className="h-3.5 w-3.5" /></button></span>
-          ) : (
-            <label className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-xl border border-dashed border-line-strong px-4 text-sm font-semibold hover:bg-fg/[0.04]"><ImagePlus className="h-5 w-5" />{t('req.pickPhoto')}<input type="file" accept="image/*" className="sr-only" onChange={async (e) => { const file = e.target.files?.[0]; if (file) setPhoto(await shrink(file)); e.target.value = ''; }} /></label>
-          )}
-        </div>
-        <hr className="border-line" />
         <div className="grid grid-cols-2 gap-3">
+          <Field label={sizeLabel} optional={t('req.optional')}><Input value={f.size} onChange={set('size')} placeholder={sizePh} maxLength={30} /></Field>
+          <Field label={t('req.color')} optional={t('req.optional')}><Input value={f.color} onChange={set('color')} maxLength={40} /></Field>
+          <Field label={L('الماركة', 'Brand')} optional={t('req.optional')}><Input value={f.brand} onChange={set('brand')} maxLength={60} /></Field>
+          <Field label={L('كام قطعة', 'Quantity')} optional={t('req.optional')}><Input dir="ltr" inputMode="numeric" value={f.qty} onChange={(e) => setF({ ...f, qty: digits(e.target.value).slice(0, 3).replace(/^0+/, '') })} placeholder="1" className="text-start" /></Field>
+        </div>
+        <Field label={t('req.budget')} optional={t('req.optional')}><Input dir="ltr" inputMode="numeric" value={f.budget} onChange={(e) => setF({ ...f, budget: digits(e.target.value).slice(0, 6) })} className="text-start" /></Field>
+        <hr className="border-line" />
+        <h2 className="text-lg font-bold">{L('بياناتك', 'Your details')}</h2>
+        <div className="grid gap-3 sm:grid-cols-2">
           <Field label={t('req.name')} error={errors.name}><Input value={f.name} onChange={set('name')} required minLength={2} autoComplete="name" /></Field>
           <Field label={t('req.phone')} error={errors.phone}><Input dir="ltr" inputMode="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: typePhone(e.target.value) })} placeholder="01XXXXXXXXX" className="text-start" required autoComplete="tel" /></Field>
         </div>
@@ -136,41 +182,117 @@ function RequestForm() {
   );
 }
 
+/** The team asked for something (or he wants to add): the answers go straight into the product's own details. */
+function Complete({ x, act }) {
+  const { t } = useI18n(); const L = useL(); const asked = x.asks.map((a) => a.key); const wants = (k) => asked.includes(k);
+  const start = () => ({ kind: x.kind || '', audience: x.audience || '', brand: x.brand || '', details: x.details || '', link: x.link || '', size: x.size || '', color: x.color || '', qty: x.qty ?? '', budget: x.budget ?? '' });
+  const [f, setF] = useState(start); const [photos, setPhotos] = useState([]); const [busy, setBusy] = useState(false); const [open, setOpen] = useState(asked.length > 0);
+  useEffect(() => { if (asked.length) setOpen(true); }, [asked.length]);
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const submit = async (e) => {
+    e.preventDefault(); setBusy(true);
+    const before = start(); const fd = new FormData();
+    Object.entries(f).forEach(([k, v]) => { if (String(v).trim() && String(v) !== String(before[k])) fd.set(k, String(v).trim()); });
+    photos.forEach((p) => fd.append('photos', p));
+    const ok = await act('/details', fd, L('وصلنا، شكراً', 'Got it, thanks'));
+    setBusy(false); if (ok) { setPhotos([]); setOpen(false); }
+  };
+  const dirty = photos.length > 0 || Object.entries(start()).some(([k, v]) => String(v) !== String(f[k]) && String(f[k]).trim());
+  const show = (k) => !asked.length || wants(k); // when we asked for three things, show three boxes, not nine
+  if (!open) return <Button variant="outline" full icon={PencilLine} onClick={() => { setF(start()); setOpen(true); }}>{L('ضيف صورة أو تفاصيل', 'Add a photo or details')}</Button>;
+  const room = Math.max(0, 6 - x.photos.length);
+  return (
+    <Card title={asked.length ? L('محتاجين منك', 'We need from you') : L('ضيف تفاصيل', 'Add details')} icon={PencilLine} className={asked.length ? '!border-[#F8620A]' : ''}>
+      {asked.length > 0 && <ul className="mb-4 space-y-1.5 text-[15px]">{x.asks.map((a) => <li key={a.key} className="flex items-start gap-2"><span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#F8620A]" />{L(a.label, ASK_EN[a.key])}</li>)}</ul>}
+      <form onSubmit={submit} className="space-y-4">
+        {show('photo') && room > 0 && <Photos files={photos} onChange={setPhotos} max={Math.min(4, room)} required={wants('photo')} />}
+        {show('audience') && <Chips label={L('لمين؟', 'Who is it for?')} options={AUDIENCES} value={f.audience} onChange={(audience) => setF({ ...f, audience })} />}
+        <div className="grid grid-cols-2 gap-3">
+          {show('size') && <Field label={sizeWords(x.kind, L)[0]}><Input value={f.size} onChange={set('size')} maxLength={30} /></Field>}
+          {show('color') && <Field label={t('req.color')}><Input value={f.color} onChange={set('color')} maxLength={40} /></Field>}
+          {show('brand') && <Field label={L('الماركة', 'Brand')}><Input value={f.brand} onChange={set('brand')} maxLength={60} /></Field>}
+          {show('qty') && <Field label={L('كام قطعة', 'Quantity')}><Input dir="ltr" inputMode="numeric" value={f.qty} onChange={(e) => setF({ ...f, qty: digits(e.target.value).slice(0, 3).replace(/^0+/, '') })} className="text-start" /></Field>}
+          {show('budget') && <Field label={t('req.budget')}><Input dir="ltr" inputMode="numeric" value={f.budget} onChange={(e) => setF({ ...f, budget: digits(e.target.value).slice(0, 6) })} className="text-start" /></Field>}
+        </div>
+        {show('link') && <Field label={t('req.link')}><Input dir="ltr" type="url" value={f.link} onChange={set('link')} placeholder="https://" className="text-start" /></Field>}
+        {show('details') && <Field label={t('req.details')}><Textarea rows={3} value={f.details} onChange={set('details')} maxLength={800} /></Field>}
+        <div className="flex gap-2"><Button type="submit" full loading={busy} disabled={!dirty}>{L('ابعت التفاصيل', 'Send details')}</Button>{!asked.length && <Button variant="ghost" onClick={() => setOpen(false)}>{L('إلغاء', 'Cancel')}</Button>}</div>
+      </form>
+    </Card>
+  );
+}
+
+/** The price: yes, no, or «not quite» with a word on what to change, so a high price is not the end of the request. */
+function Quote({ x, act }) {
+  const { t, lang } = useI18n(); const L = useL(); const [busy, setBusy] = useState(''); const [changing, setChanging] = useState(false); const [note, setNote] = useState('');
+  const answer = async (a) => { setBusy(a); await act('/respond', { answer: a, note: a === 'changes' ? note.trim() || undefined : undefined }, t('req.answered')); setBusy(''); };
+  return (
+    <Card className="!border-[#F8620A]">
+      <p className="text-sm text-muted">{L('السعر', 'Price')}</p>
+      <p className="font-display text-3xl font-bold tabular">{formatMoney(x.quotePrice, lang)}</p>
+      {x.quoteDays > 0 && <p className="mt-1 text-[15px]">{L(`يوصلك خلال ${x.quoteDays} ${x.quoteDays > 2 && x.quoteDays < 11 ? 'أيام' : 'يوم'} من موافقتك`, `Arrives within ${x.quoteDays} days of your approval`)}</p>}
+      {x.note && <p className="mt-2 whitespace-pre-line text-[15px] text-muted">{x.note}</p>}
+      {changing ? (
+        <div className="mt-4 space-y-2">
+          <Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder={L('مثال: السعر غالي، أقصى حاجة 700. أو: عاوزها أسود.', 'e.g. too expensive, 700 at most. Or: in black.')} aria-label={L('عاوز تغيّر إيه؟', 'What should change?')} maxLength={600} />
+          <div className="flex gap-2"><Button full loading={busy === 'changes'} disabled={!note.trim()} onClick={() => answer('changes')}>{L('ابعت', 'Send')}</Button><Button variant="ghost" onClick={() => setChanging(false)}>{L('رجوع', 'Back')}</Button></div>
+        </div>
+      ) : (
+        <div className="mt-4 space-y-2">
+          <Button size="lg" full loading={busy === 'accept'} disabled={!!busy} onClick={() => answer('accept')}>{L('موافق، هاتوه', 'Accept, get it for me')}</Button>
+          <div className="grid grid-cols-2 gap-2"><Button variant="outline" disabled={!!busy} onClick={() => setChanging(true)}>{L('اطلب تعديل', 'Ask for a change')}</Button><Button variant="ghost" loading={busy === 'decline'} disabled={!!busy} onClick={() => answer('decline')}>{L('مش محتاجه', 'No thanks')}</Button></div>
+        </div>
+      )}
+      <p className="mt-4 flex items-start gap-2 text-sm text-muted"><Eye className="mt-0.5 h-4 w-4 shrink-0" />{t('req.inspect')}</p>
+    </Card>
+  );
+}
+
 const STEPS = ['new', 'quoted', 'approved', 'ordered', 'arrived', 'delivered'];
 
 function RequestTrack({ token }) {
-  const { t, lang } = useI18n();
-  const toast = useToast();
-  const { data, error, reload } = useApi(`/sourcing/${token}`);
-  const [busy, setBusy] = useState('');
-  const respond = async (accept) => {
-    setBusy(accept ? 'y' : 'n');
-    try { await api(`/sourcing/${token}/respond`, { method: 'POST', body: { accept } }); toast({ title: t('req.answered') }); reload(); } catch (x) { toast({ tone: 'error', title: errorMessage(t, x) }); }
-    setBusy('');
-  };
-  if (error) return <Shell>{error.status === 404 ? <div className="rounded-3xl border border-line bg-elevated p-6 text-center"><p className="font-semibold">{t('track.notFound')}</p><Button className="mt-4" to="/request">{t('req.title')}</Button></div> : <ErrorState error={error} onRetry={reload} compact />}</Shell>;
+  const { t, lang } = useI18n(); const L = useL();
+  const toast = useToast(); const path = `/sourcing/${token}`;
+  const { data, error, reload, mutate } = useApi(path); const [zoom, setZoom] = useState('');
+  // the price or a question can arrive while the page is open
+  useEffect(() => { const id = setInterval(() => { if (document.visibilityState === 'visible') api(path).then(mutate).catch(() => {}); }, 30000); return () => clearInterval(id); }, [path, mutate]);
+  const known = data?.request?.token;
+  useEffect(() => { if (known) remember(data.request); }, [known]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (error?.status === 404) saveMine(mineList().filter((y) => y.token !== token)); }, [error, token]);
+  const act = async (sub, body, done) => { try { mutate(await api(`${path}${sub}`, { method: 'POST', body })); if (done) toast({ title: done }); return true; } catch (x) { toast({ tone: 'error', title: errorMessage(t, x) }); if (x.status === 409) reload(); return false; } };
+  if (error && !data) return <Shell>{error.status === 404 ? <div className="rounded-3xl border border-line bg-elevated p-6 text-center"><p className="font-semibold">{t('track.notFound')}</p><Button className="mt-4" to="/request">{t('req.title')}</Button></div> : <ErrorState error={error} onRetry={reload} compact />}</Shell>;
   if (!data) return <Shell><Skeleton className="h-72 w-full rounded-3xl" /></Shell>;
-  const x = data.request; const cancelled = x.status === 'cancelled'; const idx = Math.max(0, STEPS.indexOf(x.status));
+  const x = data.request; const cancelled = x.status === 'cancelled';
+  const word = (list, v) => { const o = list.find(([k]) => k === v); return o && L(o[1], o[2]); };
+  const facts = [[L('النوع', 'Type'), word(KINDS, x.kind)], [L('لمين', 'For'), word(AUDIENCES, x.audience)], [L('الماركة', 'Brand'), x.brand], [sizeWords(x.kind, L)[0], x.size], [t('req.color'), x.color], [L('الكمية', 'Quantity'), x.qty], [L('الميزانية', 'Budget'), x.budget != null && formatMoney(x.budget, lang)]].filter(([, v]) => v);
+  const quoted = x.status === 'quoted' && x.quotePrice != null;
   return (
     <Shell>
-      <div className="rounded-3xl border border-line bg-elevated p-5 sm:p-6">
-        <p className="text-sm text-muted">{x.number}</p>
-        <h1 className="mt-1 font-display text-xl font-bold">{x.title}</h1>
-        {x.photo && <img src={x.photo} alt="" className="mt-3 h-32 w-32 rounded-xl object-cover" />}
-        <p className={cx('mt-4 inline-flex rounded-full px-3.5 py-1.5 text-sm font-semibold', cancelled ? 'bg-red-100 text-red-700' : x.status === 'delivered' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800')}>{t(`req.s.${x.status}`)}</p>
-        {!cancelled && (
-          <ol className="mt-5 space-y-2">{STEPS.map((s, i) => <li key={s} className={cx('flex items-center gap-3 text-sm', i <= idx ? 'font-semibold' : 'text-muted')}><span className={cx('grid h-6 w-6 place-items-center rounded-full text-xs', i <= idx ? 'bg-primary text-on-primary' : 'bg-secondary')}>{i <= idx ? <Check className="h-3.5 w-3.5" /> : i + 1}</span>{t(`req.s.${s}`)}</li>)}</ol>
-        )}
-        {x.note && <p className="mt-5 rounded-2xl bg-amber-50 p-4 text-sm text-amber-900"><span className="block text-xs font-semibold">{t('req.noteFrom')}</span>{x.note}</p>}
-        {x.status === 'quoted' && x.quotePrice != null && (
-          <div className="mt-5 rounded-2xl border border-line p-4">
-            <p className="text-sm text-muted">{t('req.quote')}</p><p className="text-2xl font-bold tabular">{formatMoney(x.quotePrice, lang)}</p>
-            <div className="mt-3 flex gap-2"><Button loading={busy === 'y'} onClick={() => respond(true)}>{t('req.accept')}</Button><Button variant="outline" loading={busy === 'n'} onClick={() => respond(false)}>{t('req.decline')}</Button></div>
+      <div className="space-y-4">
+        <Card>
+          <div className="flex items-start gap-4">
+            {x.photo && <button type="button" onClick={() => setZoom(x.photo)} className="h-20 w-20 shrink-0 overflow-hidden rounded-2xl bg-surface"><img src={x.photo} alt={x.title} className="h-full w-full object-cover" /></button>}
+            <div className="min-w-0 flex-1"><p className="text-sm text-muted" dir="ltr">{x.number}</p><h1 className="mt-0.5 break-words font-display text-xl font-bold">{x.title}</h1>
+              <p className={cx('mt-2 inline-flex rounded-full px-3 py-1 text-sm font-semibold', cancelled ? 'bg-red-100 text-red-700' : x.status === 'delivered' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900')}>{t(`req.s.${x.status}`)}</p></div>
           </div>
-        )}
-        <p className="mt-5 flex items-start gap-2 rounded-xl bg-surface px-4 py-3 text-sm text-muted"><Eye className="mt-0.5 h-4 w-4 shrink-0" />{t('req.inspect')}</p>
+          {!cancelled && <StepLine steps={[L('مراجعة', 'Review'), L('السعر', 'Price'), L('وافقت', 'Approved'), L('اتطلب', 'Ordered'), L('وصل', 'Arrived'), L('اتسلّم', 'Delivered')]} at={Math.max(0, STEPS.indexOf(x.status))} done={x.status === 'delivered'} />}
+        </Card>
+        {!cancelled && x.status !== 'delivered' && <OrderPushBanner tokens={[x.token]} text={L('عاوز يوصلك إشعار أول ما السعر أو الرد ييجي؟', 'Get a notification when the price or a reply arrives?')} />}
+        {quoted && <Quote x={x} act={act} />}
+        {x.canComplete && x.asks.length > 0 && <Complete x={x} act={act} />}
+        {!quoted && x.quotePrice != null && !cancelled && x.status !== 'new' && x.status !== 'info' && <Card title={L('السعر المتفق عليه', 'Agreed price')} icon={Tag}><p className="text-2xl font-bold tabular">{formatMoney(x.quotePrice, lang)}</p><p className="mt-2 text-sm text-muted">{t('req.inspect')}</p></Card>}
+        {!quoted && x.note && <Card title={t('req.noteFrom')} icon={MessageCircle}><p className="whitespace-pre-line text-[15px]">{x.note}</p></Card>}
+        <Messages x={x} act={act} onZoom={setZoom} title={L('كلّمنا على الطلب', 'Message us')} />
+        <Card title={L('طلبك', 'Your request')} icon={PackagePlus}>
+          {x.photos.length > 0 && <div className="mb-4 grid grid-cols-4 gap-2">{x.photos.map((u) => <button key={u} type="button" onClick={() => setZoom(u)} className="aspect-square overflow-hidden rounded-xl bg-surface"><img src={u} alt={L('صورة المنتج', 'Item photo')} loading="lazy" className="h-full w-full object-cover" /></button>)}</div>}
+          {facts.length > 0 && <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-[15px]">{facts.map(([k, v]) => <div key={k} className="min-w-0"><dt className="text-[13px] text-muted">{k}</dt><dd className="break-words font-semibold">{v}</dd></div>)}</dl>}
+          {x.details && <p className="mt-3 whitespace-pre-line break-words text-[15px]">{x.details}</p>}
+          {x.link && <a href={x.link} target="_blank" rel="noreferrer nofollow" className="mt-3 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-[#B03A00]"><ExternalLink className="h-4 w-4" />{t('req.link')}</a>}
+          {x.canComplete && !x.asks.length && <div className="mt-4"><Complete x={x} act={act} /></div>}
+        </Card>
+        <Button variant="ghost" icon={MessageCircle} href={`https://wa.me/${SALES_WHATSAPP}?text=${encodeURIComponent(`${x.number}`)}`} target="_blank" rel="noreferrer">{t('track.waUs')}</Button>
       </div>
-      <div className="mt-4"><Button variant="ghost" icon={MessageCircle} href={`https://wa.me/${SALES_WHATSAPP}?text=${encodeURIComponent(`${x.number}`)}`} target="_blank" rel="noreferrer">{t('track.waUs')}</Button></div>
+      <Sheet open={!!zoom} onClose={() => setZoom('')} title={x.title} size="lg" side="auto" desktop="center">{zoom && <img src={zoom} alt={x.title} className="mx-auto max-h-[75dvh] rounded-2xl object-contain" />}</Sheet>
     </Shell>
   );
 }
@@ -179,5 +301,5 @@ export default function Request() {
   const { lang } = useI18n();
   useTitle(lang === 'ar' ? 'نوفرهالك' : 'Find it for me');
   const { token } = useParams();
-  return token ? <RequestTrack token={token} /> : <RequestForm />;
+  return token ? <RequestTrack key={token} token={token} /> : <RequestForm />;
 }

@@ -24,6 +24,10 @@ import { GiftRows, AppliedOffers } from '../../components/promo/CartOffers.jsx';
 import SmartImage from '../../components/ui/SmartImage.jsx';
 import { areaLooksReal } from '../../lib/areaCheck.js';
 import { followGov, govCodesOfArea, GOV_CODE_BY_AR } from '../../lib/egyptAreas.js';
+import { ask } from '../../lib/ask.js';
+import { areasFor, readShipTo } from '../../lib/shipTo.js';
+import ShipTo from '../../components/market/ShipTo.jsx';
+import { markCheckout } from '../../components/market/WhyLeft.jsx';
 import AreaCombobox from '../../components/market/AreaCombobox.jsx';
 import { CheckoutLocationPicker, reverseGeocode } from '../../components/ui/MapView.jsx';
 import { useToast } from '../../components/ui/Toast.jsx';
@@ -40,8 +44,7 @@ const nzArea = (v) => ` ${String(v || '').toLocaleLowerCase('ar-EG').replace(/[\
 /** Longest listed area whose whole name appears in the text (null if none); `skip` = the name already chosen. */
 const areaInText = (areas, gov, text, skip = '') => {
   const t = nzArea(text); let best = null;
-  for (const a of areas) {
-    if (a.governorate && a.governorate !== '*' && a.governorate !== gov) continue;
+  for (const a of areasFor(areas, gov)) {
     const n = nzArea(a.name); if (n.trim().length < 3 || n.trim() === nzArea(skip).trim()) continue;
     if (t.includes(n) && (!best || n.length > nzArea(best.name).length)) best = a;
   }
@@ -59,7 +62,9 @@ export default function MarketCheckout() {
   const toast = useToast();
   const [saved, setSaved] = useLocalState('souqna.customer', { name: '', phone: '', governorate: 'Qalyubia', city: '', address: '' });
   // The saved customer can be partial (e.g. only {city}) or hold non-strings from an older build: fill every field so the form never holds undefined (.trim() on it crashed the page).
-  const [form, setForm] = useState(() => ({ name: '', phone: '', governorate: 'Qalyubia', city: '', address: '', ...Object.fromEntries(Object.entries(saved && typeof saved === 'object' ? saved : {}).filter(([, v]) => typeof v === 'string')), notes: '' }));
+  const [form, setForm] = useState(() => ({ name: '', phone: '', governorate: 'Qalyubia', city: '', address: '', ...Object.fromEntries(Object.entries(saved && typeof saved === 'object' ? saved : {}).filter(([, v]) => typeof v === 'string')), ...(typeof saved?.city === 'string' && saved.city.trim() ? {} : readShipTo() || {}), notes: '' })); // the place chosen on the product page or in the basket comes along
+  const [askPlace] = useState(() => !form.city.trim()); // phones: the delivery price is asked for and shown at the top
+  useEffect(() => { if (cart.items.length) markCheckout(true); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const { buyer } = useBuyer() || {};
   const [myAddrs, setMyAddrs] = useState([]);
   useEffect(() => {
@@ -152,9 +157,9 @@ export default function MarketCheckout() {
     let alive = true;
     if (!groups.length) { setQuotes(null); return () => { alive = false; }; }
     setQuotes(null);
-    const ask = (group, code) => api(`/stores/${group.slug}/quote`, { method: 'POST', body: { items: group.items.map((l) => ({ productId: l.productId, variantId: l.variantId, color: l.color || null, size: l.size || null, qty: l.qty })), gifts: loadGifts(group.slug), ...(code ? { coupon: code } : {}), ...(phoneForQuote ? { phone: phoneForQuote } : {}) } });
+    const askQuote = (group, code) => ask(`/stores/${group.slug}/quote`, { items: group.items.map((l) => ({ productId: l.productId, variantId: l.variantId, color: l.color || null, size: l.size || null, qty: l.qty })), gifts: loadGifts(group.slug), ...(code ? { coupon: code } : {}), ...(phoneForQuote ? { phone: phoneForQuote } : {}) }, { alive: () => alive });
     (async () => {
-      let rows = await Promise.all(groups.map(async (group) => [group.slug, await ask(group, appliedCode)]));
+      let rows = await Promise.all(groups.map(async (group) => [group.slug, await askQuote(group, appliedCode)]));
       let used = Object.fromEntries(groups.map((g) => [g.slug, appliedCode || null]));
       if (appliedCode) {
         const ok = rows.filter(([, qt]) => qt.coupon);
@@ -166,7 +171,7 @@ export default function MarketCheckout() {
         // A fixed-amount / free-delivery Twist code is one gift per basket: give it to the biggest store only.
         if (ok.length > 1 && ok.some(([, qt]) => qt.coupon.source === 'platform' && qt.coupon.type !== 'percentage')) {
           const best = ok.reduce((m, r) => (r[1].subtotal > m[1].subtotal ? r : m))[0];
-          rows = await Promise.all(rows.map(async ([slug, qt]) => (qt.coupon && slug !== best ? [slug, await ask(groups.find((g) => g.slug === slug), null)] : [slug, qt])));
+          rows = await Promise.all(rows.map(async ([slug, qt]) => (qt.coupon && slug !== best ? [slug, await askQuote(groups.find((g) => g.slug === slug), null)] : [slug, qt])));
           used = Object.fromEntries(rows.map(([slug, qt]) => [slug, qt.coupon ? appliedCode : null]));
         } else used = Object.fromEntries(rows.map(([slug, qt]) => [slug, qt.coupon ? appliedCode : null]));
         if (alive) setCouponMsg('');
@@ -176,22 +181,25 @@ export default function MarketCheckout() {
     return () => { alive = false; };
   }, [groupKey, ar, quoteVersion, appliedCode, phoneForQuote]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const [govFees, setGovFees] = useState({}); // governorates with one fixed delivery price
+  // outside the price sheet the governorate alone is enough for a price: no need to type the area first
+  const quoteCity = form.city.trim().length >= 2 ? form.city.trim() : form.governorate !== 'Qalyubia' && govFees[form.governorate] ? t(`gov.${form.governorate}`) : '';
   useEffect(() => {
     let alive = true;
-    if (!groups.length || form.city.trim().length < 2) { setDeliveryQuote(null); setMixedInfo(null); return () => { alive = false; }; }
+    if (!groups.length || !quoteCity) { setDeliveryQuote(null); setMixedInfo(null); return () => { alive = false; }; }
     setDeliveryQuote(null);
     const timer = setTimeout(() => {
-      api('/marketplace/delivery-fee', { method: 'POST', body: { governorate: form.governorate, city: form.city.trim(), shipments: shipMode, ...(phoneForQuote ? { phone: phoneForQuote } : {}), stores: groups.map((g) => ({ slug: g.slug, gifts: loadGifts(g.slug), items: g.items.map((l) => ({ productId: l.productId, variantId: l.variantId, color: l.color || null, size: l.size || null, qty: l.qty })), ...(codes[g.slug] ? { coupon: codes[g.slug] } : {}) })) } })
+      ask('/marketplace/delivery-fee', { governorate: form.governorate, city: quoteCity, shipments: shipMode, ...(phoneForQuote ? { phone: phoneForQuote } : {}), stores: groups.map((g) => ({ slug: g.slug, gifts: loadGifts(g.slug), items: g.items.map((l) => ({ productId: l.productId, variantId: l.variantId, color: l.color || null, size: l.size || null, qty: l.qty })), ...(codes[g.slug] ? { coupon: codes[g.slug] } : {}) })) }, { alive: () => alive })
         .then((fee) => { if (alive) { setDeliveryQuote(fee); setQuotedMode(shipMode); setMixedInfo(fee.mixed || null); if (!fee.mixed) setShipMode('together'); } })
         .catch(() => { if (alive) setError(ar ? 'مش قادرين نحدد رسوم التوصيل للمنطقة دي. جرّب تاني.' : 'We could not calculate delivery for this area. Please try again.'); });
     }, 300);
     return () => { alive = false; clearTimeout(timer); };
-  }, [groupKey, ar, form.governorate, form.city, quoteVersion, JSON.stringify(codes), phoneForQuote, shipMode]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [groupKey, ar, form.governorate, quoteCity, quoteVersion, JSON.stringify(codes), phoneForQuote, shipMode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [areas, setAreas] = useState([]);
   const [areaDoubt, setAreaDoubt] = useState(false); // the typed area does not look like a place: ask once before ordering
   const [areaOk, setAreaOk] = useState(''); // the area text the shopper confirmed
-  useEffect(() => { let alive = true; api('/marketplace/delivery-areas').then((d) => { if (alive) setAreas((d?.areas || []).map((x) => ({ ...x, name: x?.name || x?.city })).filter((x, i, arr) => x.name && arr.findIndex((y) => y.name === x.name) === i)); }).catch(() => {}); return () => { alive = false; }; }, []);
+  useEffect(() => { let alive = true; api('/marketplace/delivery-areas').then((d) => { if (alive) setGovFees(d?.governorates || {}); if (alive) setAreas((d?.areas || []).map((x) => ({ ...x, name: x?.name || x?.city })).filter((x, i, arr) => x.name && arr.findIndex((y) => y.name === x.name) === i)); }).catch(() => {}); return () => { alive = false; }; }, []);
   // the governorate follows the area the shopper picks or types (when it names a place of one other governorate); changing the governorate by hand afterwards is left alone
   const govAuto = useRef(null); // what the area changed the governorate from / to, so half-typed names never leave a wrong governorate behind
   const zoneNames = useMemo(() => new Set(areas.map((x) => String(x.name || '').trim())), [areas]);
@@ -286,6 +294,10 @@ export default function MarketCheckout() {
   };
   const removeCode = () => { try { localStorage.removeItem('twist.pending.coupon'); localStorage.removeItem('twist.pending.gift'); } catch { /* ok */ } setAppliedCode(null); setCouponMsg(''); setCodeInput(''); };
 
+  const waiting = !hasErrors && Boolean(groups.length) && Boolean(quoteCity) && (!quotes || !deliveryQuote);
+  const [slow, setSlow] = useState(false); // the answer is late: offer the shopper a way to ask again
+  useEffect(() => { setSlow(false); if (!waiting) return undefined; const id = setTimeout(() => setSlow(true), 6000); return () => clearTimeout(id); }, [waiting, quoteVersion]);
+
   const placeOrder = async (event) => {
     event.preventDefault(); setError('');
     const missing = missingFields();
@@ -311,6 +323,7 @@ export default function MarketCheckout() {
       journeyLog('order', (result.orders || []).map((o) => o.number).join(', '));
       for (const order of result.orders) rememberOrder({ number: order.number, token: order.trackToken, store: order.store?.[lang] || order.store?.ar || order.storeSlug });
       syncOrderPush(result.orders.map((order) => order.trackToken).filter(Boolean));
+      markCheckout(false);
       cart.clear();
       try { localStorage.removeItem('twist.pending.coupon'); localStorage.removeItem('twist.pending.gift'); } catch { /* ok */ }
       navigate('/market-order-success', { replace: true, state: { orders: result.orders, name: form.name.split(' ')[0], phone, autoOpenWa: true } });
@@ -335,14 +348,14 @@ export default function MarketCheckout() {
 
   const firstLine = cart.items[0];
   const pieces = cart.items.reduce((n, l) => n + l.qty, 0);
-  const banhaFee = areas.find((a) => a.name === 'بنها')?.fee;
+  const fromFee = areas.length && form.governorate === 'Qalyubia' ? Math.min(...areas.map((a) => a.fee)) : 0; // the price sheet is for places around Banha only
   const knowShipping = quotes && deliveryQuote && !feePending;
   const shipText = knowShipping ? (shipping ? formatMoney(shipping, lang) : (ar ? 'مجاني' : 'Free'))
-    : feePending ? (ar ? 'فريق تويست هيبلغك بالسعر الأول' : 'Twist confirms it with you first')
-      : (ar ? `حسب منطقتك${banhaFee ? ` (بنها ${formatMoney(banhaFee, lang)})` : ''}` : `by area${banhaFee ? ` (Banha ${formatMoney(banhaFee, lang)})` : ''}`);
-  const payable = quotes ? formatMoney(knowShipping ? total : subtotal - discount, lang) : '…';
+    : feePending ? (ar ? 'متاح، وهنتفق معاك عليه' : 'available, agreed with you')
+      : (ar ? `حسب منطقتك${fromFee ? `، من ${formatMoney(fromFee, lang)}` : ''}` : `by area${fromFee ? `, from ${formatMoney(fromFee, lang)}` : ''}`);
+  const payable = formatMoney(!quotes ? cart.subtotal : knowShipping ? total : subtotal - discount, lang); // the basket's own prices until the server answers: never «…»
   const shopsText = ar ? (groups.length === 2 ? 'محلين' : `${groups.length} ${groups.length > 10 ? 'محل' : 'محلات'}`) : `${groups.length} stores`;
-  const canSubmit = Boolean(quotes) && !hasErrors && !(mixedInfo && quotedMode !== shipMode);
+  const canSubmit = !hasErrors && !(mixedInfo && quotedMode !== shipMode);
 
   return <div className="min-h-dvh"><MarketHeader bottomNav={false} /><main className="container max-w-6xl py-7 sm:py-10">
     <Link to="/market-cart" className="mb-5 inline-flex items-center gap-2 text-sm font-medium text-muted hover:text-fg"><ArrowRight className="h-4 w-4 rtl:rotate-0 ltr:rotate-180" />{ar ? 'الرجوع للسلة' : 'Back to basket'}</Link>
@@ -358,6 +371,7 @@ export default function MarketCheckout() {
         </div>
         <div className="shrink-0 text-end"><p className="text-[11px] text-muted">{knowShipping ? (ar ? 'الإجمالي' : 'Total') : (ar ? 'المنتجات' : 'Items')}</p><p className="text-lg font-bold tabular">{payable}</p></div>
       </div>
+      {askPlace && <ShipTo className="mt-3 !bg-surface" value={{ governorate: form.governorate, city: form.city }} onChange={(p) => { setAreaTouched(true); clearErr('city'); setPinnedArea(''); govAuto.current = null; setForm((f) => ({ ...f, ...p })); }} />}
       <p className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-[13px] font-semibold text-emerald-800"><Banknote className="h-4 w-4 shrink-0" />{ar ? 'مش هتدفع حاجة دلوقتي. قيس وعاين مع المندوب وبعدها ادفع كاش.' : 'Nothing to pay now. Try it on with the courier, then pay cash.'}</p>
     </section>
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
@@ -371,7 +385,7 @@ export default function MarketCheckout() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label={ar ? 'المحافظة' : 'Governorate'}><Select value={form.governorate} onChange={set('governorate')}>{GOVERNORATES.map((g) => <option key={g} value={g}>{t(`gov.${g}`)}</option>)}</Select></Field>
           <Field id="co-city" label={ar ? 'المنطقة' : 'Area'} hint={pinnedArea ? (ar ? `حددنا منطقتك من الدبوس: ${pinnedArea}. لو غلط غيّرها.` : `Area set from your pin: ${pinnedArea}. Change it if wrong.`) : undefined}>
-            <AreaCombobox id="co-city" invalid={Boolean(fieldErr.city)} areas={sortedAreas} value={form.city} lang={lang}
+            <AreaCombobox id="co-city" invalid={Boolean(fieldErr.city)} areas={areasFor(sortedAreas, form.governorate)} govFees={govFees} gov={form.governorate} value={form.city} lang={lang}
               onText={(v, govName) => { setAreaTouched(true); clearErr('city'); setAreaDoubt(false); setPinnedArea(''); setPinChoices([]); const g = govName ? GOV_CODE_BY_AR[govName] : null; if (g) govAuto.current = null; setForm((f) => ({ ...f, city: v, ...(g ? { governorate: g } : {}) })); }}
               onPick={(a) => { setAreaTouched(true); clearErr('city'); setPinnedArea(''); setForm((f) => ({ ...f, city: a.name })); if (a.lat != null && a.lng != null) setCoords({ lat: a.lat, lng: a.lng }); }} />
             {fieldErr.city && <p role="alert" className="mt-1.5 text-[13px] font-medium text-sale">{fieldErr.city}</p>}
@@ -395,8 +409,8 @@ export default function MarketCheckout() {
             {areaGuess && <button type="button" onClick={() => { setError(''); setPinnedArea(''); setForm((f) => ({ ...f, city: areaGuess.name })); if (areaGuess.lat != null && areaGuess.lng != null) setCoords({ lat: areaGuess.lat, lng: areaGuess.lng }); }} className="mt-1.5 block w-full rounded-lg border border-brand/30 bg-brand/5 px-3 py-2 text-start text-xs font-semibold leading-5 text-brand">{ar ? `شايفين «${areaGuess.name}» في عنوانك. دوس هنا لو دي منطقتك وهنحسب التوصيل ليها.` : `We see “${areaGuess.name}” in your address. Tap here if that is your area and we will price delivery to it.`}</button>}
             {areaDoubt && areaOk !== form.city.trim() && <button type="button" onClick={() => { setError(''); setAreaOk(form.city.trim()); setAreaDoubt(false); }} className="mt-1.5 block w-full rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-start text-xs font-semibold text-amber-800">{ar ? `أكّد: «${form.city.trim()}» هي منطقتي` : `Confirm: "${form.city.trim()}" is my area`}</button>}
             {deliveryQuote && (feePending
-              ? <p role="status" className="mt-1.5 rounded-lg bg-secondary px-3 py-2 text-xs font-semibold leading-5 text-on-secondary">{deliveryQuote.reason === 'shop_location' ? (ar ? 'طلبك من أكتر من محل. كمّل الطلب وفريق تويست هيتواصل مع حضرتك لتأكيد سعر الشحن قبل ما يتشحن.' : 'Your basket spans several shops. Place the order and the Twist team will contact you to confirm shipping before it ships.') : (ar ? 'منطقتك برّه جدول التوصيل الثابت، ولسه بنوصّل لها. كمّل الطلب عادي، وفريق تويست هيتواصل مع حضرتك على الموبايل لتأكيد سعر الشحن قبل ما الطلب يتشحن، وانت اللي توافق عليه.' : 'Your area is outside our fixed delivery list, but we still deliver there. Place the order as usual: the Twist team will contact you on your phone to confirm the shipping cost before anything ships, and you decide whether to accept it.')}</p>
-              : deliveryQuote.fee > 0 && <p role="status" className="mt-1.5 text-xs font-medium text-brand">{ar ? `التوصيل لمنطقتك: ${formatMoney(deliveryQuote.fee, lang)}` : `Delivery to your area: ${formatMoney(deliveryQuote.fee, lang)}`}</p>)}
+              ? <p role="status" className="mt-1.5 rounded-lg bg-secondary px-3 py-2 text-xs font-semibold leading-5 text-on-secondary">{deliveryQuote.reason === 'shop_location' ? (ar ? 'طلبك من أكتر من محل. كمّل الطلب وفريق تويست هيتواصل مع حضرتك لتأكيد سعر الشحن قبل ما يتشحن.' : 'Your basket spans several shops. Place the order and the Twist team will contact you to confirm shipping before it ships.') : (ar ? 'أيوه، بنوصّل لمكانك. كمّل طلبك، وهنتفق معاك على الشحن على الموبايل قبل ما يتحرك.' : 'Your area is outside our fixed delivery list, but we still deliver there. Place the order as usual: the Twist team will contact you on your phone to confirm the shipping cost before anything ships, and you decide whether to accept it.')}</p>
+              : deliveryQuote.fee > 0 && <p role="status" className="mt-1.5 text-xs font-medium text-brand">{ar ? `التوصيل لمنطقتك: ${formatMoney(deliveryQuote.fee, lang)}` : `Delivery to your area: ${formatMoney(deliveryQuote.fee, lang)}`}{form.city.trim() === 'بنها' && fromFee < deliveryQuote.fee && (ar ? `. اختار حيّك من القايمة، التوصيل جوه بنها من ${formatMoney(fromFee, lang)}` : `. Pick your neighbourhood: from ${formatMoney(fromFee, lang)} inside Banha`)}</p>)}
           </Field>
           <Field id="co-address" error={fieldErr.address} label={ar ? 'العنوان بالتفصيل' : 'Full address'} className="sm:col-span-2" hint={ar ? 'الشارع ورقم العمارة والدور وأقرب علامة مميزة' : 'Street, building, floor and a nearby landmark'}><Textarea rows={2} autoComplete="street-address" value={form.address} onChange={set('address')} required minLength={6} /></Field>
           <div className="sm:col-span-2">
@@ -417,7 +431,7 @@ export default function MarketCheckout() {
             <Banknote className="h-6 w-6 shrink-0" />
             <span>
               <strong className="block">{ar ? 'الدفع عند الاستلام' : 'Cash on delivery'}</strong>
-              <span className="text-sm text-muted">{feePending ? (ar ? 'فريق تويست هيبلغك بمصاريف الشحن قبل ما المندوب يتحرك.' : 'The Twist team will tell you the shipping cost before the courier moves.') : (ar ? 'بتدفع إجمالي الطلب مرة واحدة لمندوب Twist.' : 'Pay the order total once to the Twist courier.')}</span>
+              <span className="text-sm text-muted">{feePending ? (ar ? 'الشحن هنتفق معاك عليه على الموبايل قبل ما المندوب يتحرك.' : 'The Twist team will tell you the shipping cost before the courier moves.') : (ar ? 'بتدفع إجمالي الطلب مرة واحدة لمندوب Twist.' : 'Pay the order total once to the Twist courier.')}</span>
             </span>
           </div>
           <div className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800">
@@ -430,7 +444,7 @@ export default function MarketCheckout() {
         {maxDays > 1 && !mixedInfo && <p className="rounded-xl bg-secondary px-3 py-2.5 text-center text-[13px] font-semibold text-on-secondary" role="status">{groups.length > 1 ? groups.map((g) => { const p = promiseOf(g.slug); return `${g.name?.[lang] || g.name?.ar || g.slug}: ${p.max > p.min ? (ar ? `من ${p.min} لـ ${p.max} أيام` : `${p.min}–${p.max} days`) : p.min === 1 ? (ar ? 'يوم' : '1 day') : (ar ? `${p.min} أيام` : `${p.min} days`)}`; }).join(' · ') : daysText(minDaysAll, ar, maxDays)}</p>}
         {error && <p role="alert" className="rounded-xl bg-sale/10 p-3 text-sm text-sale">{error}</p>}
         <Button type="submit" size="lg" full loading={busy} disabled={!canSubmit}>{feePending ? (ar ? `إرسال الطلب · ${formatMoney(subtotal, lang)} منتجات` : `Place order · ${formatMoney(subtotal, lang)} items`) : groups.length > 1 ? (ar ? `تأكيد الطلب من ${shopsText} · ${payable}` : `Confirm ${groups.length} orders · ${formatMoney(total, lang)}`) : (ar ? `تأكيد الطلب · ${payable}` : `Place order · ${payable}`)}</Button>
-        {!hasErrors && (!quotes || !deliveryQuote) && <p role="status" className="text-center text-xs font-medium text-brand">{form.city.trim().length < 2 ? (ar ? 'اكتب منطقتك فوق وهيظهرلك سعر التوصيل والإجمالي.' : 'Enter your area above to see the delivery fee and the total.') : (ar ? 'بنحسب رسوم التوصيل…' : 'Working out the delivery fee…')}</p>}
+        {!hasErrors && (!quotes || !deliveryQuote) && <p role="status" className="text-center text-xs font-medium text-brand">{form.city.trim().length < 2 ? (ar ? 'اكتب منطقتك فوق وهيظهرلك سعر التوصيل والإجمالي.' : 'Enter your area above to see the delivery fee and the total.') : (ar ? 'بنحسب رسوم التوصيل…' : 'Working out the delivery fee…')}{form.city.trim().length >= 2 && slow && <button type="button" onClick={() => { setError(''); setQuoteVersion((v) => v + 1); }} className="ms-2 inline-flex h-9 items-center rounded-lg border border-brand/40 px-3 font-bold">{ar ? 'احسب تاني' : 'Try again'}</button>}</p>}
         <p className="flex items-center justify-center gap-2 text-xs text-muted"><Lock className="h-3.5 w-3.5" />{ar ? 'بياناتك بتتستخدم لتوصيل طلبك والتواصل معاك عليه.' : 'We use your details to deliver this order and contact you about it.'}</p>
       </form>
       <aside className="h-fit min-w-0 rounded-3xl border border-line bg-elevated p-5 sm:p-6 lg:sticky lg:top-24 lg:col-span-5"><h2 className="mb-5 flex items-center gap-2 font-semibold"><ShoppingBag className="h-5 w-5" />{ar ? 'ملخص الطلبات' : 'Order summary'}</h2>
@@ -449,7 +463,7 @@ export default function MarketCheckout() {
           )}
           {couponMsg && <p role="alert" className="mt-2 text-[13px] font-medium text-sale">{couponMsg}</p>}
         </div>
-        <div className="mt-4 space-y-2 border-t border-line pt-4 text-sm"><div className="flex justify-between"><span className="text-muted">{ar ? 'المنتجات' : 'Items'}</span><span>{quotes ? formatMoney(subtotal, lang) : '…'}</span></div>{campSaved > 0 && <div className="flex justify-between text-success"><span>{ar ? 'خصم الحملة' : 'Sale discount'}</span><span>- {formatMoney(campSaved, lang)}</span></div>}{promoSaved > 0 && <div className="flex justify-between text-success"><span>{ar ? 'خصم العروض' : 'Offers discount'}</span><span>- {formatMoney(promoSaved, lang)}</span></div>}{codeSaved > 0 && <div className="flex justify-between text-success"><span>{ar ? 'خصم الكود' : 'Code discount'}</span><span>- {formatMoney(codeSaved, lang)}</span></div>}<div className="flex justify-between"><span className="text-muted">{ar ? `توصيل Twist إلى ${form.city || 'منطقتك'}` : `Twist delivery to ${form.city || 'your area'}`}</span><span className={feePending ? 'text-right text-xs font-semibold text-amber-700' : ''}>{quotes && deliveryQuote ? (feePending ? (ar ? 'فريق تويست هيبلغك بالسعر' : 'The Twist team will tell you') : shipping ? formatMoney(shipping, lang) : (ar ? 'مجاني' : 'Free')) : '…'}</span></div><div className="flex justify-between text-lg font-bold"><span>{ar ? (feePending ? 'الإجمالي (بدون الشحن)' : 'الإجمالي') : (feePending ? 'Total (excl. shipping)' : 'Total')}</span><span>{quotes && deliveryQuote ? formatMoney(total, lang) : '…'}</span></div></div>
+        <div className="mt-4 space-y-2 border-t border-line pt-4 text-sm"><div className="flex justify-between"><span className="text-muted">{ar ? 'المنتجات' : 'Items'}</span><span>{quotes ? formatMoney(subtotal, lang) : '…'}</span></div>{campSaved > 0 && <div className="flex justify-between text-success"><span>{ar ? 'خصم الحملة' : 'Sale discount'}</span><span>- {formatMoney(campSaved, lang)}</span></div>}{promoSaved > 0 && <div className="flex justify-between text-success"><span>{ar ? 'خصم العروض' : 'Offers discount'}</span><span>- {formatMoney(promoSaved, lang)}</span></div>}{codeSaved > 0 && <div className="flex justify-between text-success"><span>{ar ? 'خصم الكود' : 'Code discount'}</span><span>- {formatMoney(codeSaved, lang)}</span></div>}<div className="flex justify-between"><span className="text-muted">{ar ? `توصيل Twist إلى ${form.city || 'منطقتك'}` : `Twist delivery to ${form.city || 'your area'}`}</span><span className={feePending ? 'text-right text-xs font-semibold text-muted' : ''}>{quotes && deliveryQuote ? (feePending ? (ar ? 'هنتفق معاك عليه' : 'The Twist team will tell you') : shipping ? formatMoney(shipping, lang) : (ar ? 'مجاني' : 'Free')) : '…'}</span></div><div className="flex justify-between text-lg font-bold"><span>{ar ? (feePending ? 'الإجمالي (بدون الشحن)' : 'الإجمالي') : (feePending ? 'Total (excl. shipping)' : 'Total')}</span><span>{quotes && deliveryQuote ? formatMoney(total, lang) : '…'}</span></div></div>
         {deliveryQuote?.breakdown && !feePending && <details className="mt-4"><summary className="cursor-pointer list-none text-xs font-medium text-muted">{ar ? 'تفاصيل مسار التوصيل' : 'Delivery route details'}</summary><div className="mt-3"><DeliveryBreakdown breakdown={deliveryQuote.breakdown} dest={coords} lang={lang} /></div></details>}
       </aside>
     </div>

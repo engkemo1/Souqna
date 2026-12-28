@@ -14,3 +14,6 @@ export function scoreOf(s = {}) {
   const score = Math.min(100, p);
   return { score, heat: score >= 60 ? 'hot' : score >= 30 ? 'warm' : 'cold' };
 }
+
+/** Why the shopper went back from the checkout, in their own tap (asked once in the basket). */
+export const LEFT_REASONS = { shipping: 'مصاريف الشحن', price: 'السعر', size: 'مش متأكد من المقاس', trust: 'عايز أتأكد من المحل', later: 'بفكر وهرجع', other: 'حاجة تانية' };

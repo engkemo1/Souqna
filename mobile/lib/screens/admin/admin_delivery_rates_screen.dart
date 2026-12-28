@@ -6,6 +6,7 @@ import '../../data/admin_repository.dart';
 import '../../theme.dart';
 import '../../widgets/app_chrome.dart';
 import '../../widgets/app_states.dart';
+import '../../util/egypt_areas.dart';
 
 String _s(Object? v) => v == null ? '' : '$v';
 num? _n(Object? v) => v is num ? v : num.tryParse(_s(v).trim());
@@ -36,11 +37,15 @@ class _AdminDeliveryRatesScreenState extends State<AdminDeliveryRatesScreen> {
   final _mSame = TextEditingController();
   final _mFarKm = TextEditingController();
   final _sampleKm = TextEditingController(text: '5');
+  final _allGov = TextEditingController();
+  Map<String, dynamic> _suggested = const {}; // market prices, only a starting point
+  Map<String, dynamic> _agreed = const {}; // what customers agreed to by phone
+  final Map<String, TextEditingController> _govFee = {for (final g in kGovernorates) g.$1: TextEditingController()};
   String _busy = '';
 
   @override
   void dispose() {
-    for (final c in [_freeOver, _base, _incKm, _perKm, _stopFee, _zoneFee, _mExtra, _mFar, _mSame, _mFarKm, _sampleKm]) {
+    for (final c in [_allGov, ..._govFee.values, _freeOver, _base, _incKm, _perKm, _stopFee, _zoneFee, _mExtra, _mFar, _mSame, _mFarKm, _sampleKm]) {
       c.dispose();
     }
     super.dispose();
@@ -56,6 +61,12 @@ class _AdminDeliveryRatesScreenState extends State<AdminDeliveryRatesScreen> {
     final pr = r['pricing'] is Map ? Map<String, dynamic>.from(r['pricing'] as Map) : <String, dynamic>{};
     final ms = r['multiStore'] is Map ? Map<String, dynamic>.from(r['multiStore'] as Map) : <String, dynamic>{};
     _items = (r['items'] is List ? r['items'] as List : const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+    final gf = r['governorateFees'];
+    _suggested = r['suggestedFees'] is Map ? Map<String, dynamic>.from(r['suggestedFees'] as Map) : const {};
+    _agreed = r['agreedFees'] is Map ? Map<String, dynamic>.from(r['agreedFees'] as Map) : const {};
+    for (final e in _govFee.entries) {
+      e.value.text = gf is Map ? _s(gf[e.key]) : '';
+    }
     _freeOn = free['enabled'] == true;
     _freeOver.text = _s(free['over'] ?? 0);
     _base.text = _s(pr['baseFee']);
@@ -127,6 +138,39 @@ class _AdminDeliveryRatesScreenState extends State<AdminDeliveryRatesScreen> {
     }, 'اتحفظت طريقة الحساب');
   }
 
+  Future<void> _saveGovs() async {
+    final fees = <String, int>{};
+    for (final e in _govFee.entries) {
+      final text = e.value.text.trim();
+      final n = text.isEmpty ? 0 : _n(text);
+      if (n == null || n < 0 || n > 5000) return _say('راجع سعر ${govName(e.key)}.');
+      fees[e.key] = n.toInt();
+    }
+    await _run('govs', () => context.read<AdminRepository>().saveGovernorateFees(fees), 'اتحفظ. السعر بقى بيظهر للعميل على طول');
+  }
+
+  /// The same price for every governorate that has none yet (Qalyubia keeps its own list).
+  void _fillGovs() {
+    final n = _n(_allGov.text);
+    if (n == null || n <= 0) return _say('اكتب السعر الأول.');
+    setState(() {
+      for (final e in _govFee.entries) {
+        if (e.key != 'Qalyubia' && e.value.text.trim().isEmpty) e.value.text = '${n.toInt()}';
+      }
+    });
+  }
+
+  void _suggestGovs() => setState(() {
+        for (final e in _govFee.entries) {
+          if (e.value.text.trim().isEmpty) e.value.text = _s(_suggested[e.key]);
+        }
+      });
+
+  String? _agreedText(String gov) {
+    final a = _agreed[gov];
+    return a is Map ? 'آخر اتفاق ${a['last']} ج.م' : null;
+  }
+
   Future<void> _saveMulti() async {
     final v = [_mExtra, _mFar, _mSame, _mFarKm].map((c) => _n(c.text)).toList();
     if (v.any((e) => e == null || e < 0)) return _say('كمّل كل الخانات بأرقام صحيحة.');
@@ -177,6 +221,34 @@ class _AdminDeliveryRatesScreenState extends State<AdminDeliveryRatesScreen> {
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(14, 12, 14, 110),
               children: [
+                _card(
+                  icon: LucideIcons.mapPin,
+                  title: 'سعر الشحن لكل محافظة',
+                  hint: 'لأي منطقة مش في «الأسعار المسجلة» تحت. لو مش عارف السعر سيبها فاضية، والعميل بيكمّل وتتفق معاه.',
+                  children: [
+                    Row(children: [
+                      Expanded(child: _num(_allGov, 'نفس السعر للفاضيين ج.م')),
+                      const SizedBox(width: 10),
+                      OutlinedButton(onPressed: _fillGovs, child: const Text('املاهم')),
+                    ]),
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: TextButton(onPressed: _suggested.isEmpty ? null : _suggestGovs, child: const Text('املا بأسعار السوق المقترحة')),
+                    ),
+                    const Text('المقترحة محسوبة على سعر مايلرز المنشور من القاهرة بالضريبة لحد ٢ كيلو، وبوسطة أغلى بحوالي ١٥ لـ ٣٠ ج.م. مش بتشتغل غير لما تحفظ، فاتأكد من سعر شركتك الأول.', style: TextStyle(color: kMuted, fontSize: 12)),
+                    const SizedBox(height: 12),
+                    for (var i = 0; i < kGovernorates.length; i += 2)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: Row(children: [
+                          Expanded(child: _num(_govFee[kGovernorates[i].$1]!, kGovernorates[i].$1 == 'Qalyubia' ? 'باقي القليوبية' : kGovernorates[i].$2, helper: _agreedText(kGovernorates[i].$1))),
+                          const SizedBox(width: 10),
+                          Expanded(child: i + 1 < kGovernorates.length ? _num(_govFee[kGovernorates[i + 1].$1]!, kGovernorates[i + 1].$2, helper: _agreedText(kGovernorates[i + 1].$1)) : const SizedBox.shrink()),
+                        ]),
+                      ),
+                    _saveRow('حفظ الأسعار', _busy == 'govs' ? null : _saveGovs, loading: _busy == 'govs'),
+                  ],
+                ),
                 _card(
                   icon: LucideIcons.gift,
                   title: 'شحن مجاني من Twist',

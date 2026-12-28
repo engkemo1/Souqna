@@ -179,15 +179,22 @@ class AdminRequest {
   String get link => _s(raw['link']);
   String get place => [raw['governorate'], raw['city']].map(_s).where((e) => e.isNotEmpty).join('، ');
   String get extra => sourcing
-      ? [if (_s(raw['size']).isNotEmpty) 'مقاس ${_s(raw['size'])}', if (_s(raw['color']).isNotEmpty) 'لون ${_s(raw['color'])}'].join(' · ')
+      ? [
+          sourcingKindLabels[_s(raw['kind'])] ?? '',
+          sourcingAudienceLabels[_s(raw['audience'])] ?? '',
+          _s(raw['brand']),
+          if (_s(raw['size']).isNotEmpty) 'مقاس ${_s(raw['size'])}',
+          _s(raw['color']),
+          if (_n(raw['qty']) > 1) '${_s(raw['qty'])} قطع',
+        ].where((e) => e.isNotEmpty).join(' · ')
       : [if (_s(raw['qty']).isNotEmpty) 'كمية ${_s(raw['qty'])}', if (_s(raw['needed_by']).isNotEmpty) 'مطلوب ${_s(raw['needed_by'])}'].join(' · ');
   num? get price => sourcing ? (raw['quote_price'] is num ? raw['quote_price'] as num : null) : (raw['agreed_price'] is num ? raw['agreed_price'] as num : null);
 
-  // ---- «تصميم خاص» only: what the customer sent and the talk about it ----
+  // ---- what the customer sent and the talk about it ----
   static List<Map<String, dynamic>> _maps(Object? v) => v is List ? v.whereType<Map>().map((e) => e.cast<String, dynamic>()).toList() : const [];
 
   /// The customer's page. Empty on a server that does not have it yet.
-  String get trackPath => _s(raw['track_token']).isEmpty ? '' : '/custom/${_s(raw['track_token'])}';
+  String get trackPath => _s(raw['track_token']).isEmpty ? '' : '/${sourcing ? 'request' : 'custom'}/${_s(raw['track_token'])}';
   bool get unread => raw['unread'] == true;
 
   /// His own design (front, back), then his photos.
@@ -199,6 +206,23 @@ class AdminRequest {
       if (photos is List) ...photos.map(_s),
     ].where((e) => e.isNotEmpty).toList();
   }
+
+  // ---- «مش لاقيها» only ----
+  /// Keys of [sourcingAskLabels] we still do not know.
+  List<String> get missing => raw['missing'] is List ? (raw['missing'] as List).map(_s).where(sourcingAskLabels.containsKey).toList() : const [];
+
+  /// What the customer was asked for and has not answered yet.
+  List<String> get asks => _maps(raw['asks']).map((e) => _s(e['key'])).where(sourcingAskLabels.containsKey).toList();
+
+  /// The shops that were asked: {id, name, answer, price, note}.
+  List<Map<String, dynamic>> get askedShops => _maps(raw['asked']);
+
+  /// The product's photos on links a shop may open. They do not lead to the customer's page.
+  List<String> get sharePhotos => raw['sharePhotos'] is List ? (raw['sharePhotos'] as List).map(_s).where((e) => e.isNotEmpty).toList() : const [];
+  num? get cost => raw['cost_price'] is num ? raw['cost_price'] as num : null;
+  num? get quoteDays => raw['quote_days'] is num ? raw['quote_days'] as num : null;
+  String get supplier => _s(raw['supplier']);
+  String get teamNote => _s(raw['team_note']);
 
   List<Map<String, dynamic>> get offers => _maps(raw['offers']);
   List<Map<String, dynamic>> get messages => _maps(raw['messages']);
@@ -234,8 +258,13 @@ const customStatusLabels = <String, String>{
   'cancelled': 'ملغي',
 };
 
+const sourcingKindLabels = <String, String>{'clothes': 'لبس', 'shoes': 'جزمة', 'bags': 'شنطة', 'beauty': 'تجميل', 'accessories': 'إكسسوار', 'other': 'حاجة تانية'};
+const sourcingAudienceLabels = <String, String>{'women': 'حريمي', 'men': 'رجالي', 'girls': 'بناتي', 'boys': 'ولادي', 'baby': 'بيبي'};
+const sourcingAskLabels = <String, String>{'photo': 'صورة أوضح', 'link': 'لينك المنتج', 'details': 'وصف أكتر', 'brand': 'الماركة', 'size': 'المقاس', 'color': 'اللون', 'audience': 'لمين', 'qty': 'الكمية', 'budget': 'الميزانية'};
+
 const sourcingStatusLabels = <String, String>{
   'new': 'جديد',
+  'info': 'مستنيين العميل',
   'quoted': 'اتسعّر',
   'approved': 'العميل وافق',
   'ordered': 'اتطلب',

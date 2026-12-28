@@ -6,6 +6,8 @@
  * The model (~180 MB) is baked into the Docker image (BG_MODEL_FILE); if missing it is downloaded once into MODEL_CACHE_DIR, loaded on demand and released after
  * a few idle minutes to keep memory low. One photo at a time. Any failure → null, and the caller keeps the old behaviour.
  * BG_REMOVAL=0 turns it off.
+ * The model holds the whole process while it runs (one to several seconds per photo), so it lives in a process of its own
+ * (cutout-child.js): run inside the web server it froze the site for every visitor each time a shop uploaded photos.
  */
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
@@ -14,6 +16,8 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
+import { fork } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { fetchWithRetry } from './http-client.js';
 import sharp from 'sharp';
 
@@ -92,8 +96,39 @@ async function foregroundMaskCached(buffer, width, height, { check = true } = {}
 let queue = Promise.resolve();
 const serial = (fn) => { const run = queue.then(fn, fn); queue = run.catch(() => {}); return run; };
 
+const HERE = process.env.CUTOUT_CHILD === '1'; // this IS the separate process
+const CHILD_FILE = fileURLToPath(new URL('./cutout-child.js', import.meta.url));
+const JOB_MS = 3 * 60e3; // the first photo also loads (or downloads) the model
+let child = null, seq = 0;
+const jobs = new Map();
+function dropChild(why) {
+  const c = child; child = null;
+  for (const j of jobs.values()) { clearTimeout(j.timer); j.reject(new Error(why)); }
+  jobs.clear();
+  try { c?.kill('SIGKILL'); } catch { /* already gone */ }
+}
+function helper() {
+  if (child?.connected) return child;
+  const c = fork(CHILD_FILE, [], { env: { ...process.env, CUTOUT_CHILD: '1' }, serialization: 'advanced', execArgv: ['--no-warnings'] });
+  c.on('message', (m) => { const j = jobs.get(m.id); if (!j) return; jobs.delete(m.id); clearTimeout(j.timer); if (m.error) j.reject(new Error(m.error)); else j.resolve({ alpha: Buffer.from(m.alpha), risky: m.risky }); });
+  const gone = () => { if (child === c) dropChild('the background helper stopped'); };
+  c.on('error', gone); c.on('exit', gone); c.on('disconnect', gone);
+  c.unref(); c.channel?.unref?.(); // never keeps the server (or a script) from closing
+  child = c;
+  return c;
+}
+function foregroundMask(buffer, width, height, opts = {}) {
+  if (HERE) return maskHere(buffer, width, height, opts);
+  return new Promise((resolve, reject) => {
+    const id = ++seq;
+    const timer = setTimeout(() => dropChild('the background helper took too long'), JOB_MS);
+    jobs.set(id, { resolve, reject, timer });
+    try { helper().send({ id, buffer, width, height, opts }, (e) => { if (e) dropChild(e.message); }); } catch (e) { dropChild(e.message); }
+  });
+}
+
 /** Alpha mask (one byte per pixel, same size as the photo), plus `risky` when the outline may have dropped part of the product. */
-async function foregroundMask(buffer, width, height, { check = true, rescue = true } = {}) {
+export async function maskHere(buffer, width, height, { check = true, rescue = true } = {}) {
   let risky = false;
   const s = await getSession();
   const { data } = await sharp(buffer).removeAlpha().resize(SIZE, SIZE, { fit: 'fill' }).raw().toBuffer({ resolveWithObject: true });

@@ -9,13 +9,17 @@ import MarketHeader from '../../components/market/MarketHeader.jsx';
 import SmartImage from '../../components/ui/SmartImage.jsx';
 import Button from '../../components/ui/Button.jsx';
 import RecentlyViewed from '../../components/market/RecentlyViewed.jsx';
-import { useStoreQuote, quoteLineFor } from '../../lib/promoClient.js';
+import { useStoreQuote, quoteLineFor, loadGifts } from '../../lib/promoClient.js';
 import { useDeliveryPromise, daysText } from '../../lib/deliveryDays.js';
 import { LinePrice, LineOfferTag, GiftRows, AppliedOffers, OfferHints } from '../../components/promo/CartOffers.jsx';
 import FinalSaleNote from '../../components/market/FinalSaleNote.jsx';
 import CartPushPrompt from '../../components/market/CartPushPrompt.jsx';
 import { useTitle } from '../../lib/useTitle.js';
 import { sizeWithWord } from '../../lib/childSize.js';
+import ShipTo from '../../components/market/ShipTo.jsx';
+import WhyLeft from '../../components/market/WhyLeft.jsx';
+import { useToast } from '../../components/ui/Toast.jsx';
+import { api } from '../../lib/api.js';
 import RoomStrip from '../../components/market/RoomStrip.jsx';
 import StickyBuyBar from '../../components/market/StickyBuyBar.jsx';
 
@@ -94,12 +98,32 @@ export default function MarketCart() {
     return acc;
   }, {}));
 
+  // the delivery price, before the checkout: the exact price of this basket for the place the shopper picks
+  const [fee, setFee] = useState(undefined);
+  const forFee = groups.map((g) => ({ slug: g.slug, gifts: loadGifts(g.slug), items: g.items.map((l) => ({ productId: l.productId, variantId: l.variantId, color: l.color || null, size: l.size || null, qty: l.qty })) }));
+  const itemsTotal = cart.subtotal - totalSaving;
+  const known = typeof fee === 'number';
+  // a shop that closed since: its pieces can no longer be ordered, and they kept the whole basket from being priced
+  const toast = useToast(); const slugKey = groups.map((g) => g.slug).sort().join(',');
+  useEffect(() => {
+    if (!slugKey) return undefined;
+    let on = true;
+    api('/marketplace/cart-check', { method: 'POST', body: { slugs: slugKey.split(',') } }).then((r) => {
+      if (!on || !r?.closed?.length) return;
+      cart.items.filter((l) => r.closed.includes(l.storeSlug)).forEach((l) => cart.remove(l.key));
+      toast({ title: ar ? 'شيلنا من سلتك منتجات محل اتقفل. باقي طلبك زي ما هو.' : 'We removed items from a shop that has closed. The rest is unchanged.' });
+    }).catch(() => {});
+    return () => { on = false; };
+  }, [slugKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
   return <div className="min-h-dvh"><MarketHeader bottomNav={!groups.length} /><main className="container max-w-4xl py-8 sm:py-12">
     <div className="mb-7 flex items-center gap-3"><span className="grid h-12 w-12 place-items-center rounded-2xl bg-secondary text-brand"><ShoppingBag className="h-6 w-6" /></span><div><h1 className="font-display text-2xl font-bold sm:text-3xl">{ar ? 'سلة Twist' : 'Twist basket'}</h1><p className="mt-1 text-sm text-muted">{ar ? 'منتجاتك من كل المحلات في مكان واحد' : 'Your picks from all stores, together'}</p></div></div>
     {pfs?.enabled && groups.length > 0 && <TwistShipBar over={pfs.over} total={cart.subtotal - totalSaving} />}
     {!groups.length ? <div className="rounded-3xl border border-line bg-elevated px-5 py-16 text-center"><img src="/brand/st-cart.webp" alt="" width="800" height="640" loading="lazy" className="mx-auto h-44 w-auto sm:h-52" /><h2 className="mt-4 text-lg font-semibold">{ar ? 'السلة لسه فاضية' : 'Your basket is empty'}</h2><p className="mt-2 text-sm text-muted">{ar ? 'ضيف منتجات من صفحات المحلات لسلة Twist.' : 'Add products from store pages to this basket.'}</p><Button to="/search" className="mt-6">{ar ? 'اكتشف المنتجات' : 'Explore products'}</Button></div> : <>
+      <WhyLeft className="mb-5" />
       <RoomStrip />
       <div className="space-y-5">{groups.map((group) => <StoreGroup key={group.slug} group={group} cart={cart} lang={lang} ar={ar} freeOver={storeBySlug.get(group.slug)?.freeShippingOver} days={deliveryInfo.promise[group.slug]?.min || deliveryDays[group.slug]} maxDays={deliveryInfo.promise[group.slug]?.max} onSaving={reportSaving} />)}</div>
+      <ShipTo stores={forFee} onFee={setFee} className="mt-5" />
       <FinalSaleNote items={cart.items} className="mt-5" />
       <div className="mt-5 grid grid-cols-1 gap-3 rounded-2xl border border-line bg-secondary/50 p-4 text-xs sm:grid-cols-3">
         {groups.length > 1 && <div className="flex items-center gap-2.5 text-fg">
@@ -115,11 +139,11 @@ export default function MarketCart() {
           <span className="font-semibold leading-snug">{ar ? 'قيس وعاين مع المندوب قبل الدفع' : 'Try on with courier before paying'}</span>
         </div>
       </div>
-      <section className="mt-6 rounded-3xl border border-line bg-elevated p-5 sm:p-6"><div className="flex justify-between text-lg font-bold"><span>{ar ? 'إجمالي المنتجات' : 'Items subtotal'}</span><span>{formatMoney(cart.subtotal - totalSaving, lang)}</span></div>{totalSaving > 0 && <p className="mt-1 flex justify-between text-sm font-semibold text-success"><span>{ar ? 'وفّرت بالعروض' : 'Offers saved you'}</span><span>−{formatMoney(totalSaving, lang)}</span></p>}<p className="mt-2 text-sm leading-6 text-muted">{ar ? 'بنجمع طلبك من كل المحلات ونوصّله مرة واحدة. مصاريف التوصيل هتظهرلك في الخطوة الجاية قبل ما تأكد.' : 'We collect everything and deliver it once. You will see the delivery fee on the next step, before you confirm.'}</p><div className="mt-5 flex flex-col-reverse gap-3 sm:flex-row sm:justify-between"><button type="button" onClick={cart.clear} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm text-muted hover:bg-fg/[0.05]"><Trash2 className="h-4 w-4" />{ar ? 'فضّي السلة' : 'Empty basket'}</button><Button to="/market-checkout" iconEnd={ArrowRight}>{ar ? 'كمّل الطلب' : 'Continue to checkout'}</Button></div></section>
+      <section className="mt-6 rounded-3xl border border-line bg-elevated p-5 sm:p-6"><div className="flex justify-between text-lg font-bold"><span>{ar ? 'إجمالي المنتجات' : 'Items subtotal'}</span><span>{formatMoney(cart.subtotal - totalSaving, lang)}</span></div>{totalSaving > 0 && <p className="mt-1 flex justify-between text-sm font-semibold text-success"><span>{ar ? 'وفّرت بالعروض' : 'Offers saved you'}</span><span>−{formatMoney(totalSaving, lang)}</span></p>}{known && <><p className="mt-2 flex justify-between text-sm"><span className="text-muted">{ar ? 'التوصيل' : 'Delivery'}</span><span className="font-semibold">{fee ? formatMoney(fee, lang) : (ar ? 'مجاني' : 'Free')}</span></p><p className="mt-2 flex justify-between border-t border-line pt-2 text-lg font-bold"><span>{ar ? 'هتدفع عند الاستلام' : 'You pay on delivery'}</span><span>{formatMoney(itemsTotal + fee, lang)}</span></p></>}<p className="mt-2 text-sm leading-6 text-muted">{ar ? 'بنجمع طلبك من كل المحلات ونوصّله مرة واحدة.' : 'We collect everything and deliver it once.'}</p><div className="mt-5 flex flex-col-reverse gap-3 sm:flex-row sm:justify-between"><button type="button" onClick={cart.clear} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm text-muted hover:bg-fg/[0.05]"><Trash2 className="h-4 w-4" />{ar ? 'فضّي السلة' : 'Empty basket'}</button><Button to="/market-checkout" iconEnd={ArrowRight}>{ar ? 'كمّل الطلب' : 'Continue to checkout'}</Button></div></section>
       <div className="mt-5"><CartPushPrompt /></div>
     </>}
   </main><RecentlyViewed />
-    {groups.length > 0 && <StickyBuyBar label={ar ? 'إجمالي المنتجات' : 'Items total'} total={formatMoney(cart.subtotal - totalSaving, lang)} note={ar ? 'الدفع عند الاستلام' : 'Cash on delivery'}>
+    {groups.length > 0 && <StickyBuyBar label={known ? (ar ? 'الإجمالي بالتوصيل' : 'Total with delivery') : (ar ? 'إجمالي المنتجات' : 'Items total')} total={formatMoney(itemsTotal + (known ? fee : 0), lang)} note={ar ? 'الدفع عند الاستلام' : 'Cash on delivery'}>
       <Button to="/market-checkout" size="lg" full iconEnd={ArrowRight}>{ar ? 'كمّل الطلب' : 'Checkout'}</Button>
     </StickyBuyBar>}
   </div>;

@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
 import { formatMoney } from '../../lib/format.js';
-import { EGYPT_AREAS } from '../../lib/egyptAreas.js';
+import { EGYPT_AREAS, GOV_CODE_BY_AR } from '../../lib/egyptAreas.js';
 
 const norm = (s) => String(s || '').toLowerCase().replace(/[ً-ٟ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').trim();
 
 // One search box for the area: pick a listed area (with its fee) or just type any name (then Twist team calls the customer about shipping).
-export default function AreaCombobox({ id, areas, value, onText, onPick, lang = 'ar', placeholder, invalid = false }) {
+export default function AreaCombobox({ id, areas, value, onText, onPick, govFees = {}, gov = '', lang = 'ar', placeholder, invalid = false }) {
   const ar = lang === 'ar';
   const [open, setOpen] = useState(false);
   const box = useRef(null);
@@ -30,7 +30,7 @@ export default function AreaCombobox({ id, areas, value, onText, onPick, lang = 
     for (const [gov, names] of Object.entries(EGYPT_AREAS)) for (const n of names) { const k = norm(n); if (!have.has(k) && k.includes(q) && !out.some((o) => o.k === k)) out.push({ k, name: n, gov: gov.replace(/_/g, ' ') }); }
     return out.sort((a, b) => (a.k.startsWith(q) ? 0 : 1) - (b.k.startsWith(q) ? 0 : 1)).slice(0, 8);
   }, [areas, value]);
-  const listed = areas.some((a) => a.name === value);
+  const listed = areas.some((a) => a.name === value) || Boolean(govFees[gov]); // a governorate with a fixed price needs no «we will call you»
   return (
     <div ref={box} className="relative">
       <div className="relative">
@@ -51,11 +51,11 @@ export default function AreaCombobox({ id, areas, value, onText, onPick, lang = 
               </button>
             </li>
           ))}
-          {others.length > 0 && <li className="border-t border-line bg-sunken/40 px-3.5 py-1.5 text-[11px] font-semibold text-muted">{ar ? 'أماكن تانية (الشحن بتأكيد فريق تويست)' : 'Other places (shipping confirmed by Twist)'}</li>}
+          {others.length > 0 && <li className="border-t border-line bg-sunken/40 px-3.5 py-1.5 text-[11px] font-semibold text-muted">{ar ? 'أماكن تانية' : 'Other places (shipping confirmed by Twist)'}</li>}
           {others.map((o) => (
             <li key={o.k} role="option" aria-selected={false}>
               <button type="button" onClick={() => { onText(o.name, o.gov); setOpen(false); }} className="flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-start text-sm hover:bg-sunken">
-                <span className="font-medium text-fg">{o.name}</span><span className="shrink-0 text-xs text-muted">{o.gov}</span>
+                <span className="font-medium text-fg">{o.name}</span><span className="shrink-0 text-xs text-muted">{o.gov}{govFees[GOV_CODE_BY_AR[o.gov]] ? ` · ${formatMoney(govFees[GOV_CODE_BY_AR[o.gov]], lang)}` : ''}</span>
               </button>
             </li>
           ))}

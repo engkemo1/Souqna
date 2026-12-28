@@ -128,9 +128,11 @@ export default function MarketHome() {
   const stores = (
     <>
       <div id="stores" className="scroll-mt-32"><StoreStrip stores={base?.stores || []} /></div>
-      <Link to="/join" className="mx-auto mb-2 mt-2 flex min-h-11 w-fit items-center justify-center gap-1.5 px-4 text-[13px] font-semibold text-[#03244D] sm:text-sm">
-        <Store className="h-4 w-4 text-[#B03A00]" aria-hidden="true" />{lang === 'ar' ? 'عندك محل؟ افتحه على تويست' : 'Have a store? Open it on Twist'}
-      </Link>
+      <div className="container">
+        <Link to="/join" className="my-3 flex min-h-[60px] w-full items-center justify-center gap-2.5 rounded-2xl bg-[#03244D] px-5 text-base font-bold text-white transition hover:bg-[#0A3A75] active:scale-[.99] sm:text-lg">
+          <Store className="h-5 w-5 shrink-0 text-[#FF8A45]" aria-hidden="true" />{lang === 'ar' ? 'عندك محل؟ سجّله مجانًا على تويست' : 'Have a store? Join Twist for free'}
+        </Link>
+      </div>
     </>
   );
 

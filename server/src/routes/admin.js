@@ -70,9 +70,10 @@ import path from 'node:path';
 import { waUsage, saveWaRates } from '../lib/wa-cost.js';
 import { quotaView, setQuota } from '../lib/wa-quota.js';
 import { listCampaigns, getCampaign, saveCampaign, setCampaignStatus, deleteCampaign, estimate as estimateCampaign, campaignReport, THEMES as CAMPAIGN_THEMES } from '../lib/sale-campaigns.js';
-import { isWhatsAppConfigured, sourcingAskReady, sendSourcingAsk, notifyPlatformDelivery, saveWaSettings, waSettingsView, sendWaTest, sendNewOrderAlert, sendCustomerOrderTest, cartWaReady, cartWaStyles, sendCartTemplate } from '../lib/whatsapp.js';
+import { isWhatsAppConfigured, notifyPlatformDelivery, saveWaSettings, waSettingsView, sendWaTest, sendNewOrderAlert, sendCustomerOrderTest, cartWaReady, cartWaStyles, sendCartTemplate } from '../lib/whatsapp.js';
 import { mountCashierAdmin } from './admin-cashier.js';
 import { mountCustomAdmin } from './custom-design.js';
+import { mountSourcingAdmin } from './sourcing.js';
 import { mountBrideAdmin } from './bride.js';
 import { adminStoryStores, setStoriesAllowed, setAllStoriesAllowed, adminActiveStories, adminRemoveStory, addPlatformStory, searchStoryProducts, PLATFORM_MAX_ACTIVE, PLATFORM_HOURS } from '../lib/stories.js';
 import { saveStoryImage, saveStoryVideo, looksLikeVideo, deleteStoryVideo, HQ_VIDEO_MAX_SECONDS, HQ_VIDEO_MAX_BYTES } from '../lib/story-video.js';
@@ -80,7 +81,7 @@ import { cashierAccess } from '../lib/cashier-access.js';
 import { settleTry, tryInfoFor } from '../lib/try-sizes.js';
 import { clearMicroCache } from '../lib/micro-cache.js';
 import { CASHIER_SYSTEMS, CASHIER_IDS, CASHIER_LINK_STATUSES } from '../lib/cashier-catalog.js';
-import { getPlatformFreeShipping, savePlatformFreeShipping, deliveryFeeForDistance, getDeliveryPricing, saveDeliveryPricing, getMultiStoreRule, saveMultiStoreRule, getZonePolicy, saveZonePolicy, zoneKey } from '../lib/deliveryRates.js';
+import { getPlatformFreeShipping, savePlatformFreeShipping, deliveryFeeForDistance, getDeliveryPricing, saveDeliveryPricing, getMultiStoreRule, saveMultiStoreRule, getZonePolicy, saveZonePolicy, zoneKey, getGovernorateFees, saveGovernorateFees, SUGGESTED_FEES, agreedFees } from '../lib/deliveryRates.js';
 
 function makeSetupLink(req, uid) {
   const token = crypto.randomBytes(24).toString('base64url');
@@ -699,7 +700,7 @@ r.get('/delivery-rates', h((_req, res) => {
     ...item, distanceKm: item.distance_km == null ? null : Number(item.distance_km),
     fee: item.distance_km == null ? item.fee : deliveryFeeForDistance(Number(item.distance_km), pricing),
   }));
-  res.json({ items, pricing, multiStore: getMultiStoreRule() });
+  res.json({ items, pricing, multiStore: getMultiStoreRule(), governorateFees: getGovernorateFees(), suggestedFees: SUGGESTED_FEES, agreedFees: agreedFees() });
 }));
 r.get('/free-shipping', h((_req, res) => res.json(getPlatformFreeShipping())));
 /** One tap: switch store-level free shipping off for every store (each owner can switch it on again for their own store). */
@@ -714,6 +715,10 @@ r.put('/free-shipping', h((req, res) => {
 r.put('/delivery-rates/multi-store', h((req, res) => {
   const d = z.object({ extraFee: z.coerce.number().int().min(0).max(500), farExtraFee: z.coerce.number().int().min(0).max(500), sameZoneKm: z.coerce.number().min(0).max(20), farKm: z.coerce.number().min(0).max(200) }).parse(req.body);
   res.json({ multiStore: saveMultiStoreRule(d) });
+}));
+r.put('/delivery-rates/governorates', h((req, res) => {
+  const { fees } = z.object({ fees: z.record(z.string().max(30), z.coerce.number().int().min(0).max(5000)) }).parse(req.body);
+  res.json({ governorateFees: saveGovernorateFees(fees) });
 }));
 r.put('/delivery-rates/pricing', h((req, res) => {
   const pricing = z.object({ baseFee: z.coerce.number().int().min(0).max(5000), includedKm: z.coerce.number().min(0).max(100), perKm: z.coerce.number().int().min(0).max(1000), extraPickupStopFee: z.coerce.number().int().min(0).max(1000).default(0), extraPickupZoneFee: z.coerce.number().int().min(0).max(2000).default(0) }).parse(req.body);
@@ -1613,57 +1618,12 @@ r.post('/buyers/:id/reset-password', h((req, res) => {
   res.json({ password: temp });
 }));
 
-/* ---------------------------------------------------------- sourcing requests ("not in Banha — we bring it") */
-const SRC_STATUSES = ['new', 'quoted', 'approved', 'ordered', 'arrived', 'delivered', 'cancelled'];
-r.get('/sourcing', h((req, res) => {
-  const status = SRC_STATUSES.includes(String(req.query.status)) ? String(req.query.status) : null;
-  const items = q.all(`SELECT * FROM sourcing_requests ${status ? 'WHERE status=?' : ''} ORDER BY (status IN ('new','approved')) DESC, created_at DESC LIMIT 200`, status ? [status] : []);
-  const counts = Object.fromEntries(q.all('SELECT status, COUNT(*) AS c FROM sourcing_requests GROUP BY status').map((x) => [x.status, x.c]));
-  counts.all = Object.values(counts).reduce((a, b) => a + b, 0);
-  res.json({ items: items.map((x) => ({ ...x, asked: (() => { try { return JSON.parse(x.asked_json || '[]'); } catch { return []; } })() })), counts, askReady: sourcingAskReady() });
-}));
-/** يبعت الطلب (بالصورة، من غير الميزانية ولا بيانات العميل) للمحلات المختارة من واتساب المنصة، ويسجّل مين اتبعتله. */
-r.post('/sourcing/:id/ask-stores', h(async (req, res) => {
-  if (!sourcingAskReady()) throw new AppError(409, 'wa_not_configured', 'قالب واتساب لطلبات من برّه مش مضبوط. اضبط WA_SOURCING_TEMPLATE.');
-  const { storeIds } = z.object({ storeIds: z.array(z.coerce.number().int().positive()).min(1).max(40) }).parse(req.body || {});
-  const row = q.get('SELECT * FROM sourcing_requests WHERE id=?', [Number(req.params.id)]);
-  if (!row) throw new AppError(404, 'not_found', 'Request not found.');
-  const imageUrl = row.photo ? `${config.siteUrl}/api/sourcing/${row.track_token}/photo` : `${config.siteUrl}/brand/twist-512.png`;
-  const details = [row.details, row.size && `المقاس: ${row.size}`, row.color && `اللون: ${row.color}`, row.link && `لينك: ${row.link}`].filter(Boolean).join(' | ');
-  let asked = []; try { asked = JSON.parse(row.asked_json || '[]'); } catch { asked = []; }
-  const results = [];
-  for (const id of [...new Set(storeIds)]) {
-    const s = q.get("SELECT id, name_ar, name_en, phone, whatsapp FROM stores WHERE id=? AND status='active'", [id]);
-    if (!s) { results.push({ id, ok: false, error: 'المحل مش موجود أو موقوف' }); continue; }
-    const name = s.name_ar || s.name_en;
-    try {
-      await sendSourcingAsk({ phone: s.whatsapp || s.phone, storeName: name, title: row.title, details, imageUrl });
-      asked = [...asked.filter((a) => a.id !== id), { id, name, at: new Date().toISOString() }];
-      results.push({ id, name, ok: true });
-    } catch (e) { results.push({ id, name, ok: false, error: String(e.message || e).slice(0, 200) }); }
-  }
-  q.run('UPDATE sourcing_requests SET asked_json=?, updated_at=? WHERE id=?', [JSON.stringify(asked), new Date().toISOString().slice(0, 19).replace('T', ' '), row.id]);
-  res.json({ results, asked });
-}));
-r.patch('/sourcing/:id', h((req, res) => {
-  const b = z.object({ status: z.enum(SRC_STATUSES).optional(), quote_price: z.coerce.number().int().min(0).max(1e6).nullable().optional(), admin_note: z.string().max(600).optional() }).parse(req.body);
-  const row = q.get('SELECT id FROM sourcing_requests WHERE id=?', [Number(req.params.id)]);
-  if (!row) throw new AppError(404, 'not_found', 'Request not found.');
-  update('sourcing_requests', row.id, { ...b, updated_at: new Date().toISOString().slice(0, 19).replace('T', ' ') });
-  res.json({ ok: true });
-}));
-
+/* «مش لاقيها؟ نوفرهالك» */
+mountSourcingAdmin(r);
 /* custom clothing requests («تصميم خاص») */
 mountCustomAdmin(r);
 /* «جهاز العروسة» */
 mountBrideAdmin(r);
-
-r.delete('/sourcing/:id', h((req, res) => {
-  const row = q.get('SELECT id FROM sourcing_requests WHERE id=?', [Number(req.params.id)]);
-  if (!row) throw new AppError(404, 'not_found', 'Request not found.');
-  q.run('DELETE FROM sourcing_requests WHERE id=?', [row.id]);
-  res.json({ deleted: true });
-}));
 
 /** What every courier still owes Twist (all delivered, not-yet-settled orders, any date): the home-page card. */
 r.get('/deliveries/owed', h((_req, res) => {
@@ -1709,7 +1669,7 @@ r.get('/notifications', h((req, res) => {
   const waAsks = q.all("SELECT s.id, s.name_ar AS name, a.value AS at FROM app_settings a JOIN stores s ON a.key = 'wa_upgrade_' || s.id ORDER BY a.value DESC LIMIT 50");
   res.json({
     services, servicesNew: q.val("SELECT COUNT(*) FROM service_requests WHERE status='new'"),
-    sourcing: q.all("SELECT id, number, title, created_at AS at FROM sourcing_requests WHERE created_at > ? ORDER BY created_at DESC LIMIT 10", [since]), sourcingNew: q.val("SELECT COUNT(*) FROM sourcing_requests WHERE status IN ('new','approved')"),
+    sourcing: q.all("SELECT id, number, title, created_at AS at FROM sourcing_requests WHERE created_at > ? ORDER BY created_at DESC LIMIT 10", [since]), sourcingNew: q.val("SELECT COUNT(*) FROM sourcing_requests WHERE status IN ('new','approved') OR unread=1"),
     custom: q.all("SELECT id, number, name, created_at AS at FROM custom_requests WHERE created_at > ? ORDER BY created_at DESC LIMIT 10", [since]), customNew: q.val("SELECT COUNT(*) FROM custom_requests WHERE status='new' OR (seen_at IS NULL AND status IN ('contacted','agreed') AND updated_at > created_at)"),
     brides: q.all("SELECT id, number, name, created_at AS at FROM bride_requests WHERE created_at > ? ORDER BY created_at DESC LIMIT 10", [since]), bridesNew: q.val("SELECT COUNT(*) FROM bride_requests WHERE seen_at IS NULL AND status NOT IN ('delivered','cancelled')"),
     deptsPending: pendingDepts.length, deptPendingItems: pendingDepts.map((d) => ({ id: d.id, name: d.name_ar })),

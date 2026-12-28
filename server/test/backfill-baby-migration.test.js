@@ -9,6 +9,7 @@ process.env.DB_FILE = path.join(os.tmpdir(), `souqna-bfm-${randomUUID()}.db`);
 process.env.JWT_SECRET = `bf-${randomUUID()}-min32charslong-xxxxxxxx`; process.env.NODE_ENV = 'test';
 const { insert, q } = await import('../src/db/index.js');
 const { backfillDepartments } = await import('../src/lib/departments.js');
+for (const slug of ['kids_baby', 'kids_newborn']) if (!q.get('SELECT 1 FROM departments WHERE slug=?', [slug])) insert('departments', { slug, name_ar: slug, name_en: slug, sizes_json: '[]', sort: 900, active: 1, parent_slug: 'kids' }); // a product is only ever sent to a section that exists
 
 const ownerId = insert('users', { name: 'O', email: 'o@bf.test', password_hash: 'x' });
 const storeId = insert('stores', { owner_id: ownerId, slug: 'bf-store', code: 'BF1', name_ar: 'م', name_en: 'S', shipping_fee: 0, status: 'active', phone: '01011112222', whatsapp: '01011112222', departments: ',kids,kids_boys,kids_girls,kids_baby,kids_newborn,women,' });

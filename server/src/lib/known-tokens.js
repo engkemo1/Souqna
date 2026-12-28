@@ -1,6 +1,6 @@
 import { q } from '../db/index.js';
 
-const TABLES = ['orders', 'custom_requests', 'bride_requests'];
+const TABLES = ['orders', 'custom_requests', 'bride_requests', 'sourcing_requests'];
 /** Which of these tokens open something real. */
 export function knownTokens(tokens) {
   if (!tokens.length) return [];

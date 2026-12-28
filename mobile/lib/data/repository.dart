@@ -245,11 +245,11 @@ class Repository {
   Future<BrideRequest> brideRemoveItem(String token, int id) async => _bride(await _api.delete('/bride/$token/items/$id'));
 
   /// «مش لاقيها؟ نوفرهالك»: ask Twist to source an item. Returns the request number.
-  Future<String> sendSourcing(Map<String, String> fields, {List<int>? photo}) async {
-    final j = _map(photo == null
+  Future<({String number, String token})> sendSourcing(Map<String, String> fields, {List<List<int>> photos = const []}) async {
+    final j = _map(photos.isEmpty
         ? await _api.postForm('/sourcing', fields)
-        : await _api.postFile('/sourcing', field: 'photo', bytes: photo, filename: 'item.jpg', fields: fields));
-    return (j['number'] ?? '').toString();
+        : await _api.postFiles('/sourcing', field: 'photos', files: [for (final (i, p) in photos.indexed) MapEntry('item$i.jpg', p)], fields: fields));
+    return (number: (j['number'] ?? '').toString(), token: (j['token'] ?? '').toString());
   }
 
   /// Find an order by its number and the phone used for it. Returns its private tracking token.
@@ -360,7 +360,7 @@ class Repository {
   Future<Quote> quote(String slug, List<Map<String, dynamic>> items, {String? coupon}) async {
     final body = <String, dynamic>{'items': items};
     if (coupon != null && coupon.isNotEmpty) body['coupon'] = coupon;
-    return Quote.fromJson(_map(await _api.post('/stores/$slug/quote', body)));
+    return Quote.fromJson(_map(await _ask('/stores/$slug/quote', body)));
   }
 
   Future<PlacedOrder> placeOrder(String slug, Map<String, dynamic> body) async {
@@ -384,10 +384,39 @@ class Repository {
       'stores': stores,
       if (phone != null && phone.isNotEmpty) 'phone': phone,
     };
-    return DeliveryFee.fromJson(_map(await _api.post('/marketplace/delivery-fee', body)));
+    return DeliveryFee.fromJson(_map(await _ask('/marketplace/delivery-fee', body)));
   }
 
   /// Delivery areas the courier price list knows: [{governorate, city}], for the checkout's quick picks.
+  /// A price the shopper is waiting on: an answer that does not come is asked for again after a few seconds, instead of leaving the checkout
+  /// on «بنحسب التوصيل…» with a dead button. Only for requests that change nothing on the server.
+  Future<dynamic> _ask(String path, Map<String, dynamic> body, {int tries = 4}) async {
+    for (var i = 1;; i++) {
+      try {
+        return await _api.post(path, body).timeout(const Duration(seconds: 7));
+      } on ApiException catch (e) {
+        if (i >= tries || (e.statusCode >= 400 && e.statusCode < 500)) rethrow; // a real answer: asking again will not change it
+      } on TimeoutException {
+        if (i >= tries) throw ApiException(0, 'timeout', 'السيرفر بطيء حالياً. حاول تاني.');
+      }
+      await Future<void>.delayed(Duration(milliseconds: 400 * i));
+    }
+  }
+
+  /// The areas with a price, and the governorates with one fixed price (when the admin set one).
+  Future<({List<Map<String, dynamic>> areas, Map<String, num> governorates})> deliveryPrices() async {
+    final j = _map(await _api.get('/marketplace/delivery-areas'));
+    final g = j['governorates'];
+    return (
+      areas: _list(j['areas']),
+      governorates: <String, num>{
+        if (g is Map)
+          for (final e in g.entries)
+            if (e.value is num) '${e.key}': e.value as num,
+      },
+    );
+  }
+
   Future<List<Map<String, dynamic>>> deliveryAreas() async {
     final j = _map(await _api.get('/marketplace/delivery-areas'));
     return _list(j['areas']);

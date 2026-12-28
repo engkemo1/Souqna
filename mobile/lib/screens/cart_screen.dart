@@ -13,6 +13,7 @@ import '../widgets/app_chrome.dart';
 import '../widgets/app_states.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/net_image.dart';
+import '../widgets/ship_to_card.dart';
 import 'checkout_screen.dart';
 import 'store_screen.dart';
 
@@ -46,6 +47,7 @@ class CartScreen extends StatefulWidget {
 class _CartScreenState extends State<CartScreen> {
   CartState? _cart;
   Future<_QuoteSet>? _quotes;
+  num? _shipFee; // delivery to the place the shopper picked
   num? _freeOver; // Twist-wide free-delivery threshold
   _QuoteSet? _last; // shown while a fresh price check is running, so the page does not blink
 
@@ -213,6 +215,14 @@ class _CartScreenState extends State<CartScreen> {
           _storeSection(cart, g, set, loading),
           const SizedBox(height: 12),
         ],
+        ShipToCard(
+          stores: [
+            for (final g in groups) {'slug': g.slug, 'items': cart.toQuoteItems(g.slug)},
+          ],
+          onFee: (v) {
+            if (mounted && v != _shipFee) setState(() => _shipFee = v);
+          },
+        ),
         const SizedBox(height: 4),
         Center(
           child: TextButton.icon(
@@ -454,10 +464,10 @@ class _CartScreenState extends State<CartScreen> {
             children: [
               Row(
                 children: [
-                  const Text('إجمالي المنتجات', style: TextStyle(fontWeight: FontWeight.w700, color: kNavy)),
+                  Text(_shipFee == null ? 'إجمالي المنتجات' : 'الإجمالي بالتوصيل', style: const TextStyle(fontWeight: FontWeight.w700, color: kNavy)),
                   const Spacer(),
                   if (set != null)
-                    Text(formatEgp(set.subtotal - set.discount), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18, color: kNavy))
+                    Text(formatEgp(set.subtotal - set.discount + (_shipFee ?? 0)), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18, color: kNavy))
                   else
                     const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
                 ],
@@ -473,13 +483,13 @@ class _CartScreenState extends State<CartScreen> {
                     ],
                   ),
                 ),
-              const Padding(
-                padding: EdgeInsets.only(top: 4),
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
                 child: Row(
                   children: [
-                    Icon(LucideIcons.banknote, size: 15, color: kOrange),
-                    SizedBox(width: 6),
-                    Expanded(child: Text('رسوم التوصيل بتتحسب في الخطوة الجاية حسب منطقتك · الدفع عند الاستلام', style: TextStyle(color: kMuted, fontSize: 11.5))),
+                    const Icon(LucideIcons.banknote, size: 15, color: kOrange),
+                    const SizedBox(width: 6),
+                    Expanded(child: Text(_shipFee == null ? 'من غير التوصيل · الدفع عند الاستلام' : 'الدفع عند الاستلام', style: const TextStyle(color: kMuted, fontSize: 11.5))),
                   ],
                 ),
               ),

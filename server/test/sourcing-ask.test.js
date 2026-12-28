@@ -49,7 +49,7 @@ test('sends to the chosen shops with the image header, never the budget or custo
   const m = sent[0].body;
   assert.equal(m.template.name, 'sourcing_ask'); assert.equal(m.to, '201011112222');
   const header = m.template.components.find((c) => c.type === 'header');
-  assert.match(header.parameters[0].image.link, /\/api\/sourcing\/tok1234567890abc\/photo$/);
+  assert.match(header.parameters[0].image.link, /\/api\/sourcing\/photo\/[\w-]{10,}\/0$/);
   const text = JSON.stringify(m);
   assert.ok(text.includes('بيجامة قطيفة') && text.includes('محل1'));
   assert.ok(!text.includes('250') && !text.includes('حنان') && !text.includes('01275293935') && !text.includes('عنوان العميل'), 'no budget / customer data in the message');

@@ -1,4 +1,5 @@
 import { q } from '../db/index.js';
+import { GOVERNORATES } from '@souqna/shared';
 import { shippingCampaignFor } from './sale-campaigns.js';
 
 const clean = (value) =>
@@ -86,13 +87,48 @@ export function saveDeliveryPricing(pricing) {
   return getDeliveryPricing();
 }
 
+/**
+ * One fixed price per governorate, for every area that is not on the price list: { Cairo: 90, … }. Empty until the admin fills it, and a
+ * governorate without a price keeps the old way (the team tells the shopper the price by phone). Without it, everyone outside the
+ * Banha list reached the checkout, saw no delivery price and left.
+ */
+export function getGovernorateFees() {
+  let v = {}; try { v = JSON.parse(q.val("SELECT value FROM app_settings WHERE key='delivery_governorate_fees'") || '{}') || {}; } catch { /* not saved yet */ }
+  return Object.fromEntries(GOVERNORATES.filter((g) => Number(v[g]) > 0).map((g) => [g, Math.min(5000, Math.round(Number(v[g])))]));
+}
+/**
+ * A starting point for the admin, never used until he saves it: MylerZ's published price from Cairo for a parcel up to 2 kg (85 / 90 / 95 / 115, December 2026)
+ * plus 14% VAT, rounded. Bosta is about 15-30 more. Sinai, Matrouh and the New Valley are left out: no published price was found for them.
+ */
+export const SUGGESTED_FEES = Object.fromEntries(GOVERNORATES.filter((g) => !['Matrouh', 'NewValley', 'NorthSinai', 'SouthSinai'].includes(g)).map((g) => [g,
+  g === 'Cairo' || g === 'Giza' ? 95 : g === 'Alexandria' ? 105
+    : ['Fayoum', 'BeniSuef', 'Minya', 'Assiut', 'Sohag', 'Qena', 'Luxor', 'Aswan', 'RedSea'].includes(g) ? 130 : 110]));
+/** What shoppers of each governorate really agreed to by phone so far: { Cairo: { last: 85, n: 3 } }. */
+export function agreedFees() {
+  const out = {};
+  for (const r of q.all("SELECT governorate AS g, delivery_fee_quote AS fee FROM orders WHERE delivery_fee_quote > 0 AND delivery_fee_status='confirmed' AND status<>'cancelled' GROUP BY COALESCE(delivery_group, id) ORDER BY MAX(id)")) {
+    if (GOVERNORATES.includes(r.g)) out[r.g] = { last: r.fee, n: (out[r.g]?.n || 0) + 1 };
+  }
+  return out;
+}
+export function saveGovernorateFees(fees) {
+  const next = Object.fromEntries(GOVERNORATES.filter((g) => Number(fees?.[g]) > 0).map((g) => [g, Math.min(5000, Math.round(Number(fees[g])))]));
+  q.run('INSERT INTO app_settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value', ['delivery_governorate_fees', JSON.stringify(next)]);
+  return getGovernorateFees();
+}
+// The price sheet's rows («وسط البلد», «المنشية», «المحطة»…) are places around Banha saved without a governorate. The same names exist in
+// Cairo and Alexandria, so such a row only counts for the governorates the sheet really covers.
+const SHEET_GOVS = new Set(['', 'qalyubia', 'monufia', 'القليوبيه', 'المنوفيه']);
+
 export function resolveDeliveryRate(governorate, city, storeSlugs = []) {
   const gov = clean(governorate);
   const area = clean(city);
   const rows = q.all('SELECT governorate, city, fee, distance_km FROM delivery_rates ORDER BY id');
 
+  const covers = (r) => { const g = clean(r.governorate); return g === gov || (g === '*' && SHEET_GOVS.has(gov)); };
+
   // 1. Try exact city match in same governorate
-  let cityMatch = area ? rows.find((r) => (clean(r.governorate) === gov || clean(r.governorate) === '*') && clean(r.city) === area) : null;
+  let cityMatch = area ? rows.find((r) => covers(r) && clean(r.city) === area) : null;
 
   // 2. Try flexible/substring match (e.g. "شبرا" matching "شبرا الخيمة" or vice versa)
   // (whole words only, longest listed area wins: "الفلل بنها" -> الفلل, but "بنها" alone never matches "كفر الشيخ بنها")
@@ -100,12 +136,17 @@ export function resolveDeliveryRate(governorate, city, storeSlugs = []) {
     const padded = ` ${area} `;
     let best = null;
     for (const r of rows) {
-      if (clean(r.governorate) !== gov && clean(r.governorate) !== '*') continue;
+      if (!covers(r)) continue;
       const rateCity = clean(r.city);
       if (!rateCity || rateCity === '*' || rateCity.length < 3) continue;
       if (padded.includes(` ${rateCity} `) && (!best || rateCity.length > clean(best.city).length)) best = r;
     }
     cityMatch = best;
+  }
+
+  if (!cityMatch) {
+    const fee = Object.entries(getGovernorateFees()).find(([g]) => clean(g) === gov)?.[1];
+    if (fee) return { fee, matched: true, scope: 'governorate_fee', distanceKm: null };
   }
 
   const governorateRate = rows.find((r) => clean(r.governorate) === gov && (!clean(r.city) || clean(r.city) === '*'));
@@ -216,7 +257,7 @@ export function computeBasketDelivery(storeSlugs, governorate, city) {
   const slugs = [...new Set(storeSlugs.map((s) => String(s || '').trim()).filter(Boolean))];
   const stores = slugs.length ? q.all(`SELECT id, slug, name_ar, name_en, delivery_zone, lat, lng FROM stores WHERE slug IN (${slugs.map(() => '?').join(',')})`, slugs) : [];
   const dest = resolveDeliveryRate(governorate, city, slugs);
-  const areaMatched = dest.matched && dest.scope === 'city';
+  const areaMatched = dest.matched && (dest.scope === 'city' || dest.scope === 'governorate_fee');
   const rule = getMultiStoreRule();
   const defaultExtra = rule.extraFee; const sameKm = rule.sameZoneKm; const farKm = rule.farKm; const farExtra = rule.farExtraFee;
   const savedExtra = new Map(q.all('SELECT key, extra_fee FROM pickup_zones').map((z) => [z.key, z.extra_fee]));
@@ -249,14 +290,15 @@ export function computeBasketDelivery(storeSlugs, governorate, city) {
   const base = list[0];
   for (const g of list) {
     g.fromBase = g === base || !g.center || !base?.center ? null : kmBetween(g.center, base.center);
-    g.extra = g === base ? 0 : g.explicit != null ? g.explicit : (g.fromBase != null && g.fromBase > farKm ? farExtra : defaultExtra);
+    // a shop without a map pin: its distance is unknown, so it gets the larger extra. A price a few pounds too high beats «we will call you», which lost the sale
+    g.extra = g === base ? 0 : g.explicit != null ? g.explicit : !g.center ? Math.max(farExtra, defaultExtra) : (g.fromBase != null && g.fromBase > farKm ? farExtra : defaultExtra);
   }
   const zones = list.map((g, i) => ({ key: g.key, name: g.name, fee: i === 0 ? dest.fee : g.extra, courierCost: 0, custom: false, stores: g.stores.map((s) => ({ slug: s.slug, name_ar: s.name_ar, name_en: s.name_en, lat: s.lat, lng: s.lng })) }));
   const subtotal = zones.reduce((sum, z) => sum + z.fee, 0);
-  // Shops in different pickup zones can only be priced if every zone has a map pin; otherwise the distance is unknown and the Twist team quotes the fee.
+  // shops without a map pin are listed for the admin; they no longer block the price
   const unlocated = list.length > 1 ? list.filter((g) => !g.center).flatMap((g) => g.stores.map((s) => s.slug)) : [];
-  const matched = areaMatched && !unlocated.length;
-  return { zones, subtotal, percent: 0, discount: 0, fee: matched ? Math.min(5000, subtotal) : 0, capped: false, tripCost: null, matched, reason: matched ? null : (!areaMatched ? 'area' : 'shop_location'), unlocated, scope: dest.scope, stopCount: stores.length };
+  const matched = areaMatched;
+  return { zones, subtotal, percent: 0, discount: 0, fee: matched ? Math.min(5000, subtotal) : 0, capped: false, tripCost: null, matched, reason: matched ? null : 'area', unlocated, scope: dest.scope, stopCount: stores.length };
 }
 
 /** @deprecated old pickup-zone pricing (groups shops by pickup zone). */

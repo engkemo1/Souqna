@@ -16,7 +16,7 @@ import { config } from '../config.js';
 import { cairoNow } from './sameDay.js';
 import { checkRateLimit } from './rate-limit.js';
 import { afterJourney } from './journey-alerts.js';
-import { scoreOf } from './journey-score.js';
+import { scoreOf, LEFT_REASONS } from './journey-score.js';
 import { CRM_STATUS, crmOf, crmDue } from './visitor-crm.js';
 
 db.exec(`
@@ -50,7 +50,7 @@ export const RETAIN_DAYS = 45;
 const MAX_EVENTS_PER_SESSION = 400;
 const MAX_EVENTS_PER_REQUEST = 40;
 const LIVE_MS = 5 * 60e3;
-const TYPES = new Set(['page', 'search', 'stylist', 'place', 'contact', 'cart', 'checkout', 'order', 'error', 'api_error', 'leave', 'return', 'field', 'perf']);
+const TYPES = new Set(['page', 'search', 'stylist', 'place', 'contact', 'cart', 'checkout', 'order', 'error', 'api_error', 'leave', 'return', 'field', 'perf', 'reason']);
 const CHECKOUT_FIELDS = new Set(['name', 'phone', 'governorate', 'city', 'address', 'map', 'coupon', 'notes']);
 const BOT = /bot|crawl|spider|slurp|headless|lighthouse|preview|facebookexternalhit|whatsapp\/|telegram|python|curl|wget|monitor|uptime|gtmetrix|pingdom|ahrefs|semrush|axios|node-fetch|go-http|libwww|httpclient|phantomjs|puppeteer|playwright|selenium|scrapy|pagespeed|chrome-lighthouse/i;
 const SKIP_PATH = /^\/(admin|dashboard|pos|scan|setup)(\/|$)/;
@@ -235,6 +235,7 @@ export function recordJourney(body, { ip = '', ua = '', buyerId = null } = {}) {
         events.push({ type: 'field', ts: tsOf(e.ts), path, label: e.l, n: e.n ? 1 : 0 });
         continue;
       }
+      if (e.t === 'reason') { if (LEFT_REASONS[e.l]) events.push({ type: 'reason', ts: tsOf(e.ts), path, label: e.l, n: null }); continue; }
       if (e.t === 'perf') { // how long the first page took to load, in ms
         const ms = Math.round(Number(e.n));
         if (!Number.isFinite(ms) || ms < 50 || ms > 120000) continue;

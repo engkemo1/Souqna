@@ -16,10 +16,10 @@ import 'account_screen.dart';
 import 'cart_screen.dart';
 import 'departments_screen.dart';
 import 'home_screen.dart';
-import 'twila_screen.dart';
+import 'services_screen.dart';
 
 /// The shopper app frame: a custom bottom bar like the website's phone layout
-/// (home, sections, basket, Twila, account).
+/// (home, sections, services, basket, account).
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
 
@@ -98,7 +98,8 @@ class _MainShellState extends State<MainShell> {
   static const _pages = <Widget>[
     HomeScreen(),
     DepartmentsScreen(),
-    AccountScreen(),
+    ServicesScreen(),
+    AccountScreen(), // stays last: an alert without a link opens the last page
   ];
 
   @override
@@ -118,16 +119,15 @@ class _MainShellState extends State<MainShell> {
       ),
       bottomNavigationBar: _BottomBar(
         index: _index,
-        // The basket and Twila open on top; the other three swap the tab.
+        // The basket opens on top; the others swap the tab.
         onTap: (i) {
           final page = _items[i].page;
           if (page != null) {
             setState(() => _index = page);
             return;
           }
-          Navigator.of(context).push(MaterialPageRoute(
-              builder: (_) =>
-                  i == _twilaSlot ? const TwilaScreen() : const CartScreen()));
+          Navigator.of(context)
+              .push(MaterialPageRoute(builder: (_) => const CartScreen()));
         },
       ),
     );
@@ -140,19 +140,18 @@ class _Item {
   final String label;
   final IconData icon;
 
-  /// Index among the pages; null for the ones that open on top (basket, Twila).
+  /// Index among the pages; null for the basket, which opens on top.
   final int? page;
 }
 
-const _cartSlot = 2;
-const _twilaSlot = 3;
+const _cartSlot = 3;
 
 const _items = <_Item>[
   _Item('الرئيسية', LucideIcons.house, page: 0),
   _Item('الأقسام', LucideIcons.layoutGrid, page: 1),
+  _Item('خدماتنا', LucideIcons.sparkles, page: 2),
   _Item('السلة', LucideIcons.shoppingBag),
-  _Item('تويلا', LucideIcons.messageCircle),
-  _Item('حسابي', LucideIcons.user, page: 2),
+  _Item('حسابي', LucideIcons.user, page: 3),
 ];
 
 /// A floating navy pill: icons rest quietly, the open tab grows into an orange capsule with its name.
@@ -193,7 +192,6 @@ class _BottomBar extends StatelessWidget {
                   child: _Tab(
                       item: _items[i],
                       selected: _selected(i),
-                      isTwila: i == _twilaSlot,
                       badge: i == _cartSlot ? inCart : 0,
                       onTap: () => onTap(i)),
                 ),
@@ -209,39 +207,25 @@ class _Tab extends StatelessWidget {
   const _Tab(
       {required this.item,
       required this.selected,
-      required this.isTwila,
       required this.badge,
       required this.onTap});
 
   final _Item item;
   final bool selected;
-  final bool isTwila;
   final int badge;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final Widget icon = isTwila
-        ? Container(
-            width: 34,
-            height: 34,
-            padding: const EdgeInsets.all(1.5),
-            decoration:
-                const BoxDecoration(color: kOrange, shape: BoxShape.circle),
-            child: ClipOval(
-                child: Image.asset('assets/brand/twila.webp',
-                    fit: BoxFit.cover, alignment: Alignment.topCenter)),
-          )
-        : Badge(
-            isLabelVisible: badge > 0,
-            backgroundColor: kOrange,
-            textColor: Colors.white,
-            label: Text(badge > 99 ? '99+' : '$badge',
-                style: const TextStyle(fontWeight: FontWeight.w800)),
-            child: Icon(item.icon,
-                size: 22,
-                color: selected ? Colors.white : const Color(0xFF9FB0C8)),
-          );
+    final icon = Badge(
+      isLabelVisible: badge > 0,
+      backgroundColor: kOrange,
+      textColor: Colors.white,
+      label: Text(badge > 99 ? '99+' : '$badge',
+          style: const TextStyle(fontWeight: FontWeight.w800)),
+      child: Icon(item.icon,
+          size: 22, color: selected ? Colors.white : const Color(0xFF9FB0C8)),
+    );
     return Semantics(
       button: true,
       selected: selected,

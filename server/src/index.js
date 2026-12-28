@@ -21,6 +21,7 @@ import ownerRoutes from './routes/owner.js';
 import authRoutes from './routes/auth.js';
 import customDesignRoutes from './routes/custom-design.js';
 import brideRoutes from './routes/bride.js';
+import sourcingRoutes from './routes/sourcing.js';
 import adminRoutes from './routes/admin.js';
 import cashierRoutes from './routes/cashier.js';
 import posRoutes from './routes/pos.js';
@@ -31,6 +32,7 @@ import growthRoutes from './routes/growth.js';
 import { startGrowthJobs, getConfig as getGrowthConfig, roomView } from './lib/growth.js';
 import waRoutes from './routes/wa.js';
 import fcmRoutes from './routes/fcm.js';
+import { loopWatch, startLoopWatch } from './lib/loop-watch.js';
 import { prefetchCutoutModel } from './lib/cutout.js';
 import { startReservationSweeper } from './lib/reserve.js';
 import './lib/wa-products.js'; // registers the WhatsApp → product handler (dormant unless WA_ENABLED=1)
@@ -124,6 +126,7 @@ app.use(cors({
   },
 }));
 app.use(requestObservabilityMiddleware);
+app.use(loopWatch); // names what was being asked when the server froze
 app.use(express.json({ limit: '1mb', type: ['application/json', 'application/csp-report', 'application/reports+json'], verify: (req, _res, buf) => { if (req.originalUrl.startsWith('/api/wa/')) req.rawBody = buf; } }));
 
 app.post('/api/csp-report', (req, res) => {
@@ -289,7 +292,7 @@ app.get('/sitemap.xml', (_req, res) => {
 app.use((req, res, next) => {
   // internal search results, request forms and store "shop" filter/sort pages are for shoppers, not for Google (they were showing up as thin duplicate pages)
   // private / transactional app screens (also disallowed in robots.txt): never index them if a crawler ignores robots
-  if (/^\/(account|market-cart|favorites|market-checkout|market-order-success|login|register|visual|track|admin|dashboard|pos|compare|room|scan|setup|invite|custom|sizes|bride)(\/|$)/.test(req.path)) res.set('X-Robots-Tag', 'noindex');
+  if (/^\/(account|market-cart|favorites|market-checkout|market-order-success|login|register|visual|track|admin|dashboard|pos|compare|room|scan|setup|invite|custom|sizes|bride|request\/[^/]+)(\/|$)/.test(req.path)) res.set('X-Robots-Tag', 'noindex');
   if (req.path === '/search' || req.path === '/request' || req.path.startsWith('/request/') || /^\/s\/[^/]+\/(shop|search|categories|favorites)\/?$/.test(req.path)) res.set('X-Robots-Tag', 'noindex, follow');
   if (req.path.startsWith('/s/')) {
     const [, , slug, ...tail] = req.path.split('/');
@@ -348,6 +351,7 @@ app.get('/api/version', (req, res) => {
 app.use('/api/auth', authRoutes);
 app.use('/api', customDesignRoutes);
 app.use('/api', brideRoutes);
+app.use('/api', sourcingRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/cashier/v1', cashierRoutes);
 app.use('/api/pos-remote', posRemoteRoutes); // phone used as a barcode scanner for the cashier on a computer
@@ -565,11 +569,11 @@ if (fs.existsSync(config.webDist)) {
       links: q.all("SELECT s.slug, s.name_ar FROM stores s WHERE s.status='active' AND s.hidden=0 AND s.search_indexable=1 AND EXISTS (SELECT 1 FROM products p WHERE p.store_id=s.id AND p.status='active') ORDER BY s.id").map((s) => [`/s/${encodeURIComponent(s.slug)}`, s.name_ar]) }));
   });
   app.get('/join', (_req, res) => {
-    const title = 'Twist بنها | افتح متجرك الإلكتروني لمحلك';
-    const description = 'Twist منصة بنها للتسوق المحلي. نجهز لمحلات الملابس متجرًا إلكترونيًا باسمها، مع متابعة الطلبات واشتراك شهري بسيط.';
+    const title = 'افتح محلك أونلاين مجانًا | Twist بنها';
+    const description = 'بتبيع لبس أو شنط أو جزم أو ميك أب؟ صفحة باسم محلك بالأسعار والمقاسات، والأوردر يوصلك على موبايلك. سجّل مجانًا ونرد عليك خلال ساعات.';
     const html = readIndexHtml();
     res.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=1800').type('html').send(withSeo(html, {
-      title, description, url: `${SITE_ORIGIN}/join`, image: `${SITE_ORIGIN}/brand/twist-share.png`, h1: 'افتح متجرك الإلكتروني لمحلك على Twist', intro: description,
+      title, description, url: `${SITE_ORIGIN}/join`, image: `${SITE_ORIGIN}/brand/twist-share.png`, h1: 'افتح محلك أونلاين على Twist', intro: description,
     }));
   });
   // an invite link opens with a card that makes the friend want to tap it (WhatsApp / Facebook read these tags, not the SPA)
@@ -703,6 +707,7 @@ export async function gracefulShutdown(signal = 'SIGTERM', { exitProcess = false
 // Allow boot.js to hand us an already-listening server (so the health-check
 // listener stays alive during the slow first-boot DB setup).
 export function startServer(existingServer) {
+  startLoopWatch();
   if (config.workerRole !== 'web') {
     startDailySummary();
     startJourneyAlerts(); // live alerts from visitor journeys (stuck at checkout, payment failures); JOURNEY_ALERTS=0 turns it off

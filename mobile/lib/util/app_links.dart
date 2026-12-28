@@ -14,7 +14,6 @@ import '../screens/invite_screen.dart';
 import '../screens/my_orders_screen.dart';
 import '../screens/product_screen.dart';
 import '../screens/search_screen.dart';
-import '../screens/services_screen.dart';
 import '../screens/sourcing_screen.dart';
 import '../screens/store_screen.dart';
 import '../screens/stores_screen.dart';
@@ -24,7 +23,7 @@ import '../screens/visual_search_screen.dart';
 import 'link_target.dart';
 import 'pending_coupon.dart';
 
-/// The bottom-bar page a link asked for (0 home, 2 account). The shell listens, switches and sets it back to null.
+/// The bottom-bar page a link asked for (0 home, 1 sections, 2 services, 3 account). The shell listens, switches and sets it back to null.
 final shellPage = ValueNotifier<int?>(null);
 
 /// Opens any link of the app, a banner, a story or an alert: our own pages on their screen, the pages the app has no screen
@@ -45,7 +44,7 @@ Future<void> openAppLink(BuildContext context, String href, {bool external = fal
     case LinkKind.home:
       tab(0);
     case LinkKind.account:
-      tab(2);
+      tab(3);
     case LinkKind.orders:
       push(const MyOrdersScreen());
     case LinkKind.stores:
@@ -69,7 +68,7 @@ Future<void> openAppLink(BuildContext context, String href, {bool external = fal
     case LinkKind.bridePage:
       push(BrideBoxScreen(token: link.a));
     case LinkKind.services:
-      push(const ServicesScreen());
+      tab(2);
     case LinkKind.trackLookup:
       push(const TrackLookupScreen());
     case LinkKind.track:

@@ -171,6 +171,10 @@ class _VisitorInsightsPageState extends State<VisitorInsightsPage> with Automati
                 if (lostProducts.isEmpty) _empty,
                 for (final p in lostProducts) _line(_t(p['label']), formatEgp(_n(p['value'])), sub: '${_n(p['carts']).toInt()} زائر سابها'),
               ]),
+              _Section(title: 'العملاء قالوا إيه اللي وقفهم؟', hint: 'سؤال بيظهر في الموقع للي رجع من الدفع للسلة', icon: Icons.help_outline_rounded, children: [
+                if (_l(x['leftReasons']).isEmpty) _empty,
+                for (final r in _l(x['leftReasons'])) _line(_t(r['label']), '${_n(r['n']).toInt()} زائر'),
+              ]),
               _Section(title: 'صفحة الدفع: بيقفوا عند إيه؟', hint: '${_n(fields['checkouts']).toInt()} دخلوا الدفع · ${_n(fields['ordered']).toInt()} طلبوا', icon: Icons.credit_card_outlined, children: [
                 if (fieldItems.isEmpty) _empty,
                 for (final f in fieldItems) _line(_t(f['label']), '${_n(f['leftHere']).toInt()} قفلوا عندها', sub: 'لمسوها ${_n(f['touched']).toInt()} · كتبوا ${_n(f['filled']).toInt()}'),
