@@ -14,6 +14,10 @@ import 'street_art.dart';
 /// «شارع تويست»: the same street as the website, with the same shops, people and cars, run by the same admin settings:
 /// department names, hiding a department with too few products, the number of products, and the sale and free-delivery campaigns.
 /// It pans by itself; swipe along it and tap a shop to open it. A weak phone (slow frames) or "reduce motion" gets it standing still.
+///
+/// It is the only thing on the page that never stops moving, so it is kept cheap: about 25 pictures a second instead of the screen's 60-120
+/// (it moves 13 points a second: nobody can see the difference), and none at all while the page scrolls, when it is out of sight,
+/// behind another page, or when the app is in the background. The phone then has all its power for what the shopper is doing.
 class StreetStrip extends StatefulWidget {
   const StreetStrip({super.key, required this.departments, required this.onDepartment, required this.onSearch});
 
@@ -30,17 +34,24 @@ class StreetStrip extends StatefulWidget {
   State<StreetStrip> createState() => _StreetStripState();
 }
 
-class _StreetStripState extends State<StreetStrip> with TickerProviderStateMixin {
+class _StreetStripState extends State<StreetStrip> with WidgetsBindingObserver {
   static StreetInfo _lastInfo = const StreetInfo(); // kept, so coming back to the page does not redraw old names first
 
   final _scroll = ScrollController();
   final _clock = ValueNotifier<double>(20); // seconds; the cars are already spread along the road
-  late final AnimationController _pan = AnimationController(vsync: this, duration: const Duration(seconds: 70));
-  late final Ticker _ticker = createTicker((d) => _clock.value = 20 + d.inMicroseconds / 1e6);
+  static const _beat = Duration(milliseconds: 40);
+  static const _panSeconds = 70.0; // one way along the street
+  double _pan = 0; // 0 → 1 → 2 (= back at the start)
+  Timer? _motion;
+  ScrollPosition? _page; // the page the street is in
+  bool _pageMoving = false;
+  bool _shown = true; // this page is the one on the screen
+  bool _awake = true; // the app is in front
   StreetPictures? _pictures = StreetPictures.ready;
   StreetInfo _info = _lastInfo;
   late List<StreetShop> _shops = _info.shops(widget.departments);
   bool _weak = false;
+  bool _measuring = false;
   bool _userTouched = false;
   bool _hint = true;
   Timer? _resume;
@@ -53,13 +64,75 @@ class _StreetStripState extends State<StreetStrip> with TickerProviderStateMixin
     super.initState();
     if (_pictures == null) _loadPictures();
     _loadInfo();
-    _poll = Timer.periodic(const Duration(minutes: 1), (_) => _loadInfo()); // a campaign starts and ends by itself, as on the website
-    _pan.addListener(_onPan);
-    _pan.repeat(reverse: true);
-    _ticker.start();
+    _poll = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (_shown && _awake) _loadInfo();
+    }); // a campaign starts and ends by itself, as on the website
+    WidgetsBinding.instance.addObserver(this);
     // The street opens the page, and the first seconds are always heavy (the app is starting, photos are arriving):
     // measured then, a good phone looked weak and the street stopped moving for good.
-    _measure = Timer(const Duration(seconds: 4), () => SchedulerBinding.instance.addTimingsCallback(_onTimings));
+    _measure = Timer(const Duration(seconds: 4), () {
+      _measuring = true;
+      SchedulerBinding.instance.addTimingsCallback(_onTimings);
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // false behind another tab or page, and from the moment another page starts to open over this one
+    _shown = TickerMode.of(context) && (ModalRoute.of(context)?.isCurrent ?? true);
+    final page = Scrollable.maybeOf(context)?.position;
+    if (!identical(page, _page)) {
+      _leavePage();
+      _page = page;
+      page?.isScrollingNotifier.addListener(_onPageMoving);
+      page?.addListener(_onPageOffset);
+      _pageMoving = page?.isScrollingNotifier.value ?? false;
+    }
+    _setMotion();
+  }
+
+  void _leavePage() {
+    _page?.isScrollingNotifier.removeListener(_onPageMoving);
+    _page?.removeListener(_onPageOffset);
+  }
+
+  void _onPageMoving() {
+    _pageMoving = _page?.isScrollingNotifier.value ?? false;
+    _setMotion();
+  }
+
+  void _onPageOffset() {
+    if (!_pageMoving) _setMotion(); // a jump to another place without a scroll
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _awake = state == AppLifecycleState.resumed;
+    _setMotion();
+  }
+
+  /// The street sits at the top of the page: further down than this it cannot be seen.
+  bool get _inSight {
+    final page = _page;
+    return page == null || !page.hasPixels || page.pixels < 700;
+  }
+
+  void _setMotion() {
+    final move = !_weak && _shown && _awake && !_pageMoving && _inSight;
+    if (move == (_motion != null)) return;
+    _motion?.cancel();
+    _motion = move ? Timer.periodic(_beat, (_) => _step()) : null;
+  }
+
+  void _step() {
+    final seconds = _beat.inMilliseconds / 1000;
+    _clock.value += seconds;
+    if (_userTouched || !_scroll.hasClients) return;
+    final max = _scroll.position.maxScrollExtent;
+    if (max <= 0) return;
+    _pan = (_pan + seconds / _panSeconds) % 2;
+    _scroll.jumpTo(max * (_pan > 1 ? 2 - _pan : _pan));
   }
 
   @override
@@ -90,35 +163,30 @@ class _StreetStripState extends State<StreetStrip> with TickerProviderStateMixin
     });
   }
 
-  /// Samples frame times: if the street makes the phone drop frames, it stands still for good.
+  /// Samples the work each frame takes, as long as the street moves: if the phone cannot keep up, it stands still for good.
   void _onTimings(List<ui.FrameTiming> timings) {
-    if (_weak || !mounted) return;
+    if (_weak || !mounted || _motion == null) return; // while the page scrolls, the frames are not the street's
     for (final t in timings) {
-      _spans.add(t.totalSpan.inMilliseconds);
+      _spans.add((t.buildDuration + t.rasterDuration).inMicroseconds);
     }
     if (_spans.length >= 90) {
       final avg = _spans.reduce((a, b) => a + b) / _spans.length;
-      if (avg > 22) {
-        _goStill();
-      } else {
-        _spans.clear();
-        // a healthy phone: stop measuring after the first clean sample
-        SchedulerBinding.instance.removeTimingsCallback(_onTimings);
-      }
+      _spans.clear();
+      if (avg > 14000) _goStill();
     }
+  }
+
+  void _stopMeasuring() {
+    _measure?.cancel();
+    if (_measuring) SchedulerBinding.instance.removeTimingsCallback(_onTimings);
+    _measuring = false;
   }
 
   void _goStill() {
     _weak = true;
-    _pan.stop();
-    _ticker.stop();
+    _setMotion();
+    _stopMeasuring();
     if (mounted) setState(() {});
-  }
-
-  void _onPan() {
-    if (_userTouched || !_scroll.hasClients) return;
-    final max = _scroll.position.maxScrollExtent;
-    if (max > 0) _scroll.jumpTo(max * _pan.value);
   }
 
   void _touched() {
@@ -129,19 +197,18 @@ class _StreetStripState extends State<StreetStrip> with TickerProviderStateMixin
       // continue from where the shopper left it
       _userTouched = false;
       final max = _scroll.hasClients ? _scroll.position.maxScrollExtent : 0.0;
-      if (max > 0) _pan.value = (_scroll.offset / max).clamp(0.0, 1.0);
-      _pan.repeat(reverse: true);
+      if (max > 0) _pan = (_scroll.offset / max).clamp(0.0, 1.0);
     });
   }
 
   @override
   void dispose() {
     _resume?.cancel();
-    _measure?.cancel();
     _poll?.cancel();
-    SchedulerBinding.instance.removeTimingsCallback(_onTimings);
-    _pan.dispose();
-    _ticker.dispose();
+    _motion?.cancel();
+    _leavePage();
+    WidgetsBinding.instance.removeObserver(this);
+    _stopMeasuring();
     _clock.dispose();
     _scroll.dispose();
     super.dispose();

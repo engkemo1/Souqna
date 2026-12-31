@@ -193,10 +193,14 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
       // 1. The first screen: the street opens the page (nobody else has it) and leads to the departments, then the two services and the offers.
-      StreetStrip(
-        departments: home.departments,
-        onDepartment: (slug, label) => _open(SearchScreen(title: label, department: slug)),
-        onSearch: (q) => _open(SearchScreen(title: q, query: q)),
+      // Kept when it scrolls away: drawing all its shops again was a visible stutter on the way back up.
+      _Keep(
+        key: const ValueKey('street'),
+        child: StreetStrip(
+          departments: home.departments,
+          onDepartment: (slug, label) => _open(SearchScreen(title: label, department: slug)),
+          onSearch: (q) => _open(SearchScreen(title: q, query: q)),
+        ),
       ),
       _Services(onOpen: (href) => openAppLink(context, href)),
       const _TrustLine(),

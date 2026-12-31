@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:math';
-import 'dart:ui' as ui;
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -14,6 +14,7 @@ import '../models/product.dart';
 import '../models/store.dart';
 import '../theme.dart';
 import '../util/format.dart';
+import '../util/photo_cache.dart';
 import '../widgets/app_states.dart';
 import '../widgets/cart_button.dart';
 import '../widgets/follow_button.dart';
@@ -322,7 +323,14 @@ class _StoreScreenState extends State<StoreScreen> {
     if ((cover.ratio ?? 2) < 1.7) return NetImage.media(cover);
     // a banner with words on it: the whole picture, and its own blurred colours behind the status bar
     return Stack(fit: StackFit.expand, children: [
-      ImageFiltered(imageFilter: ui.ImageFilter.blur(sigmaX: 22, sigmaY: 22, tileMode: TileMode.clamp), child: NetImage(url: cover.url(preferred: 'thumb'))),
+      // read at 20 pixels and stretched, it is already a blur; a real blur filter was worked out again on every step of the scroll
+      if ((cover.url(preferred: 'thumb') ?? '').isNotEmpty)
+        Image(
+          image: ResizeImage(CachedNetworkImageProvider(cover.url(preferred: 'thumb')!, cacheManager: photoCache), width: 20),
+          fit: BoxFit.cover,
+          filterQuality: FilterQuality.high,
+          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+        ),
       Align(alignment: Alignment.bottomCenter, child: Padding(padding: const EdgeInsets.only(bottom: 14), child: AspectRatio(aspectRatio: cover.ratio ?? 2, child: NetImage.media(cover, fit: BoxFit.contain)))),
     ]);
   }

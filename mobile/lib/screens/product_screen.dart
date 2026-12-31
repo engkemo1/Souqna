@@ -77,7 +77,7 @@ class _ProductScreenState extends State<ProductScreen> {
   String? _size;
   String? _autoSize; // the size they took last time, already picked for them
   int _qty = 1;
-  int _photo = 0;
+  final _photo = ValueNotifier<int>(0); // apart from the page: a swipe must not build the whole page again half way
   bool _askSize = false; // tried to buy without a size: the boxes turn red until one is picked
 
   String get _storeName => widget.storeName.isNotEmpty ? widget.storeName : (_store?.name.pick() ?? '');
@@ -95,6 +95,7 @@ class _ProductScreenState extends State<ProductScreen> {
     _scroll.dispose();
     _gallery.dispose();
     _collapsed.dispose();
+    _photo.dispose();
     super.dispose();
   }
 
@@ -335,7 +336,10 @@ class _ProductScreenState extends State<ProductScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                ProductGallery(urls: _photos(p), previews: _photos(p, size: 'sm'), controller: _gallery, index: _photo, onChanged: (i) => setState(() => _photo = i)),
+                ValueListenableBuilder<int>(
+                  valueListenable: _photo,
+                  builder: (_, photo, __) => ProductGallery(urls: _photos(p), previews: _photos(p, size: 'sm'), controller: _gallery, index: photo, onChanged: (i) => _photo.value = i),
+                ),
                 _Section(top: 0, child: _summary(p)),
                 _Section(child: _options(p, soldOut: soldOut, left: left, qty: qty, maxQty: maxQty)),
                 const _Section(child: ShipToCard()),

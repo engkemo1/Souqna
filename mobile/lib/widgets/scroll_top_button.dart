@@ -15,7 +15,22 @@ class ScrollTopButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: controller,
-      builder: (context, _) {
+      // built once: this runs on every step of a scroll, and only the size changes
+      child: SizedBox(
+        width: 46,
+        height: 46,
+        child: FloatingActionButton(
+          heroTag: null,
+          elevation: 3,
+          backgroundColor: kNavy,
+          foregroundColor: Colors.white,
+          shape: const CircleBorder(),
+          tooltip: 'لفوق',
+          onPressed: () => controller.animateTo(0, duration: const Duration(milliseconds: 450), curve: Curves.easeOutCubic),
+          child: const Icon(LucideIcons.arrowUp, size: 20),
+        ),
+      ),
+      builder: (context, button) {
         final show = controller.hasClients && controller.offset > 600;
         return Padding(
           padding: EdgeInsets.only(bottom: bottomInset),
@@ -23,20 +38,7 @@ class ScrollTopButton extends StatelessWidget {
             scale: show ? 1 : 0,
             duration: const Duration(milliseconds: 180),
             curve: Curves.easeOut,
-            child: SizedBox(
-              width: 46,
-              height: 46,
-              child: FloatingActionButton(
-                heroTag: null,
-                elevation: 3,
-                backgroundColor: kNavy,
-                foregroundColor: Colors.white,
-                shape: const CircleBorder(),
-                tooltip: 'لفوق',
-                onPressed: show ? () => controller.animateTo(0, duration: const Duration(milliseconds: 450), curve: Curves.easeOutCubic) : null,
-                child: const Icon(LucideIcons.arrowUp, size: 20),
-              ),
-            ),
+            child: ExcludeSemantics(excluding: !show, child: IgnorePointer(ignoring: !show, child: button)),
           ),
         );
       },
