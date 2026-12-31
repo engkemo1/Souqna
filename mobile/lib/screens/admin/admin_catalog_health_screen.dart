@@ -23,7 +23,9 @@ class _AdminCatalogHealthScreenState extends State<AdminCatalogHealthScreen> {
 
   Future<void> _refresh() async {
     final next = context.read<AdminRepository>().growth();
-    setState(() => _future = next);
+    setState(() {
+      _future = next;
+    });
     try {
       await next;
     } catch (_) {}

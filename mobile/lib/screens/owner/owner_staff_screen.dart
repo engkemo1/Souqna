@@ -25,7 +25,9 @@ class _OwnerStaffScreenState extends State<OwnerStaffScreen> {
 
   Future<List<Map<String, dynamic>>> _load() => context.read<Repository>().staffList();
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() => setState(() {
+    _future = _load();
+  });
 
   Future<void> _run(Future<void> Function() job) async {
     try {

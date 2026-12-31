@@ -62,7 +62,9 @@ class _RequestsListState extends State<_RequestsList> with AutomaticKeepAliveCli
 
   Future<void> _refresh() async {
     final next = context.read<AdminRepository>().requests(sourcing: widget.sourcing);
-    setState(() => _future = next);
+    setState(() {
+      _future = next;
+    });
     try {
       await next;
     } catch (_) {}

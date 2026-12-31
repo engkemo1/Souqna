@@ -36,6 +36,7 @@ import { ageSizeFromText } from '../lib/age-size.js';
 import { vapidPublicKey, sendTest } from '../lib/push.js';
 import { notifyAdminFcm } from '../lib/fcm.js';
 import { clampInt, nowIso, slugify } from '../lib/util.js';
+import { normPhone } from '../lib/phone.js';
 import { notifyBuyer, notifyOrderStatus, notifyPriceDrop, notifyBackInStock, notifyFollowers } from '../lib/buyers.js';
 import { reserveRecord } from '../lib/reserve.js';
 import { hoursSchema, legacyFromSchedule } from '../lib/hours.js';
@@ -236,6 +237,11 @@ r.put('/store', h((req, res) => {
   if (body.delivery_days > 7 && !req.adminStore) throw new AppError(422, 'validation_failed', 'A store can promise up to 7 days. Longer needs the admin.', { delivery_days: 'too_long' });
   if (!req.adminStore) delete body.departments; // أقسام المتجر الرئيسية بيحددها الأدمن بس، مش صاحب المحل
   if (body.departments) { assertDepartments(body.departments); const d = body.departments; body.departments = encodeDepartments(d); body.category = d.length === 1 ? d[0] : 'mixed'; }
+  if (!req.adminStore) { // the owner's «نسيت الباسورد» code goes to this number: staff cannot change it, and a new one waits a few days (lib/owner-reset.js)
+    const moved = ['phone', 'whatsapp'].some((k) => body[k] !== undefined && normPhone(body[k]) !== normPhone(req.store[k]));
+    if (moved && req.staffPerm) throw new AppError(403, 'staff_phone', 'رقم المحل بيغيّره صاحب المحل بس.');
+    if (moved && !req.adminVisit) body.phone_changed_at = new Date().toISOString();
+  }
   update('stores', req.store.id, body);
   if (body.departments) ensureDeptCategories(req.store.id, decodeDepartments(body.departments));
   const s = q.get('SELECT * FROM stores WHERE id=?', [req.store.id]);

@@ -157,7 +157,9 @@ class _OwnerThemeScreenState extends State<OwnerThemeScreen> {
 
   Future<void> _reload() async {
     final next = _load();
-    setState(() => _future = next);
+    setState(() {
+      _future = next;
+    });
     try {
       await next;
     } catch (_) {}

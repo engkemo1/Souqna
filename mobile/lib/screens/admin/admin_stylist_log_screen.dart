@@ -39,7 +39,9 @@ class _AdminStylistLogScreenState extends State<AdminStylistLogScreen> {
     return j is Map ? Map<String, dynamic>.from(j) : <String, dynamic>{};
   }
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() => setState(() {
+    _future = _load();
+  });
 
   Widget _kpi(String label, String value) => Expanded(
         child: Container(

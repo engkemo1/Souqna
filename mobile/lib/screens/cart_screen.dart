@@ -82,10 +82,12 @@ class _CartScreenState extends State<CartScreen> {
       return;
     }
     final future = _fetch(cart);
-    setState(() => _quotes = future.then((v) {
+    setState(() {
+      _quotes = future.then((v) {
           _last = v;
           return v;
-        }));
+        });
+    });
   }
 
   Future<_QuoteSet> _fetch(CartState cart) async {

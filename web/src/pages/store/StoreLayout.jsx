@@ -5,6 +5,7 @@ import { api } from '../../lib/api.js';
 import { useTheme } from '../../lib/theme.js';
 import { useI18n } from '../../lib/i18n.jsx';
 import { StoreContext, sp } from '../../lib/store.jsx';
+import { useRegisterStore } from '../../lib/cart.jsx';
 import { StoreHeader, BottomNav, StoreFooter, AnnouncementBar } from '../../components/store/StoreChrome.jsx';
 import MarketHeader from '../../components/market/MarketHeader.jsx';
 import { TwistTopBar, StoreStrip } from '../../components/market/ProductChrome.jsx';
@@ -53,6 +54,7 @@ export default function StoreLayout() {
     return () => { live = false; };
   }, [storeGone, lostPslug, slug]); // eslint-disable-line react-hooks/exhaustive-deps
   // وضع المعاينة الحية: لما المتجر يتفتح جوه مصمّم المتجر (?preview=design) بيسمع إعدادات التصميم الغير محفوظة ويرسمها فورًا.
+  useRegisterStore(apiData?.store); // every page of the shop, the product page included: the basket shows the shop by its name
   const isPreview = typeof window !== 'undefined' && window.parent !== window && new URLSearchParams(window.location.search).get('preview') === 'design';
   const [preview, setPreview] = useState(null);
   useEffect(() => {

@@ -456,7 +456,9 @@ class _CartsPageState extends State<_CartsPage> with AutomaticKeepAliveClientMix
 
   Future<void> _refresh() async {
     final next = _load();
-    setState(() => _future = next);
+    setState(() {
+      _future = next;
+    });
     try {
       await next;
     } catch (_) {

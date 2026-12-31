@@ -155,7 +155,7 @@ class _AdminNewStoreScreenState extends State<AdminNewStoreScreen> {
               future: _depts,
               builder: (context, snap) {
                 if (snap.connectionState != ConnectionState.done) return const Padding(padding: EdgeInsets.all(12), child: Center(child: CircularProgressIndicator(strokeWidth: 2.5)));
-                if (snap.hasError) return ErrorView(message: errorText(snap.error), onRetry: () => setState(() => _depts = context.read<AdminRepository>().departments()));
+                if (snap.hasError) return ErrorView(message: errorText(snap.error), onRetry: () => setState(() { _depts = context.read<AdminRepository>().departments(); }));
                 final list = snap.requireData.where((d) => d['active'] != 0 && d['active'] != false && _t(d['slug']).isNotEmpty).toList();
                 return Wrap(
                   spacing: 8,

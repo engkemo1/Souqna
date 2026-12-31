@@ -39,8 +39,8 @@ function Steps({ rejected }) {
 
 function Details({ d }) {
   const rows = [['المحل', d.storeName], ['صاحب المحل', d.owner], ['بتدخل بـ', d.login], ['الموبايل', d.phone], ['بيبيع', d.kind], ['عدد القطع', nameOf(PIECES, d.pieces)], ['بيبيع من', nameOf(SELLS_FROM, d.sellsFrom)], ['المدينة', cityName(d.city)],
-    ...(d.sellsFrom === 'online' ? [] : [['العنوان', d.address]]), ...(d.sellsFrom === 'street' ? [['الخريطة', d.mapUrl ? 'المكان متحدد' : ''], ['المواعيد', hoursText(d.hours)]] : []),
-    ['صفحة المحل', d.instagram], ...(d.phone2 ? [['رقم تاني', d.phone2]] : []), ...(d.note ? [['ملاحظة', d.note]] : [])];
+    ...(d.sellsFrom === 'online' ? [] : [['العنوان', d.address]]), ...(d.sellsFrom === 'street' ? [...(d.mapUrl ? [['الخريطة', 'المكان متحدد']] : []), ...(d.hours ? [['المواعيد', hoursText(d.hours)]] : [])] : []),
+    ...(d.instagram || d.sellsFrom === 'online' ? [['صفحة المحل', d.instagram]] : []), ...(d.phone2 ? [['رقم تاني', d.phone2]] : []), ...(d.note ? [['ملاحظة', d.note]] : [])];
   return (
     <dl className="divide-y divide-line">
       {rows.map(([k, v]) => (
@@ -66,7 +66,7 @@ export default function WaitingRoom() {
   const d = fresh?.status === store.status ? fresh : data;
   const canEdit = !user.staffPerm;
   const missing = d?.missing || [];
-  const steps = canEdit && !rejected && !edit && !later && missing.length > 0; // just signed up, or left it for later: three small steps
+  const steps = canEdit && !rejected && !edit && !later && missing.length > 0; // just signed up, or left it for later: two small steps
   const editing = canEdit && (rejected || edit);
   useEffect(() => { document.title = 'طلب محلك · Twist'; }, []);
   useEffect(() => { reload(); }, [store.status, store.reviewNote]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -110,7 +110,7 @@ export default function WaitingRoom() {
           <AppAlertsCard hideWhenDone title="نبلغك أول ما نرد" body="فعّل الإشعارات عشان يوصلك الرد على طلبك، وبعدها كل أوردر جديد، حتى لو الصفحة مقفولة." />
         </div>
         <section className={cx('rounded-3xl border border-line bg-elevated p-5 sm:p-7', (steps || editing) && 'order-first lg:order-none')}>
-          {steps && <p className="mb-4 rounded-2xl bg-[#EAF7EF] px-4 py-3 text-sm font-semibold leading-relaxed text-[#115E2D]">طلبك وصلنا. جاوب على كام سؤال صغير عشان نوافق أسرع.</p>}
+          {steps && <p className="mb-4 rounded-2xl bg-[#EAF7EF] px-4 py-3 text-sm font-semibold leading-relaxed text-[#115E2D]">طلبك وصلنا. سؤالين كمان ونوافق أسرع.</p>}
           {!steps && <div className="mb-3 flex items-center justify-between gap-3">
             <h2 className="text-lg font-bold">بيانات الطلب</h2>
             {d && canEdit && !edit && !rejected && <Button size="sm" variant="ghost" icon={PencilLine} onClick={() => (missing.length ? setLater(false) : setEdit(true))}>{missing.length ? 'كمّلها' : 'عدّلها'}</Button>}

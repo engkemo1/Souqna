@@ -9,6 +9,7 @@ import '../../util/format.dart';
 import '../../widgets/app_chrome.dart';
 import '../../widgets/app_states.dart';
 import '../../widgets/order_tile.dart';
+import '../../widgets/setup_card.dart';
 import 'order_detail_screen.dart';
 import 'overview_extras.dart';
 import 'owner_desk_card.dart';
@@ -98,6 +99,7 @@ class _OverviewTabState extends State<OverviewTab> {
             ],
           ),
         ),
+        SetupCard(key: ValueKey('setup-$_deskVersion')),
         OwnerDeskCard(key: ValueKey(_deskVersion)),
         const SizedBox(height: 16),
         const DashHeading('اعمل بسرعة'),

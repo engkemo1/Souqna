@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useCampaigns } from '../../lib/campaigns.js';
-import { look } from '../../lib/campaignTheme.js';
 import { HeroBanner } from './parts.jsx';
+import SliderDots from '../ui/SliderDots.jsx';
 
 const EVERY = 6500;
 
@@ -37,13 +37,7 @@ export default function CampaignHero() {
             );
           })}
         </div>
-        {n > 1 && (
-          <div className="absolute bottom-2.5 start-1/2 z-20 flex -translate-x-1/2 gap-1.5 rtl:translate-x-1/2" role="tablist" aria-label="العروض">
-            {items.map((c, k) => (
-              <button key={`${c.id}${c.phase || ''}`} type="button" role="tab" aria-selected={k === cur} aria-label={c.kind === 'shipping' ? 'الشحن المجاني' : 'التخفيضات'} onClick={() => setI(k)} className="h-1.5 rounded-full transition-all" style={{ width: k === cur ? 22 : 7, background: look(items[cur]).c2, opacity: k === cur ? 1 : 0.5 }} />
-            ))}
-          </div>
-        )}
+        <SliderDots count={n} index={cur} onSelect={setI} labels={items.map((c) => (c.kind === 'shipping' ? 'الشحن المجاني' : 'التخفيضات'))} label="العروض" />
       </div>
     </div>
   );

@@ -130,7 +130,7 @@ class _AdminStoresTabState extends State<AdminStoresTab> {
   Future<void> _reload() async {
     try {
       final next = await _load();
-      if (mounted) setState(() => _future = Future.value(next));
+      if (mounted) setState(() { _future = Future.value(next); });
     } catch (_) {
       // pull to refresh still works
     }
@@ -140,7 +140,9 @@ class _AdminStoresTabState extends State<AdminStoresTab> {
 
   Future<void> _refresh() async {
     final next = _load();
-    setState(() => _future = next);
+    setState(() {
+      _future = next;
+    });
     try {
       await next;
     } catch (_) {}

@@ -26,7 +26,9 @@ class _AdminHomepageAdsScreenState extends State<AdminHomepageAdsScreen> with Pi
 
   Future<void> _refresh() async {
     final next = context.read<AdminRepository>().homepageAds();
-    setState(() => _future = next);
+    setState(() {
+      _future = next;
+    });
     try {
       await next;
     } catch (_) {}

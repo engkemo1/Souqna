@@ -45,7 +45,9 @@ class _AdminReportsScreenState extends State<AdminReportsScreen> {
     return j is Map ? Map<String, dynamic>.from(j) : <String, dynamic>{};
   }
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() => setState(() {
+    _future = _load();
+  });
 
   Map<String, dynamic>? _last;
 

@@ -39,7 +39,9 @@ class _OwnerCustomersScreenState extends State<OwnerCustomersScreen> {
     super.dispose();
   }
 
-  void _load() => setState(() => _future = context.read<Repository>().ownerCustomers(term: _search.text.trim(), sort: _sort, segment: _segment));
+  void _load() => setState(() {
+    _future = context.read<Repository>().ownerCustomers(term: _search.text.trim(), sort: _sort, segment: _segment);
+  });
 
   static const _segments = {'all': 'الكل', 'vip': 'الأهم عندك', 'repeat': 'بيرجعوا', 'new': 'جداد', 'quiet': 'بقالهم فترة', 'noted': 'عليهم ملاحظة'};
 

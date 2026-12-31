@@ -26,7 +26,9 @@ class _AdminStaffScreenState extends State<AdminStaffScreen> {
 
   Future<void> _refresh() async {
     final next = context.read<AdminRepository>().staffUsers();
-    setState(() => _future = next);
+    setState(() {
+      _future = next;
+    });
     try {
       await next;
     } catch (_) {}

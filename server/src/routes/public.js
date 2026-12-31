@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import { Router } from 'express';
 import multer from 'multer';
 import sharp from 'sharp';
-import { listDepartments, customerDepartments, isThinDept, MIN_SECTION_PRODUCTS, deptSubtree, deptAncestors, deptAttrDefs, deptAttrReader, deptProfile } from '../lib/departments.js';
+import { listDepartments, customerDepartments, browsableDepartments, isThinDept, MIN_SECTION_PRODUCTS, deptSubtree, deptAncestors, deptAttrDefs, deptAttrReader, deptProfile } from '../lib/departments.js';
 import { sectionType } from '../lib/quick-add.js';
 import { ageSizeFromText, ageGuessFromText } from '../lib/age-size.js';
 import { sizeFacets, sizeFilterSets, babySizes, newbornSizes, olderKidSizes, AGE_BUCKETS } from '../lib/size-normalize.js';
@@ -186,12 +186,13 @@ r.get('/departments/:slug', h((req, res) => {
     if (!up || up.visibility === 'hidden') throw new AppError(404, 'not_found', 'Section not found.');
     redirectedFrom = reqSlug; d = up;
   }
+  const listed = new Set(browsableDepartments().map((x) => x.slug)); // a section with a handful of products opens from its link and from search, but is not offered as a tile
   const crumbs = []; for (let c = d, i = 0; c && i < 10; c = by.get(c.parent), i++) crumbs.unshift({ slug: publicSlug(c.slug), name: c.name });
   cache(res, 60);
   const covers = sectionCovers(); const withCover = (x) => { const o = publicDept(x); if (covers[x.slug]) o.cover = covers[x.slug]; return o; }; // a real product photo: shown when a section has no stored picture, and preferred on the small round tiles
-  res.json({ department: withCover(d), canonical: publicSlug(d.slug), redirected_from: redirectedFrom, redirected_kind: kind || undefined, kinds: kindPages(d.slug).filter((k) => k.n > 0), breadcrumb: crumbs, children: all.filter((x) => x.parent === d.slug && visible.has(x.slug)).map(withCover),
+  res.json({ department: withCover(d), canonical: publicSlug(d.slug), redirected_from: redirectedFrom, redirected_kind: kind || undefined, kinds: kindPages(d.slug).filter((k) => k.n > 0), breadcrumb: crumbs, children: all.filter((x) => x.parent === d.slug && listed.has(x.slug)).map(withCover),
     // the other sections under the same parent, so a leaf page can keep showing its siblings as the filter row
-    siblings: d.parent ? all.filter((x) => x.parent === d.parent && visible.has(x.slug)).map(withCover) : [] });
+    siblings: d.parent ? all.filter((x) => x.parent === d.parent && (x.slug === d.slug || listed.has(x.slug))).map(withCover) : [] });
 }));
 
 r.get('/homepage-ads', h((_req, res) => {

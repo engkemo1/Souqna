@@ -118,7 +118,7 @@ test('activating a waiting shop from the shops list is an approval too', async (
 
 test('the request is completed in small steps, and says what is still missing', async () => {
   const made = await join(5); const tk = made.body.token; const id = made.body.store.id; const put = (b) => call('PUT', '/owner/application', b, tk); const keys = (r) => r.body.missing.map((m) => m.key);
-  const first = await call('GET', '/owner/application', null, tk); assert.deepEqual(keys(first), ['kind', 'pieces', 'where', 'address', 'page']); assert.equal(first.body.login, '01012345675');
+  const first = await call('GET', '/owner/application', null, tk); assert.deepEqual(keys(first), ['kind', 'pieces', 'where', 'address']); assert.equal(first.body.login, '01012345675');
   let r = await put({ kind: 'ملابس حريمي، أحذية', pieces: 'some' }); assert.equal(r.status, 200); assert.equal(r.body.storeName, 'محل 5'); assert.ok(!keys(r).includes('kind'));
   r = await put({ sells_from: 'street', city: 'طوخ', address: 'شارع المحطة', map_url: 'https://www.google.com/maps?q=30.35,31.2', hours: { open: '11:00', close: '23:00', off: 5 } });
   assert.deepEqual(keys(r), []); assert.deepEqual(r.body.hours, { open: '11:00', close: '23:00', off: 5 }); assert.equal(r.body.kind, 'ملابس حريمي، أحذية');
@@ -127,7 +127,9 @@ test('the request is completed in small steps, and says what is still missing', 
   r = await put({ instagram: 'https://www.facebook.com/mona.store?ref=x', phone2: '٠١١١٢٣٤٥٦٧٨' }); assert.equal(r.body.phone2, '01112345678');
   assert.deepEqual({ ...q.get('SELECT instagram, facebook FROM stores WHERE id=?', [id]) }, { instagram: null, facebook: 'mona.store' });
   const item = (await admin('GET', '/applications')).body.items.find((x) => x.id === id); assert.equal(item.sellsFrom, 'street'); assert.equal(item.missing.length, 0); assert.equal(item.instagram, 'https://www.facebook.com/mona.store?ref=x');
-  r = await put({ sells_from: 'home' }); assert.equal(r.body.mapUrl, ''); assert.equal(r.body.hours, null);
+  r = await put({ instagram: 'محل منى' }); assert.equal(r.body.instagram, 'محل منى'); assert.deepEqual({ ...q.get('SELECT instagram, facebook FROM stores WHERE id=?', [id]) }, { instagram: null, facebook: null }, 'a bare name is for the team, not a guessed link');
+  r = await put({ sells_from: 'online', instagram: '' }); assert.deepEqual(keys(r), ['page']);
+  r = await put({ sells_from: 'home' }); assert.deepEqual(keys(r), []); assert.equal(r.body.mapUrl, ''); assert.equal(r.body.hours, null);
 });
 
 test('the logo can be sent while the shop waits, and only then', async () => {

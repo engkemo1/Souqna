@@ -583,6 +583,17 @@ class Repository {
     return OwnerSession.fromJson(j);
   }
 
+  /// «نسيت الباسورد»: a code to the shop owner's own WhatsApp. Returns {to: last 3 digits, resendIn}.
+  Future<Map<String, dynamic>> sendOwnerReset(String email) async => _map(await _api.post('/auth/reset/send', {'email': email}));
+
+  Future<OwnerSession> resetOwnerPassword(String email, String code, String password) async =>
+      OwnerSession.fromJson(_map(await _api.post('/auth/reset', {'email': email, 'code': code, 'password': password})));
+
+  /// «كمّل محلك»: what a new shop still lacks. Null = nothing to show.
+  Future<Map<String, dynamic>?> shopSetup() async => _setup(await _api.get('/owner/setup-list'));
+  Future<Map<String, dynamic>?> saveShopSetup(Map<String, dynamic> body) async => _setup(await _api.put('/owner/setup-list', body));
+  static Map<String, dynamic>? _setup(Object? j) => j is Map && j['setup'] is Map ? Map<String, dynamic>.from(j['setup'] as Map) : null;
+
   /// The shop's join request while it waits for Twist: its details and the answer.
   Future<Map<String, dynamic>> ownerApplication() async => _map(await _api.get('/owner/application'));
 

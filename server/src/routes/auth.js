@@ -19,7 +19,9 @@ import { checkRateLimit, recordRateLimitHit, clearRateLimit } from '../lib/rate-
 import { latinSlug } from '../lib/util.js';
 import { serializeStore } from '../lib/serialize.js';
 import { THEME_PRESETS } from '@souqna/shared';
-import { normPhone } from '../lib/phone.js';
+import { latinDigits, normPhone } from '../lib/phone.js';
+import { sendResetCode, takeResetCode } from '../lib/owner-reset.js';
+import { notifyStore } from '../lib/push.js';
 
 const r = Router();
 
@@ -153,6 +155,26 @@ r.post('/forgot', h((req, res) => {
   checkRateLimit(`auth:forgot:${req.ip}`, { max: 10, windowMs: 10 * 60e3 });
   const text = `أهلاً Twist، نسيت باسورد لوحة المحل. الإيميل: ${email}. محتاج لينك باسورد جديد.`;
   res.json({ wa: `https://wa.me/${config.platformWa}?text=${encodeURIComponent(text)}` });
+}));
+
+/** «نسيت الباسورد» with a code on the shop owner's WhatsApp (lib/owner-reset.js), then a new password that signs in straight away. */
+const loginName = z.string().trim().toLowerCase().transform(phoneLogin).pipe(z.string().email('email_invalid'));
+r.post('/reset/send', h(async (req, res) => {
+  const { email } = z.object({ email: loginName }).parse(req.body);
+  checkRateLimit(`auth:reset-ip:${req.ip}`, { max: 10, windowMs: 30 * 60e3 });
+  checkRateLimit(`auth:reset:${email}`, { max: 5, windowMs: 24 * 3600e3 });
+  res.json(await sendResetCode(email));
+}));
+r.post('/reset', h(async (req, res) => {
+  const { email, code, password } = z.object({ email: loginName, code: z.string().trim().transform(latinDigits).refine((c) => /^\d{6}$/.test(c), 'code_invalid'), password: z.string().trim().min(8, 'password_short').max(100) }).parse(req.body);
+  checkRateLimit(`auth:reset-try:${req.ip}`, { max: 20, windowMs: 10 * 60e3 });
+  const passwordHash = await hashPassword(password); const owner = takeResetCode(email, code);
+  update('users', owner.id, { password_hash: passwordHash, setup_token_hash: null, setup_expires: null, must_change_password: 0, token_version: Number(owner.token_version ?? 1) + 1 }); // every other phone and browser is signed out
+  clearRateLimit(`auth:login:${req.ip}:${String(owner.email).toLowerCase()}`);
+  const user = q.get('SELECT id, name, email, role, token_version FROM users WHERE id=?', [owner.id]); const { store } = storeForUser(user.id);
+  try { notifyStore(store.id, { title: 'باسورد المحل اتغيّر', body: 'لو مش إنت اللي غيّرته، كلّم تويست على طول.', url: '/dashboard/settings', tag: 'password-changed' }); } catch { /* best effort */ }
+  const token = signToken(user); setAuthCookie(res, token);
+  res.json({ token, user: { id: user.id, name: user.name, email: user.email, role: user.role, mustChangePassword: false, staffPerm: null }, store: serializeStore(store) });
 }));
 
 r.post('/change-password', requireOwner, h(async (req, res) => {

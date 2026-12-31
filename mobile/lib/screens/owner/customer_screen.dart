@@ -72,7 +72,9 @@ class _OwnerCustomerScreenState extends State<OwnerCustomerScreen> {
           if (snap.hasError) {
             return ErrorView(
               message: errorText(snap.error),
-              onRetry: () => setState(() => _future = context.read<Repository>().ownerCustomer(widget.id)),
+              onRetry: () => setState(() {
+                _future = context.read<Repository>().ownerCustomer(widget.id);
+              }),
             );
           }
           final d = snap.requireData;

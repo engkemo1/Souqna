@@ -36,7 +36,9 @@ class _OwnerBannersScreenState extends State<OwnerBannersScreen> with PickMany {
 
   Future<void> _refresh() async {
     final next = context.read<Repository>().ownerBanners();
-    setState(() => _future = next);
+    setState(() {
+      _future = next;
+    });
     try {
       await next;
     } catch (_) {}

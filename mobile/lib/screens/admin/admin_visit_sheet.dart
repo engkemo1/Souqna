@@ -437,7 +437,9 @@ class _VisitSheetState extends State<_VisitSheet> {
 
   Future<Map<String, dynamic>> _load() => context.read<AdminRepository>().visitorDetail(widget.sid);
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() => setState(() {
+    _future = _load();
+  });
 
   Future<void> _openOrder(String number) async {
     final messenger = ScaffoldMessenger.of(context);

@@ -451,7 +451,7 @@ class _AdminStoreEditScreenState extends State<AdminStoreEditScreen> {
         future: _future,
         builder: (context, snap) {
           if (snap.connectionState != ConnectionState.done) return const LoadingView();
-          if (snap.hasError) return ErrorView(message: errorText(snap.error), onRetry: () => setState(() => _future = _load()));
+          if (snap.hasError) return ErrorView(message: errorText(snap.error), onRetry: () => setState(() { _future = _load(); }));
           return Form(
             key: _form,
             autovalidateMode: AutovalidateMode.onUserInteraction,

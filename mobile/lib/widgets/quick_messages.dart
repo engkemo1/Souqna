@@ -32,7 +32,7 @@ class _QuickMessagesState extends State<QuickMessages> {
 
   Future<void> _edit() async {
     await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => OwnerMessagesScreen(kind: widget.kind)));
-    if (mounted) setState(() => _future = context.read<Repository>().quickMessages());
+    if (mounted) setState(() { _future = context.read<Repository>().quickMessages(); });
   }
 
   @override

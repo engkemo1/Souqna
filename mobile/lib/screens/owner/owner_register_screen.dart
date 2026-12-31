@@ -9,7 +9,7 @@ import '../../util/phone.dart';
 import '../../widgets/app_states.dart';
 import '../../widgets/auth_shell.dart';
 
-/// A shop asks to join: four boxes, and the request is with the team. The rest (what it sells, where, its page) is asked right after, in three
+/// A shop asks to join: four boxes, and the request is with the team. The rest (what it sells, and where) is asked right after, in two
 /// small steps on the waiting screen, so somebody who stops half way has still sent a request we can call about.
 class OwnerRegisterScreen extends StatefulWidget {
   const OwnerRegisterScreen({super.key});

@@ -63,7 +63,9 @@ class _SectionsTabState extends State<_SectionsTab> with AutomaticKeepAliveClien
 
   Future<Map<String, dynamic>> _load() async => _m(await context.read<AdminRepository>().adminCall('GET', '/image-library/status'));
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() => setState(() {
+    _future = _load();
+  });
 
   void _say(String t) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
 
@@ -227,7 +229,9 @@ class _AssetsTabState extends State<_AssetsTab> with AutomaticKeepAliveClientMix
 
   Future<List<Map<String, dynamic>>> _load() async => _l(_m(await context.read<AdminRepository>().adminCall('GET', '/image-library/assets'))['assets']);
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() => setState(() {
+    _future = _load();
+  });
 
   Future<void> _delete(Map<String, dynamic> a) async {
     final ok = await showDialog<bool>(
@@ -308,7 +312,9 @@ class _PhotosTabState extends State<_PhotosTab> with AutomaticKeepAliveClientMix
 
   Future<Map<String, dynamic>> _load() async => _m(await context.read<AdminRepository>().adminCall('GET', '/photos', query: _weak ? {'weak': '1'} : null));
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() => setState(() {
+    _future = _load();
+  });
 
   (String, Color) _level(Object? q) {
     final v = q is num ? q : null;

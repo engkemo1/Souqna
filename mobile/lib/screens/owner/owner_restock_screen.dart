@@ -27,7 +27,9 @@ class _OwnerRestockScreenState extends State<OwnerRestockScreen> {
 
   Future<void> _reload() async {
     final next = context.read<Repository>().ownerRestock();
-    setState(() => _future = next);
+    setState(() {
+      _future = next;
+    });
     try {
       await next;
     } catch (_) {}

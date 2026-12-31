@@ -22,7 +22,9 @@ class _AdminQrScreenState extends State<AdminQrScreen> {
 
   Future<void> _reload() async {
     final next = context.read<AdminRepository>().storesReport(days: 30);
-    setState(() => _future = next);
+    setState(() {
+      _future = next;
+    });
     try {
       await next;
     } catch (_) {}

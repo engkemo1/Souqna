@@ -32,7 +32,9 @@ class _StoresScreenState extends State<StoresScreen> {
   Future<void> _reload() async {
     final repo = context.read<Repository>()..forget();
     final next = repo.marketplaceStores();
-    setState(() => _future = next);
+    setState(() {
+      _future = next;
+    });
     try {
       await next;
     } catch (_) {}

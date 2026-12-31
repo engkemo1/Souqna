@@ -254,7 +254,9 @@ class _OrderDetailState extends State<_OrderDetail> {
               if (snap.connectionState != ConnectionState.done)
                 const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator(strokeWidth: 2.5)))
               else if (snap.hasError)
-                ErrorView(message: errorText(snap.error), onRetry: () => setState(() => _future = _load()))
+                ErrorView(message: errorText(snap.error), onRetry: () => setState(() {
+                  _future = _load();
+                }))
               else ...[
                 for (final it in items)
                   Padding(

@@ -33,7 +33,7 @@ class _OwnerMessagesScreenState extends State<OwnerMessagesScreen> {
     setState(() => _busy = true);
     try {
       final all = await context.read<Repository>().saveQuickMessages(_kind, list);
-      if (mounted) setState(() => _future = Future.value(all));
+      if (mounted) setState(() { _future = Future.value(all); });
       messenger.showSnackBar(SnackBar(content: Text(done)));
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(errorText(e))));
@@ -69,7 +69,7 @@ class _OwnerMessagesScreenState extends State<OwnerMessagesScreen> {
         future: _future,
         builder: (context, snap) {
           if (snap.connectionState != ConnectionState.done) return const LoadingView();
-          if (snap.hasError) return ErrorView(message: errorText(snap.error), onRetry: () => setState(() => _future = context.read<Repository>().quickMessages()));
+          if (snap.hasError) return ErrorView(message: errorText(snap.error), onRetry: () => setState(() { _future = context.read<Repository>().quickMessages(); }));
           final list = snap.requireData[_kind] ?? const <QuickMessage>[];
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 40),

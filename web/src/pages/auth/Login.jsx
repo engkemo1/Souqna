@@ -3,7 +3,6 @@ import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { ChevronLeft, Eye, EyeOff, ShoppingBag, Sparkles } from 'lucide-react';
 import { useI18n } from '../../lib/i18n.jsx';
 import { useAuth } from '../../lib/auth.jsx';
-import { api } from '../../lib/api.js';
 import { Field, Input } from '../../components/ui/Field.jsx';
 import Button from '../../components/ui/Button.jsx';
 import { errorMessage, fieldErrors } from '../../components/ui/States.jsx';
@@ -13,7 +12,6 @@ import { useStoreAppManifest } from '../../lib/pwa.js';
 import { readLoginName, safeNext, lastLogin, hasArabic } from '../../lib/ownerLogin.js';
 
 // The demo account only exists on a seeded dev database. On the live site it is not shown (and the old demo shops are gone).
-const PLATFORM_WA = '201206928670'; // Twist team WhatsApp (same default as the server's PLATFORM_WA)
 const SHOW_DEMO = import.meta.env.DEV || import.meta.env.VITE_SHOW_DEMO === '1';
 
 export default function Login() {
@@ -50,17 +48,6 @@ export default function Login() {
       if (name.phone && err?.status === 401) setHint({ email: ar ? 'مفيش محل بالرقم والباسورد دول. لو إنت عميل، ادخل من «حسابي» فوق.' : 'No shop with this number and password. Shoppers: use «My account» above.' });
       setBusy(false);
     }
-  };
-  const [waUrl, setWaUrl] = useState('');
-  const forgot = async () => {
-    const email = readLoginName(form.email).email || '';
-    const hasEmail = !!email;
-    const text = `أهلاً Twist، نسيت باسورد لوحة المحل.${hasEmail ? ` الإيميل: ${email}.` : ''} محتاج لينك باسورد جديد.`;
-    let url = `https://wa.me/${PLATFORM_WA}?text=${encodeURIComponent(text)}`;
-    if (hasEmail) { try { const r = await api('/auth/forgot', { method: 'POST', body: { email } }); if (r?.wa) url = r.wa; } catch { /* the plain WhatsApp link below still works */ } }
-    setError(null);
-    setWaUrl(url);
-    window.location.href = url; // a normal navigation: pop-ups opened after an await are blocked on phones
   };
   const demo = () => { const c = { email: 'ahmed@banhalook.app', password: 'demo1234' }; setForm(c); submit(null, c); };
 
@@ -100,8 +87,7 @@ export default function Login() {
         </Field>
         {error && !Object.keys(fe).length && <p role="alert" className="rounded-xl bg-sale/10 px-4 py-3 text-sm font-medium text-sale">{errorMessage(t, error)}</p>}
         <Button type="submit" full size="lg" loading={busy}>{t('auth.signIn')}</Button>
-        <button type="button" onClick={forgot} className="w-full text-center text-sm font-medium text-brand hover:underline">نسيت الباسورد؟ كلّم Twist على واتساب</button>
-        {waUrl && <a href={waUrl} target="_blank" rel="noopener noreferrer" className="block w-full rounded-xl bg-secondary px-4 py-3 text-center text-sm font-semibold text-brand">لو واتساب مفتحش، اضغط هنا لفتحه</a>}
+        <Link to="/login/forgot" onClick={() => { const n = readLoginName(form.email); if (n.email) lastLogin.set(n.email); }} className="flex min-h-11 items-center justify-center text-sm font-semibold text-brand hover:underline">{ar ? 'نسيت الباسورد؟' : 'Forgot your password?'}</Link>
       </form>
       <p className="mt-6 text-center text-sm text-muted">معندكش محل على Twist؟ <Link to="/register" className="font-semibold text-brand hover:underline">افتح محلك مجاناً</Link></p>
       <InstallStoreApp className="mt-8" />

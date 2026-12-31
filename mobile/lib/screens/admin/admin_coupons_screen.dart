@@ -24,7 +24,9 @@ class _AdminCouponsScreenState extends State<AdminCouponsScreen> with PickMany {
 
   Future<void> _refresh() async {
     final next = context.read<AdminRepository>().coupons();
-    setState(() => _future = next);
+    setState(() {
+      _future = next;
+    });
     try {
       await next;
     } catch (_) {}

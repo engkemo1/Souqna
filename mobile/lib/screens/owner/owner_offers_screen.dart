@@ -23,7 +23,9 @@ class _OwnerOffersScreenState extends State<OwnerOffersScreen> with PickMany {
 
   Future<void> _refresh() async {
     final next = context.read<Repository>().ownerOffers();
-    setState(() => _future = next);
+    setState(() {
+      _future = next;
+    });
     try {
       await next;
     } catch (_) {}

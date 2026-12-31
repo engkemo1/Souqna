@@ -22,7 +22,9 @@ class _AdminWheelScreenState extends State<AdminWheelScreen> {
 
   Future<void> _refresh() async {
     final next = context.read<AdminRepository>().wheel();
-    setState(() => _future = next);
+    setState(() {
+      _future = next;
+    });
     try {
       await next;
     } catch (_) {}

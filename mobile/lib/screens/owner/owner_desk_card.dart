@@ -59,7 +59,7 @@ class _OwnerDeskCardState extends State<OwnerDeskCard> {
 
   Future<void> _open(_Todo t) async {
     await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => t.open()));
-    if (mounted) setState(() => _future = context.read<Repository>().ownerDesk());
+    if (mounted) setState(() { _future = context.read<Repository>().ownerDesk(); });
   }
 
   Future<void> _goal(Map<String, dynamic> g) async {
@@ -69,7 +69,7 @@ class _OwnerDeskCardState extends State<OwnerDeskCard> {
     if (target == null) return;
     try {
       await repo.saveOwnerGoal(target);
-      if (mounted) setState(() => _future = repo.ownerDesk());
+      if (mounted) setState(() { _future = repo.ownerDesk(); });
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(errorText(e))));
     }

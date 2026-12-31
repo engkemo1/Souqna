@@ -45,7 +45,9 @@ class _AdminSubscriptionsScreenState extends State<AdminSubscriptionsScreen> {
 
   Future<void> _refresh() async {
     final next = context.read<AdminRepository>().subscriptions();
-    setState(() => _future = next);
+    setState(() {
+      _future = next;
+    });
     try {
       await next;
     } catch (_) {}
@@ -259,7 +261,9 @@ class _AdminCouriersScreenState extends State<AdminCouriersScreen> {
         builder: (context, snap) {
           if (snap.connectionState != ConnectionState.done) return const LoadingView();
           if (snap.hasError) {
-            return ErrorView(message: errorText(snap.error), onRetry: () => setState(() => _future = context.read<AdminRepository>().couriers()));
+            return ErrorView(message: errorText(snap.error), onRetry: () => setState(() {
+              _future = context.read<AdminRepository>().couriers();
+            }));
           }
           final items = snap.requireData;
           if (items.isEmpty) return const EmptyState(icon: Icons.two_wheeler_outlined, title: 'مفيش مناديب', body: 'ضيف المناديب من لوحة الأدمن على الموقع.');

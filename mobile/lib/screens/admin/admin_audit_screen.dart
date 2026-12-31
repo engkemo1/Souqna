@@ -24,7 +24,9 @@ class _AdminAuditScreenState extends State<AdminAuditScreen> {
 
   Future<void> _refresh() async {
     final next = context.read<AdminRepository>().auditLog();
-    setState(() => _future = next);
+    setState(() {
+      _future = next;
+    });
     try {
       await next;
     } catch (_) {}

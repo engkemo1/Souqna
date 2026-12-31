@@ -116,7 +116,7 @@ class _OwnerWaitingScreenState extends State<OwnerWaitingScreen> with WidgetsBin
     final canEdit = session.staffPerm == null;
     final missing = joinMissing(d?['missing']);
     final form = canEdit && (rejected || _edit);
-    final steps = canEdit && !form && !_later && missing.isNotEmpty; // just signed up, or came back to it: three small steps
+    final steps = canEdit && !form && !_later && missing.isNotEmpty; // just signed up, or came back to it: two small steps
     return Scaffold(
       backgroundColor: kBg,
       appBar: navyAppBar(
@@ -138,7 +138,7 @@ class _OwnerWaitingScreenState extends State<OwnerWaitingScreen> with WidgetsBin
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const _Note('طلبك وصلنا. جاوب على كام سؤال صغير عشان نوافق أسرع.', color: Color(0xFF115E2D), back: Color(0xFFEAF7EF)),
+                        const _Note('طلبك وصلنا. سؤالين كمان ونوافق أسرع.', color: Color(0xFF115E2D), back: Color(0xFFEAF7EF)),
                         const SizedBox(height: 8),
                         JoinForm(
                           key: const ValueKey('steps'),
@@ -230,9 +230,9 @@ class _OwnerWaitingScreenState extends State<OwnerWaitingScreen> with WidgetsBin
                           ('بيبيع من', joinSellsFrom[_t(d['sellsFrom'])] ?? ''),
                           ('المدينة', joinCityName(_t(d['city']))),
                           if (_t(d['sellsFrom']) != 'online') ('العنوان', _t(d['address'])),
-                          if (_t(d['sellsFrom']) == 'street') ('الخريطة', _t(d['mapUrl']).isEmpty ? '' : 'المكان متحدد'),
-                          if (_t(d['sellsFrom']) == 'street') ('المواعيد', joinHours(d['hours'])),
-                          ('صفحة المحل', _t(d['instagram'])),
+                          if (_t(d['mapUrl']).isNotEmpty) ('الخريطة', 'المكان متحدد'),
+                          if (joinHours(d['hours']).isNotEmpty) ('المواعيد', joinHours(d['hours'])),
+                          if (_t(d['instagram']).isNotEmpty || _t(d['sellsFrom']) == 'online') ('صفحة المحل', _t(d['instagram'])),
                           if (_t(d['phone2']).isNotEmpty) ('رقم تاني', _t(d['phone2'])),
                           if (_t(d['note']).isNotEmpty) ('ملاحظة', _t(d['note'])),
                         ])

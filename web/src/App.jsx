@@ -29,6 +29,7 @@ const VisualSearch = lazy(() => import('./pages/market/VisualSearch.jsx'));
 const Login = lazy(() => import('./pages/auth/Login.jsx'));
 const Register = lazy(() => import('./pages/auth/Register.jsx'));
 const Setup = lazy(() => import('./pages/auth/Setup.jsx'));
+const Forgot = lazy(() => import('./pages/auth/Forgot.jsx'));
 const Track = lazy(() => import('./pages/market/Track.jsx'));
 const Join = lazy(() => import('./pages/market/Join.jsx'));
 const Account = lazy(() => import('./pages/market/Account.jsx'));
@@ -179,6 +180,7 @@ const router = createBrowserRouter([
       { path: '/compare', element: <Compare /> },
       { path: '/visual', element: <VisualSearch /> },
       { path: '/login', element: <Login /> },
+      { path: '/login/forgot', element: <Forgot /> },
       { path: '/register', element: <Register /> },
       { path: '/setup/:token', element: <Setup /> },
       { path: '/track', element: <Track /> },

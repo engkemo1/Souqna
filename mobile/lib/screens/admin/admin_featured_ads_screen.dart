@@ -116,7 +116,9 @@ class _CampaignsTabState extends State<_CampaignsTab> with AutomaticKeepAliveCli
 
   Future<Map<String, dynamic>> _load() async => _m(await context.read<AdminRepository>().adminCall('GET', '/featured/campaigns', query: _state == 'all' ? null : {'state': _state}));
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() => setState(() {
+    _future = _load();
+  });
 
   void _say(String t) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
 
@@ -326,7 +328,7 @@ class _CampaignAnalyticsState extends State<_CampaignAnalytics> {
               future: _future,
               builder: (context, snap) {
                 if (snap.connectionState != ConnectionState.done) return const LoadingView();
-                if (snap.hasError) return ErrorView(message: errorText(snap.error), onRetry: () => setState(() => _future = _load()));
+                if (snap.hasError) return ErrorView(message: errorText(snap.error), onRetry: () => setState(() { _future = _load(); }));
                 final d = snap.requireData;
                 final t = _m(d['totals']);
                 final daily = _l(d['daily']);
@@ -650,7 +652,9 @@ class _AdvertisersTabState extends State<_AdvertisersTab> with AutomaticKeepAliv
 
   Future<List<Map<String, dynamic>>> _load() async => _l(_m(await context.read<AdminRepository>().adminCall('GET', '/featured/advertisers', query: {'days': '30'}))['items']);
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() => setState(() {
+    _future = _load();
+  });
 
   void _say(String t) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
 

@@ -19,7 +19,9 @@ class _AdminTrafficScreenState extends State<AdminTrafficScreen> {
 
   Future<void> _refresh() async {
     final next = context.read<AdminRepository>().traffic();
-    setState(() => _future = next);
+    setState(() {
+      _future = next;
+    });
     try {
       await next;
     } catch (_) {}

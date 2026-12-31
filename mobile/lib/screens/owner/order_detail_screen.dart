@@ -51,7 +51,9 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
 
   Future<OwnerOrderDetail> _load() => context.read<Repository>().ownerOrder(widget.orderId);
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() => setState(() {
+    _future = _load();
+  });
 
   Future<void> _setStatus(OwnerOrderDetail order, String status) async {
     final isCancel = status == 'cancelled';

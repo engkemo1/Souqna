@@ -58,7 +58,9 @@ class _TrackScreenState extends State<TrackScreen> {
 
   Future<void> _refresh() async {
     final next = _load();
-    setState(() => _future = next);
+    setState(() {
+      _future = next;
+    });
     try {
       await next;
     } catch (_) {
@@ -71,7 +73,7 @@ class _TrackScreenState extends State<TrackScreen> {
     setState(() => _confirming = true);
     try {
       final updated = await context.read<Repository>().confirmOrder(widget.token);
-      if (mounted) setState(() => _future = Future.value(updated));
+      if (mounted) setState(() { _future = Future.value(updated); });
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(errorText(e))));
     } finally {
@@ -112,7 +114,9 @@ class _TrackScreenState extends State<TrackScreen> {
     try {
       final updated = await repo.cancelOrder(widget.token, reason: reason);
       if (!mounted) return;
-      setState(() => _future = Future.value(updated));
+      setState(() {
+        _future = Future.value(updated);
+      });
       messenger.showSnackBar(const SnackBar(content: Text('اتلغى الطلب')));
     } catch (e) {
       if (!mounted) return;
@@ -189,7 +193,9 @@ class _TrackScreenState extends State<TrackScreen> {
                       if (updated == null) {
                         _refresh();
                       } else {
-                        setState(() => _future = Future.value(updated));
+                        setState(() {
+                          _future = Future.value(updated);
+                        });
                       }
                     },
                   ),

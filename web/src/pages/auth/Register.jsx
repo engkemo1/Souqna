@@ -9,7 +9,7 @@ import AuthShell from './AuthShell.jsx';
 import { cleanPhone, isEgMobile, typePhone } from '../../lib/phone.js';
 import { lastLogin } from '../../lib/ownerLogin.js';
 
-/* Shop sign-up: four boxes, and the request is with the team. The rest (what it sells, where, its page) is asked right after, in three small
+/* Shop sign-up: four boxes, and the request is with the team. The rest (what it sells, and where) is asked right after, in two small
    steps on the waiting page (components/dash/JoinForm.jsx), so somebody who stops half way has still sent a request we can call about. */
 
 const DRAFT = 'souqna.join'; // what was typed (never the password), in case the page is closed or reloaded

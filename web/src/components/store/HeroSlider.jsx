@@ -119,7 +119,7 @@ export default function HeroSlider({ banners, slug }) {
             {!light && hasText && <div className={cx('absolute inset-0', center ? 'bg-gradient-to-t from-black/70 via-black/20 to-black/10' : 'bg-gradient-to-t from-black/65 via-black/10 to-transparent sm:bg-gradient-to-r sm:from-black/60 sm:via-black/20 sm:to-transparent rtl:sm:bg-gradient-to-l')} />}
 
             <div className={cx('absolute inset-0 flex', !hasText && 'hidden',
-              light ? 'items-start pt-10 sm:items-center sm:pt-0' : center ? 'items-end pb-16 sm:pb-20 lg:pb-24' : 'items-end pb-16 sm:items-center sm:pb-0',
+              light ? 'items-start pt-10 sm:items-center sm:pt-0' : center ? 'items-end pb-8 sm:pb-20 lg:pb-24' : 'items-end pb-8 sm:items-center sm:pb-0',
               center ? 'justify-center text-center' : 'justify-center text-center sm:justify-start sm:text-start')}>
               <div className={cx('container', !center && 'sm:flex')}>
                 <motion.div
@@ -159,20 +159,21 @@ export default function HeroSlider({ banners, slug }) {
             className="absolute end-5 top-1/2 hidden h-12 w-12 -translate-y-1/2 place-items-center rounded-full bg-white/80 text-neutral-900 opacity-0 shadow-soft backdrop-blur transition hover:bg-white group-hover/hero:opacity-100 focus-visible:opacity-100 lg:grid">
             <NextIcon className="h-5 w-5" />
           </button>
-          <div className="absolute inset-x-0 bottom-4 flex items-center justify-center gap-3 sm:bottom-6">
-            <div className="flex items-center gap-1.5 rounded-full bg-black/25 px-2.5 py-2 backdrop-blur-md">
+          {/* phones: under the picture, so it never covers the offer or its button */}
+          <div className="flex items-center justify-center py-1.5 sm:absolute sm:inset-x-0 sm:bottom-6 sm:py-0">
+            <div className="flex items-center gap-0.5 sm:gap-1.5 sm:rounded-full sm:bg-black/25 sm:px-2.5 sm:py-2 sm:backdrop-blur-md">
               {banners.map((x, i) => (
                 <button key={x.id} type="button" onClick={() => go(i)} aria-label={t('store.slide', { n: i + 1 })} aria-current={i === index}
                   className="relative grid h-6 place-items-center px-0.5">
-                  <span className={cx('relative block h-1.5 overflow-hidden rounded-full bg-white/45 transition-all duration-500', i === index ? 'w-8' : 'w-1.5')}>
+                  <span className={cx('relative block h-1.5 overflow-hidden rounded-full bg-fg/20 transition-all duration-500 sm:bg-white/45', i === index ? 'w-6 sm:w-8' : 'w-1.5')}>
                     {i === index && (
-                      <span key={`${index}-${running}`} className="absolute inset-y-0 start-0 rounded-full bg-white"
+                      <span key={`${index}-${running}`} className="absolute inset-y-0 start-0 rounded-full bg-fg sm:bg-white"
                         style={{ width: running ? undefined : '100%', animation: running ? `hero-progress ${DURATION}ms linear forwards` : 'none' }} />
                     )}
                   </span>
                 </button>
               ))}
-              <button type="button" onClick={() => setPaused((p) => !p)} aria-label={paused ? t('store.play') : t('store.pause')} className="ms-1 grid h-6 w-6 place-items-center rounded-full text-white/90 hover:text-white">
+              <button type="button" onClick={() => setPaused((p) => !p)} aria-label={paused ? t('store.play') : t('store.pause')} className="ms-1 grid h-6 w-6 place-items-center rounded-full text-fg/60 hover:text-fg sm:text-white/90 sm:hover:text-white">
                 {paused ? <Play className="h-3.5 w-3.5 fill-current" /> : <Pause className="h-3.5 w-3.5 fill-current" />}
               </button>
             </div>

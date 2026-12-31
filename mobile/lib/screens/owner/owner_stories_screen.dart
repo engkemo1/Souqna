@@ -52,7 +52,9 @@ class _OwnerStoriesScreenState extends State<OwnerStoriesScreen> {
 
   Future<void> _refresh() async {
     final next = context.read<Repository>().ownerStories();
-    setState(() => _future = next);
+    setState(() {
+      _future = next;
+    });
     try {
       await next;
     } catch (_) {}

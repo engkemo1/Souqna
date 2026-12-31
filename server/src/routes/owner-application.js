@@ -7,7 +7,7 @@ import { q, update } from '../db/index.js';
 import { config } from '../config.js';
 import { isWaiting } from '../lib/store-gate.js';
 import { applicationOf, missingOf, pageColumns, PIECES, SELLS_FROM } from '../lib/store-applications.js';
-import { storeHours } from '../lib/hours.js';
+import { hm, hoursColumns, storeHours } from '../lib/hours.js';
 import { normPhone } from '../lib/phone.js';
 import { deleteMedia, getMedia, mediaMap, processImage } from '../lib/media.js';
 import { notifyPlatformAlert } from '../lib/whatsapp.js';
@@ -38,7 +38,6 @@ function openRequest(req) {
 
 r.get('/application', h((req, res) => res.json(view(req.store))));
 
-const hm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'time_invalid');
 const body = z.object({
   store_name: z.string().trim().min(2, 'required').max(60).optional(),
   kind: z.string().trim().max(200).optional(), // one or more, joined with «، »
@@ -69,14 +68,9 @@ r.put('/application', h((req, res) => {
   if (d.address !== undefined) set.address_ar = d.address || null;
   if (d.instagram !== undefined) Object.assign(set, pageColumns(d.instagram));
   if (d.map_url !== undefined) set.map_url = d.map_url || null;
-  if (d.hours !== undefined) {
-    const v = d.hours; const off = v?.off ?? null;
-    Object.assign(set, v ? {
-      hours_json: JSON.stringify({ days: Array.from({ length: 7 }, (_, i) => (i === off ? { closed: true, shifts: [] } : { closed: false, shifts: [{ open: v.open, close: v.close }] })), holidays: [] }),
-      opens_at: v.open, closes_at: v.close, day_off: off,
-    } : { hours_json: null, opens_at: null, closes_at: null, day_off: null });
-  }
-  if (d.sells_from && d.sells_from !== 'street') Object.assign(set, { map_url: null, hours_json: null, opens_at: null, closes_at: null, day_off: null }); // nobody visits a home or a page: its place is never put on a public map
+  const none = { hours_json: null, opens_at: null, closes_at: null, day_off: null };
+  if (d.hours !== undefined) Object.assign(set, d.hours ? hoursColumns(d.hours) : none);
+  if (d.sells_from && d.sells_from !== 'street') Object.assign(set, { map_url: null, ...none }); // nobody visits a home or a page: its place is never put on a public map
   if (again) Object.assign(set, { status: 'pending', review_note: null, applied_at: new Date().toISOString() });
   update('stores', s.id, set);
   if (again) notifyPlatformAlert(`محل عدّل طلبه وبعته تاني 🏪\n${set.name_ar || s.name_ar} · ${s.phone}. افتح «طلبات الانضمام» وراجعه.`, { url: '/admin/applications' });

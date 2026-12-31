@@ -30,7 +30,9 @@ class _OwnerReviewsScreenState extends State<OwnerReviewsScreen> with PickMany {
 
   Future<void> _reload() async {
     final next = context.read<Repository>().ownerReviews();
-    setState(() => _future = next);
+    setState(() {
+      _future = next;
+    });
     try {
       await next;
     } catch (_) {}

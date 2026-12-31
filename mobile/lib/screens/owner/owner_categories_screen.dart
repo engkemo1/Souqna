@@ -25,7 +25,9 @@ class _OwnerCategoriesScreenState extends State<OwnerCategoriesScreen> with Pick
 
   Future<void> _refresh() async {
     final next = context.read<Repository>().ownerCategories();
-    setState(() => _future = next);
+    setState(() {
+      _future = next;
+    });
     try {
       await next;
     } catch (_) {}
@@ -266,7 +268,9 @@ class _RequestsSheetState extends State<_RequestsSheet> {
       _ar.clear();
       _en.clear();
       _note.clear();
-      setState(() => _future = widget.repo.categoryRequests());
+      setState(() {
+        _future = widget.repo.categoryRequests();
+      });
     } catch (e) {
       setState(() => _error = errorText(e));
     } finally {

@@ -215,7 +215,9 @@ class _WeeklyReportCardState extends State<WeeklyReportCard> {
   Future<void> _again() async {
     setState(() => _refreshing = true);
     final next = context.read<Repository>().ownerWeeklyReport(refresh: true);
-    setState(() => _f = next);
+    setState(() {
+      _f = next;
+    });
     try {
       await next;
     } catch (_) {}

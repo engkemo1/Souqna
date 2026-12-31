@@ -32,7 +32,9 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
   }
 
   Future<void> _refresh() async {
-    setState(() => _future = context.read<AdminRepository>().overview());
+    setState(() {
+      _future = context.read<AdminRepository>().overview();
+    });
     try {
       await _future;
     } catch (_) {

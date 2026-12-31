@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { api } from './api.js';
 import { px } from './pixel.js';
 
 const CartContext = createContext(null);
@@ -26,6 +27,10 @@ function loadMarketCart() {
   return market;
 }
 
+/** Lines saved with the shop's link («lulu») where its name should be: baskets filled from a product page before the name was registered. */
+const nameless = (cart) => [...new Set(Object.values(cart || {}).filter((l) => l.storeSlug && (!l.storeName?.ar || l.storeName.ar === l.storeSlug)).map((l) => l.storeSlug))];
+const nameLines = (cart, slug, name) => (name?.ar && nameless(cart).includes(slug) ? Object.fromEntries(Object.entries(cart).map(([k, l]) => [k, l.storeSlug === slug ? { ...l, storeName: name } : l])) : cart);
+
 export function CartProvider({ children }) {
   const [carts, setCarts] = useState({});
   const [marketCart, setMarketCart] = useState(loadMarketCart);
@@ -36,6 +41,9 @@ export function CartProvider({ children }) {
 
     useEffect(() => persist(MARKET_KEY, marketCart), [marketCart]);
   useEffect(() => persist(FAV, favs), [favs]);
+  useEffect(() => { // an older basket gets its shop names back, once per visit
+    nameless(marketCart).slice(0, 8).forEach((slug) => api(`/stores/${encodeURIComponent(slug)}`).then((d) => setMarketCart((cart) => nameLines(cart, slug, d?.store?.name))).catch(() => {}));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const value = useMemo(() => ({ carts, setCarts, storeNames, marketCart, setMarketCart, favs, setFavs, drawer, setDrawer, bump, setBump }), [carts, marketCart, favs, drawer, bump]);
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;

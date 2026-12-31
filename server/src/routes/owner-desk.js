@@ -4,6 +4,8 @@ import { z } from 'zod';
 import { q } from '../db/index.js';
 import { h, notFound, badRequest, AppError } from '../lib/errors.js';
 import { clampInt } from '../lib/util.js';
+import { hm } from '../lib/hours.js';
+import { saveSetup, shopSetup } from '../lib/shop-setup.js';
 import {
   todayDesk, saveGoal, messagesOf, saveMessages, saveNote, restockList, moneyStatement, csv, segmentSql,
 } from '../lib/owner-desk.js';
@@ -12,6 +14,12 @@ const r = Router();
 /** Lists with every customer's phone, and the shop's ready messages, are the owner's (or a manager's) to take out or change. */
 const ownerOnly = (req) => { if (req.staffPerm && !['owner', 'manager'].includes(req.staffPerm)) throw new AppError(403, 'staff_forbidden', 'This account is not allowed to do that. Ask the store owner.'); };
 
+r.get('/setup-list', h((req, res) => { ownerOnly(req); res.json({ setup: shopSetup(req.store.id) }); }));
+r.put('/setup-list', h((req, res) => {
+  ownerOnly(req);
+  const b = z.object({ page: z.string().trim().max(400).optional(), site: z.enum(['facebook', 'instagram', 'tiktok']).optional(), hours: z.object({ open: hm, close: hm, off: z.number().int().min(0).max(6).nullable().optional() }).optional() }).parse(req.body);
+  res.json({ setup: saveSetup(req.store.id, b) });
+}));
 r.get('/desk', h((req, res) => res.json(todayDesk(req.store.id))));
 r.put('/desk/goal', h((req, res) => {
   const { target } = z.object({ target: z.coerce.number().int().min(0).max(100_000_000) }).parse(req.body);

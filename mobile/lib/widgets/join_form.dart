@@ -17,8 +17,8 @@ import 'net_image.dart';
 String _t(Object? v) => v == null ? '' : v.toString();
 final _mapLink = RegExp(r'https://(www\.)?(google\.[a-z.]+/maps|maps\.google\.[a-z.]+|maps\.app\.goo\.gl|goo\.gl/maps)\S*', caseSensitive: false);
 
-/// The details of a shop's join request. [steps]: three small screens, mostly taps, each saved by itself and each can be left for later.
-/// Otherwise everything on one page (to fix a request, or to send it again). Same questions as the website's JoinForm.jsx.
+/// The details of a shop's join request. [steps]: two small screens, mostly taps, each saved by itself and each can be left for later.
+/// Otherwise everything on one page (to fix a request, or to send it again), with the extras. Same questions as the website's JoinForm.jsx.
 class JoinForm extends StatefulWidget {
   const JoinForm({super.key, required this.d, required this.onSaved, this.steps = false, this.rejected = false, this.onCancel});
 
@@ -33,11 +33,10 @@ class JoinForm extends StatefulWidget {
 }
 
 class _JoinFormState extends State<JoinForm> {
-  static const _titles = ['بتبيع إيه؟', 'بتبيع منين؟', 'ورّينا محلك'];
+  static const _titles = ['بتبيع إيه؟', 'بتبيع منين؟'];
   static const _needs = [
     ['kind', 'pieces'],
-    ['where', 'address', 'map'],
-    ['page'],
+    ['where', 'address', 'page'],
   ];
   static final _times = [for (var i = 0; i < 48; i++) '${(i ~/ 2).toString().padLeft(2, '0')}:${i.isOdd ? '30' : '00'}'];
 
@@ -88,10 +87,11 @@ class _JoinFormState extends State<JoinForm> {
           'sells_from': _from,
           'city': _city,
           'address': _address.text.trim(),
+          if (step == 1 && _from == 'online') 'instagram': _page.text.trim(),
           if (_from == 'street') 'map_url': _map.text.trim(),
           if (_from == 'street') 'hours': _open.isEmpty || _close.isEmpty ? null : {'open': _open, 'close': _close, 'off': _off < 0 ? null : _off},
         },
-        if (step == null || step == 2) ...{'instagram': _page.text.trim(), 'phone2': _phone2.text.trim().isEmpty ? '' : cleanPhone(_phone2.text), 'note': _note.text.trim()},
+        if (step == null) ...{'instagram': _page.text.trim(), 'phone2': _phone2.text.trim().isEmpty ? '' : cleanPhone(_phone2.text), 'note': _note.text.trim()},
       };
 
   Future<void> _save() async {
@@ -266,9 +266,13 @@ class _JoinFormState extends State<JoinForm> {
             ),
           ),
         ],
-        if (street) ...[
+        if (widget.steps && _from == 'online') ...[
           const SizedBox(height: 14),
-          _title('المكان على الخريطة'),
+          TextField(controller: _page, maxLength: 400, autocorrect: false, decoration: const InputDecoration(labelText: 'اسم صفحتك', helperText: 'زي ما هو مكتوب على فيسبوك أو انستجرام', counterText: '')),
+        ],
+        if (street && !widget.steps) ...[
+          const SizedBox(height: 14),
+          _title('المكان على الخريطة', '(اختياري)'),
           Row(
             children: [
               Expanded(
@@ -317,7 +321,7 @@ class _JoinFormState extends State<JoinForm> {
   Widget _show() => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          TextField(controller: _page, maxLength: 400, autocorrect: false, keyboardType: TextInputType.url, textDirection: TextDirection.ltr, decoration: const InputDecoration(labelText: 'صفحة المحل', helperText: 'الصق لينك فيسبوك أو انستجرام أو تيك توك', counterText: '')),
+          TextField(controller: _page, maxLength: 400, autocorrect: false, decoration: const InputDecoration(labelText: 'صفحة المحل (اختياري)', helperText: 'الاسم أو اللينك', counterText: '')),
           const SizedBox(height: 16),
           Row(
             children: [
@@ -370,7 +374,7 @@ class _JoinFormState extends State<JoinForm> {
           const SizedBox(height: 16),
           Text(_titles[_at], style: const TextStyle(color: kNavy, fontSize: 19, fontWeight: FontWeight.w900)),
           const SizedBox(height: 14),
-          [_sell, _place, _show][_at](),
+          [_sell, _place][_at](),
         ] else ...[
           TextField(controller: _name, maxLength: 60, decoration: InputDecoration(labelText: 'اسم المحل', errorText: _bad['store_name'], counterText: '')),
           const SizedBox(height: 18),

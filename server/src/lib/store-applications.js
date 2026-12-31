@@ -9,15 +9,14 @@ export const applicationOf = (store) => { try { return JSON.parse(store?.applica
 export const SELLS_FROM = ['street', 'home', 'online'];
 export const PIECES = ['few', 'some', 'many']; // under 20, 20 to 100, more
 
-/** What the request still lacks, in the words both apps and the team read. [] = complete. */
+/** What the request still lacks, in the words both apps and the team read. [] = complete. Only what we cannot decide without: the map, the hours, the logo and the rest are welcome, never asked for. */
 export function missingOf(s, a = applicationOf(s)) {
   return [
     !a.kind && ['kind', 'بتبيع إيه'],
     !a.pieces && ['pieces', 'عدد القطع'],
     !SELLS_FROM.includes(a.sellsFrom) && ['where', 'بتبيع منين'],
     a.sellsFrom !== 'online' && !s.address_ar && ['address', 'العنوان'],
-    a.sellsFrom === 'street' && !s.map_url && ['map', 'المكان على الخريطة'],
-    a.sellsFrom !== 'street' && !(a.page || s.instagram || s.facebook || s.tiktok) && ['page', 'صفحة المحل'],
+    a.sellsFrom === 'online' && !(a.page || s.instagram || s.facebook || s.tiktok) && ['page', 'صفحة المحل'],
   ].filter(Boolean).map(([key, label]) => ({ key, label }));
 }
 
@@ -33,6 +32,7 @@ export function pageColumns(page) {
       name = seg[0] === 'profile.php' ? u.searchParams.get('id') || '' : ['share', 'groups', 'pages', 'p', 'reel'].includes(seg[0]) ? '' : seg[0] || ''; // a share link has no name in it: the team still sees the link itself
     } catch { name = ''; }
   }
+  else if (!raw.startsWith('@')) name = ''; // a bare name may be on any site: the team sees it, but no public link is guessed from it
   name = name.replace(/^@/, '').trim();
   if (/^[\w.-]{2,60}$/.test(name)) out[to] = name;
   return out;

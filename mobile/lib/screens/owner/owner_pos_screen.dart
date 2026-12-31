@@ -89,7 +89,9 @@ class _OwnerPosScreenState extends State<OwnerPosScreen> {
 
   Future<void> _reload() async {
     final next = _load();
-    setState(() => _future = next);
+    setState(() {
+      _future = next;
+    });
     try {
       await next;
     } catch (_) {}

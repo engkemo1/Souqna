@@ -251,7 +251,7 @@ test('customer API: images in the tree, empty sections hidden unless "show when 
   try {
     const a = (await t.lib.saveAsset(await pic(15), { filename: 'ab.png' })).asset;
     t.lib.assignAsset('modest', a.id);
-    const pid = t.insert('products', { store_id: t.storeId, slug: `p-${++seq}-${randomUUID().slice(0, 4)}`, name_en: 'P', name_ar: 'منتج', price: 10, status: 'active', department: 'modest_open_abayas' });
+    let pid; for (let i = 0; i < 6; i++) pid = t.insert('products', { store_id: t.storeId, slug: `p-${++seq}-${randomUUID().slice(0, 4)}`, name_en: 'P', name_ar: 'منتج', price: 10, status: 'active', department: 'modest_open_abayas' }); // 6 = the fewest a section needs to be offered as a tile
     assert.ok(pid);
     const list = (await t.call('GET', '/departments')).body.departments;
     const bySlug = new Map(list.map((d) => [d.slug, d]));

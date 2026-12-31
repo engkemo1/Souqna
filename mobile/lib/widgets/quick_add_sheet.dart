@@ -156,7 +156,9 @@ class _QuickAddSheetState extends State<_QuickAddSheet> {
             return const SizedBox(height: 220, child: LoadingView());
           }
           if (snap.hasError) {
-            return SizedBox(height: 300, child: ErrorView(message: errorText(snap.error), onRetry: () => setState(() => _future = _load())));
+            return SizedBox(height: 300, child: ErrorView(message: errorText(snap.error), onRetry: () => setState(() {
+              _future = _load();
+            })));
           }
           return _body(snap.requireData);
         },

@@ -57,7 +57,9 @@ class _FeedbackTabState extends State<_FeedbackTab> with AutomaticKeepAliveClien
 
   Future<void> _refresh() async {
     final next = context.read<AdminRepository>().stylistFeedback();
-    setState(() => _future = next);
+    setState(() {
+      _future = next;
+    });
     try {
       await next;
     } catch (_) {}
@@ -170,7 +172,9 @@ class _LessonsTabState extends State<_LessonsTab> with AutomaticKeepAliveClientM
 
   Future<void> _refresh() async {
     final next = context.read<AdminRepository>().stylistTraining();
-    setState(() => _future = next);
+    setState(() {
+      _future = next;
+    });
     try {
       await next;
     } catch (_) {}
@@ -281,7 +285,9 @@ class _LookTabState extends State<_LookTab> with AutomaticKeepAliveClientMixin {
 
   Future<void> _refresh() async {
     final next = context.read<AdminRepository>().lookOfDay();
-    setState(() => _future = next);
+    setState(() {
+      _future = next;
+    });
     try {
       await next;
     } catch (_) {}

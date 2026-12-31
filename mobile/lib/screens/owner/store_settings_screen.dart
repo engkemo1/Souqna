@@ -304,7 +304,9 @@ class _StoreSettingsScreenState extends State<StoreSettingsScreen> {
         builder: (context, snap) {
           if (snap.connectionState != ConnectionState.done) return const LoadingView();
           if (snap.hasError) {
-            return ErrorView(message: errorText(snap.error), onRetry: () => setState(() => _future = context.read<Repository>().ownerStore()));
+            return ErrorView(message: errorText(snap.error), onRetry: () => setState(() {
+              _future = context.read<Repository>().ownerStore();
+            }));
           }
           if (_store == null) _fill(snap.requireData);
           return ListView(

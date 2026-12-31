@@ -108,6 +108,16 @@ class SessionState extends ChangeNotifier {
     } catch (_) {}
   }
 
+  /// «نسيت الباسورد»: the code from WhatsApp and a new password sign in straight away.
+  Future<void> resetPassword(String email, String code, String password) async {
+    final session = await _repo.resetOwnerPassword(email, code, password);
+    await _apply(session);
+    lastLogin = (session.user?.email ?? email).replaceFirst(RegExp(r'@twist\.com$'), '');
+    try {
+      if (persist) await _storage.write(key: _emailKey, value: lastLogin);
+    } catch (_) {}
+  }
+
   /// Admin "open this shop's panel": signs in with a token the server minted for the shop owner.
   Future<void> openWithToken(String token) async {
     _api.token = token;

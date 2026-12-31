@@ -12,13 +12,13 @@ import { errorMessage, fieldErrors } from '../ui/States.jsx';
 import { cx } from '../ui/cx.js';
 
 /*
- * The details of a shop's join request. `steps`: three small screens, mostly taps, each saved by itself and each can be left for later.
- * Without it: everything on one page (to fix a request, or to send it again).
+ * The details of a shop's join request. `steps`: two small screens, mostly taps, each saved by itself and each can be left for later. They ask only what we need to answer.
+ * Without it: everything on one page (to fix a request, or to send it again), with the extras: map link, hours, page, logo, second number.
  */
 
 const ICON = { street: Store, home: House, online: Globe };
 const TIMES = Array.from({ length: 48 }, (_, i) => `${String(i >> 1).padStart(2, '0')}:${i % 2 ? '30' : '00'}`);
-const STEPS = [['بتبيع إيه؟', ['kind', 'pieces']], ['بتبيع منين؟', ['where', 'address', 'map']], ['ورّينا محلك', ['page']]];
+const STEPS = [['بتبيع إيه؟', ['kind', 'pieces']], ['بتبيع منين؟', ['where', 'address', 'page']]];
 const ERR = { map_url_invalid: 'انسخ اللينك من خرائط جوجل: «مشاركة» وبعدها «نسخ الرابط».', phone_invalid: 'الرقم ناقص. راجعه.', name_taken: 'فيه محل بنفس الاسم ده. غيّر الاسم شوية.' };
 
 function Chip({ on, onClick, children }) {
@@ -46,7 +46,7 @@ export default function JoinForm({ d, steps = false, rejected = false, onSaved, 
   const bodyOf = (step) => {
     const { store_name, kind, pieces, sells_from, city, address, map_url, hours, instagram, phone2, note } = f;
     const place = { sells_from, city, address, ...(street ? { map_url, hours: hours?.open && hours?.close ? hours : null } : {}) };
-    return step === 0 ? { kind, pieces } : step === 1 ? place : step === 2 ? { instagram, phone2, note } : { store_name, kind, pieces, ...place, instagram, phone2, note };
+    return step === 0 ? { kind, pieces } : step === 1 ? { ...place, ...(sells_from === 'online' ? { instagram } : {}) } : { store_name, kind, pieces, ...place, instagram, phone2, note };
   };
   const save = async (e) => {
     e.preventDefault();
@@ -71,7 +71,7 @@ export default function JoinForm({ d, steps = false, rejected = false, onSaved, 
     setBusy('place'); setSay('');
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => { put({ map_url: `https://www.google.com/maps?q=${coords.latitude.toFixed(6)},${coords.longitude.toFixed(6)}` }); setBusy(''); },
-      () => { setSay('مقدرناش نحدد مكانك. افتح إذن الموقع، أو الصق لينك الخريطة.'); setBusy(''); }, { enableHighAccuracy: true, timeout: 12000 });
+      () => { setSay(steps ? 'مقدرناش نحدد مكانك. مش مشكلة، كمّل والعنوان كفاية.' : 'مقدرناش نحدد مكانك. افتح إذن الموقع، أو الصق لينك الخريطة.'); setBusy(''); }, { enableHighAccuracy: true, timeout: 12000 });
   };
 
   const sell = (
@@ -92,9 +92,11 @@ export default function JoinForm({ d, steps = false, rejected = false, onSaved, 
       {f.sells_from && <>
         <Field label="المدينة"><Select value={f.city} onChange={(e) => put({ city: e.target.value })}>{cities.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select></Field>
         {f.sells_from !== 'online' && <Field label={street ? 'عنوان المحل' : 'المنطقة'} error={fe.address} hint={street ? 'الشارع وأقرب علامة' : 'المنطقة بس، من غير رقم البيت. العنوان بيظهر في صفحة محلك.'}><Input value={f.address} maxLength={200} onChange={(e) => put({ address: e.target.value })} placeholder={street ? 'شارع المحطة، جنب البنك الأهلي' : 'الفلل'} /></Field>}
-        {street && <>
+        {steps && f.sells_from === 'online' && <Field label="اسم صفحتك" hint="زي ما هو مكتوب على فيسبوك أو انستجرام"><Input value={f.instagram} maxLength={400} onChange={(e) => put({ instagram: e.target.value })} autoCapitalize="none" autoCorrect="off" spellCheck={false} /></Field>}
+        {street && steps && <Button type="button" variant="outline" full icon={f.map_url ? Check : LocateFixed} loading={busy === 'place'} onClick={here}>{f.map_url ? 'المكان اتحدد' : 'أنا في المحل، حدد مكاني'}</Button>}
+        {street && !steps && <>
           <div>
-            <Title>المكان على الخريطة</Title>
+            <Title hint="(اختياري)">المكان على الخريطة</Title>
             <Button type="button" variant="outline" full icon={f.map_url ? Check : LocateFixed} loading={busy === 'place'} onClick={here}>{f.map_url ? 'المكان اتحدد. حدده تاني' : 'أنا في المحل دلوقتي، حدد مكاني'}</Button>
             <Field className="mt-2" error={fe.map_url} hint="أو الصق لينك المحل من خرائط جوجل"><Input dir="ltr" type="url" inputMode="url" aria-label="لينك الخريطة" value={f.map_url} onChange={(e) => put({ map_url: e.target.value.trim() })} placeholder="https://maps.app.goo.gl/..." className="text-start" /></Field>
           </div>
@@ -111,7 +113,7 @@ export default function JoinForm({ d, steps = false, rejected = false, onSaved, 
   );
   const show = (
     <div className="space-y-5">
-      <Field label="صفحة المحل" hint="الصق لينك فيسبوك أو انستجرام أو تيك توك"><Input dir="ltr" value={f.instagram} maxLength={400} onChange={(e) => put({ instagram: e.target.value })} placeholder="facebook.com/..." autoCapitalize="none" autoCorrect="off" spellCheck={false} className="text-start" /></Field>
+      <Field label="صفحة المحل" optional="اختياري" hint="الاسم أو اللينك"><Input value={f.instagram} maxLength={400} onChange={(e) => put({ instagram: e.target.value })} autoCapitalize="none" autoCorrect="off" spellCheck={false} /></Field>
       <div className="flex items-center gap-4">
         {logo ? <SmartImage media={logo} alt="" ratio="1 / 1" sizes="72px" className="h-[72px] w-[72px] shrink-0 rounded-2xl border border-line" /> : <span className="grid h-[72px] w-[72px] shrink-0 place-items-center rounded-2xl border-2 border-dashed border-line-strong text-muted"><ImagePlus className="h-6 w-6" aria-hidden="true" /></span>}
         <div className="min-w-0"><Title hint="(اختياري)">اللوجو أو صورة المحل</Title><Button type="button" size="sm" variant="outline" loading={busy === 'logo'} onClick={() => file.current?.click()}>{logo ? 'غيّر الصورة' : 'اختار صورة'}</Button><input ref={file} type="file" accept="image/*" className="hidden" onChange={pickLogo} /></div>
@@ -128,14 +130,14 @@ export default function JoinForm({ d, steps = false, rejected = false, onSaved, 
       {steps ? (
         <>
           <div className="mb-1 flex items-center justify-between text-[13px] text-muted"><span>خطوة {at + 1} من {STEPS.length}</span>{at > 0 && <button type="button" onClick={() => { setError(null); setAt(at - 1); }} className="min-h-10 px-2 font-semibold text-brand">رجوع</button>}</div>
-          <div className="mb-5 grid grid-cols-3 gap-1.5" aria-hidden="true">{STEPS.map((s, i) => <span key={s[0]} className={cx('h-1.5 rounded-full', i <= at ? 'bg-[#F8620A]' : 'bg-fg/10')} />)}</div>
+          <div className="mb-5 grid grid-cols-2 gap-1.5" aria-hidden="true">{STEPS.map((s, i) => <span key={s[0]} className={cx('h-1.5 rounded-full', i <= at ? 'bg-[#F8620A]' : 'bg-fg/10')} />)}</div>
           <h2 className="mb-4 text-xl font-bold">{STEPS[at][0]}</h2>
           {blocks[at]}
         </>
       ) : (
         <div className="space-y-7">
           <Field label="اسم المحل" error={raw.store_name === 'required' ? 'اكتب اسم المحل' : fe.store_name}><Input value={f.store_name} maxLength={60} onChange={(e) => put({ store_name: e.target.value })} /></Field>
-          {blocks.map((b, i) => <div key={STEPS[i][0]}>{b}</div>)}
+          {blocks.map((b, i) => <div key={i}>{b}</div>)}
         </div>
       )}
       {problem && <p role="alert" className="mt-4 rounded-xl bg-sale/10 px-4 py-3 text-sm font-medium text-sale">{problem}</p>}

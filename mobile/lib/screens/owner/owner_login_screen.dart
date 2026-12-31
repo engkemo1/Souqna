@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../state/session.dart';
 import '../../theme.dart';
@@ -9,6 +8,7 @@ import '../../util/phone.dart';
 import '../../widgets/app_states.dart';
 import '../../widgets/auth_shell.dart';
 import '../../api/api_client.dart';
+import 'owner_forgot_screen.dart';
 import 'owner_register_screen.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -56,17 +56,8 @@ class _OwnerLoginScreenState extends State<OwnerLoginScreen> {
     }
   }
 
-  /// Opens WhatsApp to the Twist team with the shop's sign-in name already written.
-  Future<void> _forgot() async {
-    final messenger = ScaffoldMessenger.of(context);
-    final email = readLoginName(_email.text).email;
-    final text = 'أهلاً Twist، نسيت باسورد لوحة المحل.${email == null ? '' : ' الإيميل: $email.'} محتاج لينك باسورد جديد.';
-    var opened = false;
-    try {
-      opened = await launchUrl(Uri.parse('https://wa.me/201206928670?text=${Uri.encodeComponent(text)}'), mode: LaunchMode.externalApplication);
-    } catch (_) {}
-    if (!opened) messenger.showSnackBar(const SnackBar(content: Text('واتساب مفتحش. كلّمنا على 01206928670')));
-  }
+  /// A code on the shop's WhatsApp, then a new password. The root screen switches by itself once it is done.
+  void _forgot() => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => OwnerForgotScreen(login: _email.text.trim())));
 
   @override
   Widget build(BuildContext context) {
@@ -131,7 +122,7 @@ class _OwnerLoginScreenState extends State<OwnerLoginScreen> {
               alignment: AlignmentDirectional.centerStart,
               child: TextButton(
                 onPressed: _forgot,
-                child: const Text('نسيت الباسورد؟ كلّم تويست على واتساب'),
+                child: const Text('نسيت الباسورد؟'),
               ),
             ),
             const SizedBox(height: 22),
