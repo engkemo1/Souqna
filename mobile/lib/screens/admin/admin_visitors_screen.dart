@@ -95,7 +95,7 @@ const _filterGroups = <(String, String, Map<String, String>)>[
   ('contact', 'التواصل', {'phone': 'ليه رقم', 'none': 'من غير رقم'}),
   ('push', 'الإشعارات', {'yes': 'مفعّلها', 'no': 'مش مفعّلها'}),
   ('kind', 'الزائر', {'new': 'أول مرة', 'back': 'راجع تاني'}),
-  ('source', 'جاي من', {'facebook': 'فيسبوك', 'instagram': 'إنستجرام', 'whatsapp': 'واتساب', 'tiktok': 'تيك توك', 'google': 'جوجل', 'push': 'إشعار', 'direct': 'مباشر', 'other': 'موقع تاني'}),
+  ('source', 'جاي من', {'app': 'الأبلكيشن', 'facebook': 'فيسبوك', 'instagram': 'إنستجرام', 'whatsapp': 'واتساب', 'tiktok': 'تيك توك', 'google': 'جوجل', 'push': 'إشعار', 'direct': 'مباشر', 'other': 'موقع تاني'}),
   ('device', 'الجهاز', {'mobile': 'موبايل', 'desktop': 'كمبيوتر', 'tablet': 'تابلت'}),
   ('min_cart', 'قيمة السلة', {'300': 'من 300 ج.م', '1000': 'من 1000 ج.م', '2000': 'من 2000 ج.م'}),
 ];

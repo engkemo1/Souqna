@@ -346,9 +346,10 @@ export function sectionTitle(name, root) {
   if (/حريمي|نسائي|رجالي|أطفال|اطفال|أولاد|اولاد|بنات|محجبات|رضع|الولادة|عباي|إسدال|اسدال|طرح|لانجيري/.test(n)) return n;
   return ({ women: `${n} حريمي`, men: `${n} رجالي`, kids: `${n} أطفال` })[root] || n;
 }
-/** «… في بنها | أسعار وموديلات | Twist», shortened when Google would cut it */
-export const sectionPageTitle = (name) => { const t = `${name} في بنها | أسعار وموديلات | Twist`; return t.length > 65 ? `${name} في بنها | Twist` : t; };
-export const sectionPageDescription = (name) => `تسوق ${name} من محلات بنها على Twist: قارن الأسعار والموديلات من محلات كتير في مكان واحد واطلب أونلاين بسهولة.`;
+/** «بلانكيت حريمي | صور وأسعار وموديلات | Twist بنها»: people search the name with «صور» and «سعر», from all over Egypt. Shortened when Google would cut it. */
+const spoken = (name) => (/^(حريمي|رجالي|أطفال|ولادي|بناتي)( |$)/.test(name) ? `ملابس ${name}` : name); // «حريمي» alone is not what anybody types
+export const sectionPageTitle = (raw) => { const name = spoken(raw); const t = `${name} | صور وأسعار وموديلات | Twist بنها`; return t.length > 65 ? `${name} | صور وأسعار | Twist` : t; };
+export const sectionPageDescription = (raw, n = 0) => { const name = spoken(raw); return `${n >= 10 ? `${n} موديل` : 'موديلات'} ${name} بالصور والأسعار من محلات بنها في مكان واحد على Twist. قارن واطلب أونلاين، وقيس وعاين مع المندوب وبعدها ادفع كاش.`; };
 
 /** Suggested storefront template per shopping profile (the store's biggest section decides). Pure data: the designer offers it, the owner decides. */
 export const TEMPLATE_BY_PROFILE = { women: 'boutique', men: 'menswear', modest: 'modest', hijab: 'hijab_studio', kids: 'playground', sport: 'activewear', shoes: 'footwear', accessories: 'accessories', perfume: 'fragrance', beauty: 'beauty' };

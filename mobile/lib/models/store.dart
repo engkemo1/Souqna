@@ -22,6 +22,8 @@ class Store {
     this.returnDays = 3,
     this.deliveryDays = 1,
     this.nearBanha = true,
+    this.reserveHours = 24,
+    this.branches = const [],
     this.logoInitials = '',
     this.logoColor = '',
     this.brandColors = const [],
@@ -55,6 +57,13 @@ class Store {
   final int returnDays;
   final int deliveryDays;
   final bool nearBanha;
+
+  /// How long the shop keeps a piece for «احجزها وجرّبها في المحل» (0 = it does not), and its other branches.
+  final int reserveHours;
+  final List<({String name, String address})> branches;
+
+  /// There is somewhere to go and the shop takes reservations.
+  bool get canReserve => reserveHours > 0 && (address.pick().trim().isNotEmpty || mapUrl.isNotEmpty);
 
   /// Shown on [logoColor] (`#RRGGBB`) when the shop has no logo picture.
   final String logoInitials;
@@ -112,6 +121,12 @@ class Store {
         returnDays: j['returnDays'] is num ? (j['returnDays'] as num).toInt() : 3,
         deliveryDays: j['deliveryDays'] is num ? (j['deliveryDays'] as num).toInt() : 1,
         nearBanha: j['nearBanha'] != false,
+        reserveHours: j['reserveHours'] is num ? (j['reserveHours'] as num).toInt() : 24,
+        branches: [
+          if (j['branches'] is List)
+            for (final b in j['branches'] as List)
+              if (b is Map && '${b['name'] ?? ''}'.isNotEmpty) (name: '${b['name']}', address: '${b['address'] ?? ''}'),
+        ],
         logoInitials: (j['logoInitials'] ?? '').toString(),
         brandColors: _brandColors(j),
       logoColor: (j['logoColor'] ?? '').toString(),

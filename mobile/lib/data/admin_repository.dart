@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../api/api_client.dart';
 import '../models/admin_extra.dart';
 import '../models/bride.dart';
@@ -500,6 +502,23 @@ class AdminRepository {
   Future<List<AdminRequest>> requests({required bool sourcing}) async {
     final j = _map(await _api.get(sourcing ? '/admin/sourcing' : '/admin/custom-requests'));
     return _list(j['items']).map((e) => AdminRequest(raw: e, sourcing: sourcing)).toList();
+  }
+
+  // ---- «الاستبدال والاسترجاع» ----
+  Future<Map<String, dynamic>> returns(String status) async => _map(await _api.get('/admin/returns', query: {if (status != 'all') 'status': status}));
+
+  Future<Uint8List> returnPhoto(num id, num file) => _api.getBytes('/admin/returns/$id/file/$file');
+
+  /// Closing a return also records it on the order (money and stock), the same as the order page does.
+  Future<void> answerReturn(Map<String, dynamic> r, {required String status, required String shipBy, required String answer}) async {
+    if (status == 'done' && r['kind'] == 'return') {
+      await _api.post('/admin/orders/${r['orderId']}/returns', {
+        'items': [for (final i in _list(r['items'])) {'itemId': i['itemId'], 'qty': i['qty']}],
+        'reason': 'طلب العميل',
+        'restock': r['reason'] != 'defect',
+      });
+    }
+    await _api.patch('/admin/returns/${r['id']}', {'status': status, 'shipBy': shipBy, 'answer': answer});
   }
 
   /// One step on a «مش لاقيها» request. The answer is the request as it is now.

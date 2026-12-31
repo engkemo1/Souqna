@@ -89,3 +89,14 @@ test('Franco-Arabic words find the Arabic product type («kotshi» = كوتشي)
   assert.ok(has('kotshi', 'كوتشي')); assert.ok(has('bantalon', 'بنطلون')); assert.ok(has('fostan', 'فستان'));
   assert.equal(buildQuery('nike').tokens[0].alts.length, 1); // a brand typed in Latin is left alone
 });
+
+test('loose results: the thing asked for comes before products that only mention it', async () => {
+  const { buildQuery, prepareRow, matchProducts } = await import('../src/lib/search-text.js');
+  const rows = [
+    { id: 1, name_ar: 'لعبة أطفال خرز ملون' },
+    { id: 2, name_ar: 'سوت بناتي بشنطة صغيرة', search_alt: 'girls set with bag', department: 'kids_girls' },
+    { id: 3, name_ar: 'شنطه كتف', department: 'women_bags' },
+  ].map(prepareRow);
+  const lookup = { depts: [{ slug: 'women_bags', name_ar: 'شنط حريمي', name_en: 'Bags' }], cats: [], stores: [] };
+  for (const s of ['شنط خرز', 'bag h5103']) assert.equal(matchProducts(buildQuery(s).tokens, rows, lookup).hits[0].id, 3, s);
+});

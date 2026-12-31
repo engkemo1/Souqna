@@ -13,6 +13,7 @@ import '../data/repository.dart';
 import '../models/product.dart';
 import '../models/store.dart';
 import '../theme.dart';
+import '../util/journey.dart';
 import '../util/format.dart';
 import '../util/photo_cache.dart';
 import '../widgets/app_states.dart';
@@ -71,6 +72,7 @@ class _StoreScreenState extends State<StoreScreen> {
     super.initState();
     _scroll.addListener(_onScroll);
     _bootstrap();
+    Journey.page('/s/${widget.slug}', widget.fallbackName);
   }
 
   @override

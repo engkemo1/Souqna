@@ -16,7 +16,7 @@ import { serializeMedia, mediaMap, getMedia, deleteMedia, readMediaFile, process
 import sharp from 'sharp';
 import { stockStatus } from '../lib/serialize.js';
 import { nowIso, clampInt } from '../lib/util.js';
-import { ISSUE_TYPES, ISSUE_CODES, buildModerationContext, analyzeProduct } from '../lib/product-moderation.js';
+import { ISSUE_TYPES, ISSUE_CODES, buildModerationContext, analyzeProduct, warmAnalyses } from '../lib/product-moderation.js';
 
 const r = Router();
 
@@ -113,29 +113,28 @@ function serializeAdminProductRow(p, ctx, mod, mediaLookup, look = looksOf([p]).
 /**
  * Helper used by /api/admin/notifications to show the badge count of products with major issues / needing attention.
  */
-export function countProductsWithIssues() {
+let issueCount = { n: 0, at: 0, busy: false };
+const ISSUE_COUNT_MS = 60_000;
+async function refreshIssueCount() {
+  if (issueCount.busy) return;
+  issueCount.busy = true;
   try {
     const ctx = buildModerationContext();
-    const rows = q.all(`
-      SELECT p.id, p.name_ar, p.name_en, p.description_ar, p.description_en, p.department, p.category_id, p.audience, p.moda_key,
-        p.sizes_json, p.admin_review_status, p.admin_flags_json, s.departments AS store_departments,
-        (SELECT COUNT(*) FROM product_media pm WHERE pm.product_id = p.id) AS photo_count,
-        (SELECT m.quality FROM product_media pm JOIN media m ON m.id = pm.media_id WHERE pm.product_id = p.id ORDER BY pm.is_primary DESC, pm.position ASC LIMIT 1) AS primary_quality,
-        (SELECT MIN(m.quality) FROM product_media pm JOIN media m ON m.id = pm.media_id WHERE pm.product_id = p.id AND m.quality IS NOT NULL) AS min_quality,
-        (SELECT COUNT(*) FROM variants v WHERE v.product_id = p.id) AS variant_count
-      FROM products p
-      JOIN stores s ON s.id = p.store_id
-      WHERE p.status <> 'archived' AND s.status = 'active'
-    `);
-    let count = 0;
-    for (const r2 of rows) {
-      const mod = analyzeProduct(r2, ctx);
-      if (mod.reviewStatus !== 'approved' && (mod.hasMajorIssues || mod.reviewStatus === 'flagged')) count++;
+    const rows = loadAllProductsForAdmin().filter((p) => p.status !== 'archived' && p.store_status === 'active');
+    await warmAnalyses(rows, ctx);
+    let n = 0;
+    for (const p of rows) {
+      const mod = analyzeProduct(p, ctx);
+      if (mod.reviewStatus !== 'approved' && (mod.hasMajorIssues || mod.reviewStatus === 'flagged')) n++;
     }
-    return count;
-  } catch {
-    return 0;
-  }
+    issueCount.n = n;
+  } catch { /* keep the last number */ }
+  issueCount.at = Date.now(); issueCount.busy = false;
+}
+/** Never makes the caller (or the visitors) wait: answers with the last count and refreshes it in the background once a minute. */
+export function countProductsWithIssues() {
+  if (Date.now() - issueCount.at > ISSUE_COUNT_MS) setImmediate(refreshIssueCount);
+  return issueCount.n;
 }
 
 /**
@@ -145,7 +144,7 @@ export function countProductsWithIssues() {
 // once a department is set, the admin's old «no department» / «department doesn't fit» notes no longer apply
 const withoutDeptFlags = (raw) => { const left = json(raw, []).filter((c) => c !== 'no_department' && c !== 'dept_mismatch'); return left.length ? JSON.stringify(left) : null; };
 
-r.get('/products', h((req, res) => {
+r.get('/products', h(async (req, res) => {
   const {
     tab = 'all',
     issue = '',
@@ -159,6 +158,7 @@ r.get('/products', h((req, res) => {
 
   const ctx = buildModerationContext();
   const allRows = loadAllProductsForAdmin();
+  await warmAnalyses(allRows, ctx); // only new / changed products are analysed, in short slices: a filter click never freezes the site
   const allStores = q.all(`
     SELECT s.id, s.slug, s.name_ar, s.phone, s.whatsapp, s.status, u.name AS owner_name
     FROM stores s LEFT JOIN users u ON u.id = s.owner_id

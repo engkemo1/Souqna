@@ -25,9 +25,9 @@ import SmartImage from '../../components/ui/SmartImage.jsx';
 import { areaLooksReal } from '../../lib/areaCheck.js';
 import { followGov, govCodesOfArea, GOV_CODE_BY_AR } from '../../lib/egyptAreas.js';
 import { ask } from '../../lib/ask.js';
-import { areasFor, readShipTo } from '../../lib/shipTo.js';
-import ShipTo from '../../components/market/ShipTo.jsx';
+import { SHEET_GOVS, areasFor, readShipTo, saveShipTo } from '../../lib/shipTo.js';
 import { markCheckout } from '../../components/market/WhyLeft.jsx';
+import ShipByPhone from '../../components/market/ShipByPhone.jsx';
 import AreaCombobox from '../../components/market/AreaCombobox.jsx';
 import { CheckoutLocationPicker, reverseGeocode } from '../../components/ui/MapView.jsx';
 import { useToast } from '../../components/ui/Toast.jsx';
@@ -62,8 +62,7 @@ export default function MarketCheckout() {
   const toast = useToast();
   const [saved, setSaved] = useLocalState('souqna.customer', { name: '', phone: '', governorate: 'Qalyubia', city: '', address: '' });
   // The saved customer can be partial (e.g. only {city}) or hold non-strings from an older build: fill every field so the form never holds undefined (.trim() on it crashed the page).
-  const [form, setForm] = useState(() => ({ name: '', phone: '', governorate: 'Qalyubia', city: '', address: '', ...Object.fromEntries(Object.entries(saved && typeof saved === 'object' ? saved : {}).filter(([, v]) => typeof v === 'string')), ...(typeof saved?.city === 'string' && saved.city.trim() ? {} : readShipTo() || {}), notes: '' })); // the place chosen on the product page or in the basket comes along
-  const [askPlace] = useState(() => !form.city.trim()); // phones: the delivery price is asked for and shown at the top
+  const [form, setForm] = useState(() => ({ name: '', phone: '', governorate: 'Qalyubia', city: '', address: '', ...Object.fromEntries(Object.entries(saved && typeof saved === 'object' ? saved : {}).filter(([, v]) => typeof v === 'string')), ...(typeof saved?.city === 'string' && saved.city.trim() ? {} : readShipTo() || {}), notes: '' })); // the place chosen in the basket comes along
   useEffect(() => { if (cart.items.length) markCheckout(true); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const { buyer } = useBuyer() || {};
   const [myAddrs, setMyAddrs] = useState([]);
@@ -222,10 +221,17 @@ export default function MarketCheckout() {
 
   const clearErr = (key) => { setError(''); setFieldErr((m) => (m[key] ? { ...m, [key]: '' } : m)); };
   const set = (key) => (event) => { const v = key === 'phone' ? typePhone(event.target.value) : event.target.value; clearErr(key); setForm((f) => ({ ...f, [key]: v })); };
+  /** Another governorate by hand: an area that is not in it goes away, or a village near Banha stays written under Cairo. */
+  const changeGov = (gov) => {
+    const c = form.city.trim(); const fit = govCodesOfArea(c);
+    const wrong = c && ((zoneNames.has(c) && !areasFor(areas, gov).some((a) => a.name === c)) || (fit?.length > 0 && !fit.includes(gov)));
+    clearErr('city'); setPinnedArea(''); setAreaDoubt(false); govAuto.current = null;
+    setForm((f) => ({ ...f, governorate: gov, ...(wrong ? { city: '' } : {}) }));
+  };
   /** Name each missing field under the field itself and take the shopper to the first one (a general «راجع البيانات» at the bottom left people guessing). */
   const showFieldErrors = (errs) => {
     setFieldErr(errs);
-    const first = ['name', 'phone', 'city', 'address'].find((k) => errs[k]);
+    const first = ['city', 'address', 'name', 'phone'].find((k) => errs[k]);
     const el = first && document.getElementById(`co-${first}`);
     if (el) { el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
   };
@@ -266,6 +272,9 @@ export default function MarketCheckout() {
       }
     }
   };
+
+  // going back to the basket shows the same place and price
+  useEffect(() => { if (deliveryQuote && quoteCity) saveShipTo({ governorate: form.governorate, city: form.city.trim() }); }, [deliveryQuote]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const quoteRows = groups.map((g) => ({ group: g, quote: quotes?.[g.slug] }));
   const hasErrors = quoteRows.some(({ quote }) => quote?.hasErrors);
@@ -349,9 +358,11 @@ export default function MarketCheckout() {
   const firstLine = cart.items[0];
   const pieces = cart.items.reduce((n, l) => n + l.qty, 0);
   const fromFee = areas.length && form.governorate === 'Qalyubia' ? Math.min(...areas.map((a) => a.fee)) : 0; // the price sheet is for places around Banha only
+  // no price for this governorate at all: say so the moment it is chosen, not after an area is typed
+  const byPhone = !quoteCity && areas.length > 0 && !SHEET_GOVS.includes(form.governorate) && !govFees[form.governorate] && !areasFor(areas, form.governorate).length;
   const knowShipping = quotes && deliveryQuote && !feePending;
   const shipText = knowShipping ? (shipping ? formatMoney(shipping, lang) : (ar ? 'مجاني' : 'Free'))
-    : feePending ? (ar ? 'متاح، وهنتفق معاك عليه' : 'available, agreed with you')
+    : feePending || byPhone ? (ar ? 'متاح، وهنكلمك بالسعر' : 'available, we call you with the price')
       : (ar ? `حسب منطقتك${fromFee ? `، من ${formatMoney(fromFee, lang)}` : ''}` : `by area${fromFee ? `, from ${formatMoney(fromFee, lang)}` : ''}`);
   const payable = formatMoney(!quotes ? cart.subtotal : knowShipping ? total : subtotal - discount, lang); // the basket's own prices until the server answers: never «…»
   const shopsText = ar ? (groups.length === 2 ? 'محلين' : `${groups.length} ${groups.length > 10 ? 'محل' : 'محلات'}`) : `${groups.length} stores`;
@@ -371,21 +382,17 @@ export default function MarketCheckout() {
         </div>
         <div className="shrink-0 text-end"><p className="text-[11px] text-muted">{knowShipping ? (ar ? 'الإجمالي' : 'Total') : (ar ? 'المنتجات' : 'Items')}</p><p className="text-lg font-bold tabular">{payable}</p></div>
       </div>
-      {askPlace && <ShipTo className="mt-3 !bg-surface" value={{ governorate: form.governorate, city: form.city }} onChange={(p) => { setAreaTouched(true); clearErr('city'); setPinnedArea(''); govAuto.current = null; setForm((f) => ({ ...f, ...p })); }} />}
       <p className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-[13px] font-semibold text-emerald-800"><Banknote className="h-4 w-4 shrink-0" />{ar ? 'مش هتدفع حاجة دلوقتي. قيس وعاين مع المندوب وبعدها ادفع كاش.' : 'Nothing to pay now. Try it on with the courier, then pay cash.'}</p>
     </section>
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
       <form id="co-form" noValidate onSubmit={placeOrder} className="min-w-0 space-y-7 lg:col-span-7">
-        <section className="rounded-3xl border border-line bg-elevated p-5 sm:p-6"><h2 className="mb-4 flex items-center gap-2 font-semibold"><span className="grid h-6 w-6 place-items-center rounded-full bg-brand text-xs text-white">1</span>{ar ? 'بياناتك' : 'Your details'}</h2><div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field id="co-name" error={fieldErr.name} label={ar ? 'الاسم' : 'Name'}><Input autoComplete="name" value={form.name} onChange={set('name')} required minLength={2} /></Field>
-          <div className="min-w-0"><Field id="co-phone" error={fieldErr.phone} label={ar ? 'رقم الموبايل' : 'Mobile number'}><Input dir="ltr" type="tel" inputMode="tel" autoComplete="tel" value={form.phone} onChange={set('phone')} required placeholder="01xxxxxxxxx" /></Field>{returning && <span role="status" className="mt-1.5 block text-xs font-medium text-success">{returning.verified ? (ar ? `أهلاً بعودتك ${returning.firstName}! رجّعنا بياناتك من آخر طلب، راجعها وعدّلها لو اتغيّرت.` : `Welcome back ${returning.firstName}! We filled your details from your last order; review and edit if changed.`) : (ar ? `أهلاً ${returning.firstName}! كمّل عنوانك وهيوصلك طلبك.` : `Hi ${returning.firstName}! Add your address and your order is on its way.`)}</span>}</div>
-        </div></section>
-        <section className="rounded-3xl border border-line bg-elevated p-5 sm:p-6"><h2 className="mb-4 flex items-center gap-2 font-semibold"><span className="grid h-6 w-6 place-items-center rounded-full bg-brand text-xs text-white">2</span>{ar ? 'عنوان التوصيل' : 'Delivery address'}</h2>
+        {/* The place comes first, with its delivery price right under it: most of the visitors who left this page never touched a field, and the price was what they looked for. */}
+        <section className="rounded-3xl border border-line bg-elevated p-5 sm:p-6"><h2 className="mb-4 flex items-center gap-2 font-semibold"><span className="grid h-6 w-6 place-items-center rounded-full bg-brand text-xs text-white">1</span>{ar ? 'عنوان التوصيل' : 'Delivery address'}</h2>
           {myAddrs.length > 0 && <div className="-mt-1 mb-4 flex flex-wrap gap-2" role="group" aria-label={ar ? 'عناويني المحفوظة' : 'My saved addresses'}>{myAddrs.map((a) => <button key={a.id} type="button" onClick={() => { setAreaTouched(true); setError(''); setFieldErr({}); setPinnedArea(''); setForm((f) => withSavedAddress(f, a)); }} className={cx('inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[13px] font-semibold transition', form.address.trim() === a.address && form.city === a.city ? 'border-[#F8620A] bg-[#FFF3EB]' : 'border-line bg-surface hover:border-fg/30')}><MapPin className="h-3.5 w-3.5 text-brand" />{a.label || a.city}</button>)}</div>}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label={ar ? 'المحافظة' : 'Governorate'}><Select value={form.governorate} onChange={set('governorate')}>{GOVERNORATES.map((g) => <option key={g} value={g}>{t(`gov.${g}`)}</option>)}</Select></Field>
+          <Field label={ar ? 'المحافظة' : 'Governorate'}><Select value={form.governorate} onChange={(e) => changeGov(e.target.value)}>{GOVERNORATES.map((g) => <option key={g} value={g}>{t(`gov.${g}`)}</option>)}</Select></Field>
           <Field id="co-city" label={ar ? 'المنطقة' : 'Area'} hint={pinnedArea ? (ar ? `حددنا منطقتك من الدبوس: ${pinnedArea}. لو غلط غيّرها.` : `Area set from your pin: ${pinnedArea}. Change it if wrong.`) : undefined}>
-            <AreaCombobox id="co-city" invalid={Boolean(fieldErr.city)} areas={areasFor(sortedAreas, form.governorate)} govFees={govFees} gov={form.governorate} value={form.city} lang={lang}
+            <AreaCombobox id="co-city" quiet invalid={Boolean(fieldErr.city)} areas={areasFor(sortedAreas, form.governorate)} govFees={govFees} gov={form.governorate} value={form.city} lang={lang}
               onText={(v, govName) => { setAreaTouched(true); clearErr('city'); setAreaDoubt(false); setPinnedArea(''); setPinChoices([]); const g = govName ? GOV_CODE_BY_AR[govName] : null; if (g) govAuto.current = null; setForm((f) => ({ ...f, city: v, ...(g ? { governorate: g } : {}) })); }}
               onPick={(a) => { setAreaTouched(true); clearErr('city'); setPinnedArea(''); setForm((f) => ({ ...f, city: a.name })); if (a.lat != null && a.lng != null) setCoords({ lat: a.lat, lng: a.lng }); }} />
             {fieldErr.city && <p role="alert" className="mt-1.5 text-[13px] font-medium text-sale">{fieldErr.city}</p>}
@@ -408,18 +415,24 @@ export default function MarketCheckout() {
             )}
             {areaGuess && <button type="button" onClick={() => { setError(''); setPinnedArea(''); setForm((f) => ({ ...f, city: areaGuess.name })); if (areaGuess.lat != null && areaGuess.lng != null) setCoords({ lat: areaGuess.lat, lng: areaGuess.lng }); }} className="mt-1.5 block w-full rounded-lg border border-brand/30 bg-brand/5 px-3 py-2 text-start text-xs font-semibold leading-5 text-brand">{ar ? `شايفين «${areaGuess.name}» في عنوانك. دوس هنا لو دي منطقتك وهنحسب التوصيل ليها.` : `We see “${areaGuess.name}” in your address. Tap here if that is your area and we will price delivery to it.`}</button>}
             {areaDoubt && areaOk !== form.city.trim() && <button type="button" onClick={() => { setError(''); setAreaOk(form.city.trim()); setAreaDoubt(false); }} className="mt-1.5 block w-full rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-start text-xs font-semibold text-amber-800">{ar ? `أكّد: «${form.city.trim()}» هي منطقتي` : `Confirm: "${form.city.trim()}" is my area`}</button>}
-            {deliveryQuote && (feePending
-              ? <p role="status" className="mt-1.5 rounded-lg bg-secondary px-3 py-2 text-xs font-semibold leading-5 text-on-secondary">{deliveryQuote.reason === 'shop_location' ? (ar ? 'طلبك من أكتر من محل. كمّل الطلب وفريق تويست هيتواصل مع حضرتك لتأكيد سعر الشحن قبل ما يتشحن.' : 'Your basket spans several shops. Place the order and the Twist team will contact you to confirm shipping before it ships.') : (ar ? 'أيوه، بنوصّل لمكانك. كمّل طلبك، وهنتفق معاك على الشحن على الموبايل قبل ما يتحرك.' : 'Your area is outside our fixed delivery list, but we still deliver there. Place the order as usual: the Twist team will contact you on your phone to confirm the shipping cost before anything ships, and you decide whether to accept it.')}</p>
-              : deliveryQuote.fee > 0 && <p role="status" className="mt-1.5 text-xs font-medium text-brand">{ar ? `التوصيل لمنطقتك: ${formatMoney(deliveryQuote.fee, lang)}` : `Delivery to your area: ${formatMoney(deliveryQuote.fee, lang)}`}{form.city.trim() === 'بنها' && fromFee < deliveryQuote.fee && (ar ? `. اختار حيّك من القايمة، التوصيل جوه بنها من ${formatMoney(fromFee, lang)}` : `. Pick your neighbourhood: from ${formatMoney(fromFee, lang)} inside Banha`)}</p>)}
+            {(byPhone || (deliveryQuote && feePending)) && <ShipByPhone className="mt-2" place={form.city.trim() || t(`gov.${form.governorate}`)} many={deliveryQuote?.reason === 'shop_location'} />}
+            {deliveryQuote && !feePending && (
+              knowShipping && <p role="status" className="mt-1.5 rounded-lg bg-emerald-50 px-3 py-2 text-[13px] font-semibold leading-5 text-emerald-900">{shipping ? (ar ? `التوصيل لمنطقتك: ${formatMoney(shipping, lang)}` : `Delivery to your area: ${formatMoney(shipping, lang)}`) : (ar ? 'التوصيل لمنطقتك مجاني' : 'Delivery to your area is free')}{shipping > 0 && form.city.trim() === 'بنها' && fromFee < shipping && (ar ? `. اختار حيّك من القايمة، التوصيل جوه بنها من ${formatMoney(fromFee, lang)}` : `. Pick your neighbourhood: from ${formatMoney(fromFee, lang)} inside Banha`)}</p>)}
+            {!deliveryQuote && !quoteCity && !fieldErr.city && fromFee > 0 && <p className="mt-1.5 text-[13px] font-semibold">{ar ? `اختار منطقتك وشوف سعر التوصيل. بيبدأ من ${formatMoney(fromFee, lang)}.` : `Choose your area to see the delivery price. From ${formatMoney(fromFee, lang)}.`}</p>}
+            {waiting && <p role="status" className="mt-1.5 text-[13px] font-medium text-muted">{ar ? 'بنحسب سعر التوصيل…' : 'Working out the delivery price…'}{slow && <button type="button" onClick={() => { setError(''); setQuoteVersion((v) => v + 1); }} className="ms-2 inline-flex min-h-11 items-center rounded-lg border border-brand/40 px-3 font-bold text-brand">{ar ? 'احسب تاني' : 'Try again'}</button>}</p>}
           </Field>
           <Field id="co-address" error={fieldErr.address} label={ar ? 'العنوان بالتفصيل' : 'Full address'} className="sm:col-span-2" hint={ar ? 'الشارع ورقم العمارة والدور وأقرب علامة مميزة' : 'Street, building, floor and a nearby landmark'}><Textarea rows={2} autoComplete="street-address" value={form.address} onChange={set('address')} required minLength={6} /></Field>
           <div className="sm:col-span-2">
             <button type="button" onClick={() => setShowMap((v) => !v)} className="flex w-full items-center justify-between rounded-xl border border-dashed border-line px-3 py-2.5 text-sm font-medium">
-              <span className="flex items-center gap-2"><MapPin className="h-4 w-4 text-brand" />{coords ? (ar ? '✓ تم تحديد موقعك على الخريطة' : '✓ Location pinned') : (ar ? 'حدد موقعك على الخريطة (اختياري)' : 'Pin your location on the map (optional)')}</span>
+              <span className="flex items-center gap-2"><MapPin className="h-4 w-4 text-brand" />{pinCoords ? (ar ? '✓ تم تحديد موقعك على الخريطة' : '✓ Location pinned') : (ar ? 'حدد موقعك على الخريطة (اختياري)' : 'Pin your location on the map (optional)')}</span>
               <span className="text-xs text-muted">{showMap ? (ar ? 'إخفاء' : 'Hide') : (ar ? 'فتح' : 'Open')}</span>
             </button>
             {showMap && <div className="mt-2"><CheckoutLocationPicker lat={coords?.lat} lng={coords?.lng} onChange={handleLocationChange} height={220} label={ar ? 'موقعي الحالي' : 'My location'} /></div>}
           </div>
+        </div></section>
+        <section className="rounded-3xl border border-line bg-elevated p-5 sm:p-6"><h2 className="mb-4 flex items-center gap-2 font-semibold"><span className="grid h-6 w-6 place-items-center rounded-full bg-brand text-xs text-white">2</span>{ar ? 'بياناتك' : 'Your details'}</h2><div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Field id="co-name" error={fieldErr.name} label={ar ? 'الاسم' : 'Name'}><Input autoComplete="name" value={form.name} onChange={set('name')} required minLength={2} /></Field>
+          <div className="min-w-0"><Field id="co-phone" error={fieldErr.phone} label={ar ? 'رقم الموبايل' : 'Mobile number'}><Input dir="ltr" type="tel" inputMode="tel" autoComplete="tel" value={form.phone} onChange={set('phone')} required placeholder="01xxxxxxxxx" /></Field>{returning && <span role="status" className="mt-1.5 block text-xs font-medium text-success">{returning.verified ? (ar ? `أهلاً بعودتك ${returning.firstName}! رجّعنا بياناتك من آخر طلب، راجعها وعدّلها لو اتغيّرت.` : `Welcome back ${returning.firstName}! We filled your details from your last order; review and edit if changed.`) : (ar ? `أهلاً ${returning.firstName}! كمّل عنوانك وهيوصلك طلبك.` : `Hi ${returning.firstName}! Add your address and your order is on its way.`)}</span>}</div>
         </div></section>
         <details className="group"><summary className="cursor-pointer list-none rounded-2xl border border-dashed border-line px-4 py-3 text-sm font-medium text-muted">+ {ar ? 'ملاحظات على الطلب (اختياري)' : 'Order notes (optional)'}</summary><div className="mt-3">
         <OrderComments ar={ar} general={form.notes} onGeneral={(v) => { setError(''); setForm((f) => ({ ...f, notes: v })); }}
@@ -431,7 +444,7 @@ export default function MarketCheckout() {
             <Banknote className="h-6 w-6 shrink-0" />
             <span>
               <strong className="block">{ar ? 'الدفع عند الاستلام' : 'Cash on delivery'}</strong>
-              <span className="text-sm text-muted">{feePending ? (ar ? 'الشحن هنتفق معاك عليه على الموبايل قبل ما المندوب يتحرك.' : 'The Twist team will tell you the shipping cost before the courier moves.') : (ar ? 'بتدفع إجمالي الطلب مرة واحدة لمندوب Twist.' : 'Pay the order total once to the Twist courier.')}</span>
+              <span className="text-sm text-muted">{feePending ? (ar ? 'بتدفع لما تستلم. هنكلمك بسعر الشحن الأول، ولو مش مناسب نلغي من غير مصاريف.' : 'The Twist team will tell you the shipping cost before the courier moves.') : (ar ? 'بتدفع إجمالي الطلب مرة واحدة لمندوب Twist.' : 'Pay the order total once to the Twist courier.')}</span>
             </span>
           </div>
           <div className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800">
@@ -444,7 +457,7 @@ export default function MarketCheckout() {
         {maxDays > 1 && !mixedInfo && <p className="rounded-xl bg-secondary px-3 py-2.5 text-center text-[13px] font-semibold text-on-secondary" role="status">{groups.length > 1 ? groups.map((g) => { const p = promiseOf(g.slug); return `${g.name?.[lang] || g.name?.ar || g.slug}: ${p.max > p.min ? (ar ? `من ${p.min} لـ ${p.max} أيام` : `${p.min}–${p.max} days`) : p.min === 1 ? (ar ? 'يوم' : '1 day') : (ar ? `${p.min} أيام` : `${p.min} days`)}`; }).join(' · ') : daysText(minDaysAll, ar, maxDays)}</p>}
         {error && <p role="alert" className="rounded-xl bg-sale/10 p-3 text-sm text-sale">{error}</p>}
         <Button type="submit" size="lg" full loading={busy} disabled={!canSubmit}>{feePending ? (ar ? `إرسال الطلب · ${formatMoney(subtotal, lang)} منتجات` : `Place order · ${formatMoney(subtotal, lang)} items`) : groups.length > 1 ? (ar ? `تأكيد الطلب من ${shopsText} · ${payable}` : `Confirm ${groups.length} orders · ${formatMoney(total, lang)}`) : (ar ? `تأكيد الطلب · ${payable}` : `Place order · ${payable}`)}</Button>
-        {!hasErrors && (!quotes || !deliveryQuote) && <p role="status" className="text-center text-xs font-medium text-brand">{form.city.trim().length < 2 ? (ar ? 'اكتب منطقتك فوق وهيظهرلك سعر التوصيل والإجمالي.' : 'Enter your area above to see the delivery fee and the total.') : (ar ? 'بنحسب رسوم التوصيل…' : 'Working out the delivery fee…')}{form.city.trim().length >= 2 && slow && <button type="button" onClick={() => { setError(''); setQuoteVersion((v) => v + 1); }} className="ms-2 inline-flex h-9 items-center rounded-lg border border-brand/40 px-3 font-bold">{ar ? 'احسب تاني' : 'Try again'}</button>}</p>}
+        {!hasErrors && (!quotes || !deliveryQuote) && <p role="status" className="text-center text-xs font-medium text-brand">{form.city.trim().length < 2 ? (ar ? (byPhone ? 'اكتب منطقتك فوق وأكّد طلبك.' : 'اكتب منطقتك فوق وهيظهرلك سعر التوصيل والإجمالي.') : 'Enter your area above to see the delivery fee and the total.') : (ar ? 'بنحسب رسوم التوصيل…' : 'Working out the delivery fee…')}{form.city.trim().length >= 2 && slow && <button type="button" onClick={() => { setError(''); setQuoteVersion((v) => v + 1); }} className="ms-2 inline-flex h-9 items-center rounded-lg border border-brand/40 px-3 font-bold">{ar ? 'احسب تاني' : 'Try again'}</button>}</p>}
         <p className="flex items-center justify-center gap-2 text-xs text-muted"><Lock className="h-3.5 w-3.5" />{ar ? 'بياناتك بتتستخدم لتوصيل طلبك والتواصل معاك عليه.' : 'We use your details to deliver this order and contact you about it.'}</p>
       </form>
       <aside className="h-fit min-w-0 rounded-3xl border border-line bg-elevated p-5 sm:p-6 lg:sticky lg:top-24 lg:col-span-5"><h2 className="mb-5 flex items-center gap-2 font-semibold"><ShoppingBag className="h-5 w-5" />{ar ? 'ملخص الطلبات' : 'Order summary'}</h2>
@@ -463,12 +476,12 @@ export default function MarketCheckout() {
           )}
           {couponMsg && <p role="alert" className="mt-2 text-[13px] font-medium text-sale">{couponMsg}</p>}
         </div>
-        <div className="mt-4 space-y-2 border-t border-line pt-4 text-sm"><div className="flex justify-between"><span className="text-muted">{ar ? 'المنتجات' : 'Items'}</span><span>{quotes ? formatMoney(subtotal, lang) : '…'}</span></div>{campSaved > 0 && <div className="flex justify-between text-success"><span>{ar ? 'خصم الحملة' : 'Sale discount'}</span><span>- {formatMoney(campSaved, lang)}</span></div>}{promoSaved > 0 && <div className="flex justify-between text-success"><span>{ar ? 'خصم العروض' : 'Offers discount'}</span><span>- {formatMoney(promoSaved, lang)}</span></div>}{codeSaved > 0 && <div className="flex justify-between text-success"><span>{ar ? 'خصم الكود' : 'Code discount'}</span><span>- {formatMoney(codeSaved, lang)}</span></div>}<div className="flex justify-between"><span className="text-muted">{ar ? `توصيل Twist إلى ${form.city || 'منطقتك'}` : `Twist delivery to ${form.city || 'your area'}`}</span><span className={feePending ? 'text-right text-xs font-semibold text-muted' : ''}>{quotes && deliveryQuote ? (feePending ? (ar ? 'هنتفق معاك عليه' : 'The Twist team will tell you') : shipping ? formatMoney(shipping, lang) : (ar ? 'مجاني' : 'Free')) : '…'}</span></div><div className="flex justify-between text-lg font-bold"><span>{ar ? (feePending ? 'الإجمالي (بدون الشحن)' : 'الإجمالي') : (feePending ? 'Total (excl. shipping)' : 'Total')}</span><span>{quotes && deliveryQuote ? formatMoney(total, lang) : '…'}</span></div></div>
+        <div className="mt-4 space-y-2 border-t border-line pt-4 text-sm"><div className="flex justify-between"><span className="text-muted">{ar ? 'المنتجات' : 'Items'}</span><span>{quotes ? formatMoney(subtotal, lang) : '…'}</span></div>{campSaved > 0 && <div className="flex justify-between text-success"><span>{ar ? 'خصم الحملة' : 'Sale discount'}</span><span>- {formatMoney(campSaved, lang)}</span></div>}{promoSaved > 0 && <div className="flex justify-between text-success"><span>{ar ? 'خصم العروض' : 'Offers discount'}</span><span>- {formatMoney(promoSaved, lang)}</span></div>}{codeSaved > 0 && <div className="flex justify-between text-success"><span>{ar ? 'خصم الكود' : 'Code discount'}</span><span>- {formatMoney(codeSaved, lang)}</span></div>}<div className="flex justify-between"><span className="text-muted">{ar ? `توصيل Twist إلى ${form.city || 'منطقتك'}` : `Twist delivery to ${form.city || 'your area'}`}</span><span className={feePending ? 'text-right text-xs font-semibold text-muted' : ''}>{quotes && deliveryQuote ? (feePending ? (ar ? 'هنكلمك بالسعر' : 'We call you with the price') : shipping ? formatMoney(shipping, lang) : (ar ? 'مجاني' : 'Free')) : '…'}</span></div><div className="flex justify-between text-lg font-bold"><span>{ar ? (feePending ? 'الإجمالي (بدون الشحن)' : 'الإجمالي') : (feePending ? 'Total (excl. shipping)' : 'Total')}</span><span>{quotes && deliveryQuote ? formatMoney(total, lang) : '…'}</span></div></div>
         {deliveryQuote?.breakdown && !feePending && <details className="mt-4"><summary className="cursor-pointer list-none text-xs font-medium text-muted">{ar ? 'تفاصيل مسار التوصيل' : 'Delivery route details'}</summary><div className="mt-3"><DeliveryBreakdown breakdown={deliveryQuote.breakdown} dest={coords} lang={lang} /></div></details>}
       </aside>
     </div>
   </main>
-    <StickyBuyBar label={knowShipping ? (ar ? 'الإجمالي بالتوصيل' : 'Total with delivery') : (ar ? 'المنتجات' : 'Items')} total={payable} note={knowShipping ? null : (ar ? '+ التوصيل' : '+ delivery')}>
+    <StickyBuyBar label={knowShipping ? (ar ? 'الإجمالي بالتوصيل' : 'Total with delivery') : (ar ? 'المنتجات' : 'Items')} total={payable} note={knowShipping ? null : feePending || byPhone ? (ar ? 'مش هتدفع حاجة دلوقتي' : 'Nothing to pay now') : (ar ? '+ التوصيل' : '+ delivery')}>
       <Button type="submit" form="co-form" size="lg" full loading={busy} disabled={!canSubmit}>{ar ? 'تأكيد الطلب' : 'Place order'}</Button>
     </StickyBuyBar>
   </div>;

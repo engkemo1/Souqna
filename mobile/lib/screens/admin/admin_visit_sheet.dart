@@ -19,6 +19,7 @@ Map<String, dynamic> _m(Object? v) => v is Map ? Map<String, dynamic>.from(v) : 
 /* ---------------------------------------------------------- plain-Arabic text */
 
 const _sources = <String, String>{
+  'app': 'الأبلكيشن',
   'push': 'إشعار على الموبايل',
   'whatsapp': 'واتساب',
   'instagram': 'إنستجرام',

@@ -184,17 +184,25 @@ class _ProductTileState extends State<ProductTile> {
                       height: 16,
                       child: Row(
                         children: [
-                          if (hasRating) ...[
-                            for (var i = 1; i <= 5; i++)
-                              Icon(
-                                product.rating! >= i - 0.25 ? Icons.star_rounded : (product.rating! >= i - 0.75 ? Icons.star_half_rounded : Icons.star_outline_rounded),
-                                size: 13,
-                                color: const Color(0xFFF5A623),
-                              ),
-                            const SizedBox(width: 3),
-                            Text('(${product.ratingCount})', style: const TextStyle(fontSize: 11.5, height: 1.2, color: kMuted)),
-                          ],
-                          const Spacer(),
+                          // one star and the number: five stars and four colour dots do not fit a narrow card
+                          Expanded(
+                            child: hasRating
+                                ? FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: AlignmentDirectional.centerStart,
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(Icons.star_rounded, size: 15, color: Color(0xFFF5A623)),
+                                        const SizedBox(width: 2),
+                                        Text(product.rating!.toStringAsFixed(1), style: const TextStyle(fontSize: 12, height: 1.2, fontWeight: FontWeight.w700, color: kInk)),
+                                        const SizedBox(width: 3),
+                                        Text('(${product.ratingCount})', style: const TextStyle(fontSize: 11.5, height: 1.2, color: kMuted)),
+                                      ],
+                                    ),
+                                  )
+                                : const SizedBox.shrink(),
+                          ),
                           for (final c in product.colors.take(4))
                             Container(
                               width: 11,

@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowRight, PhoneCall, MessageCircle, GraduationCap, Building2, UtensilsCrossed, Trophy, Baby, Sparkles, Shirt, PartyPopper, Wand2, PenTool, ImagePlus, X, ChevronLeft, BadgeCheck, Send, Users } from 'lucide-react';
 import { api } from '../../lib/api.js';
 import { useApi } from '../../lib/hooks.js';
-import { useTitle } from '../../lib/useTitle.js';
+import ServiceGuide, { useServiceTitle } from '../../components/market/ServiceGuide.jsx';
 import { useI18n } from '../../lib/i18n.jsx';
 import MarketHeader from '../../components/market/MarketHeader.jsx';
 import Button from '../../components/ui/Button.jsx';
@@ -12,7 +12,7 @@ import { Field, Input, Textarea } from '../../components/ui/Field.jsx';
 import { errorMessage, fieldErrors } from '../../components/ui/States.jsx';
 import { useToast } from '../../components/ui/Toast.jsx';
 import { cx } from '../../components/ui/cx.js';
-import { typePhone } from '../../lib/phone.js';
+import { typePhone, isEgMobile } from '../../lib/phone.js';
 import { GARMENTS, fabricName, hasArt, renderSide, sidesOf } from '../../lib/garments.js';
 import { shrinkPhoto, canvasFile } from '../../lib/imageTools.js';
 import { KIND_AR, GROUP_KINDS, STATUS_AR, myRequests, rememberRequest } from '../../lib/customDesign.js';
@@ -64,8 +64,8 @@ const Num = ({ n }) => <span className="grid h-6 w-6 shrink-0 place-items-center
 const chip = (on) => cx('rounded-full border px-3.5 py-2 text-[13px] font-semibold transition', on ? 'border-[#03244D] bg-[#03244D] text-white' : 'border-line-strong bg-elevated hover:border-fg');
 
 export default function CustomDesign({ draw = false }) {
-  const { t, lang } = useI18n();
-  useTitle(lang === 'ar' ? 'تصميم خاص' : 'Custom design');
+  const { t } = useI18n();
+  useServiceTitle('/custom-design');
   const toast = useToast(); const navigate = useNavigate();
   const saved = useRef(loadContact()).current;
   const [sp] = useSearchParams();
@@ -86,6 +86,11 @@ export default function CustomDesign({ draw = false }) {
   const submit = async (e) => {
     e.preventDefault();
     if (!drawn && f.details.trim().length < 5) { setErrors({ details: 'اكتب لنا عاوز إيه في سطر واحد على الأقل' }); document.getElementById('cd-details')?.focus(); return; }
+    // said in plain words here, before anything is sent: an empty name used to come back from the server as a refused request
+    const miss = {};
+    if (f.name.trim().length < 2) miss.name = 'اكتب اسمك';
+    if (!isEgMobile(f.phone)) miss.phone = 'رقم الموبايل ناقص أو مش صحيح (١١ رقم)';
+    if (Object.keys(miss).length) { setErrors(miss); document.querySelector(`[autocomplete="${miss.name ? 'name' : 'tel'}"]`)?.focus(); return; }
     setBusy(true); setErrors({});
     const g = GARMENTS[design.garment].label; const fd = new FormData();
     const body = { ...f, kind: f.kind || 'other', item: f.item || (drawn ? g : ''), details: f.details.trim().length >= 5 ? f.details : `${g} ${fabricName(design.color)} بالتصميم المرفق. ${f.details}` };
@@ -156,6 +161,7 @@ export default function CustomDesign({ draw = false }) {
           <p className="mt-2.5 text-center text-[13px] text-muted">مفيش دفع دلوقتي ولا التزام. بتوافق على السعر الأول.</p>
         </section>
       </form>
+      <ServiceGuide path="/custom-design" />
     </CustomShell>
   );
 }

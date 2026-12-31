@@ -297,9 +297,17 @@ class Repository {
   }
 
   /// Finds products that look like a photo. The server already filters out weak matches.
-  Future<VisualResult> visualSearch(List<int> bytes, String filename) async {
-    final j = _map(await _api.postFile('/visual-search', field: 'file', bytes: bytes, filename: filename));
+  /// [box]: the part of the photo to search, as "left,top,right,bottom" fractions (empty = all of it).
+  Future<VisualResult> visualSearch(List<int> bytes, String filename, {String box = ''}) async {
+    final j = _map(await _api.postFile('/visual-search', field: 'file', bytes: bytes, filename: filename, fields: {if (box.isNotEmpty) 'box': box}));
     return VisualResult.fromJson(j);
+  }
+
+  /// Tells the server the photo search is about to be used, so the first answer is quick.
+  Future<void> warmVisualSearch() async {
+    try {
+      await _api.get('/visual-search/types');
+    } catch (_) {/* only a head start */}
   }
 
   Future<StoreHome> storeHome(String slug) async {
@@ -505,7 +513,8 @@ class Repository {
   }
 
   /// The shopper reviews one item of a delivered order (optionally with photos). One review per item per order.
-  Future<void> submitReview(
+  /// Returns the thank-you coupon when the review carried a photo and the offer is on: {code, value, min, days}.
+  Future<Map<String, dynamic>?> submitReview(
     String token, {
     required int productId,
     required int rating,
@@ -513,13 +522,58 @@ class Repository {
     String? fit,
     List<List<int>> photos = const [],
   }) async {
-    await _api.postFiles(
+    final j = _map(await _api.postFiles(
       '/track/$token/review',
       field: 'photos',
       files: [for (var i = 0; i < photos.length; i++) MapEntry('review-${i + 1}.jpg', photos[i])],
       fields: {'productId': '$productId', 'rating': '$rating', 'comment': comment, if (fit != null) 'fit': fit},
-    );
+    ));
     forget();
+    final reward = j['reward'];
+    return reward is Map<String, dynamic> ? reward : null;
+  }
+
+  // ---- after delivery: «عايز أبدّل أو أرجّع» ----
+
+  Future<Map<String, dynamic>> orderReturns(String token) async => _map(await _api.get('/track/$token/returns'));
+
+  Future<Map<String, dynamic>> askReturn(String token, {required String kind, required String reason, required String note, required String itemsJson, List<List<int>> photos = const []}) async => _map(await _api.postFiles(
+        '/track/$token/returns',
+        field: 'photos',
+        files: [for (var i = 0; i < photos.length; i++) MapEntry('return-${i + 1}.jpg', photos[i])],
+        fields: {'kind': kind, 'reason': reason, 'items': itemsJson, if (note.isNotEmpty) 'note': note},
+      ));
+
+  Future<Map<String, dynamic>> cancelReturn(String token, int id) async => _map(await _api.post('/track/$token/returns/$id/cancel'));
+
+  /// «احجزها وجرّبها في المحل»: the private token and the number of the reservation.
+  Future<({String token, String number})> reserve(String slug, {required String name, required String phone, required int productId, int? variantId, int qty = 1, String branch = ''}) async {
+    final r = _map(_map(await _api.post('/stores/$slug/reserve', {
+      'name': name,
+      'phone': phone,
+      'items': [
+        {'productId': productId, 'variantId': variantId, 'qty': qty},
+      ],
+      if (branch.isNotEmpty) 'branch': branch,
+    }))['reservation']);
+    forget(); // the stock changed
+    return (token: '${r['trackToken'] ?? ''}', number: '${r['number'] ?? ''}');
+  }
+
+  /// Which pieces of the basket can be sent in two sizes.
+  Future<List<Map<String, dynamic>>> tryOptions(List<Map<String, dynamic>> items, {String? phone}) async {
+    final j = _map(await _api.post('/marketplace/try-options', {'items': items, if (phone != null) 'phone': phone}));
+    return j['blockedUntil'] == null ? _list(j['items']) : const [];
+  }
+
+  /// The signed-in shopper's basket in a few words, for the reminder when it is left behind. Empty = nothing to remind of.
+  Future<void> saveCartSnapshot(List<Map<String, dynamic>> lines) => _api.put('/buyer/cart-snapshot', {'lines': lines});
+
+  /// The version on the store (0 = not published yet).
+  Future<({int latest, int min, String url})> appRelease() async {
+    final j = _map(await _api.get('/app/release'));
+    int n(Object? v) => v is num ? v.toInt() : 0;
+    return (latest: n(j['latest']), min: n(j['min']), url: '${j['url'] ?? ''}');
   }
 
   // ---------- owner ----------
@@ -534,6 +588,10 @@ class Repository {
 
   /// Completes the request; after a rejection it also sends it again.
   Future<Map<String, dynamic>> sendOwnerApplication(Map<String, dynamic> body) async => _map(await _api.put('/owner/application', body));
+
+  /// The logo, or a photo of the shop's front, while the request waits. Returns the request.
+  Future<Map<String, dynamic>> sendApplicationLogo(String filename, List<int> bytes) async =>
+      _map(await _api.postFile('/owner/application/logo', field: 'file', bytes: bytes, filename: filename));
 
   /// A new shop signs up (phone + password + shop name). It adds nothing and shoppers do not see it until Twist approves it.
   Future<OwnerSession> registerStore(Map<String, dynamic> body) async {

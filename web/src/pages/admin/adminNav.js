@@ -1,4 +1,4 @@
-import { UserCog, Bell, Gem, Zap } from 'lucide-react';
+import { UserCog, Bell, Gem, Zap, RefreshCw } from 'lucide-react';
 import { Star, ListChecks, Percent, BarChart3, Ticket, Camera, Tags, LayoutDashboard, Store, ShoppingBag, Truck, MapPin, Wallet, PackagePlus, Package, Users, Megaphone, ScanSearch, Sparkles, CreditCard, Eye, TrendingUp, AlertTriangle, History, MessageCircle, Shirt, BookOpen, Wrench, Images, Film, Banknote, Bike, Activity, MessagesSquare, GraduationCap, Plug, Server, Compass, Gift, HeartHandshake } from 'lucide-react';
 
 /**
@@ -16,6 +16,7 @@ export const NAV_GROUPS = [
   { label: 'الطلبات', items: [
     { to: '/admin/orders', icon: ShoppingBag, label: 'الطلبات', desc: 'كل أوردرات المنصة. ابحث برقم الطلب أو المحل وافتح التفاصيل.' },
     { to: '/admin/deliveries', icon: Truck, label: 'التوصيل', badge: 'open', desc: 'طلبات التوصيل علينا: الجاهز للاستلام وتعيين المندوب.' },
+    { to: '/admin/returns', icon: RefreshCw, label: 'الاستبدال والاسترجاع', badge: 'returns', desc: 'عميل عايز يبدّل أو يرجّع قطعة: وافق أو ارفض ورد عليه، وخصم الشكر للي يقيّم بصورة.' },
     { to: '/admin/sourcing', icon: PackagePlus, label: 'طلبات من برّه', badge: 'sourcing', desc: 'عميل طلب حاجة مش موجودة في بنها: ابعتله السعر وجيبهاله.' },
     { to: '/admin/custom-requests', icon: Shirt, label: 'تصميمات مخصصة', badge: 'custom', desc: 'طلبات تصميم ملابس على الطلب (تخرّج، شركات، سبوع، فساتين…): كلّم العميل واتفق على السعر.' },
     { to: '/admin/brides', icon: Gem, label: 'جهاز العروسة', badge: 'brides', desc: 'عروسة كتبت اللي محتاجاه وميزانيتها: جهّز اختيارات بالصور والأسعار، انشرها على صفحتها، وهي تختار.' },
@@ -77,7 +78,7 @@ export function navSection(to) {
   const [pathPart, query = ''] = String(to).split('?');
   const seg = pathPart.replace(/^\/admin\/?/, '').split('/')[0];
   const map = {
-    '': 'home', alerts: 'home', guide: '*', orders: 'orders', deliveries: 'deliveries',
+    '': 'home', alerts: 'home', guide: '*', orders: 'orders', returns: 'orders', deliveries: 'deliveries',
     sourcing: 'requests', 'custom-requests': 'requests', brides: 'requests', services: 'requests',
     stores: 'stores', manage: 'stores', subscriptions: 'stores', applications: 'stores',
     products: 'catalog', 'quick-add': 'catalog', departments: 'catalog', 'image-library': 'catalog', photos: 'catalog', stories: 'catalog',

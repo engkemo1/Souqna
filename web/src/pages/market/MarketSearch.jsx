@@ -22,6 +22,8 @@ import CategoryHeader from '../../components/market/CategoryHeader.jsx';
 import { PROFILES } from '@souqna/shared/catalog';
 import { api } from '../../lib/api.js';
 import RequestBanner from '../../components/market/RequestBanner.jsx';
+import { ServiceHint } from '../../components/market/ServiceGuide.jsx';
+import { serviceForSearch } from '@souqna/shared/services';
 import SmartImage from '../../components/ui/SmartImage.jsx';
 import { CategoryImage, deptName } from '../../components/market/CategoryCards.jsx';
 import { emojiFor } from '../../lib/deptIcons.js';
@@ -109,6 +111,7 @@ export default function MarketSearch() {
   };
   const total = data?.total ?? 0;
   useEffect(() => { if (data && !loading && (data.total ?? 0) === 0 && dq.trim().length >= 2 && prefixQ !== dq && !department) setPrefixQ(dq); }, [data, loading, dq, prefixQ, department]);
+  const service = lang === 'ar' && !department && !params.get('store') ? serviceForSearch(dq) : null; // «تصميم تيشيرت باسمي» / «جهاز العروسة»: one of our own services is the answer
   const prefixed = !!prefixQ && prefixQ === dq && total > 0;
   useEffect(() => {
     if (!q.trim() || !data || loading || q !== dq) return; // still typing: the results on screen belong to the previous word
@@ -302,6 +305,7 @@ export default function MarketSearch() {
             ? t('search.results', { n: formatNumber(total, lang), range: data?.price?.max ? (lang === 'ar' ? `(الأسعار من ${formatMoney(data.price.min, lang)} إلى ${formatMoney(data.price.max, lang)})` : `${formatMoney(data.price.min, lang)} – ${formatMoney(data.price.max, lang)}`) : '' })
             : t('search.allProducts', { n: formatNumber(total, lang) })}
         </p>
+        {service && <ServiceHint path={service} />}
         {q && data && items.length > 0 && (data.match === 'partial' || data.match === 'wide') && (
           <p className="-mt-3 mb-5 text-sm text-muted">{lang === 'ar' ? `مفيش حاجة فيها كل كلمات "${q}" بالظبط، دي أقرب النتايج اللي لقيناها.` : `Nothing matches every word of "${q}" exactly - these are the closest results.`}</p>
         )}
@@ -324,6 +328,8 @@ export default function MarketSearch() {
           <>
             <ProductGrid density={density}>{items.map((p, i) => <ProductCard key={`${p.store.slug}-${p.id}`} product={p} slug={p.store.slug} index={i} showStore ratio={cardRatio} onQuickAdd={setQuick} />)}</ProductGrid>
             {page < (data.pages || 1) && <div className="mt-10 text-center"><Button variant="outline" size="lg" loading={busy} onClick={loadMore}>{t('common.loadMore')}</Button></div>}
+            {/* results that are only close, or very few of them: the exact thing can still be asked for */}
+            {q && !service && page >= (data.pages || 1) && (data.match === 'partial' || data.match === 'wide' || total <= 6) && <RequestBanner className="!px-0 mt-8" title={lang === 'ar' ? 'مش دي اللي بتدوّر عليها؟ نوفرهالك' : 'Not what you were looking for? We can get it'} query={q} />}
           </>
         ) : (
           <>

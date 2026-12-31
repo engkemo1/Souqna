@@ -1,7 +1,7 @@
 name: souqna_mobile
 description: Souqna / Twist Store mobile app (shoppers and store owners).
 publish_to: "none"
-version: 0.3.0+3
+version: 1.0.0+4 # the number after + is also in lib/config/app_config.dart (build)
 
 environment:
   sdk: ">=3.4.0 <4.0.0"

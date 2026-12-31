@@ -435,3 +435,19 @@ test('admin products: no gender section is proposed when the gender is unknown i
   const f = (await call('GET', `/admin/products/${a}`)).body.product.moderation?.smartFix?.fields || {};
   assert.ok(!f.department, `department guessed without a gender: ${f.department}`);
 });
+
+test('admin products: the stored analysis is refreshed as soon as the product changes, and the bell count never blocks', async () => {
+  const { call, insert, q } = { ...(await setup()), q: (await import('../src/db/index.js')).q };
+  const { countProductsWithIssues } = await import('../src/routes/admin-products.js');
+  const u = insert('users', { name: 'mm', email: `mm-${randomUUID()}@test.com`, password_hash: 'x' });
+  const s = insert('stores', { owner_id: u, slug: `mm-${randomUUID().slice(0, 6)}`, code: 'MM', name_ar: 'محل', name_en: 'S', departments: ',women,' });
+  const a = insert('products', { store_id: s, slug: `ma-${randomUUID().slice(0, 6)}`, name_ar: 'قطعة', name_en: '', price: 100, stock: 3 });
+  const read = async () => JSON.stringify((await call('GET', `/admin/products/${a}`)).body.product.moderation);
+  const before = await read();
+  assert.equal(await read(), before, 'same product, same answer');
+  q.run('UPDATE products SET name_ar=?, department=? WHERE id=?', ['فستان سواريه طويل', 'women_dresses', a]);
+  assert.notEqual(await read(), before, 'an edited product is analysed again');
+  const t = performance.now();
+  assert.equal(typeof countProductsWithIssues(), 'number');
+  assert.ok(performance.now() - t < 20, 'the count answers at once');
+});

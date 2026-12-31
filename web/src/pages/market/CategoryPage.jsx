@@ -30,7 +30,7 @@ function useSeo({ dept, trail, lang, canonical, kind }) {
     const own = deptName(dept, lang);
     const name = kind ? kind.name : lang === 'ar' && trail.length > 1 ? sectionTitle(own, trail[0].slug) : own; // the same rule as the server's page
     const title = (!kind && (dept.seo?.title?.[lang] || dept.seo?.title?.ar)) || (lang === 'ar' ? sectionPageTitle(name) : `${name} in Banha | Prices & Styles | Twist`); // same rule as the server
-    const desc = (!kind && (dept.seo?.description?.[lang] || dept.seo?.description?.ar || dept.description?.[lang] || dept.description?.ar)) || (lang === 'ar' ? sectionPageDescription(name) : `Shop ${name} from many Banha stores on Twist: compare prices and styles in one place and order online.`);
+    const desc = (!kind && (dept.seo?.description?.[lang] || dept.seo?.description?.ar || dept.description?.[lang] || dept.description?.ar)) || (lang === 'ar' ? sectionPageDescription(name, kind ? kind.n : dept.product_count) : `Shop ${name} from many Banha stores on Twist: compare prices and styles in one place and order online.`);
     const url = `${SITE}/c/${canonical || dept.slug}${kind ? `/${kind.v}` : ''}`;
     document.title = title;
     const meta = (sel, make) => { let el = document.head.querySelector(sel); if (!el) { el = make(); document.head.appendChild(el); } return el; };

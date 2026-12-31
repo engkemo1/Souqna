@@ -94,3 +94,12 @@ test('type is optional now, and a bad type is a 422', async () => {
 });
 
 test.after(() => { server.close(); try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ } });
+
+test('«حدّد القطعة»: only the marked part of the photo is searched', async () => {
+  // left half red, right half near-black (the product): the whole photo does not match, the marked half does
+  const half = await sharp({ create: { width: 192, height: 128, channels: 3, background: { r: 200, g: 20, b: 20 } } }).composite([{ input: await solid(12, 12, 14), left: 96, top: 0 }]).jpeg({ quality: 95 }).toBuffer();
+  assert.equal((await post(half)).body.total, 0);
+  const marked = await post(half, { box: '0.52,0,1,1' });
+  assert.equal(marked.status, 200); assert.equal(marked.body.total, 1);
+  for (const box of ['x', '0.5,0.5,0.5,0.5', '-1,0,2,1', '0.9,0.9,0.1,0.1']) assert.equal((await post(half, { box })).status, 200, box); // nonsense = the whole photo
+});

@@ -7,7 +7,8 @@
     ".": "./index.js",
     "./theme": "./theme.js",
     "./layout": "./layout.js",
-    "./catalog": "./catalog.js"
+    "./catalog": "./catalog.js",
+    "./services": "./services.js"
   },
   "engines": {
     "node": ">=22.9.0"

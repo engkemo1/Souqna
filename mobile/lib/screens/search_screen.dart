@@ -10,6 +10,7 @@ import '../models/market.dart';
 import '../models/product.dart';
 import '../models/search.dart';
 import '../theme.dart';
+import '../util/journey.dart';
 import '../widgets/app_chrome.dart';
 import '../widgets/app_states.dart';
 import '../widgets/cart_button.dart';
@@ -105,6 +106,7 @@ class _SearchScreenState extends State<SearchScreen> {
     _focus.addListener(_onFocus);
     _loadRecent();
     _loadHelpers();
+    Journey.page((widget.department ?? '').isEmpty ? '/search' : '/c/${widget.department}');
     if (_ideasMode) {
       _loading = false;
     } else {
@@ -176,6 +178,7 @@ class _SearchScreenState extends State<SearchScreen> {
           prefix = true;
         }
       }
+      if (reset) Journey.search(_query, result.total);
       if (reset && _scroll.hasClients) _scroll.jumpTo(0);
       setState(() {
         if (reset) {

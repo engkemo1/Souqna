@@ -6,7 +6,7 @@ import { EGYPT_AREAS, GOV_CODE_BY_AR } from '../../lib/egyptAreas.js';
 const norm = (s) => String(s || '').toLowerCase().replace(/[ً-ٟ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').trim();
 
 // One search box for the area: pick a listed area (with its fee) or just type any name (then Twist team calls the customer about shipping).
-export default function AreaCombobox({ id, areas, value, onText, onPick, govFees = {}, gov = '', lang = 'ar', placeholder, invalid = false }) {
+export default function AreaCombobox({ id, areas, value, onText, onPick, govFees = {}, gov = '', lang = 'ar', placeholder, invalid = false, quiet = false }) {
   const ar = lang === 'ar';
   const [open, setOpen] = useState(false);
   const box = useRef(null);
@@ -59,12 +59,12 @@ export default function AreaCombobox({ id, areas, value, onText, onPick, govFees
               </button>
             </li>
           ))}
-          {!!list.length && <li className="border-t border-line px-3.5 py-2.5 text-xs leading-5 text-muted">{ar ? 'مش لاقي منطقتك؟ اكتبها بنفسك زي ما هي (مثلاً: 6 أكتوبر) وكمّل الطلب، وفريق تويست هيتواصل معاك بسعر الشحن.' : "Can't find your area? Type it yourself (e.g. 6th of October) and continue; the Twist team will contact you about shipping."}</li>}
-          {!list.length && !others.length && <li className="px-3.5 py-3 text-sm text-muted">{ar ? 'مش في قايمتنا. اكتب منطقتك زي ما هي وكمّل، وفريق تويست هيتواصل معاك بالشحن.' : 'Not on our list. Type your area as is and continue; the Twist team will contact you about shipping.'}</li>}
+          {!!list.length && <li className="border-t border-line px-3.5 py-2.5 text-xs leading-5 text-muted">{ar ? 'مش لاقي منطقتك؟ اكتبها بنفسك زي ما هي (مثلاً: 6 أكتوبر) وكمّل الطلب. بنوصّل لها، وهنكلمك بسعر الشحن.' : "Can't find your area? Type it yourself (e.g. 6th of October) and continue; the Twist team will contact you about shipping."}</li>}
+          {!list.length && !others.length && <li className="px-3.5 py-3 text-sm text-muted">{ar ? 'اكتب منطقتك زي ما هي وكمّل. بنوصّل لها، وهنكلمك بسعر الشحن.' : 'Not on our list. Type your area as is and continue; the Twist team will contact you about shipping.'}</li>}
         </ul>
       )}
       {!value.trim() && !open && <p className="mt-1.5 text-xs text-muted">{ar ? 'منطقتك مش في القايمة؟ اكتبها بنفسك وكمّل.' : 'Area not on the list? Just type it.'}</p>}
-      {!!value.trim() && !listed && !open && <p className="mt-1.5 text-xs text-muted">{ar ? 'منطقة مكتوبة يدويًا، فريق تويست هيتواصل معاك بسعر الشحن.' : 'Area typed manually.'}</p>}
+      {!quiet && !!value.trim() && !listed && !open && <p className="mt-1.5 text-xs text-muted">{ar ? 'منطقة مكتوبة يدويًا، فريق تويست هيتواصل معاك بسعر الشحن.' : 'Area typed manually.'}</p>}
     </div>
   );
 }

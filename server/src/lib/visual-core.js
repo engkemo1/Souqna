@@ -68,10 +68,49 @@ export async function subjectBox(buffer) {
   return [Math.max(0, x0 / w - m), Math.max(0, y0 / h - m), Math.min(1, (x1 + 1) / w + m), Math.min(1, (y1 + 1) / h + m)];
 }
 
+/**
+ * A phone screenshot (Instagram, TikTok, WhatsApp…) is a photo with app chrome above and below it: the status bar, names, likes, comments.
+ * Finds the full-width photo band and returns only it, or null when the picture is not such a screenshot. The app background is plain white or
+ * near-black; a row belongs to the photo when BOTH its edges differ from that background, or most of the row does (dark corners of a photo in night
+ * mode). A product on a white page has almost no rows with coloured edges, so it is left alone.
+ */
+export async function screenshotPhoto(buffer) {
+  const meta = await sharp(buffer).rotate().toBuffer({ resolveWithObject: true });
+  const W = meta.info.width, H = meta.info.height;
+  if (H / Math.max(1, W) < 1.55) return null;
+  const w = 60, h = 300;
+  const { data } = await sharp(meta.data).resize(w, h, { fit: 'fill' }).flatten({ background: '#ffffff' }).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const edge = (y, from) => { const c = [0, 0, 0]; for (let x = from; x < from + 2; x++) for (let k = 0; k < 3; k++) c[k] += data[(y * w + x) * 3 + k] / 2; return c; };
+  const rowsAt = (ys) => { const cs = ys.flatMap((y) => [edge(y, 0), edge(y, w - 2)]); return [0, 1, 2].map((k) => cs.map((c) => c[k]).sort((a, b) => a - b)[cs.length >> 1]); };
+  const bg = rowsAt([1, 2, 3, 4, h - 5, h - 4, h - 3, h - 2]);
+  const light = bg.every((v) => v >= 238), dark = bg.every((v) => v <= 48);
+  if (!light && !dark) return null;
+  const far = (c) => Math.max(...c.map((v, k) => Math.abs(v - bg[k]))) > (dark ? 9 : 14);
+  const edges = Array.from({ length: h }, (_, y) => far(edge(y, 0)) && far(edge(y, w - 2)));
+  const filled = (y) => { let n = 0; for (let x = 0; x < w; x++) if (far([0, 1, 2].map((k) => data[(y * w + x) * 3 + k]))) n++; return n / w >= 0.6; };
+  const photo = edges.map((e, y) => e || filled(y));
+  let best = null, start = -1, gap = 0;
+  for (let y = 0; y <= h; y++) {
+    if (y < h && photo[y]) { if (start < 0) start = y; gap = 0; continue; }
+    if (start < 0) continue;
+    if (y < h && ++gap <= 9) continue;
+    const end = y - gap + (y === h && !gap ? 0 : 1); // first row after the band
+    if (!best || end - start > best[1] - best[0]) best = [start, Math.min(h, end)];
+    start = -1; gap = 0;
+  }
+  if (!best) return null;
+  if (edges.slice(best[0], best[1]).filter(Boolean).length < (best[1] - best[0]) * 0.4) return null; // a wide garment on a white page, not a photo with edges
+  const share = (best[1] - best[0]) / h;
+  if (share < 0.25 || share > 0.9) return null;
+  const top = Math.min(H - 1, Math.ceil((best[0] / h) * H)), height = Math.min(H - top, Math.floor(((best[1] - best[0]) / h) * H));
+  if (height < 64) return null;
+  return sharp(meta.data).extract({ left: 0, top, width: W, height }).flatten({ background: '#ffffff' }).jpeg({ quality: 90 }).toBuffer();
+}
+
 /** Returns [{ key, buffer }] — JPEG buffers, already rotated by EXIF. */
 /** `detect` (optional): async (jpegBuffer) => [l,t,r,b] | null — a person detector used only when the background heuristic cannot find the subject. It may throw; that falls back to the heuristic result. */
 export async function cropRegions(buffer, { detect } = {}) {
-  const rotated = await sharp(buffer).rotate().jpeg({ quality: 90 }).toBuffer();
+  const rotated = await sharp(buffer).rotate().flatten({ background: '#ffffff' }).jpeg({ quality: 90 }).toBuffer();
   let { width, height } = await sharp(rotated).metadata();
   let base = rotated;
   let keys = regionKeysFor(width, height);

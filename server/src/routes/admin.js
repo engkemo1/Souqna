@@ -74,6 +74,8 @@ import { isWhatsAppConfigured, notifyPlatformDelivery, saveWaSettings, waSetting
 import { mountCashierAdmin } from './admin-cashier.js';
 import { mountCustomAdmin } from './custom-design.js';
 import { mountSourcingAdmin } from './sourcing.js';
+import { mountReturnsAdmin } from './return-requests.js';
+import { mountAppRelease } from './app-release.js';
 import { mountBrideAdmin } from './bride.js';
 import { adminStoryStores, setStoriesAllowed, setAllStoriesAllowed, adminActiveStories, adminRemoveStory, addPlatformStory, searchStoryProducts, PLATFORM_MAX_ACTIVE, PLATFORM_HOURS } from '../lib/stories.js';
 import { saveStoryImage, saveStoryVideo, looksLikeVideo, deleteStoryVideo, HQ_VIDEO_MAX_SECONDS, HQ_VIDEO_MAX_BYTES } from '../lib/story-video.js';
@@ -1620,6 +1622,8 @@ r.post('/buyers/:id/reset-password', h((req, res) => {
 
 /* «مش لاقيها؟ نوفرهالك» */
 mountSourcingAdmin(r);
+mountReturnsAdmin(r);
+mountAppRelease(r);
 /* custom clothing requests («تصميم خاص») */
 mountCustomAdmin(r);
 /* «جهاز العروسة» */
@@ -1672,6 +1676,7 @@ r.get('/notifications', h((req, res) => {
     sourcing: q.all("SELECT id, number, title, created_at AS at FROM sourcing_requests WHERE created_at > ? ORDER BY created_at DESC LIMIT 10", [since]), sourcingNew: q.val("SELECT COUNT(*) FROM sourcing_requests WHERE status IN ('new','approved') OR unread=1"),
     custom: q.all("SELECT id, number, name, created_at AS at FROM custom_requests WHERE created_at > ? ORDER BY created_at DESC LIMIT 10", [since]), customNew: q.val("SELECT COUNT(*) FROM custom_requests WHERE status='new' OR (seen_at IS NULL AND status IN ('contacted','agreed') AND updated_at > created_at)"),
     brides: q.all("SELECT id, number, name, created_at AS at FROM bride_requests WHERE created_at > ? ORDER BY created_at DESC LIMIT 10", [since]), bridesNew: q.val("SELECT COUNT(*) FROM bride_requests WHERE seen_at IS NULL AND status NOT IN ('delivered','cancelled')"),
+    returns: q.all('SELECT r.id, r.kind, o.number, r.created_at AS at FROM return_requests r JOIN orders o ON o.id=r.order_id WHERE r.created_at > ? ORDER BY r.id DESC LIMIT 10', [since]), returnsNew: q.val("SELECT COUNT(*) FROM return_requests WHERE status='new'"),
     deptsPending: pendingDepts.length, deptPendingItems: pendingDepts.map((d) => ({ id: d.id, name: d.name_ar })),
     productsIssues: countProductsWithIssues(),
     waUpgradeNew: waAsks.length, waUpgrade: waAsks.filter((x) => x.at > since),

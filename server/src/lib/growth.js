@@ -95,7 +95,7 @@ const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const dayStr = (d) => new Date(Date.now() + d * 864e5 + 2 * 3600e3).toISOString().slice(0, 10);
 const rand = (n) => Array.from(crypto.randomBytes(n), (b) => ALPHA[b % ALPHA.length]).join('');
 
-function mint({ prefix, kind, phone = null, orderId = null, type = 'fixed', value, max = null, min = 0, days, uses = 1, titleAr, titleEn }) {
+export function mint({ prefix, kind, phone = null, orderId = null, type = 'fixed', value, max = null, min = 0, days, uses = 1, titleAr, titleEn }) {
   let code;
   do { code = prefix + rand(5); } while (q.val('SELECT id FROM platform_coupons WHERE UPPER(code)=?', [code]));
   insert('platform_coupons', {

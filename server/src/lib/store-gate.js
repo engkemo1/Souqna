@@ -7,7 +7,7 @@ import { AppError } from './errors.js';
 export const isWaiting = (store) => store?.status === 'pending' || store?.status === 'rejected';
 
 const READ = ['GET', 'HEAD', 'OPTIONS'];
-const OPEN = [/^\/application\/?$/, /^\/push\//];
+const OPEN = [/^\/application(\/logo)?\/?$/, /^\/push\//];
 
 export const waitingError = (store) => (store.status === 'rejected'
   ? new AppError(403, 'store_rejected', 'طلب محلك محتاج تعديل. عدّله وابعته تاني عشان نفعّله.')

@@ -8,10 +8,12 @@ import '../data/repository.dart';
 import '../models/tracking.dart';
 import '../theme.dart';
 import '../util/format.dart';
+import '../util/journey.dart';
 import '../widgets/app_states.dart';
 import '../widgets/fit_ask.dart';
 import '../widgets/order_item_photo.dart';
 import '../widgets/order_reason.dart';
+import '../widgets/return_card.dart';
 import '../widgets/review_sheet.dart';
 import '../widgets/swap_card.dart';
 
@@ -44,6 +46,12 @@ class _TrackScreenState extends State<TrackScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _future ??= _load();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    Journey.page('/track/${widget.token}');
   }
 
   Future<TrackedOrder> _load() => context.read<Repository>().trackOrder(widget.token);
@@ -115,8 +123,28 @@ class _TrackScreenState extends State<TrackScreen> {
   Future<void> _review(TrackedItem item) async {
     final messenger = ScaffoldMessenger.of(context);
     final sent = await showReviewSheet(context, token: widget.token, item: item);
-    if (!sent || !mounted) return;
-    messenger.showSnackBar(const SnackBar(content: Text('شكرًا! تقييمك اتنشر.')));
+    if (sent == null || !mounted) return;
+    if (sent['code'] != null) {
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('شكرًا على صورتك'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('ليك خصم ${sent['value']} ج.م على طلب من ${sent['min']} ج.م، صالح ${sent['days']} يوم.', style: const TextStyle(height: 1.6)),
+              const SizedBox(height: 10),
+              SelectableText('${sent['code']}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: kNavy)),
+            ],
+          ),
+          actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('تمام'))],
+        ),
+      );
+      if (!mounted) return;
+    } else {
+      messenger.showSnackBar(const SnackBar(content: Text('شكرًا! تقييمك اتنشر.')));
+    }
     await _refresh();
   }
 
@@ -179,6 +207,7 @@ class _TrackScreenState extends State<TrackScreen> {
                 _card(_totals(order)),
                 const SizedBox(height: 12),
                 _card(_store(order)),
+                if (order.status == 'delivered' && !order.isPickup) ReturnCard(token: widget.token),
                 if (order.canCancel) ...[
                   const SizedBox(height: 16),
                   OutlinedButton(

@@ -55,7 +55,7 @@ const CHECKOUT_FIELDS = new Set(['name', 'phone', 'governorate', 'city', 'addres
 const BOT = /bot|crawl|spider|slurp|headless|lighthouse|preview|facebookexternalhit|whatsapp\/|telegram|python|curl|wget|monitor|uptime|gtmetrix|pingdom|ahrefs|semrush|axios|node-fetch|go-http|libwww|httpclient|phantomjs|puppeteer|playwright|selenium|scrapy|pagespeed|chrome-lighthouse/i;
 const SKIP_PATH = /^\/(admin|dashboard|pos|scan|setup)(\/|$)/;
 export const PRODUCT_PATH = /^\/s\/[^/]+\/p\/[^/]+$/;
-const SOURCES = ['whatsapp', 'instagram', 'facebook', 'tiktok', 'youtube', 'google', 'push', 'direct', 'other'];
+const SOURCES = ['app', 'whatsapp', 'instagram', 'facebook', 'tiktok', 'youtube', 'google', 'push', 'direct', 'other'];
 
 const nowIso = () => new Date().toISOString();
 const clean = (v, n) => String(v ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -77,7 +77,8 @@ export function parseUa(ua = '') {
   const device = /iPad|Tablet|PlayBook|Silk/i.test(u) || (/Android/i.test(u) && !/Mobile/i.test(u)) ? 'tablet' : /Mobi|iPhone|iPod|Android/i.test(u) ? 'mobile' : 'desktop';
   const os = /Android/i.test(u) ? 'Android' : /iPhone|iPad|iPod/i.test(u) ? 'iOS' : /Windows/i.test(u) ? 'Windows' : /Mac OS X|Macintosh/i.test(u) ? 'macOS' : /Linux|X11/i.test(u) ? 'Linux' : '';
   let browser = '';
-  if (/FBAN|FBAV|FB_IAB/i.test(u)) browser = 'تطبيق فيسبوك';
+  if (/^TwistApp\//.test(u)) browser = 'أبلكيشن تويست';
+  else if (/FBAN|FBAV|FB_IAB/i.test(u)) browser = 'تطبيق فيسبوك';
   else if (/Instagram/i.test(u)) browser = 'تطبيق إنستجرام';
   else if (/musical_ly|Bytedance|TikTok/i.test(u)) browser = 'تطبيق تيك توك';
   else if (/Line\/|WhatsApp/i.test(u)) browser = 'تطبيق واتساب';

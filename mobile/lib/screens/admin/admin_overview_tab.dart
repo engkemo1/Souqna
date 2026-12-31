@@ -11,6 +11,7 @@ import 'admin_confirm_card.dart';
 import 'admin_wa_cost_card.dart';
 import 'admin_order_sheet.dart';
 import 'admin_joins_card.dart';
+import 'admin_shipping_card.dart';
 import 'admin_swaps_card.dart';
 
 /// Platform numbers: today, what needs attention, top stores, latest orders.
@@ -92,6 +93,7 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
           ),
         ),
         const AdminJoinsCard(),
+        const AdminShippingCard(),
         const AdminAbandonedCard(),
         const AdminSwapsCard(),
         const AdminConfirmCard(),

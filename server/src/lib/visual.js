@@ -8,14 +8,15 @@
  *   - 'color' : built-in colour/layout fingerprint (color-v1) — no model download, finds items that look alike in colour and shape.
  *   - 'jina'  : optional hosted embeddings; sends resized image data to Jina only when explicitly selected in Admin.
  */
+import crypto from 'node:crypto';
 import sharp from 'sharp';
 import { q } from '../db/index.js';
 import { readMediaFile } from './media.js';
 import { visualProductFamily, visualTypeOptions } from './visual-taxonomy.js';
-import { candidatesFor, isSetName } from './visual-related.js';
+import { candidatesFor, isSetName, neighbourFamily } from './visual-related.js';
 import { clipReady, clipStatus, clipEmbedImage, clipEmbedTexts, CLIP_MODEL_NAME } from './visual-clip.js';
 import { detectPerson } from './visual-person.js';
-import { cropRegions, colorDescriptor, rankConfident, rankStandout, normalize, toBlob, fromBlob, dominantColor, FRIENDLY_AR } from './visual-core.js';
+import { cropRegions, screenshotPhoto, colorDescriptor, rankConfident, rankStandout, normalize, toBlob, fromBlob, dominantColor, FRIENDLY_AR } from './visual-core.js';
 import { buildTextPrototypes, buildCentroids, detectItems, detectSet, vectorForFamily } from './visual-classify.js';
 
 const GRID_W = 6, GRID_H = 8, HUE_BINS = 12;
@@ -103,7 +104,7 @@ async function colorEmbed(buffer) {
 }
 
 const JINA_MODEL = 'jina-embeddings-v5-omni-nano';
-class VisualProviderError extends Error { constructor(message, status = 503) { super(message); this.status = status; this.code = 'visual_provider_unavailable'; } }
+class VisualProviderError extends Error { constructor(message, status = 503, code = 'visual_provider_unavailable') { super(message); this.status = status; this.code = code; } }
 async function jinaEmbed(buffer) {
   if (!process.env.JINA_API_KEY) throw new VisualProviderError('Jina image search is selected but JINA_API_KEY is not configured.');
   const image = await sharp(buffer).rotate().resize(600, 600, { fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 82 }).toBuffer();
@@ -211,7 +212,22 @@ export function triggerReindex(delay = 4000) {
   }, delay);
   timer.unref?.();
 }
+/** After a restart nothing is remembered yet: work out the products' types a few at a time between requests, so the first photo search does not freeze the site. */
+let primed = null;
+export function primeFamilies(batch = 25) {
+  primed ||= (async () => {
+    const rows = q.all(`SELECT p.name_ar, p.name_en, p.department, COALESCE(cat.name_ar || ' ' || cat.name_en, '') AS cat_text
+      FROM products p LEFT JOIN categories cat ON cat.id=p.category_id WHERE p.status='active'`);
+    for (let i = 0; i < rows.length; i += batch) {
+      for (const r of rows.slice(i, i + batch)) visualProductFamily(r);
+      await new Promise((ok) => setTimeout(ok, 5));
+    }
+    return rows.length;
+  })().catch((e) => { primed = null; console.error('[visual] types not prepared:', e.message); return 0; });
+  return primed;
+}
 export function startVisualIndexer() {
+  setTimeout(() => primeFamilies(), 2000).unref?.();
   if (visualSettings().model === 'clip') clipReady().then(() => triggerReindex(1000)).catch(() => {}); // load the model in the background
   triggerReindex(3000);
   setInterval(() => triggerReindex(0), 10 * 60 * 1000).unref?.();
@@ -256,6 +272,37 @@ export async function protosFor(model, cat) {
 }
 
 
+/** The photo's vectors for a few minutes (numbers only, never the photo): changing the type or the section on the same photo answers at once instead of analysing it again. */
+const seenPhotos = new Map(); // sha1 → { at, model, regions }
+const SEEN_TTL = 15 * 60e3, SEEN_MAX = 80;
+export const photoKey = (buffer) => crypto.createHash('sha1').update(buffer).digest('hex');
+async function photoRegions(buffer, model) {
+  const key = photoKey(buffer); const hit = seenPhotos.get(key);
+  if (hit && hit.model === model && Date.now() - hit.at < SEEN_TTL) return hit.regions;
+  const photo = (await screenshotPhoto(buffer).catch(() => null)) || buffer;
+  const regions = [];
+  for (const crop of await cropRegions(photo, { detect: detectPerson })) regions.push({ key: crop.key, vec: normalize(await clipEmbedImage(crop.buffer)), hist: await colorDescriptor(crop.buffer) });
+  if (seenPhotos.size >= SEEN_MAX) seenPhotos.delete(seenPhotos.keys().next().value);
+  seenPhotos.set(key, { at: Date.now(), model, regions });
+  return regions;
+}
+
+/** Called when a shopper opens the photo-search page: the model, its text prompts and the catalogue are ready before the photo is chosen (the first search after a quiet spell took 5–12 s). */
+let warmedAt = 0;
+export function warmVisual() {
+  if (Date.now() - warmedAt < 60_000 || visualSettings().model !== 'clip' || !visualSettings().enabled) return;
+  warmedAt = Date.now();
+  setImmediate(async () => {
+    try {
+      if (!(await clipReady())) return;
+      await primeFamilies();
+      const cat = loadCatalog(CLIP_MODEL_NAME);
+      await protosFor(CLIP_MODEL_NAME, cat);
+      await clipEmbedImage(await sharp({ create: { width: 64, height: 64, channels: 3, background: '#cccccc' } }).jpeg().toBuffer());
+    } catch (e) { console.error('[visual] warm-up failed:', e.message); }
+  });
+}
+
 /** The «closest alternatives» list (shown under the exact matches, clearly labelled) goes this far below the match floor. */
 const SIMILAR_MARGIN = { clip: 0.15, jina: 0.10, color: 0.07 };
 const SIMILAR_MAX = 8;
@@ -285,8 +332,7 @@ export async function searchByImage(buffer, { department = '', type = '', limit 
   let regions;
   if (isClip) {
     try {
-      regions = [];
-      for (const crop of await cropRegions(buffer, { detect: detectPerson })) regions.push({ key: crop.key, vec: normalize(await clipEmbedImage(crop.buffer)), hist: await colorDescriptor(crop.buffer) });
+      regions = await photoRegions(buffer, model);
     } catch (e) {
       // CLIP failed on this photo (model error / out of memory): answer with the colour model instead of failing the customer
       if (!_model) { console.error('[visual] CLIP failed, using colour model:', e.message); return searchByImage(buffer, { department, type, limit, _model: 'color-v1' }); }
@@ -307,6 +353,17 @@ export async function searchByImage(buffer, { department = '', type = '', limit 
     else {
       detections = detectItems(regions, protos).map((d) => ({ ...d, hist: histOf(d.regionKey) }));
       const set = detectSet(regions, protos);
+      // the shops' own closest products correct a wrong guess of the type (a folded shirt read as «accessories», a bag read as «shoes»)
+      const familyById = new Map(pool.map((r) => [r.id, r.family]));
+      const byFamily = new Map();
+      for (const d of detections) {
+        const near = rankConfident(d.vec, d.hist, pool, { floor: -Infinity, window: Infinity, limit: 12 });
+        const said = neighbourFamily(near, (id) => familyById.get(id), { minScore: Math.max(similarFloorOf(model, floor), floor - 0.06) });
+        const fixed = said && said.family !== d.family ? { ...d, family: said.family, p: Math.max(d.p, said.share) } : d;
+        const prev = byFamily.get(fixed.family);
+        if (!prev || (near[0]?.score ?? -1) > prev.near) byFamily.set(fixed.family, { d: fixed, near: near[0]?.score ?? -1 });
+      }
+      detections = [...byFamily.values()].map((x) => x.d);
       if (set) detections.unshift({ ...set, hist: histOf('full') }); // searched IN ADDITION to the separate pieces; duplicates are folded below
     }
   } else {
@@ -330,9 +387,20 @@ export async function searchByImage(buffer, { department = '', type = '', limit 
       const out = rankStandout(d.vec, d.hist, cands, { minScore: similarFloorOf(model, floor), limit: 6, ...qo });
       if (out.length) { items = out.map(({ id, score }) => ({ id, score })); adaptive = true; }
     }
+    // a product of another type is only believable next to the best match (it is there for wrongly filed products), and lingerie never shows up
+    // on its own next to somebody's hoodie photo: only when the photo itself is of that type
+    if (!type && items.length) {
+      const info = new Map(cands.map((r) => [r.id, r]));
+      const topFamily = info.get(items[0].id)?.family;
+      items = items.filter((x, i) => {
+        const r = info.get(x.id); if (!i || !r) return true;
+        if (r.family === 'underwear_sleep' && d.family !== 'underwear_sleep' && topFamily !== 'underwear_sleep') return false;
+        return !r.soft || r.family === topFamily || x.score >= items[0].score - 0.03;
+      });
+    }
     // «closest alternatives»: same garment type, below the strict floor, never the same products as `items`; the UI labels them honestly
     const shown = new Set(items.map((x) => x.id));
-    const similar = rankConfident(d.vec, d.hist, typed, { floor: similarFloorOf(model, floor), window: Infinity, limit: limit + SIMILAR_MAX, ...qo })
+    const similar = rankConfident(d.vec, d.hist, d.family === 'underwear_sleep' || type ? typed : typed.filter((r) => r.family !== 'underwear_sleep'), { floor: similarFloorOf(model, floor), window: Infinity, limit: limit + SIMILAR_MAX, ...qo })
       .filter((x) => !shown.has(x.id)).slice(0, SIMILAR_MAX);
     return {
       type: d.family || '', label: FRIENDLY_AR[d.family] || '', confidence: Math.round(d.p * 100) / 100,
@@ -352,6 +420,9 @@ export async function searchByImage(buffer, { department = '', type = '', limit 
   const owner = new Map();
   groups.forEach((g, gi) => g.items.forEach((x) => { const o = owner.get(x.id); if (!o || x.score > o.score) owner.set(x.id, { gi, score: x.score }); }));
   groups.forEach((g, gi) => { g.items = g.items.filter((x) => owner.get(x.id).gi === gi); });
+  // the piece with the closest match opens first (the guessed type used to decide, and the exact product could sit behind a second tab)
+  const topOf = (g) => g.items[0]?.score ?? -1;
+  if (groups.some((g) => g.items.length)) groups = groups.map((g, i) => ({ g, i })).sort((a, b) => topOf(b.g) - topOf(a.g) || a.i - b.i).map((x) => x.g);
   // Safety net: nothing found in any detected family → look across the WHOLE catalogue with the full-photo vector, so a product that
   // exists but is filed/typed differently is still offered (as "closest", never as an exact match).
   if (!type && !groups.some((g) => g.items.length || g.similar.length)) { // never when the shopper picked a type themselves

@@ -7,25 +7,14 @@ import { Field, Textarea } from '../ui/Field.jsx';
 import Button from '../ui/Button.jsx';
 import { errorMessage } from '../ui/States.jsx';
 import { cx } from '../ui/cx.js';
-
-/** Shrink a phone photo before upload (2000px+ originals are wasted bytes on a review). */
-async function shrink(file, max = 1400) {
-  try {
-    const bmp = await createImageBitmap(file);
-    const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
-    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
-    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-    const blob = await new Promise((res) => c.toBlob(res, 'image/jpeg', 0.82));
-    return blob ? new File([blob], 'review.jpg', { type: 'image/jpeg' }) : file;
-  } catch { return file; }
-}
+import { shrinkPhoto } from '../../lib/shrinkPhoto.js';
 
 /** One delivered item → stars + comment + up to 3 photos. Only reachable through the private order link. */
 export default function ReviewForm({ token, item, storeSlug, onDone, startOpen = false }) {
   const { t, lang } = useI18n();
   const [fit, setFit] = useState('');
   const [open, setOpen] = useState(startOpen);
-  const [done, setDone] = useState(item.reviewed);
+  const [done, setDone] = useState(item.reviewed); const [reward, setReward] = useState(null);
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState('');
   const [files, setFiles] = useState([]);
@@ -34,11 +23,12 @@ export default function ReviewForm({ token, item, storeSlug, onDone, startOpen =
   const urls = files.map((f) => URL.createObjectURL(f));
   useEffect(() => () => urls.forEach((u) => URL.revokeObjectURL(u)), [files]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  if (done && reward) return <p role="status" className="mt-2 rounded-xl bg-emerald-50 px-3 py-2.5 text-sm leading-6 text-emerald-900">{lang === 'ar' ? <>شكرًا على الصورة. ليك خصم <b>{reward.value} ج.م</b> على طلب من {reward.min} ج.م: <b dir="ltr" className="select-all">{reward.code}</b> (صالح {reward.days} يوم)</> : <>Thanks for the photo. <b>{reward.value} EGP</b> off an order from {reward.min} EGP: <b className="select-all">{reward.code}</b> ({reward.days} days)</>}</p>;
   if (done) return <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700"><Check className="h-3.5 w-3.5" />{t('rev.done')}</span>;
   if (!open) return <button type="button" onClick={() => setOpen(true)} className="text-xs font-semibold text-brand underline-offset-2 hover:underline">{t('rev.write')}</button>;
 
   const pick = async (e) => {
-    const list = await Promise.all([...e.target.files].slice(0, 3 - files.length).map((f) => shrink(f)));
+    const list = await Promise.all([...e.target.files].slice(0, 3 - files.length).map((f) => shrinkPhoto(f)));
     setFiles((x) => [...x, ...list].slice(0, 3)); e.target.value = '';
   };
   const submit = async (e) => {
@@ -47,7 +37,7 @@ export default function ReviewForm({ token, item, storeSlug, onDone, startOpen =
     setBusy(true); setErr('');
     const fd = new FormData(); fd.set('productId', item.productId); fd.set('rating', rating); fd.set('comment', comment); if (fit) fd.set('fit', fit);
     files.forEach((f) => fd.append('photos', f));
-    try { await api(`/track/${token}/review`, { method: 'POST', body: fd }); invalidate('/stores/'); setDone(true); onDone?.(); }
+    try { const r = await api(`/track/${token}/review`, { method: 'POST', body: fd }); setReward(r?.reward || null); invalidate('/stores/'); setDone(true); onDone?.(); }
     catch (x) { setErr(errorMessage(t, x)); }
     setBusy(false);
   };

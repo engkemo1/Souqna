@@ -5,7 +5,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../api/api_client.dart';
 import '../../config/contact.dart';
 import '../../data/repository.dart';
 import '../../state/session.dart';
@@ -13,6 +12,7 @@ import '../../theme.dart';
 import '../../util/store_join.dart';
 import '../../widgets/app_chrome.dart';
 import '../../widgets/app_states.dart';
+import '../../widgets/join_form.dart';
 
 String _t(Object? v) => v == null ? '' : v.toString();
 
@@ -30,6 +30,7 @@ class _OwnerWaitingScreenState extends State<OwnerWaitingScreen> with WidgetsBin
   Map<String, dynamic>? _data;
   String? _error;
   bool _edit = false;
+  bool _later = false;
   bool _checking = false;
   Timer? _timer;
   String _seen = '';
@@ -100,8 +101,9 @@ class _OwnerWaitingScreenState extends State<OwnerWaitingScreen> with WidgetsBin
     setState(() {
       _data = d;
       _edit = false;
+      _later = true;
     });
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(again ? 'طلبك اتبعت تاني. هنراجعه ونبلغك.' : 'البيانات اتحفظت')));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(again ? 'طلبك اتبعت تاني. هنراجعه ونبلغك.' : joinMissing(d['missing']).isEmpty ? 'تمام، بياناتك كاملة. هنراجعها ونبلغك.' : 'البيانات اتحفظت')));
     await _session.refreshStatus();
   }
 
@@ -112,8 +114,9 @@ class _OwnerWaitingScreenState extends State<OwnerWaitingScreen> with WidgetsBin
     final d = _data;
     final name = _t(d?['storeName']).isNotEmpty ? _t(d?['storeName']) : (session.store?.name.pick() ?? '');
     final canEdit = session.staffPerm == null;
-    final thin = d != null && (_t(d['kind']).isEmpty || _t(d['address']).isEmpty);
+    final missing = joinMissing(d?['missing']);
     final form = canEdit && (rejected || _edit);
+    final steps = canEdit && !form && !_later && missing.isNotEmpty; // just signed up, or came back to it: three small steps
     return Scaffold(
       backgroundColor: kBg,
       appBar: navyAppBar(
@@ -130,6 +133,28 @@ class _OwnerWaitingScreenState extends State<OwnerWaitingScreen> with WidgetsBin
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
               children: [
+                if (steps) ...[
+                  _Box(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const _Note('طلبك وصلنا. جاوب على كام سؤال صغير عشان نوافق أسرع.', color: Color(0xFF115E2D), back: Color(0xFFEAF7EF)),
+                        const SizedBox(height: 8),
+                        JoinForm(
+                          key: const ValueKey('steps'),
+                          d: d!,
+                          steps: true,
+                          onSaved: _saved,
+                          onCancel: () {
+                            setState(() => _later = true);
+                            _load();
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                ],
                 _Box(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -175,8 +200,8 @@ class _OwnerWaitingScreenState extends State<OwnerWaitingScreen> with WidgetsBin
                     ],
                   ),
                 ),
-                const SizedBox(height: 14),
-                _Box(
+                if (!steps) const SizedBox(height: 14),
+                if (!steps) _Box(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -184,7 +209,7 @@ class _OwnerWaitingScreenState extends State<OwnerWaitingScreen> with WidgetsBin
                         children: [
                           const Expanded(child: Text('بيانات الطلب', style: TextStyle(color: kNavy, fontSize: 17, fontWeight: FontWeight.w800))),
                           if (d != null && canEdit && !form)
-                            TextButton.icon(onPressed: () => setState(() => _edit = true), icon: const Icon(LucideIcons.pencil, size: 16), label: Text(thin ? 'كمّلها' : 'عدّلها')),
+                            TextButton.icon(onPressed: () => setState(() => missing.isEmpty ? _edit = true : _later = false), icon: const Icon(LucideIcons.pencil, size: 16), label: Text(missing.isEmpty ? 'عدّلها' : 'كمّلها')),
                         ],
                       ),
                       const SizedBox(height: 8),
@@ -193,17 +218,23 @@ class _OwnerWaitingScreenState extends State<OwnerWaitingScreen> with WidgetsBin
                       else if (d == null)
                         const SizedBox(height: 180, child: LoadingView())
                       else if (form)
-                        _RequestForm(key: ValueKey('${d['status']}-${d['times']}'), d: d, rejected: rejected, onSaved: _saved, onCancel: rejected ? null : () => setState(() => _edit = false))
+                        JoinForm(key: ValueKey('${d['status']}-${d['times']}'), d: d, rejected: rejected, onSaved: _saved, onCancel: rejected ? null : () => setState(() => _edit = false))
                       else ...[
-                        if (thin && canEdit) const _Note('كمّل نوع البضاعة والعنوان عشان نوافق أسرع.', color: Color(0xFF9A3412), back: Color(0xFFFFF1E6)),
+                        if (missing.isNotEmpty && canEdit) _Note('ناقص: ${missing.join('، ')}. كمّلهم عشان نوافق أسرع.', color: const Color(0xFF9A3412), back: const Color(0xFFFFF1E6)),
                         for (final (k, v) in [
                           ('صاحب المحل', _t(d['owner'])),
+                          ('بتدخل بـ', _t(d['login'])),
                           ('الموبايل', _t(d['phone'])),
                           ('بيبيع', _t(d['kind'])),
+                          ('عدد القطع', joinPieces[_t(d['pieces'])] ?? ''),
+                          ('بيبيع من', joinSellsFrom[_t(d['sellsFrom'])] ?? ''),
                           ('المدينة', joinCityName(_t(d['city']))),
-                          ('العنوان', _t(d['address'])),
-                          ('انستجرام أو فيسبوك', _t(d['instagram'])),
-                          ('ملاحظة', _t(d['note'])),
+                          if (_t(d['sellsFrom']) != 'online') ('العنوان', _t(d['address'])),
+                          if (_t(d['sellsFrom']) == 'street') ('الخريطة', _t(d['mapUrl']).isEmpty ? '' : 'المكان متحدد'),
+                          if (_t(d['sellsFrom']) == 'street') ('المواعيد', joinHours(d['hours'])),
+                          ('صفحة المحل', _t(d['instagram'])),
+                          if (_t(d['phone2']).isNotEmpty) ('رقم تاني', _t(d['phone2'])),
+                          if (_t(d['note']).isNotEmpty) ('ملاحظة', _t(d['note'])),
                         ])
                           Padding(
                             padding: const EdgeInsets.symmetric(vertical: 9),
@@ -281,120 +312,3 @@ class _Steps extends StatelessWidget {
   }
 }
 
-class _RequestForm extends StatefulWidget {
-  const _RequestForm({super.key, required this.d, required this.rejected, required this.onSaved, this.onCancel});
-  final Map<String, dynamic> d;
-  final bool rejected;
-  final Future<void> Function(Map<String, dynamic>) onSaved;
-  final VoidCallback? onCancel;
-
-  @override
-  State<_RequestForm> createState() => _RequestFormState();
-}
-
-class _RequestFormState extends State<_RequestForm> {
-  late final _name = TextEditingController(text: _t(widget.d['storeName']));
-  late final _address = TextEditingController(text: _t(widget.d['address']));
-  late final _page = TextEditingController(text: _t(widget.d['instagram']));
-  late final _note = TextEditingController(text: _t(widget.d['note']));
-  late String _kind = _t(widget.d['kind']);
-  late String _city = _t(widget.d['city']);
-  bool _busy = false;
-  String? _nameError;
-  String? _error;
-
-  @override
-  void dispose() {
-    _name.dispose();
-    _address.dispose();
-    _page.dispose();
-    _note.dispose();
-    super.dispose();
-  }
-
-  Future<void> _save() async {
-    if (_busy) return;
-    if (_name.text.trim().length < 2) {
-      setState(() => _nameError = 'اكتب اسم المحل');
-      return;
-    }
-    FocusScope.of(context).unfocus();
-    setState(() {
-      _busy = true;
-      _error = null;
-      _nameError = null;
-    });
-    try {
-      final d = await context.read<Repository>().sendOwnerApplication({
-        'store_name': _name.text.trim(),
-        'kind': _kind,
-        'city': _city,
-        'address': _address.text.trim(),
-        'instagram': _page.text.trim(),
-        'note': _note.text.trim(),
-      });
-      if (!mounted) return;
-      setState(() => _busy = false);
-      await widget.onSaved(d);
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _busy = false;
-        if (e is ApiException && _t(e.fields?['store_name']) == 'name_taken') {
-          _nameError = 'فيه محل بنفس الاسم ده. غيّر الاسم شوية.';
-        } else {
-          _error = errorText(e);
-        }
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final cities = {...joinCities, if (_city.isNotEmpty && !joinCities.containsKey(_city)) _city: _city};
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        TextField(controller: _name, maxLength: 60, decoration: InputDecoration(labelText: 'اسم المحل', errorText: _nameError, counterText: '')),
-        const SizedBox(height: 14),
-        const Text('بتبيع إيه؟', style: TextStyle(fontWeight: FontWeight.w700)),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final k in joinKinds)
-              ChoiceChip(label: Text(k), selected: _kind == k, selectedColor: kOrange.withValues(alpha: 0.18), onSelected: (_) => setState(() => _kind = _kind == k ? '' : k)),
-          ],
-        ),
-        const SizedBox(height: 14),
-        DropdownButtonFormField<String>(
-          initialValue: _city.isEmpty ? null : _city,
-          decoration: const InputDecoration(labelText: 'المدينة'),
-          items: [for (final c in cities.entries) DropdownMenuItem(value: c.key, child: Text(c.value))],
-          onChanged: (v) => setState(() => _city = v ?? _city),
-        ),
-        const SizedBox(height: 14),
-        TextField(controller: _address, maxLength: 200, decoration: const InputDecoration(labelText: 'العنوان', helperText: 'الشارع وأقرب علامة', counterText: '')),
-        const SizedBox(height: 14),
-        TextField(controller: _page, maxLength: 120, textDirection: TextDirection.ltr, decoration: const InputDecoration(labelText: 'انستجرام أو فيسبوك المحل', counterText: '')),
-        const SizedBox(height: 14),
-        TextField(controller: _note, maxLength: 400, minLines: 2, maxLines: 4, decoration: const InputDecoration(labelText: 'حاجة تحب نعرفها؟', hintText: 'عندك كام قطعة تقريبًا، ومواعيد المحل', counterText: '')),
-        if (_error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_error!, style: const TextStyle(color: kSale, fontWeight: FontWeight.w700))),
-        const SizedBox(height: 18),
-        Row(
-          children: [
-            Expanded(
-              child: FilledButton(
-                style: FilledButton.styleFrom(minimumSize: const Size(0, 50)),
-                onPressed: _busy ? null : _save,
-                child: _busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : Text(widget.rejected ? 'ابعت الطلب تاني' : 'احفظ البيانات'),
-              ),
-            ),
-            if (widget.onCancel != null) TextButton(onPressed: _busy ? null : widget.onCancel, child: const Text('إلغاء')),
-          ],
-        ),
-      ],
-    );
-  }
-}

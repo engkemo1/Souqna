@@ -99,6 +99,7 @@ const AdminDeliveryRates = lazy(() => import('./pages/admin/DeliveryRates.jsx'))
 const AdminDeliveryZones = lazy(() => import('./pages/admin/DeliveryZones.jsx'));
 const AdminSubscriptions = lazy(() => import('./pages/admin/Subscriptions.jsx'));
 const AdminServices = lazy(() => import('./pages/admin/Services.jsx'));
+const AdminReturns = lazy(() => import('./pages/admin/Returns.jsx'));
 const AdminSourcing = lazy(() => import('./pages/admin/Sourcing.jsx'));
 const AdminCustomRequests = lazy(() => import('./pages/admin/CustomRequests.jsx'));
 const AdminBrides = lazy(() => import('./pages/admin/Brides.jsx'));
@@ -269,6 +270,7 @@ const router = createBrowserRouter([
           { path: 'delivery-zones', element: <AdminDeliveryZones /> },
           { path: 'subscriptions', element: <AdminSubscriptions /> },
           { path: 'services', element: <AdminServices /> },
+          { path: 'returns', element: <AdminReturns /> },
           { path: 'sourcing', element: <AdminSourcing /> },
           { path: 'custom-requests', element: <AdminCustomRequests /> },
           { path: 'brides', element: <AdminBrides /> },

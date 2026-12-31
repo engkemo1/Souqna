@@ -20,9 +20,12 @@ const _maxPhotos = 4;
 /// «مش لاقيها؟ نوفرهالك»: ask Twist to find an item that is not in the Banha shops.
 /// Price and availability are confirmed before anything is ordered.
 class SourcingScreen extends StatefulWidget {
-  const SourcingScreen({super.key, this.title = ''});
+  const SourcingScreen({super.key, this.title = '', this.photo});
 
   final String title;
+
+  /// A photo already chosen on the photo-search page.
+  final Uint8List? photo;
 
   @override
   State<SourcingScreen> createState() => _SourcingScreenState();
@@ -57,6 +60,7 @@ class _SourcingScreenState extends State<SourcingScreen> {
   @override
   void initState() {
     super.initState();
+    if (widget.photo != null) _photos.add(widget.photo!);
     final saved = context.read<SavedState>().customer;
     if (saved != null) {
       _name.text = saved.name;

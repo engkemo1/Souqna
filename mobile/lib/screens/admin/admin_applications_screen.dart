@@ -3,8 +3,10 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../data/admin_repository.dart';
+import '../../models/media.dart';
 import '../../theme.dart';
 import '../../widgets/app_states.dart';
+import '../../widgets/net_image.dart';
 import '../../util/store_join.dart';
 import '../../widgets/pick.dart';
 import 'admin_join_answer.dart';
@@ -119,10 +121,16 @@ class _Card extends StatelessWidget {
   Widget build(BuildContext context) {
     final phone = _t(a['phone']);
     final rejected = _t(a['status']) == 'rejected';
+    final logo = MediaImage.fromJson(a['logo']);
+    final missing = joinMissing(a['missing']);
     final details = [
       if (_t(a['city']).isNotEmpty) joinCityName(_t(a['city'])),
       if (_t(a['address']).isNotEmpty) _t(a['address']),
       if (_t(a['kind']).isNotEmpty) 'بيبيع: ${_t(a['kind'])}',
+      if (joinSellsFrom[_t(a['sellsFrom'])] != null) 'من: ${joinSellsFrom[_t(a['sellsFrom'])]}',
+      if (joinPieces[_t(a['pieces'])] != null) 'القطع: ${joinPieces[_t(a['pieces'])]}',
+      if (joinHours(a['hours']).isNotEmpty) joinHours(a['hours']),
+      if (_t(a['phone2']).isNotEmpty) 'رقم تاني: ${_t(a['phone2'])}',
       if (_t(a['instagram']).isNotEmpty) _t(a['instagram']),
       if (a['products'] is num && (a['products'] as num) > 0) '${_t(a['products'])} منتج مضاف قبل كده',
     ].join(' · ');
@@ -136,6 +144,7 @@ class _Card extends StatelessWidget {
             children: [
               box,
               const SizedBox(width: 4),
+              if (logo != null) ...[ClipRRect(borderRadius: BorderRadius.circular(10), child: SizedBox(width: 42, height: 42, child: NetImage.media(logo))), const SizedBox(width: 10)],
               Expanded(child: Text(_t(a['name']), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -148,6 +157,8 @@ class _Card extends StatelessWidget {
           Text('${_t(a['owner'])} · $phone · ${agoText(a['appliedAt'])}', style: const TextStyle(color: kMuted)),
           const SizedBox(height: 4),
           Text(details, style: const TextStyle(color: kMuted, height: 1.5)),
+          const SizedBox(height: 4),
+          Text(missing.isEmpty ? 'بياناته كاملة' : 'ناقص: ${missing.join('، ')}', style: TextStyle(color: missing.isEmpty ? kOk : kMuted, fontSize: 12.5, fontWeight: FontWeight.w700)),
           if (_t(a['note']).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text('«${_t(a['note'])}»', style: const TextStyle(color: kNavy, height: 1.5))),
           if (!rejected && a['times'] is num && (a['times'] as num) > 1)
             Padding(
@@ -173,6 +184,7 @@ class _Card extends StatelessWidget {
                 icon: const Icon(Icons.chat_outlined, size: 18),
                 label: const Text('واتساب'),
               ),
+              if (_t(a['mapUrl']).isNotEmpty) OutlinedButton.icon(onPressed: () => launchUrl(Uri.parse(_t(a['mapUrl'])), mode: LaunchMode.externalApplication), icon: const Icon(Icons.map_outlined, size: 18), label: const Text('الخريطة')),
               OutlinedButton.icon(onPressed: () => openStorePanel(context, _t(a['slug'])), icon: const Icon(Icons.dashboard_customize_outlined, size: 18), label: const Text('لوحته')),
             ],
           ),

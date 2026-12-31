@@ -17,6 +17,7 @@ import { h, notFound, badRequest, AppError } from '../lib/errors.js';
 import { adminSetStatus } from './admin-orders.js';
 import { confirmByBuyer } from '../lib/order-guard.js';
 import { swapsOut, answerSwap } from '../lib/order-swap.js';
+import { rewardReview } from '../lib/return-requests.js';
 import { saveFit, myFit, fitCounts, FITS } from '../lib/fit-votes.js';
 import { clampInt, nowIso } from '../lib/util.js';
 import { checkRateLimit, recordRateLimitHit } from '../lib/rate-limit.js';
@@ -45,7 +46,7 @@ import { topicsOf, mentions } from '../lib/review-topics.js';
 import { publicCampaigns, recordEvent, PLACEMENT_KEYS } from '../lib/featured.js';
 import { publicAdvertiser, recordAdvertiserEvent } from '../lib/advertisers.js';
 import { logoBrand } from '../lib/advertiser-shop.js';
-import { searchByImage, visualSettings, visualTypeOptions, VisualProviderError } from '../lib/visual.js';
+import { searchByImage, visualSettings, visualTypeOptions, VisualProviderError, photoKey, warmVisual } from '../lib/visual.js';
 import { logVisualSearch } from '../lib/visual-demand.js';
 import { runStylist, modaBrain, modaCurator, modaUnderstander, modaVerifier, stylistSettings, stylistTrainingSettings, addStylistFeedback, lookOfDay, cardsByIds, liveOffersForModa, storesForModa } from '../lib/stylist.js';
 import { matchStore } from '../lib/moda/stores.js';
@@ -59,11 +60,12 @@ import { smartLookText, acceptSmartLook, isFormalAnchor, reviewLook, minimumPiec
 import { visualGateConfig, visualOutfitCheck } from '../lib/moda/visualtags.js';
 import { activeStories, expireStories, bumpStory } from '../lib/stories.js';
 import { enrichAll as enrichModaRows } from '../lib/moda/products.js';
+import { careForReply, withinBudget } from '../lib/moda/care.js';
 import { getModaPrompts } from '../lib/modaPrompts.js';
 import { AUDIENCE_KEYS } from '../lib/product-types.js';
 import { loadKnowledge as loadModaKnowledge } from '../lib/moda/knowledge.js';
 import { quote } from '../lib/cart.js';
-import { computeBasketDelivery, splitSharedDeliveryFee, platformFreeApplies, shippingCampaignOnly, getPlatformFreeShipping, getGovernorateFees } from '../lib/deliveryRates.js';
+import { computeBasketDelivery, resolveDeliveryRate, splitSharedDeliveryFee, platformFreeApplies, shippingCampaignOnly, getPlatformFreeShipping, getGovernorateFees } from '../lib/deliveryRates.js';
 import { publicCampaigns as publicSaleCampaigns, onSaleSql } from '../lib/sale-campaigns.js';
 import { notifyStore, vapidPublicKey } from '../lib/push.js';
 import { knownTokens } from '../lib/known-tokens.js';
@@ -741,32 +743,47 @@ r.get('/search', h((req, res) => {
 }));
 
 /* ---------------------------------------------------------- visual search: "snap it, find it in Banha" */
-const photoUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 8 * 1024 * 1024, files: 1 } });
+const photoUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 15 * 1024 * 1024, files: 1 } });
 const hits = new Map(); // ip -> [timestamps] (simple per-IP limit: 40 photos / hour)
-r.get('/visual-search/types', h((_req, res) => res.json({ types: visualTypeOptions() })));
+r.get('/visual-search/types', h((_req, res) => { warmVisual(); res.json({ types: visualTypeOptions() }); })); // the page asks for this as it opens
+const samePhoto = new Map(); // `ip:photo` → when: another type / section on the same photo is one search, not a new one
 
 r.post('/visual-search', photoUpload.single('file'), h(async (req, res) => {
   const vs = visualSettings();
   if (!vs.enabled) throw new AppError(503, 'visual_disabled', 'Visual search is switched off.');
   const ip = req.ip || 'x'; const now = Date.now();
-  const recent = (hits.get(ip) || []).filter((t) => now - t < 86400e3);
-  if (recent.length >= 120 || recent.filter((t) => now - t < 3600e3).length >= 40) throw new AppError(429, 'rate_limited', 'Too many searches, try again later.');
-  // free daily quota per visitor (0 = unlimited). Admin → النظام → البحث بالصورة.
-  if (vs.dailyFree && recent.filter((t) => t > new Date().setHours(0, 0, 0, 0)).length >= vs.dailyFree) throw new AppError(429, 'visual_quota', 'Daily free searches used up.');
   if (!req.file) throw new AppError(422, 'validation_failed', 'Pick a photo.', { file: 'required' });
-  hits.set(ip, [...recent, now]);
+  const photoId = `${ip}:${photoKey(req.file.buffer)}`;
+  const repeat = now - (samePhoto.get(photoId) || 0) < 15 * 60e3;
+  if (repeat) checkRateLimit(`public:visual-repeat:${ip}`, { max: 150, windowMs: 3600e3, code: 'rate_limited', message: 'Too many searches, try again later.' });
+  const recent = (hits.get(ip) || []).filter((t) => now - t < 86400e3);
+  if (!repeat && (recent.length >= 120 || recent.filter((t) => now - t < 3600e3).length >= 40)) throw new AppError(429, 'rate_limited', 'Too many searches, try again later.');
+  // free daily quota per visitor (0 = unlimited). Admin → النظام → البحث بالصورة.
+  if (!repeat && vs.dailyFree && recent.filter((t) => t > new Date().setHours(0, 0, 0, 0)).length >= vs.dailyFree) throw new AppError(429, 'visual_quota', 'Daily free searches used up.');
+  // a file the server cannot open (HEIC from some phones, a broken download): say so clearly, before counting it as a search
+  try { await sharp(req.file.buffer).resize(8, 8, { fit: 'inside' }).toBuffer(); }
+  catch { throw new AppError(422, 'photo_unreadable', 'This photo format cannot be opened. Take a screenshot of it and upload that.'); }
+  // «حدّد القطعة» in the app: the marked part as "left,top,right,bottom" fractions; the phone sends the same photo again and the cut is made here
+  let photo = req.file.buffer;
+  const box = String(req.body?.box || '').split(',').map(Number);
+  if (box.length === 4 && box.every((v) => v >= 0 && v <= 1) && box[2] - box[0] >= 0.05 && box[3] - box[1] >= 0.05) {
+    const { data, info } = await sharp(photo).rotate().toBuffer({ resolveWithObject: true });
+    const left = Math.min(info.width - 1, Math.floor(box[0] * info.width)), top = Math.min(info.height - 1, Math.floor(box[1] * info.height));
+    photo = await sharp(data).extract({ left, top, width: Math.max(1, Math.min(info.width - left, Math.round((box[2] - box[0]) * info.width))), height: Math.max(1, Math.min(info.height - top, Math.round((box[3] - box[1]) * info.height))) }).flatten({ background: '#ffffff' }).jpeg({ quality: 90 }).toBuffer();
+  }
+  if (!repeat) { hits.set(ip, [...recent, now]); if (samePhoto.size > 2000) samePhoto.clear(); samePhoto.set(photoId, now); }
   const department = String(req.body?.department || '').replace(/[^a-z0-9_]/g, '');
   const type = String(req.body?.type || '').replace(/[^a-z0-9_]/g, ''); // optional: empty = detect the pieces automatically
   let found;
   let timer;
   const busy = new Promise((_, reject) => { timer = setTimeout(() => reject(new VisualProviderError('Visual search is busy, please try again in a moment.')), 25_000); timer.unref?.(); });
-  try { found = await Promise.race([searchByImage(req.file.buffer, { department, type, limit: 24 }), busy]); }
+  try { found = await Promise.race([searchByImage(photo, { department, type, limit: 24 }), busy]); }
   catch (e) {
     if (e instanceof VisualProviderError) throw new AppError(e.status, e.code, e.message);
     throw new AppError(422, 'invalid_image', 'This file is not a supported image.');
   } finally { clearTimeout(timer); }
   // Only genuinely similar products are returned (quality gate in searchByImage); an empty result is a valid, honest answer.
-  logVisualSearch({ ip, model: found.model, department, groups: found.groups }); // demand log: what people look for and don't find
+  if (!repeat) logVisualSearch({ ip, model: found.model, department, groups: found.groups }); // demand log: what people look for and don't find
   const ids = [...new Set(found.groups.flatMap((g) => [...g.items, ...(g.similar || [])].map((x) => x.id)))];
   const byCard = new Map();
   if (ids.length) {
@@ -848,7 +865,7 @@ function modaClientResponse(result) {
   if (!result.blocks) return { ...base, looks: [], total: 0, weatherSource: result.weatherSource || null, ...(result.rejected ? { rejected: result.rejected } : {}) };
   const cards = new Map(cardsByIds(result.blocks.tabs.flatMap((tab) => tab.items.map((item) => item.id))).map((card) => [card.id, card]));
   const tabs = result.blocks.tabs.map((tab) => ({
-    id: tab.id, label: tab.label, subtotal: tab.subtotal,
+    id: tab.id, label: tab.label, subtotal: tab.id === 'search' ? null : tab.subtotal, // choices to pick from: adding their prices up means nothing
     items: tab.items.map((item) => {
       const card = cards.get(item.id);
       return card ? { ...item, card: { ...card, fitTip: item.fitTip || null, rec: item.rec || null } } : null;
@@ -995,17 +1012,20 @@ r.post('/stylist', h(async (req, res) => {
       curator = async (a) => { const k = `${ip}`; const hits = (curatorHits.get(k) || []).filter((t) => Date.now() - t < 86400e3); if (cap > 0 && hits.length >= cap) return null; curatorHits.set(k, [...hits, Date.now()]); return inner(a); };
     }
     let understand = modaUnderstander();
-    const verifier = modaVerifier();
+    let verifier = modaVerifier();
     if (understand) {
       const cap = Number(process.env.MODA_UNDERSTAND_DAILY ?? 150); const inner = understand;
       understand = async (a) => { const k = `${ip}`; const hits = (understandHits.get(k) || []).filter((t) => Date.now() - t < 86400e3); if (cap > 0 && hits.length >= cap) return null; understandHits.set(k, [...hits, Date.now()]); return inner(a); };
     }
+    const deadline = t0 + Number(process.env.MODA_REPLY_MS || 7000); // all the language-model steps of one reply together
+    brain = withinBudget(brain, deadline); curator = withinBudget(curator, deadline); understand = withinBudget(understand, deadline); verifier = withinBudget(verifier, deadline);
     let result = await runModa(messages, { products: rows, profile: modaProfile, session: body.session, answers: body.answers, assistantName: stylistSettings().name, brain, curator, understand, verifier, offers: liveOffersForModa, stores: storesForModa, contact: contactFromEnv(), training: stylistTrainingSettings() });
     { const rv = reviewChatOutfits(result, rows, { wanted: body.sizes || null }); result = rv.rejected?.length ? { ...rv.result, rejected: rv.rejected.slice(0, 6).map((x) => ({ tab: x.tab, why: x.why })) } : rv.result; // `rejected`: reason codes only (no text), so a «مش لاقية» can be diagnosed from the outside
       if (rv.reviewed) logSmartLook(rv.rejected?.length ? 'chat_rejected' : 'chat_shown', null, { scores: rv.scores, rejected: rv.rejected }); /* no raw messages or personal data in telemetry */ }
     // شبكة إنقاذ: لو المحرك فشل («ملقتش» / «مش لاقية طقم»)، نبحث في الكتالوج نفسه بسن وجنس الطفل من المحادثة بدل ما نقول «مفيش»
     try { result = kidGuard(result, body.messages, enrichModaRows(rows, loadModaKnowledge())); } catch { /* guard is best-effort */ }
     if (modaFailed(result)) { try { const found = rescueSearch(body.messages, rows, { K: loadModaKnowledge() }); if (found) { result = rescueReply(found, loadModaKnowledge(), { session: result.session, parsed: result.parsed }); logSmartLook('chat_rescued', null, { n: found.hits.length }); } } catch { /* the rescue is best-effort */ } }
+    try { result = careForReply(result, { text: lastText, products: enrichModaRows(rows, loadModaKnowledge()), K: loadModaKnowledge(), soldOut: (ids) => new Set(q.all(`SELECT product_id FROM variants WHERE product_id IN (${ids.map(() => '?').join(',')}) GROUP BY product_id HAVING MAX(stock)<=0`, ids).map((x) => x.product_id)), shownBefore: Array.isArray(body.session?.shown) ? body.session.shown.map(Number) : [], delivery: { cities: q.all("SELECT DISTINCT city FROM delivery_rates WHERE city<>'*'").map((r2) => r2.city), rate: resolveDeliveryRate } }); } catch (e) { console.error('[twyla] care step failed:', e.message); }
     if (photoDown && result?.say) result = { ...result, say: `مش قادرة أشوف الصورة دلوقتي، فهساعدك من كلامك. ${result.say}` };
     logStylist(body.startLook ? '[start look]' : lastText, result, Date.now() - t0);
     return res.json(modaClientResponse(result));
@@ -1047,7 +1067,7 @@ r.post('/stylist/smart-look', h(async (req, res) => {
     const ids = [...new Set((out.looks || []).flatMap((l) => (l.items || []).map((i) => i.id)))];
     if (!ids.length) return true;
     const ph = ids.map(() => '?').join(',');
-    const live = new Set(q.all(`SELECT id FROM products WHERE id IN (${ph}) AND status='active' AND (track_stock=0 OR stock>0)`, ids).map((x) => x.id));
+    const live = new Set(q.all(`SELECT p.id FROM products p JOIN stores s ON s.id=p.store_id WHERE p.id IN (${ph}) AND p.status='active' AND s.status='active' AND s.hidden=0 AND (p.track_stock=0 OR p.stock>0)`, ids).map((x) => x.id));
     if (live.size !== ids.length) return false;
     return !q.all(`SELECT v.product_id FROM variants v JOIN products p ON p.id=v.product_id WHERE v.product_id IN (${ph}) AND p.track_stock<>0 GROUP BY v.product_id HAVING SUM(CASE WHEN v.stock>0 THEN 1 ELSE 0 END)=0`, ids).length;
   };
@@ -1195,7 +1215,7 @@ r.get('/marketplace', h((req, res) => {
   const categories = [...deptCount].filter(([id]) => names.has(id)).map(([id, count]) => ({ id, count, name: names.get(id).name })).sort((a, b) => b.count - a.count);
   const stats = {
     stores: q.val("SELECT COUNT(*) FROM stores s WHERE status='active' AND hidden=0 AND (s.show_when_empty=1 OR (SELECT COUNT(*) FROM products px WHERE px.store_id=s.id AND px.status='active') > 0)"),
-    products: q.val("SELECT COUNT(*) FROM products WHERE status='active'"),
+    products: q.val("SELECT COUNT(*) FROM products p JOIN stores s ON s.id=p.store_id WHERE p.status='active' AND s.status='active' AND s.hidden=0"),
   };
   // «تصميمات جاهزة» (باكدج كتب الكتاب…): قسم مستقل بيظهر في البحث وصفحة القسم بس — مش في أي صف في الرئيسية
   const readyDepts = deptSubtree('ready_designs').filter((x) => x === 'ready_designs' || deptAncestors(x).includes('ready_designs'));
@@ -1652,7 +1672,7 @@ r.post('/track/:token/review', reviewPhotos.array('photos', 3), h(async (req, re
   notifyStore(o.store_id, b.rating <= 2
     ? { title: `تقييم ${b.rating} نجمة محتاج ردّك ⚠️`, body: `${b.comment ? `«${String(b.comment).slice(0, 120)}»` : 'عميل مش راضي عن منتجك'}. ردّك السريع بيغيّر رأيه ويحمي سمعة محلك.`, url: '/dashboard/reviews', tag: `review-${o.id}` }
     : { title: `تقييم جديد ${'★'.repeat(b.rating)}`, body: b.comment || 'عميل قيّم منتجك', url: '/dashboard/reviews' });
-  res.status(201).json({ ok: true });
+  res.status(201).json({ ok: true, reward: rewardReview(o, ids.length) });
 }));
 
 /* Site-wide visit beacon (one per browser session). Counts unique visitors per Cairo day without storing any IP or raw id. */

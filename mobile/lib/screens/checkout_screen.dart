@@ -17,12 +17,14 @@ import '../state/saved.dart';
 import '../theme.dart';
 import '../util/egypt_areas.dart';
 import '../util/format.dart';
+import '../util/journey.dart';
 import '../util/size_label.dart';
 import '../widgets/app_chrome.dart';
 import '../widgets/app_states.dart';
 import '../widgets/area_suggestions.dart';
 import '../widgets/net_image.dart';
 import '../widgets/ship_to_card.dart';
+import '../widgets/try_sizes_card.dart';
 import 'order_done_screen.dart';
 
 final _egyptPhone = RegExp(r'^01[0125][0-9]{8}$');
@@ -93,6 +95,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   int _feeSeq = 0;
   Timer? _feeTimer;
 
+  List<TryOption> _tryOptions = const [];
+  TryPick? _tryPick; // the second size the courier brings with one piece
+
   bool _placing = false;
   String? _placeError;
 
@@ -110,8 +115,40 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     });
     _loadAreas();
     _loadAddresses();
+    _loadTryOptions();
     _city.addListener(_onCity);
+    Journey.page('/market-checkout');
+    Journey.checkout();
   }
+
+  Future<void> _loadTryOptions() async {
+    final lines = [
+      for (final l in _cart.lines)
+        if (l.qty == 1 && l.variantId != null) {'slug': l.storeSlug, 'productId': l.productId, 'variantId': l.variantId, 'qty': 1},
+    ];
+    if (lines.isEmpty) return;
+    try {
+      final phone = _digits(_phone.text.trim());
+      final found = await _repo.tryOptions(lines, phone: _egyptPhone.hasMatch(phone) ? phone : null);
+      if (!mounted) return;
+      setState(() {
+        _tryOptions = found.map(TryOption.fromJson).whereType<TryOption>().where((o) => o.alts.isNotEmpty).toList();
+        final p = _tryPick;
+        if (p != null && !_tryOptions.any((o) => o.slug == p.slug && o.variantId == p.variantId && o.alts.any((a) => a.variantId == p.altVariantId))) _tryPick = null;
+      });
+    } catch (_) {
+      // an extra: the order goes on without it
+    }
+  }
+
+  /// The lines of one shop as the order sends them, with the second size on the piece it was asked for.
+  List<Map<String, dynamic>> _orderItems(String slug) => [
+        for (final i in _cart.toQuoteItems(slug))
+          {
+            ...i,
+            if (_tryPick != null && _tryPick!.slug == slug && _tryPick!.variantId == i['variantId']) 'tryVariantId': _tryPick!.altVariantId,
+          },
+      ];
 
   Future<void> _loadAddresses() async {
     if (!context.read<BuyerState>().signedIn) return;
@@ -155,6 +192,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   @override
   void dispose() {
+    for (final (name, c) in [('name', _name), ('phone', _phone), ('city', _city), ('address', _address)]) {
+      Journey.field(name, filled: c.text.trim().isNotEmpty);
+    }
     _feeTimer?.cancel();
     _city.removeListener(_onCity);
     for (final c in [_name, _phone, _city, _address, _notes, _coupon]) {
@@ -301,6 +341,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   num get _discount => _quotes.values.fold<num>(0, (s, q) => s + q.discount);
   bool get _hasErrors => _quotes.values.any((q) => q.hasErrors);
 
+  /// No fixed price for this place: the team agrees it by phone. Known as soon as such a governorate is chosen, before an area is typed.
+  bool get _byPhone {
+    if (!_needsFee) return false;
+    final f = _fee;
+    if (f != null) return f.pending;
+    if (_loadingFee || _areas.isEmpty || _city.text.trim().isNotEmpty) return false;
+    return _gov != 'Qalyubia' && _gov != 'Monufia' && !_govFees.containsKey(_gov) && !_areas.any((a) => a['governorate'] == _gov);
+  }
+
   /// The one courier fee (0 when every store ships free, or the area is not on the price list yet).
   num get _shipping {
     final f = _fee;
@@ -434,7 +483,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             {
               'slug': g.slug,
               'storeNote': '',
-              'items': cart.toQuoteItems(g.slug),
+              'items': _orderItems(g.slug),
               if (_codes[g.slug] != null) 'coupon': _codes[g.slug],
             },
         ],
@@ -449,6 +498,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       for (final o in orders) {
         await saved.remember(token: o.trackToken, number: o.number, storeName: o.storeName);
       }
+      Journey.place('${_city.text.trim()}، ${govName(_gov)}');
+      Journey.order(orders.map((o) => o.number));
       cart.clear();
       if (!mounted) return;
       Navigator.of(context).pushAndRemoveUntil(
@@ -458,7 +509,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     } on ApiException catch (e) {
       if (!mounted) return;
       final code = e.code;
-      if (code == 'delivery_fee_changed' || code == 'cart_changed' || code.startsWith('coupon_')) {
+      if (code.startsWith('try_')) {
+        setState(() {
+          _tryPick = null;
+          _placeError = code == 'try_blocked' ? 'خدمة «ابعتلي مقاسين» موقوفة مؤقتًا لرقمك. اطلب مقاس واحد.' : 'المقاس التاني لم يعد متاحًا. اختار تاني أو اطلب مقاس واحد.';
+        });
+        _loadTryOptions();
+      } else if (code == 'delivery_fee_changed' || code == 'cart_changed' || code.startsWith('coupon_')) {
         setState(() => _placeError = code == 'cart_changed'
             ? 'في منتج خلص أو كميته اتغيرت. راجع الطلب وحاول تاني.'
             : code == 'delivery_fee_changed'
@@ -510,29 +567,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                       padding: const EdgeInsets.all(14),
                       children: [
-                        _card('1', 'بياناتك', LucideIcons.user, [
-                          _field(
-                            _name,
-                            'الاسم بالكامل',
-                            icon: LucideIcons.user,
-                            autofill: const [AutofillHints.name],
-                            validator: (v) => _required(v, min: 2, message: 'اكتب اسمك (حرفين على الأقل)'),
-                          ),
-                          _field(
-                            _phone,
-                            'رقم الموبايل',
-                            icon: LucideIcons.phone,
-                            keyboardType: TextInputType.phone,
-                            hint: '01xxxxxxxxx',
-                            maxLength: 11,
-                            autofill: const [AutofillHints.telephoneNumber],
-                            formatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9٠-٩]'))],
-                            onChanged: (_) => _scheduleFee(),
-                            validator: (v) => _egyptPhone.hasMatch(_digits(v?.trim() ?? '')) ? null : 'اكتب رقم موبايل مصري صحيح (11 رقم بيبدأ بـ 01)',
-                          ),
-                        ]),
-                        const SizedBox(height: 12),
-                        _card('2', 'عنوان التوصيل', LucideIcons.mapPin, [
+                        // the place first, with its delivery answer right under it: the first thing shoppers look for (the website does the same)
+                        _card('1', 'عنوان التوصيل', LucideIcons.mapPin, [
                           if (_myAddresses.isNotEmpty) _savedAddresses(),
                           Padding(
                             padding: const EdgeInsets.only(bottom: 12),
@@ -562,6 +598,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                             areas: _areas,
                             onPick: (name, gov) => _pickArea(name, gov: gov),
                           ),
+                          if (_byPhone) Padding(padding: const EdgeInsets.only(bottom: 12), child: ShipByPhoneNote(place: _city.text.trim().isNotEmpty ? _city.text.trim() : govName(_gov))),
                           _field(
                             _address,
                             'العنوان بالتفصيل (الشارع، رقم العمارة، الشقة)',
@@ -571,6 +608,28 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                             validator: (v) => _required(v, min: 6, message: 'اكتب العنوان بالتفصيل (6 حروف على الأقل)'),
                           ),
                           _field(_notes, 'ملاحظات للمندوب (اختياري)', maxLines: 2, maxLength: 300),
+                        ]),
+                        const SizedBox(height: 12),
+                        _card('2', 'بياناتك', LucideIcons.user, [
+                          _field(
+                            _name,
+                            'الاسم بالكامل',
+                            icon: LucideIcons.user,
+                            autofill: const [AutofillHints.name],
+                            validator: (v) => _required(v, min: 2, message: 'اكتب اسمك (حرفين على الأقل)'),
+                          ),
+                          _field(
+                            _phone,
+                            'رقم الموبايل',
+                            icon: LucideIcons.phone,
+                            keyboardType: TextInputType.phone,
+                            hint: '01xxxxxxxxx',
+                            maxLength: 11,
+                            autofill: const [AutofillHints.telephoneNumber],
+                            formatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9٠-٩]'))],
+                            onChanged: (_) => _scheduleFee(),
+                            validator: (v) => _egyptPhone.hasMatch(_digits(v?.trim() ?? '')) ? null : 'اكتب رقم موبايل مصري صحيح (11 رقم بيبدأ بـ 01)',
+                          ),
                         ]),
                         const SizedBox(height: 12),
                         _card('3', 'كود خصم', LucideIcons.ticketPercent, [
@@ -623,6 +682,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                             ),
                           ),
                         ]),
+                        if (_tryOptions.isNotEmpty) ...[
+                          const SizedBox(height: 12),
+                          TrySizesCard(
+                            options: _tryOptions,
+                            nameOf: (o) => _cart.lines.where((l) => l.storeSlug == o.slug && l.variantId == o.variantId).map((l) => l.name).firstOrNull ?? '',
+                            pick: _tryPick,
+                            onPick: (p) => setState(() => _tryPick = p),
+                          ),
+                        ],
                         const SizedBox(height: 12),
                         _summaryCard(groups),
                         if (_placeError != null)
@@ -901,7 +969,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             if (_mixed != null) _shipmentChoice(_mixed!),
             _shippingRow(),
             const Divider(height: 20, color: kLine),
-            _row('الإجمالي', formatEgp(_total), bold: true),
+            _row(_byPhone ? 'الإجمالي (من غير الشحن)' : 'الإجمالي', formatEgp(_total), bold: true),
             if (_hasErrors)
               const Padding(
                 padding: EdgeInsets.only(top: 8),
@@ -924,10 +992,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     } else if (_feeFailed) {
       value = 'دوس «اطلب دلوقتي» نحسبها تاني';
       color = kSale;
+    } else if (_byPhone) {
+      value = 'متاح، وهنكلمك بالسعر';
     } else if (_fee == null) {
       value = 'اكتب منطقتك';
-    } else if (_fee!.pending) {
-      value = 'متاح، وهنتفق معاك عليه';
     } else if (_fee!.fee == 0) {
       value = 'مجاناً';
       color = kOk;

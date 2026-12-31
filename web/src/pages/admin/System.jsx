@@ -1,3 +1,4 @@
+import AppReleasePanel from './AppReleasePanel.jsx';
 import { useEffect, useState } from 'react';
 import { CheckCircle2, AlertTriangle, Info, Download, DatabaseBackup, Sparkles, Search, Plus, Trash2, HardDrive, Database, Cloud } from 'lucide-react';
 import Button from '../../components/ui/Button.jsx';
@@ -1273,6 +1274,7 @@ export default function System() {
             </ul>
           </Panel>
           <BackupPanel data={data} reload={reload} />
+          <AppReleasePanel />
           <ResourcePanel />
           <GeminiUsagePanel />
           <BrokenLinksPanel />

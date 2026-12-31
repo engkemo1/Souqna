@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Minus, Plus, X, Send, ListChecks, Images, MousePointerClick, Gem, ChevronLeft, MessageCircle, PhoneCall, StickyNote } from 'lucide-react';
 import { api } from '../../lib/api.js';
 import { useApi } from '../../lib/hooks.js';
-import { useTitle } from '../../lib/useTitle.js';
+import ServiceGuide, { useServiceTitle } from '../../components/market/ServiceGuide.jsx';
 import { useI18n } from '../../lib/i18n.jsx';
 import Button from '../../components/ui/Button.jsx';
 import { Field, Input, Textarea, Select } from '../../components/ui/Field.jsx';
@@ -30,7 +30,7 @@ function Mine() {
 }
 
 export default function Bride() {
-  const { t } = useI18n(); useTitle('جهاز العروسة'); const toast = useToast(); const navigate = useNavigate();
+  const { t } = useI18n(); useServiceTitle('/jihaz'); const toast = useToast(); const navigate = useNavigate();
   const start = useRef(null); if (!start.current) { const c = contact(); start.current = { items: [], budget: '', wedding_date: '', sizes: '', notes: '', contact_pref: 'whatsapp', name: c.name || '', phone: c.phone || '', ...(readDraft() || {}) }; }
   const [f, setF] = useState(start.current); const [photos, setPhotos] = useState([]); const [tab, setTab] = useState('home'); const [own, setOwn] = useState(''); const [noteOf, setNoteOf] = useState(''); const [busy, setBusy] = useState(false); const [errors, setErrors] = useState({});
   const sent = useRef(false); useEffect(() => { if (!sent.current) saveDraft(f); }, [f]);
@@ -102,6 +102,7 @@ export default function Bride() {
           <p className="mt-2.5 text-center text-[13px] text-muted">مفيش دفع دلوقتي ولا التزام. بتشوفي وتختاري الأول.</p>
         </section>
       </form>
+      <ServiceGuide path="/jihaz" />
     </CustomShell>
   );
 }

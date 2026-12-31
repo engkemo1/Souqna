@@ -10,5 +10,8 @@ class AppConfig {
     defaultValue: 'https://twistegy.com',
   );
 
+  /// The number after `+` in pubspec.yaml (a test keeps the two equal). Used to offer an update.
+  static const int build = 4;
+
   static String get apiRoot => '$apiBase/api';
 }

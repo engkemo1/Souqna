@@ -8,6 +8,8 @@ import { publicSlug, storedSlug } from './lib/seo-slugs.js';
 import { resolveAlias } from './lib/category-aliases.js';
 import { alikeProducts, indexableKinds, itemListLd, kindIndexable, kindPages, kindPath, movedPath, sectionPhoto, sectionProducts, storeProducts } from './lib/seo-sections.js';
 import { sectionPageDescription, sectionPageTitle, sectionTitle } from '@souqna/shared/catalog';
+import { SERVICE_PAGES } from '@souqna/shared/services';
+import { feedFacts } from './lib/google-feed.js';
 import { prewarm } from './lib/micro-cache.js';
 import compression from 'compression';
 import cors from 'cors';
@@ -22,6 +24,8 @@ import authRoutes from './routes/auth.js';
 import customDesignRoutes from './routes/custom-design.js';
 import brideRoutes from './routes/bride.js';
 import sourcingRoutes from './routes/sourcing.js';
+import returnRoutes from './routes/return-requests.js';
+import appReleaseRoutes from './routes/app-release.js';
 import adminRoutes from './routes/admin.js';
 import cashierRoutes from './routes/cashier.js';
 import posRoutes from './routes/pos.js';
@@ -170,7 +174,7 @@ if (indexNowKey()) app.get(`/${indexNowKey()}.txt`, (_req, res) => res.type('tex
 
 // pages to announce to search engines: the fixed pages on the first run, then only stores/products created since `since`
 function newUrlsSince(since) {
-  const urls = since ? [] : [`${SITE_ORIGIN}/`, `${SITE_ORIGIN}/join`, `${SITE_ORIGIN}/stores`, ...indexableDepartments().map((d) => `${SITE_ORIGIN}/c/${encodeURIComponent(publicSlug(d.slug))}`), ...indexableKinds().map((k) => `${SITE_ORIGIN}${kindPath(k.slug, k.v)}`)];
+  const urls = since ? [] : [`${SITE_ORIGIN}/`, `${SITE_ORIGIN}/join`, `${SITE_ORIGIN}/stores`, ...SITEMAP_PAGES.map((k) => `${SITE_ORIGIN}/${k}`), ...indexableDepartments().map((d) => `${SITE_ORIGIN}/c/${encodeURIComponent(publicSlug(d.slug))}`), ...indexableKinds().map((k) => `${SITE_ORIGIN}${kindPath(k.slug, k.v)}`)];
   const cond = since ? 'AND s.created_at > ?' : '';
   urls.push(...q.all(`SELECT s.slug FROM stores s WHERE s.status='active' AND s.hidden=0 AND s.search_indexable=1 ${cond}
     AND EXISTS (SELECT 1 FROM products p WHERE p.store_id=s.id AND p.status='active') ORDER BY s.id LIMIT 5000`, since ? [since] : []).map(({ slug }) => `${SITE_ORIGIN}/s/${encodeURIComponent(slug)}`));
@@ -190,7 +194,7 @@ const POLICY_PAGES = {
     <h2>لو المنتج وصلك تالف أو غير المطلوب</h2>
     <p>كلّمنا فورًا بعد الاستلام على واتساب أو التليفون، وابعتلنا رقم الطلب وصورة للمنتج، وهنتابع مع المحل لاستبداله أو إرجاع قيمته.</p>
     <h2>الاستبدال (مقاس أو لون)</h2>
-    <p>ممكن تطلب استبدال المقاس أو اللون حسب سياسة المحل وتوفر المنتج. لازم يكون المنتج بحالته الأصلية ومن غير استخدام.</p>
+    <p>افتح طلبك من «طلباتي» واضغط «اطلب استبدال أو استرجاع». المدة مكتوبة في صفحة كل منتج حسب سياسة المحل، ولو العيب من المحل الشحن علينا. لازم يكون المنتج بحالته الأصلية ومن غير استخدام.</p>
     <h2>قبل الاستلام</h2>
     <p>تقدر تلغي الطلب قبل ما يخرج للتوصيل بالتواصل معنا.</p>
     <p>رقم التواصل: <a href="tel:+201206928670" dir="ltr">${CONTACT_PHONE}</a></p>` },
@@ -199,7 +203,7 @@ const POLICY_PAGES = {
     <h2>مدة التوصيل</h2>
     <p>التجهيز من اليوم نفسه لحد يوم، والتوصيل من يوم لـ يومين، يعني عادة من ١ لـ ٣ أيام عمل.</p>
     <h2>مصاريف الشحن</h2>
-    <p>مصاريف الشحن بتختلف حسب منطقتك. اختار مكانك في صفحة المنتج أو السلة وشوف السعر قبل ما تأكد. ولو مكانك لسه ملوش سعر محدد، بنتفق معاك على الشحن على الموبايل قبل ما الطلب يتحرك.</p>
+    <p>مصاريف الشحن بتختلف حسب منطقتك. اختار مكانك في السلة أو في صفحة إتمام الطلب وشوف السعر قبل ما تأكد. ولو مكانك لسه ملوش سعر محدد، بنتفق معاك على الشحن على الموبايل قبل ما الطلب يتحرك.</p>
     <h2>تتبّع الطلب</h2>
     <p>بعد الطلب بتوصلك حالة طلبك، وتقدر تتابعه من صفحة تتبع الطلب.</p>
     <p>للاستفسار: <a href="tel:+201206928670" dir="ltr">${CONTACT_PHONE}</a></p>` },
@@ -207,7 +211,7 @@ const POLICY_PAGES = {
     <p>خصوصيتك مهمة عندنا. دي البيانات اللي بنتعامل معاها وليه.</p>
     <h2>اللي بنجمعه</h2>
     <p>اسمك ورقم تليفونك وعنوانك لما تعمل طلب، عشان نوصّله ونتواصل معاك بخصوصه. لو كتبت اسمك أو رقمك في صفحة إتمام الطلب ومكمّلتش، ممكن نحتفظ بيهم عشان نتواصل معاك لو احتجت مساعدة في إكمال طلبك.</p>
-    <p>بنسجّل كمان بيانات استخدام عامة للموقع (الصفحات اللي فتحتها، البحث، نوع الجهاز، المنطقة التقريبية) عشان نحسّن الموقع. بنخفي أرقام التليفونات في نصوص البحث ومبنسجّلش الروابط الخاصة بتتبع الطلبات كاملة، وبنمسح بيانات الزيارات بعد ٤٥ يوم.</p>
+    <p>بنسجّل كمان بيانات استخدام عامة للموقع والأبلكيشن (الصفحات اللي فتحتها، البحث، نوع الجهاز، المنطقة التقريبية) عشان نحسّن الموقع. بنخفي أرقام التليفونات في نصوص البحث ومبنسجّلش الروابط الخاصة بتتبع الطلبات كاملة، وبنمسح بيانات الزيارات بعد ٤٥ يوم.</p>
     <h2>الإشعارات</h2>
     <p>مبنبعتلك إشعارات إلا لو وافقت عليها من المتصفح، وتقدر توقفها في أي وقت.</p>
     <h2>مشاركة البيانات</h2>
@@ -231,13 +235,19 @@ for (const [slug, pg] of Object.entries(POLICY_PAGES)) {
 /* Google Merchant Center product feed (free listings: Google Shopping tab + image search). Add https://twistegy.com/feed/google.xml in Merchant Center → Products → Feeds. */
 app.get('/feed/google.xml', (_req, res) => {
   const esc = (x) => String(x ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  const clip = (x, n) => { const t = String(x || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1).trimEnd() : t; };
-  const rows = q.all(`SELECT p.id, p.slug, p.name_ar, p.description_ar, p.price, p.compare_at_price, p.stock, p.track_stock, p.sku, p.department, p.audience, s.slug AS store_slug, s.name_ar AS store_name,
+  const rows = q.all(`SELECT p.id, p.slug, p.name_ar, p.description_ar, p.price, p.compare_at_price, p.colors_json, p.stock, p.track_stock, p.sku, p.department, p.audience, s.slug AS store_slug, s.name_ar AS store_name,
       (SELECT media_id FROM product_media pm WHERE pm.product_id=p.id ORDER BY pm.is_primary DESC, pm.position LIMIT 1) AS media_id
     FROM products p JOIN stores s ON s.id=p.store_id
     WHERE p.status='active' AND s.status='active' AND s.hidden=0 AND s.search_indexable=1 AND p.price > 0 ORDER BY p.id LIMIT 20000`);
-  const media = mediaMap(rows.map((r) => r.media_id).filter(Boolean));
-  const deptName = new Map(); try { for (const d of customerDepartments()) deptName.set(d.slug, d.name?.ar || ''); } catch { /* the feed still works without section names */ }
+  // the other photos and the colours of each product: Google matches «هودي اسود» with them and shows more than one picture
+  const live = "p.status='active' AND s.status='active' AND s.hidden=0 AND s.search_indexable=1";
+  const more = new Map(); for (const x of q.all(`SELECT pm.product_id AS id, pm.media_id AS m FROM product_media pm JOIN products p ON p.id=pm.product_id JOIN stores s ON s.id=p.store_id WHERE ${live} ORDER BY pm.is_primary DESC, pm.position`)) { const l = more.get(x.id) || []; if (l.length < 6) l.push(x.m); more.set(x.id, l); }
+  const colorsOf = (r) => { try { return [...new Set(JSON.parse(r.colors_json || '[]').map((c) => String(c?.name_ar || '').replace(/[/،,]+/g, ' ').trim().slice(0, 40)).filter(Boolean))]; } catch { return []; } };
+  const sizesOf = new Map(); for (const x of q.all(`SELECT DISTINCT v.product_id AS id, TRIM(v.size) AS z FROM variants v JOIN products p ON p.id=v.product_id JOIN stores s ON s.id=p.store_id WHERE ${live} AND TRIM(COALESCE(v.size,''))<>'' AND (p.track_stock=0 OR v.stock>0) ORDER BY v.id`)) sizesOf.set(x.id, [...(sizesOf.get(x.id) || []), x.z]);
+  const media = mediaMap([...new Set(rows.flatMap((r) => [r.media_id, ...(more.get(r.id) || [])]).filter(Boolean))]);
+  const photo = (id) => { const b = media.get(id)?.base; return b ? `${b.startsWith('http') ? '' : SITE_ORIGIN}${b}/original.jpg` : null; };
+  const deptOf = new Map(); try { for (const d of customerDepartments()) deptOf.set(d.slug, d); } catch { /* the feed still works without section names */ }
+  const sectionsOf = (slug) => { const out = []; for (let d = deptOf.get(slug), i = 0; d && i < 8; d = deptOf.get(d.parent), i++) if (d.name?.ar) out.push(d.name.ar); return out; }; // its own section, then the ones above it
   // Google product category by section (Google's own text names, so no ids to get wrong); anything unsure stays plain «Clothing»
   const gCat = (dept) => {
     const d = String(dept || '');
@@ -249,8 +259,6 @@ app.get('/feed/google.xml', (_req, res) => {
     if (/makeup/.test(d)) return 'Health & Beauty > Personal Care > Cosmetics';
     return 'Apparel & Accessories > Clothing';
   };
-  const GENDER = { men: 'male', women: 'female', boys: 'male', girls: 'female', unisex: 'unisex' };
-  const AGE = { men: 'adult', women: 'adult', boys: 'kids', girls: 'kids', kids: 'kids' };
   const items = [];
   for (const r of rows) {
     const base = media.get(r.media_id)?.base;
@@ -259,10 +267,11 @@ app.get('/feed/google.xml', (_req, res) => {
     const link = `${SITE_ORIGIN}/s/${encodeURIComponent(r.store_slug)}/p/${encodeURIComponent(r.slug)}`;
     const onSale = Number(r.compare_at_price) > Number(r.price);
     const inStock = !r.track_stock || r.stock > 0;
-    const desc = clip(r.description_ar, 4800) || `${r.name_ar} من ${r.store_name} في بنها. اطلب أونلاين من Twist.`;
-    items.push(`<item><g:id>${r.id}</g:id><g:title>${esc(clip(r.name_ar, 150))}</g:title><g:description>${esc(desc)}</g:description><g:link>${esc(link)}</g:link><g:image_link>${esc(img)}</g:image_link>`
+    const sections = sectionsOf(r.department);
+    const g = feedFacts({ name: r.name_ar, text: r.description_ar, audience: r.audience, slug: r.department || '', sections, store: r.store_name, colors: colorsOf(r), sizes: sizesOf.get(r.id) || [], fallbackCategory: gCat(r.department) });
+    items.push(`<item><g:id>${r.id}</g:id><g:title>${esc(g.title)}</g:title><g:description>${esc(g.description)}</g:description><g:link>${esc(link)}</g:link><g:image_link>${esc(img)}</g:image_link>${(more.get(r.id) || []).filter((m) => m !== r.media_id).map(photo).filter(Boolean).map((u) => `<g:additional_image_link>${esc(u)}</g:additional_image_link>`).join('')}`
       + `<g:availability>${inStock ? 'in_stock' : 'out_of_stock'}</g:availability><g:price>${Number(onSale ? r.compare_at_price : r.price).toFixed(2)} EGP</g:price>${onSale ? `<g:sale_price>${Number(r.price).toFixed(2)} EGP</g:sale_price>` : ''}`
-      + `<g:brand>${esc(r.store_name)}</g:brand><g:condition>new</g:condition><g:google_product_category>${esc(gCat(r.department))}</g:google_product_category>${deptName.get(r.department) ? `<g:product_type>${esc(deptName.get(r.department))}</g:product_type>` : ''}${GENDER[r.audience] ? `<g:gender>${GENDER[r.audience]}</g:gender>` : ''}${AGE[r.audience] ? `<g:age_group>${AGE[r.audience]}</g:age_group>` : ''}<g:identifier_exists>no</g:identifier_exists>${r.sku ? `<g:mpn>${esc(r.sku)}</g:mpn>` : ''}</item>`);
+      + `<g:brand>${esc(r.store_name)}</g:brand><g:condition>new</g:condition>${g.color ? `<g:color>${esc(g.color)}</g:color>` : ''}${g.size ? `<g:size>${esc(g.size)}</g:size>` : ''}<g:google_product_category>${esc(g.category)}</g:google_product_category>${sections.length ? `<g:product_type>${esc([...sections].reverse().join(' > '))}</g:product_type>` : ''}${g.gender ? `<g:gender>${g.gender}</g:gender>` : ''}${g.ageGroup ? `<g:age_group>${g.ageGroup}</g:age_group>` : ''}<g:identifier_exists>no</g:identifier_exists>${r.sku ? `<g:mpn>${esc(r.sku)}</g:mpn>` : ''}</item>`);
   }
   const body = `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0"><channel><title>Twist بنها</title><link>${SITE_ORIGIN}/</link><description>منتجات محلات الملابس في بنها</description>\n${items.join('\n')}\n</channel></rss>`;
   res.type('application/xml').set('Cache-Control', 'public, max-age=1800, stale-while-revalidate=3600').send(body);
@@ -271,7 +280,7 @@ app.get('/feed/google.xml', (_req, res) => {
 // category pages worth indexing: only sections that really contain products (empty ones stay reachable for shoppers but are noindex + out of the sitemap)
 const indexableDepartments = () => browsableDepartments().filter((d) => d.product_count > 0);
 // app pages with their own title and text (APP_PAGE_SEO below); the legal ones repeat the policy pages, so they stay out
-const SITEMAP_PAGES = ['categories', 'about', 'services', 'custom-design', 'jihaz'];
+const SITEMAP_PAGES = ['categories', 'about', 'services', ...Object.keys(SERVICE_PAGES).map((p) => p.slice(1))];
 app.get('/sitemap.xml', (_req, res) => {
   const entries = [{ loc: `${SITE_ORIGIN}/` }, { loc: `${SITE_ORIGIN}/join` }, { loc: `${SITE_ORIGIN}/stores` }, ...[...SITEMAP_PAGES, ...Object.keys(POLICY_PAGES)].map((k) => ({ loc: `${SITE_ORIGIN}/${k}` }))];
   entries.push(...indexableDepartments().map((d) => ({ loc: `${SITE_ORIGIN}/c/${encodeURIComponent(publicSlug(d.slug))}` })));
@@ -300,7 +309,7 @@ app.use((req, res, next) => {
   // internal search results, request forms and store "shop" filter/sort pages are for shoppers, not for Google (they were showing up as thin duplicate pages)
   // private / transactional app screens (also disallowed in robots.txt): never index them if a crawler ignores robots
   if (/^\/(account|market-cart|favorites|market-checkout|market-order-success|login|register|visual|track|admin|dashboard|pos|compare|room|scan|setup|invite|custom|sizes|bride|request\/[^/]+)(\/|$)/.test(req.path)) res.set('X-Robots-Tag', 'noindex');
-  if (req.path === '/search' || req.path === '/request' || req.path.startsWith('/request/') || /^\/s\/[^/]+\/(shop|search|categories|favorites)\/?$/.test(req.path)) res.set('X-Robots-Tag', 'noindex, follow');
+  if (req.path === '/search' || req.path.startsWith('/request/') || /^\/s\/[^/]+\/(shop|search|categories|favorites)\/?$/.test(req.path)) res.set('X-Robots-Tag', 'noindex, follow');
   if (req.path.startsWith('/s/')) {
     const [, , slug, ...tail] = req.path.split('/');
     let decodedSlug = '';
@@ -359,6 +368,8 @@ app.use('/api/auth', authRoutes);
 app.use('/api', customDesignRoutes);
 app.use('/api', brideRoutes);
 app.use('/api', sourcingRoutes);
+app.use('/api', appReleaseRoutes);
+app.use('/api', returnRoutes); // «عايز أبدّل أو أرجّع» on the private order page
 app.use('/api/admin', adminRoutes);
 app.use('/api/cashier/v1', cashierRoutes);
 app.use('/api/pos-remote', posRemoteRoutes); // phone used as a barcode scanner for the cashier on a computer
@@ -398,10 +409,11 @@ if (fs.existsSync(config.webDist)) {
   const esc = (x) => String(x).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
   // plain links to the pages around this one: a crawler that does not run scripts still finds every section and product
   const linkList = (links) => (links?.length ? `<ul>${links.map(([href, text]) => `<li><a href="${esc(href)}">${esc(text)}</a></li>`).join('')}</ul>` : '');
+  const SERVICE_LINKS = Object.entries(SERVICE_PAGES).map(([href, p]) => `<a href="${href}">${esc(p.h1)}</a>`).join(' ');
   const productLinks = (list) => list.map((p) => [p.path, `${p.name} - ${p.price} ج.م`]);
   const sectionLinks = () => [...browsableDepartments().map((d) => [kindPath(d.slug), d.name.ar]), ...indexableKinds().map((k) => [kindPath(k.slug, k.v), k.name])];
   const withSeo = (html, { title, description, url, image, h1, intro, links }) => html
-    .replace('<div id="root"></div>', h1 ? `<div id="root"><div style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap"><h1>${esc(h1)}</h1>${intro ? `<p>${esc(intro)}</p>` : ''}<nav><a href="/">تويست بنها</a> <a href="/stores">محلات الملابس في بنها</a> <a href="/categories">كل الأقسام</a>${linkList(links)}</nav></div></div>` : '<div id="root"></div>')
+    .replace('<div id="root"></div>', h1 ? `<div id="root"><div style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap"><h1>${esc(h1)}</h1>${intro ? `<p>${esc(intro)}</p>` : ''}<nav><a href="/">تويست بنها</a> <a href="/stores">محلات الملابس في بنها</a> <a href="/categories">كل الأقسام</a> ${SERVICE_LINKS}${linkList(links)}</nav></div></div>` : '<div id="root"></div>')
     .replace(/<title>.*?<\/title>/, `<title>${esc(title)}</title>`)
     .replace(/<meta name="description" content="[^"]*"\s*\/>/, `<meta name="description" content="${esc(description)}" />`)
     .replace(/<link rel="canonical" href="[^"]*"\s*\/>/, `<link rel="canonical" href="${esc(url)}" />`)
@@ -428,14 +440,22 @@ if (fs.existsSync(config.webDist)) {
   const ldTag = (o) => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`;
   const withLd = (html, objs) => html.replace('</head>', `${objs.map(ldTag).join('')}</head>`);
   const trunc = (x, n = 155) => { const t = String(x || '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t; };
+  /** A permanent move of a shop / product page. The old address is not an active shop, so it was marked noindex above: sent along with the redirect, that mark made Google drop the page instead of passing it on to the new address. */
+  const movedTo = (res, to, code = 301) => { res.removeHeader('X-Robots-Tag'); return res.redirect(code, to); };
   /** The shop's current address when the link carries an old one (the shop was renamed), else null. Google keeps the old links for months. */
   const movedStore = (slug) => {
-    try { return q.get("SELECT s.slug AS slug FROM store_slug_aliases a JOIN stores s ON s.id=a.store_id WHERE a.old_slug=? AND s.slug<>a.old_slug AND s.status='active'", [slug])?.slug || null; } catch { return null; }
+    try { return q.get("SELECT s.slug AS slug FROM store_slug_aliases a JOIN stores s ON s.id=a.store_id WHERE a.old_slug=? AND s.slug<>a.old_slug AND s.status='active'", [slug])?.slug || gluedStore(slug); } catch { return null; }
+  };
+  /** A link pasted with a word stuck to it (/s/bebo-sportلينك): shop addresses are plain English letters, so what comes before the first other character is the real one. */
+  const gluedStore = (slug) => {
+    const clean = /^[a-z0-9]+(?:-[a-z0-9]+)*/i.exec(String(slug))?.[0]?.toLowerCase();
+    if (!clean || clean === slug) return null;
+    return q.get("SELECT slug FROM stores WHERE slug=? AND status='active'", [clean])?.slug || null;
   };
   app.get('/s/:slug/p/:pslug', (req, res, next) => {
     try {
       const red = q.get('SELECT target_path, status_code FROM slug_redirects WHERE source_path=?', [`/s/${req.params.slug}/p/${req.params.pslug}`]);
-      if (red) return res.redirect(red.status_code || 301, red.target_path);
+      if (red) return movedTo(res, red.target_path, red.status_code || 301);
     } catch { /* ignore */ }
 
     const item = q.get(`SELECT p.id, p.status, p.name_ar, p.seo_title, p.seo_description, p.description_ar, p.price, p.stock, p.track_stock, p.rating, p.rating_count, p.sku, p.department, s.name_ar AS store_name_ar, s.status AS store_status
@@ -444,7 +464,7 @@ if (fs.existsSync(config.webDist)) {
 
     if (!item) {
       const moved = movedStore(req.params.slug);
-      if (moved) return res.redirect(301, `/s/${moved}/p/${encodeURIComponent(req.params.pslug)}`);
+      if (moved) return movedTo(res, `/s/${moved}/p/${encodeURIComponent(req.params.pslug)}`);
       logNotFound(req);
       return notFoundPage(res);
     }
@@ -523,7 +543,7 @@ if (fs.existsSync(config.webDist)) {
     const url = `${SITE_ORIGIN}${kindPath(d.slug, kind?.v)}`;
     const dn = kind ? kind.name : trail.length > 1 ? sectionTitle(d.name.ar, trail[0].slug) : d.name.ar; // same name under two parents (جاكيتات حريمي / رجالي) must not give two identical titles
     const title = (!kind && d.seo?.title?.ar) || sectionPageTitle(dn);
-    const description = (!kind && (d.seo?.description?.ar || d.description?.ar)) || sectionPageDescription(dn);
+    const description = (!kind && (d.seo?.description?.ar || d.description?.ar)) || sectionPageDescription(dn, kind ? kind.n : d.product_count);
     const products = sectionProducts(d.slug, kind);
     const image = d.images?.hero ? `${d.images.hero.startsWith('http') ? '' : SITE_ORIGIN}${d.images.hero}` : sectionPhoto(d.slug, products) || `${SITE_ORIGIN}/brand/twist-share.png`;
     const ld = { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [{ name: 'الرئيسية', item: `${SITE_ORIGIN}/` }, ...trail.map((c) => ({ name: c.name.ar, item: `${SITE_ORIGIN}${kindPath(c.slug)}` })), ...(kind ? [{ name: kind.name, item: url }] : [])].map((x, i) => ({ '@type': 'ListItem', position: i + 1, name: x.name, item: x.item })) };
@@ -533,12 +553,17 @@ if (fs.existsSync(config.webDist)) {
     const out = (products.length ? withLd(page, [itemListLd(dn, SITE_ORIGIN, products)]) : page).replace('</head>', `<script type="application/ld+json" data-twist-breadcrumb="1">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script></head>`);
     res.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=1800').type('html').send(out);
   });
+  // every other page of a closed shop (/s/x/shop, /s/x/about…) is gone too, not just its front page and products
+  app.get('/s/:slug/*', (req, res, next) => {
+    const st = q.get('SELECT status FROM stores WHERE slug=?', [req.params.slug]);
+    return st && st.status !== 'active' ? goneStorePage(res) : next();
+  });
   app.get('/s/:slug', (req, res, next) => {
     const store = q.get("SELECT id, name_ar, description_ar, logo_media_id, cover_media_id FROM stores WHERE slug=? AND status='active' AND hidden=0 AND search_indexable=1", [req.params.slug]);
     if (!store) {
       const any = q.get('SELECT status FROM stores WHERE slug=?', [req.params.slug]);
       const moved = any ? null : movedStore(req.params.slug);
-      if (moved) return res.redirect(301, `/s/${moved}`);
+      if (moved) return movedTo(res, `/s/${moved}`);
       if (!any) return notFoundPage(res);
       return any.status === 'active' ? next() : goneStorePage(res);
     }
@@ -649,23 +674,34 @@ if (fs.existsSync(config.webDist)) {
     '/about': ['عن تويست | سوق الملابس أونلاين', 'تويست سوق أونلاين بيجمع محلات الملابس في مكان واحد. اطلب من بيتك، ادفع عند الاستلام، وإحنا نوصّلك.', 'عن تويست'],
     '/categories': ['كل أقسام الملابس والأزياء في بنها | Twist', 'تصفّح كل أقسام تويست: حريمي ورجالي وأطفال وأحذية وشنط وإكسسوارات من محلات بنها، واطلب أونلاين بسهولة.', 'كل الأقسام'],
     '/services': ['خدمات تويست: بحث بصورة وتصميم خاص | Twist بنها', 'خدمات تويست غير التسوّق العادي: مساعدة الستايل تويلا، البحث بصورة، طلب منتج مش لاقيه، تصميم خاص وتتبّع الطلب.', 'خدمات تويست'],
-    '/custom-design': ['تصميم ملابس حسب الطلب في بنها | Twist', 'أي تصميم ملابس في دماغك بيتنفّذ لك: يونيفورم وتيشيرتات وفساتين وأكتر. ابعت فكرتك أو صورتك لتويست بنها ونتواصل معاك.', 'تصميم ملابس حسب الطلب'],
-    '/jihaz': ['جهاز العروسة من تويست | اختاري كل حاجة من مكانك', 'اكتبي اللي محتاجاه في جهازك وميزانيتك، وتويست تجهّزلك اختيارات بالصور والأسعار على قد ميزانيتك، وانتي تختاري من بيتك.', 'جهاز العروسة'],
     '/legal/privacy': ['الخصوصية وحماية البيانات | Twist بنها', 'تفاصيل الخصوصية وحماية بياناتك على منصة تويست بنها، وإزاي تتواصل معانا بخصوصها.', 'الخصوصية وحماية البيانات'],
     '/legal/terms': ['الشروط والأحكام | Twist بنها', 'شروط وأحكام استخدام منصة تويست بنها للتسوق من محلات الملابس أونلاين.', 'الشروط والأحكام'],
+  };
+  /** «تصميم خاص», «جهاز العروسة», «مش لاقيها»: the page's own guide is in the first HTML too, word for word what the visitor reads at the bottom of the page. */
+  const servicePage = (s) => {
+    const path = Object.keys(SERVICE_PAGES).find((k) => SERVICE_PAGES[k] === s); const url = `${SITE_ORIGIN}${path}`;
+    const guide = s.sections.map((x) => `<h2>${esc(x.h)}</h2>${x.p ? `<p>${esc(x.p)}</p>` : ''}<ul>${x.list.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>`).join('') + s.faq.map(([ask, answer]) => `<h3>${esc(ask)}</h3><p>${esc(answer)}</p>`).join('');
+    const html = withSeo(readIndexHtml(), { title: s.title, description: s.description, url, image: `${SITE_ORIGIN}/brand/twist-share.png`, h1: s.h1, intro: s.description }).replace(`<p>${esc(s.description)}</p><nav>`, `<p>${esc(s.description)}</p>${guide}<nav>`);
+    return withLd(html, [
+      { '@context': 'https://schema.org', '@type': 'Service', name: s.h1, description: s.description, url, areaServed: { '@type': 'Country', name: 'Egypt' }, provider: { '@id': `${SITE_ORIGIN}/#organization` } },
+      { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: s.faq.map(([ask, answer]) => ({ '@type': 'Question', name: ask, acceptedAnswer: { '@type': 'Answer', text: answer } })) },
+      { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [['الرئيسية', `${SITE_ORIGIN}/`], ['خدمات تويست', `${SITE_ORIGIN}/services`], [s.name, url]].map(([name, item], i) => ({ '@type': 'ListItem', position: i + 1, name, item })) },
+    ]);
   };
   app.get('*', (req, res) => {
     const hit = APP_SHELLS.find(([re]) => re.test(req.path));
     if (/\.[a-z0-9]{2,5}$/i.test(req.path) && !/^\/(s|c|a|look|track)\//.test(req.path)) return res.status(404).type('text/plain').send('Not found'); // a missing file (image, script...) is not an HTML page
     if (!hit && req.path !== '/' && !KNOWN_APP_ROUTES.test(req.path)) return notFoundPage(res); // unknown URL: real 404 + noindex
     if (!hit && req.path === '/') {
-      const homeHtml = readIndexHtml(true).replace('<div id="root"></div>', '<div id="root"><div style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap"><h1>كل محلات الملابس في بنها في مكان واحد</h1><p>تويست (Twist) بنها: اكتشف الموضة، قارن الأسعار واطلب أونلاين من محلات الملابس.</p><nav><a href="/stores">محلات الملابس في بنها</a> <a href="/categories">كل الأقسام</a>' + linkList(sectionLinks()) + '</nav></div></div>');
+      const homeHtml = readIndexHtml(true).replace('<div id="root"></div>', '<div id="root"><div style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap"><h1>كل محلات الملابس في بنها في مكان واحد</h1><p>تويست (Twist) بنها: اكتشف الموضة، قارن الأسعار واطلب أونلاين من محلات الملابس.</p><nav><a href="/stores">محلات الملابس في بنها</a> <a href="/categories">كل الأقسام</a> ' + SERVICE_LINKS + linkList(sectionLinks()) + '</nav></div></div>');
       return res.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=1800').type('html').send(homeHtml);
     }
     if (!hit) {
       // any other app page must not claim the home page as its canonical (index.html's default): point it at itself, query stripped
       const self = `${SITE_ORIGIN}${req.path === '/' ? '/' : req.path.replace(/\/+$/, '')}`;
       const generic = readIndexHtml().replace(/<link rel="canonical" href="[^"]*"\s*\/>/, `<link rel="canonical" href="${esc(self)}" />`).replace(/<meta property="og:url" content="[^"]*"\s*\/>/, `<meta property="og:url" content="${esc(self)}" />`);
+      const service = SERVICE_PAGES[req.path.replace(/\/+$/, '').replace(/^\/custom-design\/new$/, '/custom-design')]; // the drawing screen is the same page with the designer open
+      if (service) return res.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=1800').type('html').send(servicePage(service));
       const own = APP_PAGE_SEO[req.path.replace(/\/+$/, '')];
       if (own) return res.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=1800').type('html').send(withSeo(readIndexHtml(), { title: own[0], description: own[1], url: self, image: `${SITE_ORIGIN}/brand/twist-share.png`, h1: own[2], intro: own[1], links: req.path.startsWith('/categories') ? sectionLinks() : undefined }));
       return res.set('Cache-Control', 'no-cache').type('html').send(generic);

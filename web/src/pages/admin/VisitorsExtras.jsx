@@ -16,7 +16,7 @@ const ago = (s) => {
   return `من ${fmtNum(Math.round(m / 1440))} يوم`;
 };
 const HEAT = { hot: ['سخن 🔥', 'bg-red-50 text-red-700'], warm: ['دافي', 'bg-amber-50 text-amber-800'], cold: ['بارد', 'bg-fg/[0.07] text-muted'] };
-const SRC = { push: 'إشعار', whatsapp: 'واتساب', instagram: 'إنستجرام', facebook: 'فيسبوك', tiktok: 'تيك توك', youtube: 'يوتيوب', google: 'جوجل', direct: 'مباشر', other: 'تاني' };
+const SRC = { app: 'الأبلكيشن', push: 'إشعار', whatsapp: 'واتساب', instagram: 'إنستجرام', facebook: 'فيسبوك', tiktok: 'تيك توك', youtube: 'يوتيوب', google: 'جوجل', direct: 'مباشر', other: 'تاني' };
 const Empty = ({ children }) => <p className="py-4 text-center text-sm text-muted">{children}</p>;
 
 /* ───────── automatic reminder settings ───────── */

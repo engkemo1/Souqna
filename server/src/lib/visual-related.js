@@ -20,6 +20,25 @@ export const UNTYPED_PENALTY = 0.045;
 /** a product of an UNRELATED family stays searchable (the detected family is a guess), with a bigger penalty and `soft: true` (never used for the «closest» lists) */
 export const OTHER_PENALTY = 0.07;
 
+/**
+ * What do the most similar products in the shops call it? A photo classifier that only knows general words reads a folded white shirt as
+ * «accessories»; its nearest neighbours in the catalogue are shirts. near: [{ id, score }] best first, familyOf: id → family | null.
+ * → { family, share } or null when the neighbours disagree (then the classifier's guess stands).
+ */
+export function neighbourFamily(near, familyOf, { minScore = 0.7, window = 0.08, max = 8, minShare = 0.6 } = {}) {
+  const top = near[0]?.score;
+  if (!(top >= minScore)) return null;
+  const votes = new Map(); let total = 0;
+  for (const x of near.filter((n) => n.score >= top - window).slice(0, max)) {
+    const f = familyOf(x.id); if (!f) continue;
+    const w = 1 + (x.score - (top - window)) / window; // the closest neighbour counts twice as much as the farthest
+    votes.set(f, (votes.get(f) || 0) + w); total += w;
+  }
+  if (!total) return null;
+  const [family, w] = [...votes].sort((a, b) => b[1] - a[1])[0];
+  return w / total >= minShare ? { family, share: w / total } : null;
+}
+
 /** names that say "this is a matching set" (ترنج / طقم / سوت / سلوبيت / بدلة …) */
 const SET_NAME = /(طقم|ترنج|ترينج|تريننج|سوت|بدل[ةه]|سلوبيت|تراك\s?سوت|تراك|مجموع[ةه]|two[\s-]?piece|track\s?suit|jogging\s?suit|\bset\b|\bsuit\b|co-?ord)/i;
 export const isSetName = (row) => SET_NAME.test(`${row?.name_ar || ''} ${row?.name_en || ''}`);

@@ -9,6 +9,8 @@ import 'package:provider/provider.dart';
 import '../push/push_service.dart';
 import '../state/cart.dart';
 import '../util/app_links.dart';
+import '../util/app_update.dart';
+import '../util/journey.dart';
 
 import '../theme.dart';
 import '../widgets/push_banner.dart';
@@ -49,11 +51,22 @@ class _MainShellState extends State<MainShell> {
       if (url.startsWith('/')) {
         openAppLink(context, url);
       } else {
-        setState(() => _index = _pages.length - 1);
+        _show(_pages.length - 1);
       }
     }).then((s) => _disposed ? s?.cancel() : _openSub = s);
     _listenLinks();
     shellPage.addListener(_onShellPage);
+    Journey.page(_paths[0]);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) askToUpdate(context);
+    });
+  }
+
+  static const _paths = ['/', '/categories', '/services', '/account']; // the website's addresses of [_pages]
+
+  void _show(int page) {
+    if (page != _index) Journey.page(_paths[page]);
+    setState(() => _index = page);
   }
 
   /// A link asked for one of the bottom-bar pages.
@@ -61,7 +74,7 @@ class _MainShellState extends State<MainShell> {
     final page = shellPage.value;
     if (page == null || !mounted) return;
     shellPage.value = null;
-    setState(() => _index = page);
+    _show(page);
   }
 
   /// Website links (a WhatsApp / push cart link) open in the app when it is installed.
@@ -123,7 +136,7 @@ class _MainShellState extends State<MainShell> {
         onTap: (i) {
           final page = _items[i].page;
           if (page != null) {
-            setState(() => _index = page);
+            _show(page);
             return;
           }
           Navigator.of(context)

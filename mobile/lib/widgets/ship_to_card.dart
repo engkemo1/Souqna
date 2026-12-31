@@ -5,9 +5,11 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../config/contact.dart';
 import '../data/repository.dart';
 import '../state/saved.dart';
 import '../theme.dart';
+import '../util/app_links.dart';
 import '../util/egypt_areas.dart';
 import '../util/format.dart';
 
@@ -31,6 +33,40 @@ Future<void> _saveShipTo(String gov, String city) async {
     await (await SharedPreferences.getInstance()).setString(_key, jsonEncode({'gov': gov, 'city': city}));
   } catch (_) {
     // only a convenience
+  }
+}
+
+/// Shown where a place has no fixed delivery price: we do reach you, you risk nothing, and we cancel if the price does not suit you.
+/// No price and no time are promised here. The same words as the website's `ShipByPhone.jsx`.
+class ShipByPhoneNote extends StatelessWidget {
+  const ShipByPhoneNote({super.key, required this.place});
+
+  final String place;
+
+  /// «الجيزة» → «للجيزة», «طنطا» → «لـطنطا».
+  static String _to(String place) => place.startsWith('ال') ? 'لل${place.substring(2)}' : 'لـ$place';
+
+  @override
+  Widget build(BuildContext context) {
+    const ink = Color(0xFF0B4A2B);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+      decoration: BoxDecoration(color: const Color(0xFFEAF7EF), borderRadius: BorderRadius.circular(12)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('أيوه، بنوصّل ${place.isEmpty ? 'لمكانك' : _to(place)}', style: const TextStyle(color: ink, fontWeight: FontWeight.w800, fontSize: 14)),
+          const SizedBox(height: 4),
+          const Text('أكّد طلبك دلوقتي ومش هتدفع حاجة. هنكلمك بسعر الشحن قبل ما نبعته، ولو مش مناسب ليك نلغيه من غير أي مصاريف.', style: TextStyle(color: ink, fontSize: 13, height: 1.6)),
+          TextButton.icon(
+            style: TextButton.styleFrom(padding: EdgeInsets.zero, foregroundColor: ink),
+            onPressed: () => openAppLink(context, Contact.whatsappLink('أهلاً تويست، عاوز أعرف سعر الشحن${place.isEmpty ? '' : ' ${_to(place)}'} قبل ما أطلب.'), external: true),
+            icon: const Icon(Icons.chat_outlined, size: 17),
+            label: const Text('عاوز تعرف السعر الأول؟ اسألنا واتساب', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -230,19 +266,19 @@ class _ShipToCardState extends State<ShipToCard> {
               alignment: AlignmentDirectional.centerStart,
               child: TextButton(onPressed: _price, child: const Text('مقدرناش نجيب السعر. جرّب تاني')),
             )
+          else if (_ready && _known && fee == null)
+            ShipByPhoneNote(place: _city.isNotEmpty ? _city : govName(_gov))
           else
             Text(
-            !_ready
-                ? (areas.isEmpty ? 'اختار مكانك وشوف السعر.' : 'اختار مكانك وشوف السعر. جوه بنها من ${formatEgp(areas.first.$2)}.')
-                : _known && fee == null
-                    ? 'أيوه، بنوصّل لمكانك. كمّل طلبك عادي، وهنتفق معاك على الشحن على الموبايل قبل ما يتحرك. مش هتدفع حاجة دلوقتي.'
-                    : !_known
-                        ? 'بنحسب السعر…'
-                        : fee == 0
-                            ? 'مفيش مصاريف توصيل على طلبك.'
-                            : 'الشحن بيتدفع مرة واحدة: زوّد من نفس المحل والسعر زي ما هو.',
-            style: const TextStyle(color: kMuted, fontSize: 12.5, height: 1.5),
-          ),
+              !_ready
+                  ? (areas.isEmpty ? 'اختار مكانك وشوف السعر.' : 'اختار مكانك وشوف السعر. جوه بنها من ${formatEgp(areas.first.$2)}.')
+                  : !_known
+                      ? 'بنحسب السعر…'
+                      : fee == 0
+                          ? 'مفيش مصاريف توصيل على طلبك.'
+                          : 'الشحن بيتدفع مرة واحدة: زوّد من نفس المحل والسعر زي ما هو.',
+              style: const TextStyle(color: kMuted, fontSize: 12.5, height: 1.5),
+            ),
         ],
       ),
     );

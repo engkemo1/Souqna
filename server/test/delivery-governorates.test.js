@@ -57,6 +57,21 @@ test('suggestions and past agreements are shown to the admin only, and change no
   assert.deepEqual((await call('GET', '/admin/delivery-rates')).json.agreedFees, { Aswan: { last: 120, n: 1 } });
   q.run('DELETE FROM orders WHERE id=?', [id]);
 });
+test('orders waiting for a delivery price: one list for the team, longest wait first, then agreed or cancelled as a whole basket', async () => {
+  const add = (n, g, at, extra = {}) => { const id = insert('orders', { store_id: a, number: `GW-${n}`, track_token: `tok-wait-${n}00`, customer_name: 'منى علي', phone: '01012340000', governorate: 'Sohag', city: 'سوهاج', address: 'شارع', subtotal: 200, discount: 20, total: 180, shipping: 0, status: 'pending', delivery_by: 'platform', delivery_fee_status: 'pending', delivery_group: g, created_at: at, ...extra }); insert('order_items', { order_id: id, product_id: pa, name_ar: `قطعة ${n}`, name_en: 'x', price: 200, qty: 1 }); return id; };
+  const late = add(3, 'w-2', '2026-12-02 10:00:00'); const one = add(1, 'w-1', '2026-12-01 10:00:00'); const two = add(2, 'w-1', '2026-12-01 10:00:00', { store_id: b });
+  let list = (await call('GET', '/admin/orders/waiting-shipping')).json;
+  assert.equal(list.total, 2); assert.deepEqual(list.items.map((x) => x.id), [one, late]); assert.equal(list.items[0].items_total, 360); assert.equal(list.items[0].stores.length, 2); assert.match(list.items[0].pieces, /قطعة 1، قطعة 2/); assert.equal(list.items[0].lastFee, null);
+  assert.equal((await call('PATCH', `/admin/orders/${late}/shipping`, { fee: 125 })).status, 200);
+  list = (await call('GET', '/admin/orders/waiting-shipping')).json;
+  assert.equal(list.total, 1); assert.equal(list.items[0].lastFee, 125, 'what the last customer there agreed to is offered as a start');
+  assert.deepEqual((await call('GET', '/admin/delivery-rates')).json.agreedFees.Sohag, { last: 125, n: 1 });
+  assert.equal((await call('POST', `/admin/orders/${late}/shipping-refused`)).status, 409, 'an agreed one is not cancelled from here');
+  assert.equal((await call('POST', `/admin/orders/${one}/shipping-refused`)).json.cancelled, 2);
+  assert.deepEqual(q.all('SELECT status FROM orders WHERE id IN (?,?)', [one, two]).map((x) => x.status), ['cancelled', 'cancelled']);
+  assert.equal((await call('GET', '/admin/orders/waiting-shipping')).json.total, 0);
+  for (const id of [one, two, late]) q.run('DELETE FROM orders WHERE id=?', [id]);
+});
 test('the order is saved with the same price the shopper saw', async () => {
   const body = { name: 'سارة أحمد', phone: '01012345678', governorate: 'Cairo', city: 'مدينة نصر', address: 'شارع عباس العقاد عمارة 5', expectedShipping: 90, expectedTotal: 490, stores: [{ slug: 'gov-a', items: [{ productId: pa, qty: 1 }] }] };
   const r = await call('POST', '/marketplace/orders', body); assert.equal(r.status, 201, JSON.stringify(r.json));

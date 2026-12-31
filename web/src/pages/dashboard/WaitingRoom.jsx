@@ -1,18 +1,17 @@
 import { useEffect, useState } from 'react';
-import { Check, Clock3, LogOut, MessageCircle, PencilLine, RefreshCw, Send, Store, TriangleAlert } from 'lucide-react';
-import { api } from '../../lib/api.js';
+import { Check, Clock3, LogOut, MessageCircle, PencilLine, RefreshCw, Store, TriangleAlert } from 'lucide-react';
 import { useAuth } from '../../lib/auth.jsx';
 import { useApi } from '../../lib/hooks.js';
 import { useI18n } from '../../lib/i18n.jsx';
 import { relativeTime } from '../../lib/format.js';
-import { CITIES, KINDS, cityName } from '../../lib/storeJoin.js';
+import { PIECES, SELLS_FROM, cityName, hoursText, nameOf } from '../../lib/storeJoin.js';
 import { SALES_WHATSAPP } from '../../config/contact.js';
 import Brand from '../../components/market/Brand.jsx';
 import AppAlertsCard from '../../components/dash/AppAlertsCard.jsx';
 import Button from '../../components/ui/Button.jsx';
 import Skeleton from '../../components/ui/Skeleton.jsx';
-import { Field, Input, Textarea } from '../../components/ui/Field.jsx';
-import { ErrorState, errorMessage, fieldErrors } from '../../components/ui/States.jsx';
+import JoinForm from '../../components/dash/JoinForm.jsx';
+import { ErrorState } from '../../components/ui/States.jsx';
 import { useToast } from '../../components/ui/Toast.jsx';
 import { cx } from '../../components/ui/cx.js';
 
@@ -39,7 +38,9 @@ function Steps({ rejected }) {
 }
 
 function Details({ d }) {
-  const rows = [['المحل', d.storeName], ['صاحب المحل', d.owner], ['الموبايل', d.phone], ['بيبيع', d.kind], ['المدينة', cityName(d.city)], ['العنوان', d.address], ['انستجرام أو فيسبوك', d.instagram], ['ملاحظة', d.note]];
+  const rows = [['المحل', d.storeName], ['صاحب المحل', d.owner], ['بتدخل بـ', d.login], ['الموبايل', d.phone], ['بيبيع', d.kind], ['عدد القطع', nameOf(PIECES, d.pieces)], ['بيبيع من', nameOf(SELLS_FROM, d.sellsFrom)], ['المدينة', cityName(d.city)],
+    ...(d.sellsFrom === 'online' ? [] : [['العنوان', d.address]]), ...(d.sellsFrom === 'street' ? [['الخريطة', d.mapUrl ? 'المكان متحدد' : ''], ['المواعيد', hoursText(d.hours)]] : []),
+    ['صفحة المحل', d.instagram], ...(d.phone2 ? [['رقم تاني', d.phone2]] : []), ...(d.note ? [['ملاحظة', d.note]] : [])];
   return (
     <dl className="divide-y divide-line">
       {rows.map(([k, v]) => (
@@ -52,51 +53,6 @@ function Details({ d }) {
   );
 }
 
-function RequestForm({ d, rejected, onSaved, onCancel }) {
-  const { t } = useI18n();
-  const [f, setF] = useState({ store_name: d.storeName, kind: d.kind, city: d.city, address: d.address, instagram: d.instagram, note: d.note });
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(null);
-  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
-  const fe = { ...fieldErrors(t, error), ...(f.store_name.trim().length < 2 ? { store_name: 'اكتب اسم المحل' } : {}) };
-  const cities = !f.city || CITIES.some(([v]) => v === f.city) ? CITIES : [[f.city, f.city], ...CITIES];
-  const save = async (e) => {
-    e.preventDefault();
-    if (f.store_name.trim().length < 2) return;
-    setBusy(true); setError(null);
-    try { onSaved(await api('/owner/application', { method: 'PUT', body: f })); } catch (x) { setError(x); setBusy(false); }
-  };
-  return (
-    <form onSubmit={save} noValidate className="space-y-4">
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="اسم المحل" error={fe.store_name}><Input value={f.store_name} maxLength={60} onChange={set('store_name')} /></Field>
-        <Field label="المدينة">
-          <select value={f.city} onChange={set('city')} className="h-12 w-full rounded-xl border border-line-strong bg-elevated px-3 text-base">
-            {cities.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </select>
-        </Field>
-      </div>
-      <div>
-        <p className="mb-2 text-sm font-medium">بتبيع إيه؟</p>
-        <div className="flex flex-wrap gap-2">
-          {KINDS.map((k) => (
-            <button key={k} type="button" aria-pressed={f.kind === k} onClick={() => setF({ ...f, kind: f.kind === k ? '' : k })}
-              className={cx('min-h-10 rounded-full border px-3.5 text-sm font-medium transition', f.kind === k ? 'border-brand bg-brand text-white' : 'border-line bg-elevated text-fg/80 hover:bg-secondary')}>{k}</button>
-          ))}
-        </div>
-      </div>
-      <Field label="العنوان" hint="الشارع وأقرب علامة، عشان نعرف نوصلك"><Input value={f.address} maxLength={200} onChange={set('address')} /></Field>
-      <Field label="انستجرام أو فيسبوك المحل"><Input dir="ltr" placeholder="instagram.com/..." value={f.instagram} maxLength={120} onChange={set('instagram')} className="text-start" /></Field>
-      <Field label="حاجة تحب نعرفها؟"><Textarea rows={3} value={f.note} maxLength={400} onChange={set('note')} placeholder="عندك كام قطعة تقريبًا، ومواعيد المحل" /></Field>
-      {error && !Object.keys(fieldErrors(t, error)).length && <p role="alert" className="rounded-xl bg-sale/10 px-4 py-3 text-sm font-medium text-sale">{errorMessage(t, error)}</p>}
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" loading={busy} icon={rejected ? Send : Check}>{rejected ? 'ابعت الطلب تاني' : 'احفظ البيانات'}</Button>
-        {onCancel && <Button type="button" variant="outline" onClick={onCancel}>إلغاء</Button>}
-      </div>
-    </form>
-  );
-}
-
 export default function WaitingRoom() {
   const { store, user, logout, refreshSession } = useAuth();
   const { lang } = useI18n();
@@ -104,11 +60,14 @@ export default function WaitingRoom() {
   const { data, error, reload } = useApi('/owner/application');
   const [fresh, setFresh] = useState(null);
   const [edit, setEdit] = useState(false);
+  const [later, setLater] = useState(false);
   const [checking, setChecking] = useState(false);
   const rejected = store.status === 'rejected';
   const d = fresh?.status === store.status ? fresh : data;
-  const thin = d && (!d.kind || !d.address);
   const canEdit = !user.staffPerm;
+  const missing = d?.missing || [];
+  const steps = canEdit && !rejected && !edit && !later && missing.length > 0; // just signed up, or left it for later: three small steps
+  const editing = canEdit && (rejected || edit);
   useEffect(() => { document.title = 'طلب محلك · Twist'; }, []);
   useEffect(() => { reload(); }, [store.status, store.reviewNote]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -119,8 +78,8 @@ export default function WaitingRoom() {
     if (r?.store?.status === store.status) toast({ title: rejected ? 'الطلب لسه محتاج تعديل' : 'لسه بنراجع الطلب', description: rejected ? 'عدّل البيانات وابعته تاني.' : 'الصفحة دي هتفتح لوحة محلك لوحدها أول ما نوافق.' });
   };
   const saved = async (r) => {
-    setFresh(r); setEdit(false);
-    toast({ title: rejected ? 'طلبك اتبعت تاني' : 'البيانات اتحفظت', description: rejected ? 'هنراجعه ونبلغك.' : undefined, tone: 'success' });
+    setFresh(r); setEdit(false); setLater(true);
+    toast({ title: rejected ? 'طلبك اتبعت تاني' : r.missing.length ? 'البيانات اتحفظت' : 'تمام، بياناتك كاملة', description: rejected || !r.missing.length ? 'هنراجعه ونبلغك.' : undefined, tone: 'success' });
     await refreshSession();
   };
   const name = d?.storeName || store.name?.ar || '';
@@ -150,16 +109,19 @@ export default function WaitingRoom() {
           </section>
           <AppAlertsCard hideWhenDone title="نبلغك أول ما نرد" body="فعّل الإشعارات عشان يوصلك الرد على طلبك، وبعدها كل أوردر جديد، حتى لو الصفحة مقفولة." />
         </div>
-        <section className="rounded-3xl border border-line bg-elevated p-5 sm:p-7">
-          <div className="mb-3 flex items-center justify-between gap-3">
+        <section className={cx('rounded-3xl border border-line bg-elevated p-5 sm:p-7', (steps || editing) && 'order-first lg:order-none')}>
+          {steps && <p className="mb-4 rounded-2xl bg-[#EAF7EF] px-4 py-3 text-sm font-semibold leading-relaxed text-[#115E2D]">طلبك وصلنا. جاوب على كام سؤال صغير عشان نوافق أسرع.</p>}
+          {!steps && <div className="mb-3 flex items-center justify-between gap-3">
             <h2 className="text-lg font-bold">بيانات الطلب</h2>
-            {d && canEdit && !edit && !rejected && <Button size="sm" variant="ghost" icon={PencilLine} onClick={() => setEdit(true)}>{thin ? 'كمّلها' : 'عدّلها'}</Button>}
-          </div>
-          {error && !d ? <ErrorState error={error} onRetry={reload} /> : !d ? <Skeleton className="h-64 w-full rounded-2xl" /> : (rejected || edit) && canEdit ? (
-            <RequestForm key={`${d.status}-${d.times}`} d={d} rejected={rejected} onSaved={saved} onCancel={edit && !rejected ? () => setEdit(false) : null} />
+            {d && canEdit && !edit && !rejected && <Button size="sm" variant="ghost" icon={PencilLine} onClick={() => (missing.length ? setLater(false) : setEdit(true))}>{missing.length ? 'كمّلها' : 'عدّلها'}</Button>}
+          </div>}
+          {error && !d ? <ErrorState error={error} onRetry={reload} /> : !d ? <Skeleton className="h-64 w-full rounded-2xl" /> : steps ? (
+            <JoinForm steps d={d} onSaved={saved} onCancel={() => { setLater(true); setFresh(null); reload(); }} />
+          ) : editing ? (
+            <JoinForm key={`${d.status}-${d.times}`} d={d} rejected={rejected} onSaved={saved} onCancel={edit && !rejected ? () => setEdit(false) : null} />
           ) : (
             <>
-              {thin && canEdit && <p className="mb-2 rounded-2xl bg-[#FFF1E6] px-4 py-3 text-sm font-medium leading-relaxed text-[#9A3412]">كمّل نوع البضاعة والعنوان عشان نوافق أسرع.</p>}
+              {missing.length > 0 && canEdit && <p className="mb-2 rounded-2xl bg-[#FFF1E6] px-4 py-3 text-sm font-medium leading-relaxed text-[#9A3412]">ناقص: {missing.map((m) => m.label).join('، ')}. كمّلهم عشان نوافق أسرع.</p>}
               <Details d={d} />
             </>
           )}

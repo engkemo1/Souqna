@@ -9,6 +9,7 @@ import { notifyBuyer, notifyOrderStatus, notifyOrderDevices } from '../lib/buyer
 import { computeReturn } from '../lib/promotions/returns.js';
 import { refreshAfterReturn } from '../lib/commission.js';
 import { recordReason, cancelReasonKeys, attemptReasonKeys, CANCEL_REASONS, ATTEMPT_REASONS, toConfirm, confirmByBuyer, reasonsReport } from '../lib/order-guard.js';
+import { agreedFees } from '../lib/deliveryRates.js';
 import { assertNoOpenSwap, assertLinesNotSwapping, closeSwapsOnCancel, reportMissing, withdrawMissing, swapsReport } from '../lib/order-swap.js';
 
 /**
@@ -76,6 +77,26 @@ export function adminSetStatus(id, status, note, source = 'admin', reason = null
 
 /** Who still has to confirm (the call list), and why orders are lost. */
 r.get('/orders/to-confirm', h((_req, res) => { const items = toConfirm(); res.json({ total: items.length, red: items.filter((x) => x.trust.level === 'red').length, value: items.reduce((s, x) => s + x.total, 0), items: items.slice(0, 40) }); }));
+/** «مستنيين سعر الشحن»: the place has no fixed price, so the shopper was promised a call before anything moves. The longest wait first; one row per basket. */
+const waitingShipping = () => {
+  const agreed = agreedFees(); const seen = new Map();
+  for (const o of q.all(`SELECT o.id, o.number, o.status, o.customer_name, o.phone, o.governorate, o.city, o.address, o.subtotal-COALESCE(o.discount,0) AS items_total, o.created_at, o.delivery_group, o.track_token, s.name_ar AS store_name,
+      (SELECT GROUP_CONCAT(name_ar, '، ') FROM order_items WHERE order_id=o.id) AS pieces
+    FROM orders o JOIN stores s ON s.id=o.store_id WHERE o.delivery_by='platform' AND o.delivery_fee_status='pending' AND o.status NOT IN ('delivered','cancelled') ORDER BY o.created_at, o.id LIMIT 300`)) {
+    const { store_name: store, delivery_group: g, pieces, ...rest } = o; const key = g || `o${o.id}`; const e = seen.get(key);
+    if (e) { e.items_total += o.items_total; if (!e.stores.includes(store)) e.stores.push(store); e.pieces = [e.pieces, pieces].filter(Boolean).join('، '); } else seen.set(key, { ...rest, stores: [store], pieces: pieces || '', lastFee: agreed[o.governorate]?.last ?? null });
+  }
+  return [...seen.values()];
+};
+r.get('/orders/waiting-shipping', h((_req, res) => { const items = waitingShipping(); res.json({ total: items.length, value: items.reduce((s, x) => s + x.items_total, 0), items: items.slice(0, 40) }); }));
+/** The price did not suit him: the whole basket is cancelled at no cost, as he was promised, and the reason is counted. */
+r.post('/orders/:id/shipping-refused', h((req, res) => {
+  const o = q.get('SELECT id, status, delivery_group, delivery_fee_status FROM orders WHERE id=?', [Number(req.params.id)]); if (!o) throw notFound();
+  if (o.delivery_fee_status !== 'pending' || ['delivered', 'cancelled'].includes(o.status)) throw new AppError(409, 'not_waiting', 'الطلب ده مش مستني سعر شحن.');
+  const ids = o.delivery_group ? q.all("SELECT id FROM orders WHERE delivery_group=? AND status NOT IN ('delivered','cancelled') ORDER BY id", [o.delivery_group]).map((x) => x.id) : [o.id];
+  for (const id of ids) adminSetStatus(id, 'cancelled', null, 'admin', 'shipping_cost');
+  res.json({ ok: true, cancelled: ids.length });
+}));
 /** «قطع خلصت»: who has to choose a replacement, and marking a piece of an order as not there / found after all. */
 r.get('/orders/swaps', h((req, res) => res.json(swapsReport({ days: Math.min(365, Math.max(1, Number(req.query.days) || 30)) }))));
 const orderOf = (req) => { const o = q.get('SELECT * FROM orders WHERE id=?', [Number(req.params.id)]); if (!o) throw notFound(); return o; };

@@ -352,6 +352,10 @@ export function buildQuery(term, { vocab = null, prefix = false } = {}) {
 const SOFT_WORDS = new Set(['اسود', 'ابيض', 'احمر', 'ازرق', 'اخضر', 'اصفر', 'بيج', 'رمادي', 'بني', 'وردي', 'برتقالي', 'بنفسجي', 'كحلي', 'نبيتي', 'بمبي', 'فضي', 'دهبي', 'ذهبي', 'جلد', 'قطن', 'صوف', 'كتان', 'لينن', 'بوليستر', 'جينز مستورد', 'مستورد', 'تركي', 'جديد', 'احدث', 'شيك', 'حلو', 'جميل', 'رخيص', 'غالي', 'كبير', 'صغير', 'سايز', 'مقاس', 'مقاسات', 'black', 'white', 'red', 'blue', 'green', 'beige', 'brown', 'pink', 'yellow']);
 const SOFT_MARKERS = ['رجالي', 'حريمي', 'اطفال', '=ولد', '=بنت', 'اسود', 'ابيض', 'احمر', 'ازرق', 'كحلي', 'اخضر', 'زيتي', 'كاكي', 'اصفر', 'خردل', 'بيج', 'اوف وايت', 'رمادي', 'بني', 'وردي', 'برتقالي', 'بنفسجي', 'عنابي', 'ذهبي', 'فضي', 'جملي', 'تركواز', 'منت', 'جلد', 'كتان', 'قطن', 'صوف', 'ليكرا', 'دانتيل', 'شبك', 'بوليستر', 'فيسكوز', 'مقلم', 'كاروهات', 'منقوش', 'ورد', 'منقط', 'ساده', 'واسع', 'اوفر سايز', 'سليم', 'مستقيم'];
 const SOFT_GROUPS = new Set(GROUPS.map((g, i) => ({ g, i })).filter(({ g }) => g.some((v) => SOFT_MARKERS.includes(v))).map(({ i }) => i));
+/** Groups that say WHAT the thing is (a bag, a dress, a watch…), not how it looks. */
+const TYPE_MARKERS = new Set(['تيشرت', 'سويت شيرت', 'هودي', 'جاكيت', 'قميص', 'بلوفر', 'بلوزه', 'بدله', 'فستان', 'بنطلون', 'جينز', 'شورت', 'ترنج', 'شروال', 'بيجامه', 'لانجيري', 'روب', 'بوكسر', 'شراب', 'كوتشي', 'شبشب', 'بوت',
+  'طرحه', 'عبايه', 'اسدال', 'جلابيه', 'شنطه', 'عطر', 'محفظه', 'حزام', 'كرافته', 'ساعه', 'نظاره', 'كاب', 'كوفيه', 'سوت', 'جونله', 'مايوه', 'كوت', 'فيست', 'كارديجان', 'ليجن', 'جمبسوت', 'تونيك']);
+const TYPE_GROUPS = new Set(GROUPS.map((g, i) => (TYPE_MARKERS.has(g[0]) ? i : -1)).filter((i) => i >= 0));
 const isSoft = (tk) => SOFT_WORDS.has(tk.raw) || (tk.groups || []).some((gi) => SOFT_GROUPS.has(gi));
 
 /** Pre-compute the searchable text of a product row once (cached by the caller). */
@@ -378,7 +382,7 @@ const has = (hay, alt) => {
  * Find the products matching the tokens. `lookup` = { depts, cats, stores } (arrays of {slug|id, names…}) so a word like "حذاء" also finds
  * everything filed under that section. The search starts strict and widens only when nothing matches:
  *   1 every word in a name / section / category / store · 2 …or in a description · 3 drop the "describing" words (colour, material, who it is for)
- *   · 4 at least one word.
+ *   · 4 at least one word (the products that ARE the thing asked for come first: «شنط خرز» shows bags before a beads toy).
  * `lookup.kinds` (optional) = Map(section -> [{ v, find }]): a section of several kinds («بلوزات وتيشيرتات وقمصان»). A word that names one of its kinds finds the
  * rows of that kind (`row.kind`) only, not everything in the section.
  * Returns { level, hits: [{id, score}] } best first.
@@ -407,6 +411,10 @@ export function matchProducts(tokens, rows, lookup) {
     return [best, desc];
   };
   const scored = rows.map((row) => ({ id: row.id, per: tokens.map((_, ti) => hit(row, ti)) }));
+  // Loose results only: the row is the kind of thing that was asked for (its first words, section or category say so), not one that merely mentions it («سوت بشنطة»).
+  const typeAt = tokens.map((tk, i) => ((tk.groups || []).some((gi) => TYPE_GROUPS.has(gi)) ? i : -1)).filter((i) => i >= 0);
+  const isTheThing = (row) => typeAt.some((ti) => sets[ti].some((st) => (row.lead1 && has(row.lead1, st.alt)) || (row.department && st.depts.has(row.department)) || (row.category !== null && st.cats.has(row.category))));
+  const byId = new Map(rows.map((r) => [r.id, r]));
   const total = (x) => x.per.reduce((a, [b, d]) => a + (b || d), 0);
   const run = (level) => {
     const soft = tokens.map(isSoft);
@@ -416,7 +424,7 @@ export function matchProducts(tokens, rows, lookup) {
       if (level === 2) return x.per.every(([b, d]) => b > 0 || d > 0);
       if (level === 3) return soft.some(Boolean) && x.per.every(([b, d], i) => !core[i] || b > 0 || d > 0);
       return x.per.some(([b, d]) => b > 0 || d > 0);
-    }).map((x) => ({ id: x.id, score: total(x) + (level === 4 ? 0 : 0) }));
+    }).map((x) => ({ id: x.id, score: total(x) + (level === 4 && typeAt.length && isTheThing(byId.get(x.id)) ? 20 : 0) }));
   };
   for (let level = 1; level <= 4; level++) {
     if (level === 4 && tokens.length < 2) break;

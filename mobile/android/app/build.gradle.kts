@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -5,6 +7,14 @@ plugins {
     // Firebase: reads google-services.json (both app ids are in it).
     id("com.google.gms.google-services")
 }
+
+// The upload key for Google Play: android/key.properties (never in git, see docs/google-play.md). Without it a release is signed with the debug key,
+// which runs on your own phone but Google Play refuses.
+val uploadKey = Properties().apply {
+    val file = rootProject.file("key.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+val hasUploadKey = uploadKey.getProperty("storeFile") != null
 
 android {
     // Kept as-is so MainActivity does not have to move. The install id comes from the flavor below.
@@ -47,11 +57,20 @@ android {
         }
     }
 
+    signingConfigs {
+        if (hasUploadKey) {
+            create("upload") {
+                storeFile = rootProject.file(uploadKey.getProperty("storeFile"))
+                storePassword = uploadKey.getProperty("storePassword")
+                keyAlias = uploadKey.getProperty("keyAlias")
+                keyPassword = uploadKey.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: replace with a real release signing config before publishing to the stores.
-            // Debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (hasUploadKey) "upload" else "debug")
         }
     }
 }

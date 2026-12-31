@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/bilingual.dart';
 import '../models/media.dart';
 import '../models/product.dart';
+import '../util/journey.dart';
 
 /// One basket line. Only ids and quantities go to the server; prices come from /quote.
 class CartLine {
@@ -19,9 +20,12 @@ class CartLine {
     this.color,
     this.colorName,
     this.size,
+    this.price,
     this.qty = 1,
   });
 
+  /// The price when it was added: only for the reminder of a basket left behind, never what is charged.
+  final num? price;
   final String storeSlug;
   final String storeName;
   final int productId;
@@ -53,6 +57,7 @@ class CartLine {
         if (color != null) 'color': color,
         if (colorName != null) 'colorName': colorName,
         if (size != null) 'size': size,
+        if (price != null) 'price': price,
         'qty': qty,
       };
 
@@ -74,6 +79,7 @@ class CartLine {
       color: raw['color'] is String ? raw['color'] as String : null,
       colorName: raw['colorName'] is String ? raw['colorName'] as String : null,
       size: raw['size'] is String ? raw['size'] as String : null,
+      price: raw['price'] is num ? raw['price'] as num : null,
       qty: qty is int ? qty.clamp(1, CartState.maxQty).toInt() : 1,
     );
   }
@@ -99,6 +105,7 @@ List<CartLine> cartLinesFromReorder(Map<String, dynamic> j) {
         variantId: l['variantId'] is num ? (l['variantId'] as num).toInt() : null,
         color: l['color'] is String ? l['color'] as String : null,
         size: l['size'] is String ? l['size'] as String : null,
+        price: l['price'] is num ? l['price'] as num : null,
         qty: l['qty'] is num ? (l['qty'] as num).toInt().clamp(1, CartState.maxQty).toInt() : 1,
       ),
     );
@@ -224,9 +231,11 @@ class CartState extends ChangeNotifier {
       color: color,
       colorName: colorName,
       size: size,
+      price: product.price,
       qty: qty.clamp(1, maxQty).toInt(),
     );
     _merge(line);
+    Journey.cart(storeSlug, line.name, product.price * line.qty);
     _changed();
   }
 

@@ -7,6 +7,7 @@ import { ask } from '../../lib/ask.js';
 import { formatMoney } from '../../lib/format.js';
 import { areasFor, feeFor, readShipTo, saveShipTo } from '../../lib/shipTo.js';
 import { cx } from '../ui/cx.js';
+import ShipByPhone from './ShipByPhone.jsx';
 
 const OTHER = '__other';
 const box = 'h-11 min-w-0 flex-1 rounded-xl border border-line-strong bg-elevated px-3 text-[15px] font-semibold text-fg outline-none focus:border-ring';
@@ -75,14 +76,13 @@ export default function ShipTo({ stores = null, value = null, onChange = null, o
           </select>
         )}
       </div>
-      <p className="mt-2.5 text-[13px] leading-5 text-muted">
+      {ready && !failed && fee === null ? <ShipByPhone className="mt-3" place={place.city || (ar || near ? t(`gov.${place.governorate}`) : place.governorate)} /> : <p className="mt-2.5 text-[13px] leading-5 text-muted">
         {!ready ? (ar ? `اختار مكانك وشوف السعر${from ? `. جوه بنها من ${formatMoney(from, lang)}` : ''}.` : 'Choose your place to see the price.')
           : failed ? <>{ar ? 'مقدرناش نجيب السعر دلوقتي. ' : 'We could not get the price. '}<button type="button" className="min-h-11 font-bold text-brand underline" onClick={() => setAgain((n) => n + 1)}>{ar ? 'جرّب تاني' : 'Try again'}</button></>
           : fee === undefined ? (ar ? 'بنحسب السعر…' : 'Getting the price…')
           : fee === 0 ? (ar ? 'مفيش مصاريف توصيل على طلبك.' : 'No delivery cost on this order.')
-          : fee === null ? (ar ? 'أيوه، بنوصّل لمكانك. كمّل طلبك عادي، وهنتفق معاك على الشحن على الموبايل قبل ما يتحرك. مش هتدفع حاجة دلوقتي.' : 'Yes, we deliver to you. Order as usual and we agree on delivery by phone before anything moves. Nothing to pay now.')
             : (ar ? 'الشحن بيتدفع مرة واحدة: زوّد من نفس المحل والسعر زي ما هو.' : 'You pay delivery once: add more from the same shop at no extra delivery.')}
-      </p>
+      </p>}
     </section>
   );
 }

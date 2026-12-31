@@ -11,8 +11,9 @@ import 'app_states.dart';
 
 /// Stars + how the size fit + comment + up to 3 photos for one delivered item (the website's review form).
 /// Returns true when the review was published.
-Future<bool> showReviewSheet(BuildContext context, {required String token, required TrackedItem item}) async {
-  final sent = await showModalBottomSheet<bool>(
+/// The answer: null = closed without sending; else the thank-you coupon, or an empty map.
+Future<Map<String, dynamic>?> showReviewSheet(BuildContext context, {required String token, required TrackedItem item}) async {
+  final sent = await showModalBottomSheet<Map<String, dynamic>>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
@@ -20,7 +21,7 @@ Future<bool> showReviewSheet(BuildContext context, {required String token, requi
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
     builder: (_) => _ReviewSheet(token: token, item: item),
   );
-  return sent == true;
+  return sent;
 }
 
 class _ReviewSheet extends StatefulWidget {
@@ -74,7 +75,7 @@ class _ReviewSheetState extends State<_ReviewSheet> {
       _error = null;
     });
     try {
-      await context.read<Repository>().submitReview(
+      final reward = await context.read<Repository>().submitReview(
             widget.token,
             productId: productId,
             rating: _rating,
@@ -82,7 +83,7 @@ class _ReviewSheetState extends State<_ReviewSheet> {
             fit: _fit,
             photos: _photos,
           );
-      if (mounted) Navigator.of(context).pop(true);
+      if (mounted) Navigator.of(context).pop(reward ?? <String, dynamic>{});
     } catch (e) {
       if (!mounted) return;
       setState(() {

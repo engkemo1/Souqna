@@ -6,11 +6,11 @@ import '../../api/api_client.dart';
 import '../../state/session.dart';
 import '../../theme.dart';
 import '../../util/phone.dart';
-import '../../util/store_join.dart';
 import '../../widgets/app_states.dart';
 import '../../widgets/auth_shell.dart';
 
-/// A shop asks to join: name, shop name, phone, password. It can sign in and follow its request, but adds nothing until Twist approves it.
+/// A shop asks to join: four boxes, and the request is with the team. The rest (what it sells, where, its page) is asked right after, in three
+/// small steps on the waiting screen, so somebody who stops half way has still sent a request we can call about.
 class OwnerRegisterScreen extends StatefulWidget {
   const OwnerRegisterScreen({super.key});
 
@@ -24,8 +24,8 @@ class _OwnerRegisterScreenState extends State<OwnerRegisterScreen> {
   final _store = TextEditingController();
   final _phone = TextEditingController();
   final _password = TextEditingController();
-  final _address = TextEditingController();
-  String _kind = '';
+  final _email = TextEditingController();
+  bool _byEmail = false;
   bool _busy = false;
   bool _hide = true;
   String? _error;
@@ -37,7 +37,7 @@ class _OwnerRegisterScreenState extends State<OwnerRegisterScreen> {
     _store.dispose();
     _phone.dispose();
     _password.dispose();
-    _address.dispose();
+    _email.dispose();
     super.dispose();
   }
 
@@ -61,8 +61,7 @@ class _OwnerRegisterScreenState extends State<OwnerRegisterScreen> {
         'store_name': _store.text.trim(),
         'phone': cleanPhone(_phone.text),
         'password': _password.text,
-        if (_kind.isNotEmpty) 'kind': _kind,
-        if (_address.text.trim().isNotEmpty) 'address': _address.text.trim(),
+        if (_byEmail) 'email': _email.text.trim(),
       });
       // The owner app's root switches to the shop area by itself; close this screen so it shows.
       if (mounted) Navigator.of(context).pop();
@@ -83,7 +82,7 @@ class _OwnerRegisterScreenState extends State<OwnerRegisterScreen> {
   Widget build(BuildContext context) {
     return AuthShell(
       title: 'سجّل محلك على تويست',
-      subtitle: 'ابعت طلبك في دقيقتين. مجاناً، ومن غير بطاقة ائتمان',
+      subtitle: '4 خانات بس وطلبك يوصلنا. مجانًا، ومن غير بطاقة بنكية',
       icon: LucideIcons.store,
       footer: 'فريق تويست بيراجع الطلب خلال ساعات، وأول ما نوافق تقدر تضيف منتجاتك',
       child: Form(
@@ -102,7 +101,7 @@ class _OwnerRegisterScreenState extends State<OwnerRegisterScreen> {
             TextFormField(
               controller: _store,
               textInputAction: TextInputAction.next,
-              decoration: InputDecoration(labelText: 'اسم المحل', prefixIcon: const Icon(LucideIcons.store, size: 19), errorText: _fieldErrors['store_name']),
+              decoration: InputDecoration(labelText: 'اسم المحل', helperText: 'زي ما الزباين تعرفه', prefixIcon: const Icon(LucideIcons.store, size: 19), errorText: _fieldErrors['store_name']),
               validator: (v) => (v == null || v.trim().length < 2) ? 'اكتب اسم المحل' : null,
             ),
             const SizedBox(height: 14),
@@ -113,13 +112,26 @@ class _OwnerRegisterScreenState extends State<OwnerRegisterScreen> {
               autofillHints: const [AutofillHints.telephoneNumber],
               decoration: InputDecoration(
                 labelText: 'رقم الموبايل (واتساب)',
-                helperText: 'هتدخل بيه لوحة المحل',
+                helperText: _byEmail ? 'هنكلمك عليه لو احتجنا حاجة' : 'هتدخل بيه لوحة المحل، وعليه هنكلمك',
                 prefixIcon: const Icon(LucideIcons.phone, size: 19),
                 errorText: _fieldErrors['phone'],
               ),
               validator: (v) => isEgMobile(v ?? '') ? null : 'اكتب رقم موبايل مصري صحيح (11 رقم يبدأ بـ 01)',
             ),
             const SizedBox(height: 14),
+            if (_byEmail) ...[
+              TextFormField(
+                controller: _email,
+                keyboardType: TextInputType.emailAddress,
+                textDirection: TextDirection.ltr,
+                autocorrect: false,
+                textInputAction: TextInputAction.next,
+                autofillHints: const [AutofillHints.email],
+                decoration: InputDecoration(labelText: 'الإيميل', helperText: 'هتدخل بيه لوحة المحل بدل الرقم', prefixIcon: const Icon(LucideIcons.mail, size: 19), errorText: _fieldErrors['email']),
+                validator: (v) => RegExp(r'^\S+@\S+\.\S+$').hasMatch((v ?? '').trim()) ? null : 'اكتب الإيميل صح',
+              ),
+              const SizedBox(height: 14),
+            ],
             TextFormField(
               controller: _password,
               obscureText: _hide,
@@ -137,28 +149,14 @@ class _OwnerRegisterScreenState extends State<OwnerRegisterScreen> {
               validator: (v) => (v == null || v.trim().length < 8) ? 'كلمة السر لازم تكون 8 حروف على الأقل' : null,
               onFieldSubmitted: (_) => _submit(),
             ),
-            const SizedBox(height: 16),
-            const Text('بتبيع إيه؟ (اختياري)', style: TextStyle(fontWeight: FontWeight.w700)),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final k in joinKinds)
-                  ChoiceChip(
-                    label: Text(k),
-                    selected: _kind == k,
-                    selectedColor: kOrange.withValues(alpha: 0.18),
-                    onSelected: (_) => setState(() => _kind = _kind == k ? '' : k),
-                  ),
-              ],
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton(
+                onPressed: _busy ? null : () => setState(() => _byEmail = !_byEmail),
+                child: Text(_byEmail ? 'أدخل برقم الموبايل أسهل' : 'عايز تدخل بإيميل بدل الرقم؟'),
+              ),
             ),
-            const SizedBox(height: 14),
-            TextFormField(
-              controller: _address,
-              maxLength: 200,
-              decoration: const InputDecoration(labelText: 'عنوان المحل (اختياري)', helperText: 'بيخلّينا نوافق أسرع', counterText: '', prefixIcon: Icon(LucideIcons.mapPin, size: 19)),
-            ),
+            if (_fieldErrors.containsKey('phone') || _fieldErrors.containsKey('email')) OutlinedButton(onPressed: _busy ? null : () => Navigator.of(context).pop(), child: const Text('عندك حساب قبل كده. ادخل منه')),
             if (_error != null) AuthError(_error!),
             const SizedBox(height: 22),
             SizedBox(

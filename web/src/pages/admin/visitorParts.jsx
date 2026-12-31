@@ -4,7 +4,7 @@ import { arPlace } from './visitorText.jsx';
 
 /* The pieces the visitors list, the visitor's own panel and the analysis pages share. */
 
-export const SOURCE_AR = { push: 'إشعار على الموبايل', whatsapp: 'واتساب', instagram: 'إنستجرام', facebook: 'فيسبوك', tiktok: 'تيك توك', youtube: 'يوتيوب', google: 'بحث جوجل', direct: 'دخول مباشر', other: 'موقع تاني' };
+export const SOURCE_AR = { app: 'الأبلكيشن', push: 'إشعار على الموبايل', whatsapp: 'واتساب', instagram: 'إنستجرام', facebook: 'فيسبوك', tiktok: 'تيك توك', youtube: 'يوتيوب', google: 'بحث جوجل', direct: 'دخول مباشر', other: 'موقع تاني' };
 export const DEVICE_AR = { mobile: 'موبايل', tablet: 'تابلت', desktop: 'كمبيوتر' };
 export const DEVICE_ICON = { mobile: Smartphone, tablet: Tablet, desktop: Monitor };
 const CAIRO = { timeZone: 'Africa/Cairo' };

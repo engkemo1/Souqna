@@ -15,6 +15,7 @@ import '../util/app_links.dart';
 import '../util/color_name.dart';
 import '../util/delivery_days.dart';
 import '../util/format.dart';
+import '../util/journey.dart';
 import '../util/my_size.dart';
 import '../util/size_label.dart';
 import '../widgets/app_chrome.dart';
@@ -24,8 +25,10 @@ import '../widgets/product_gallery.dart';
 import '../widgets/product_options.dart';
 import '../widgets/product_reviews.dart';
 import '../widgets/product_tile.dart';
+import '../widgets/reserve_sheet.dart';
 import '../widgets/section_header.dart';
 import '../widgets/similar_shelf.dart';
+import '../widgets/size_chart.dart';
 import '../widgets/watch_tile.dart';
 import '../widgets/store_logo.dart';
 import 'cart_screen.dart';
@@ -87,6 +90,7 @@ class _ProductScreenState extends State<ProductScreen> {
     _scroll.addListener(() => _collapsed.value = _scroll.hasClients && _scroll.offset > 300);
     _load();
     _loadExtras();
+    Journey.page('/s/${widget.storeSlug}/p/${widget.productSlug}', widget.card?.name.pick());
   }
 
   @override
@@ -258,6 +262,19 @@ class _ProductScreenState extends State<ProductScreen> {
         content: const Text('اتضاف للسلة'),
         action: SnackBarAction(label: 'افتح السلة', onPressed: _openCart),
       ));
+  }
+
+  void _reserve(ProductDetail p, int qty) {
+    final store = _store;
+    if (store == null) return;
+    if (_sizes(p).isNotEmpty && _size == null) {
+      HapticFeedback.mediumImpact();
+      setState(() => _askSize = true);
+      _scrollTo(_sizesKey);
+      return;
+    }
+    final choice = [if (_color != null) _colorName(p, _color!), if (_size != null) sizeLabel(_size!)].where((s) => s.isNotEmpty).join(' · ');
+    showReserveSheet(context, store: store, product: p, variantId: _variant(p)?.id, qty: qty, choice: choice);
   }
 
   void _openCart() {
@@ -564,6 +581,7 @@ class _ProductScreenState extends State<ProductScreen> {
               ],
             ),
           ],
+          SizeChartButton(product: p, sizes: sizes),
           if (_autoSize != null && _size == _autoSize)
             Padding(padding: const EdgeInsets.only(top: 10), child: Text(mySizeNote(sizeLabel(_size!)), style: const TextStyle(color: kMuted, fontSize: 13, height: 1.4))),
           if (p.buyersFit != null) Padding(padding: const EdgeInsets.only(top: 12), child: _Notice(icon: Icons.straighten_rounded, text: p.buyersFit!, calm: true)),
@@ -581,6 +599,15 @@ class _ProductScreenState extends State<ProductScreen> {
             child: _Notice(
               icon: Icons.local_fire_department_rounded,
               text: left == 1 ? 'متبقي قطعة واحدة بس' : (left == 2 ? 'متبقي قطعتين بس' : 'متبقي $left قطع بس'),
+            ),
+          ),
+        if (!soldOut && (_store?.canReserve ?? false))
+          Padding(
+            padding: const EdgeInsets.only(top: 14),
+            child: OutlinedButton.icon(
+              onPressed: () => _reserve(p, qty),
+              icon: const Icon(LucideIcons.store, size: 18),
+              label: const Text('أو احجزها وجرّبها في المحل'),
             ),
           ),
       ],

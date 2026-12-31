@@ -33,7 +33,7 @@ test('a failed photo search is logged (type + colour, no photo, no IP) and shows
   insert('stores', { owner_id: q.get('SELECT id FROM users').id, slug: 'denim', code: 'D1', name_ar: 'دنيم هاوس', name_en: 'Denim House', status: 'active', hidden: 0 });
   const sid = q.get('SELECT id FROM stores').id;
   insert('products', { store_id: sid, slug: 'p1', name_ar: 'بنطلون جينز أزرق', name_en: 'Blue jeans', price: 500, status: 'active', track_stock: 0 });
-  for (let i = 0; i < 3; i++) { const out = await post(await solid(10, 10, 10), { type: 'bottoms' }); assert.equal(out.noMatch, true); }
+  for (let i = 0; i < 3; i++) { const out = await post(await solid(10 + i * 20, 10, 10), { type: 'bottoms' }); assert.equal(out.noMatch, true); }
   const rows = q.all('SELECT * FROM visual_searches');
   assert.equal(rows.length, 3);
   assert.ok(rows.every((r) => r.family === 'bottoms' && r.color === 'black' && r.found === 0));

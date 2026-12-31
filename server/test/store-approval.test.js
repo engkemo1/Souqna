@@ -8,6 +8,7 @@ import { randomUUID } from 'node:crypto';
 process.env.DB_FILE = path.join(os.tmpdir(), `souqna-store-approval-${randomUUID()}.db`);
 process.env.JWT_SECRET = `store-approval-secret-${randomUUID()}-long-enough`;
 process.env.ADMIN_KEY = `store-approval-admin-${randomUUID()}`;
+process.env.MEDIA_DIR = path.join(os.tmpdir(), `souqna-store-approval-${randomUUID()}`);
 process.env.BCRYPT_ROUNDS = '10';
 
 const { app } = await import('../src/index.js');
@@ -113,4 +114,25 @@ test('activating a waiting shop from the shops list is an approval too', async (
   const st = q.get("SELECT id, slug FROM stores WHERE name_ar='محل 2'");
   assert.equal((await admin('POST', '/stores/bulk', { slugs: [st.slug], action: 'activate' })).body.done, 1);
   assert.equal(q.val('SELECT status FROM stores WHERE id=?', [st.id]), 'active');
+});
+
+test('the request is completed in small steps, and says what is still missing', async () => {
+  const made = await join(5); const tk = made.body.token; const id = made.body.store.id; const put = (b) => call('PUT', '/owner/application', b, tk); const keys = (r) => r.body.missing.map((m) => m.key);
+  const first = await call('GET', '/owner/application', null, tk); assert.deepEqual(keys(first), ['kind', 'pieces', 'where', 'address', 'page']); assert.equal(first.body.login, '01012345675');
+  let r = await put({ kind: 'ملابس حريمي، أحذية', pieces: 'some' }); assert.equal(r.status, 200); assert.equal(r.body.storeName, 'محل 5'); assert.ok(!keys(r).includes('kind'));
+  r = await put({ sells_from: 'street', city: 'طوخ', address: 'شارع المحطة', map_url: 'https://www.google.com/maps?q=30.35,31.2', hours: { open: '11:00', close: '23:00', off: 5 } });
+  assert.deepEqual(keys(r), []); assert.deepEqual(r.body.hours, { open: '11:00', close: '23:00', off: 5 }); assert.equal(r.body.kind, 'ملابس حريمي، أحذية');
+  assert.equal((await put({ map_url: 'https://evil.example/x' })).body.error.fields.map_url, 'map_url_invalid');
+  assert.equal((await put({ phone2: '123' })).body.error.fields.phone2, 'phone_invalid');
+  r = await put({ instagram: 'https://www.facebook.com/mona.store?ref=x', phone2: '٠١١١٢٣٤٥٦٧٨' }); assert.equal(r.body.phone2, '01112345678');
+  assert.deepEqual({ ...q.get('SELECT instagram, facebook FROM stores WHERE id=?', [id]) }, { instagram: null, facebook: 'mona.store' });
+  const item = (await admin('GET', '/applications')).body.items.find((x) => x.id === id); assert.equal(item.sellsFrom, 'street'); assert.equal(item.missing.length, 0); assert.equal(item.instagram, 'https://www.facebook.com/mona.store?ref=x');
+  r = await put({ sells_from: 'home' }); assert.equal(r.body.mapUrl, ''); assert.equal(r.body.hours, null);
+});
+
+test('the logo can be sent while the shop waits, and only then', async () => {
+  const { default: sharp } = await import('sharp'); const png = await sharp({ create: { width: 200, height: 200, channels: 3, background: '#03244D' } }).png().toBuffer();
+  const send = async (tk) => { const f = new FormData(); f.append('file', new Blob([png], { type: 'image/png' }), 'l.png'); const res = await fetch(`http://127.0.0.1:${server.address().port}/api/owner/application/logo`, { method: 'POST', headers: { Authorization: `Bearer ${tk}` }, body: f }); return { status: res.status, body: await res.json() }; };
+  const tk = (await join(6)).body.token; const r = await send(tk); assert.equal(r.status, 200, JSON.stringify(r.body)); assert.ok(r.body.logo);
+  assert.equal((await send(token)).body.error.code, 'already_approved');
 });

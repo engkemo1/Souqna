@@ -5,6 +5,7 @@ import { GOVERNORATES } from '@souqna/shared';
 import { api } from '../../lib/api.js';
 import { useApi } from '../../lib/hooks.js';
 import { useTitle } from '../../lib/useTitle.js';
+import ServiceGuide, { useServiceTitle } from '../../components/market/ServiceGuide.jsx';
 import { useI18n } from '../../lib/i18n.jsx';
 import { formatMoney } from '../../lib/format.js';
 import { shrinkPhoto } from '../../lib/imageTools.js';
@@ -178,6 +179,7 @@ function RequestForm() {
         <Button type="submit" size="lg" full loading={busy}>{t('req.submit')}</Button>
         <p className="text-center text-[13px] text-muted">{t('req.footer')}</p>
       </form>
+      <ArGuide />
     </Shell>
   );
 }
@@ -297,9 +299,12 @@ function RequestTrack({ token }) {
   );
 }
 
+const ArGuide = () => (useI18n().lang === 'ar' ? <ServiceGuide path="/request" /> : null);
+
 export default function Request() {
   const { lang } = useI18n();
-  useTitle(lang === 'ar' ? 'نوفرهالك' : 'Find it for me');
   const { token } = useParams();
+  useTitle(lang === 'ar' ? 'نوفرهالك' : 'Find it for me');
+  useServiceTitle('/request', !token && lang === 'ar'); // the form is found from search engines; one shopper's own request is not
   return token ? <RequestTrack key={token} token={token} /> : <RequestForm />;
 }

@@ -42,6 +42,8 @@ const MEN_STRICT_KEYS = new Set(['tuxedo', 'tie', 'bow_tie', 'pocket_square', 'w
 /**
  * Builds a fast in-memory lookup context for department hierarchy and product knowledge.
  */
+let lastCtx = { deptKey: null, K: null, version: 0 };
+
 export function buildModerationContext(customDeptRows = null) {
   const K = loadKnowledge();
   const deptRows = customDeptRows || q.all('SELECT id, slug, name_ar, name_en, parent_slug, active, visibility FROM departments');
@@ -81,7 +83,11 @@ export function buildModerationContext(customDeptRows = null) {
     return expanded.length ? expanded : [...base].filter((s) => deptsBySlug.get(s)?.active);
   };
 
-  return { K, deptsBySlug, activeDeptSlugs, leafActiveDeptSlugs, candidateSlugs, chainOf, labelOf, rootOf, deptGender, expandStoreSlugs };
+  // Same sections + same knowledge as last time = same version, so the stored analyses below stay valid.
+  const deptKey = JSON.stringify(deptRows);
+  if (deptKey !== lastCtx.deptKey || K !== lastCtx.K) lastCtx = { deptKey, K, version: lastCtx.version + 1 };
+
+  return { version: lastCtx.version, K, deptsBySlug, activeDeptSlugs, leafActiveDeptSlugs, candidateSlugs, chainOf, labelOf, rootOf, deptGender, expandStoreSlugs };
 }
 
 function checkUnclearName(nameAr, nameEn, inferredKey) {
@@ -515,7 +521,37 @@ export function buildSmartFixProposal(p, ctx, analysis) {
     fields,
   };
 }
+/**
+ * Analysing one product takes ~1 ms and the whole catalogue 2-3 s. The admin bell asks for it every 20 s from every open admin tab, and the
+ * server has one thread: the site froze for every visitor each time. The answer only changes when the product, its shop's sections or the
+ * section list change, so it is kept until one of those does. (Everything analyzeProduct reads from the row must be listed here.)
+ */
+const ANALYSIS_FIELDS = ['name_ar', 'name_en', 'description_ar', 'description_en', 'department', 'audience', 'moda_key', 'sizes_json', 'size_list', 'category_name_ar', 'category_name_en',
+  'photo_count', 'primary_quality', 'min_quality', 'variant_count', 'admin_flags', 'admin_flags_json', 'admin_review_status', 'store_departments'];
+const analyses = new Map(); // product id → { sig, value }
+const signature = (p, ctx) => `${ctx.version}|${JSON.stringify(ANALYSIS_FIELDS.map((f) => p[f] ?? null))}`;
+
 export function analyzeProduct(p, ctx = buildModerationContext()) {
+  if (!p.id || !ctx.version) return computeAnalysis(p, ctx);
+  const sig = signature(p, ctx);
+  const hit = analyses.get(p.id);
+  if (hit && hit.sig === sig) return hit.value;
+  const value = computeAnalysis(p, ctx);
+  analyses.set(p.id, { sig, value });
+  return value;
+}
+
+/** Analyses whatever is new or changed in short slices, letting visitors' requests through in between. Await it before reading a whole list. */
+export async function warmAnalyses(rows, ctx, sliceMs = 12) {
+  if (analyses.size > rows.length * 2 + 500) { const live = new Set(rows.map((r) => r.id)); for (const id of analyses.keys()) if (!live.has(id)) analyses.delete(id); }
+  let started = performance.now();
+  for (const row of rows) {
+    analyzeProduct(row, ctx);
+    if (performance.now() - started > sliceMs) { await new Promise((ok) => { setImmediate(ok); }); started = performance.now(); }
+  }
+}
+
+function computeAnalysis(p, ctx) {
   const nameText = `${p.name_ar || ''} ${p.name_en || ''}`.trim();
   const storeDepts = Array.isArray(p.store_departments) ? p.store_departments : decodeDepartments(p.store_departments);
   const storeGenders = new Set(storeDepts.map((s) => ctx.deptGender(s)).filter(Boolean));

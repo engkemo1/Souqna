@@ -120,6 +120,10 @@ class SessionState extends ChangeNotifier {
   Future<void> register(Map<String, dynamic> body) async {
     final session = await _repo.registerStore(body);
     await _apply(session);
+    lastLogin = '${body['email'] ?? body['phone'] ?? ''}'; // the next sign-in asks for the password only
+    try {
+      if (persist) await _storage.write(key: _emailKey, value: lastLogin);
+    } catch (_) {}
   }
 
   /// Quietly re-reads the account: renews the session and notices that the shop was approved, or the role changed.

@@ -11,12 +11,15 @@ import 'state/buyer.dart';
 import 'state/cart.dart';
 import 'state/favorites.dart';
 import 'state/saved.dart';
+import 'util/cart_reminder.dart';
+import 'util/journey.dart';
 import 'util/my_custom_requests.dart';
 
 /// Shopper app (Twist Store). Package: com.twist.souqna
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   final api = ApiClient();
+  Journey.start(api);
   final repo = Repository(api);
   final cart = CartState(storage: SharedPrefsCartStore())..restore();
   final saved = SavedState(storage: PrefsStorage());
@@ -29,6 +32,7 @@ void main() {
   saved.addListener(syncPush);
   buyer.addListener(syncPush); // signing in or out changes whose alerts this phone gets
   privateTokens.addListener(syncPush); // «تصميم خاص» and «جهاز العروسة» pages
+  CartReminder(repo, cart, buyer);
   saved.restore();
   loadPrivateTokens();
   push.init();

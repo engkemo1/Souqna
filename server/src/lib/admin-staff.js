@@ -54,7 +54,7 @@ const RULES = [
   [/^\/(couriers|commission|economics)(\/|$)/, 'finance'],
   [/^\/(overview|today|alerts)(\/|$)/, 'home'],
   [/^\/(deliveries|delivery-runs)(\/|$)/, 'deliveries'],
-  [/^\/orders(\/|$)/, 'orders'],
+  [/^\/(orders|returns)(\/|$)/, 'orders'],
   [/^\/(sourcing|custom-requests|brides|services)(\/|$)/, 'requests'],
   [/^\/(stores|subscriptions|applications)(\/|$)/, 'stores'],
   [/^\/(products|departments|category-aliases|category-migrations|category-requests|category-review|image-library|photos|stories|look-of-day|visual|visual-tags|slug-redirects|broken-links)(\/|$)/, 'catalog'],

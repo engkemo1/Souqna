@@ -109,6 +109,12 @@ export function agreedFees() {
   for (const r of q.all("SELECT governorate AS g, delivery_fee_quote AS fee FROM orders WHERE delivery_fee_quote > 0 AND delivery_fee_status='confirmed' AND status<>'cancelled' GROUP BY COALESCE(delivery_group, id) ORDER BY MAX(id)")) {
     if (GOVERNORATES.includes(r.g)) out[r.g] = { last: r.fee, n: (out[r.g]?.n || 0) + 1 };
   }
+  // agreed on the phone and written by the team («حدّدها» on the order): there is no offer to read, only the note on the order
+  for (const r of q.all(`SELECT o.governorate AS g, (SELECT note FROM order_events e WHERE e.order_id=o.id AND e.note LIKE '@admin: shipping set to %' ORDER BY e.id DESC LIMIT 1) AS note
+      FROM orders o WHERE o.delivery_by='platform' AND o.delivery_fee_status='confirmed' AND o.shipping > 0 AND o.status<>'cancelled' ORDER BY o.id`)) {
+    const fee = Number(/set to (\d+)$/.exec(r.note || '')?.[1]);
+    if (fee > 0 && GOVERNORATES.includes(r.g)) out[r.g] = { last: fee, n: (out[r.g]?.n || 0) + 1 };
+  }
   return out;
 }
 export function saveGovernorateFees(fees) {

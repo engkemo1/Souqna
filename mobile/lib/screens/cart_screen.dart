@@ -8,6 +8,7 @@ import '../state/cart.dart';
 import '../theme.dart';
 import '../util/color_name.dart';
 import '../util/format.dart';
+import '../util/journey.dart';
 import '../util/size_label.dart';
 import '../widgets/app_chrome.dart';
 import '../widgets/app_states.dart';
@@ -57,6 +58,7 @@ class _CartScreenState extends State<CartScreen> {
     if (_cart == null) {
       _cart = context.read<CartState>()..addListener(_refresh);
       _refresh();
+      Journey.page('/market-cart');
       context.read<Repository>().freeShippingOver().then((v) {
         if (mounted) setState(() => _freeOver = v);
       }).catchError((_) {});

@@ -118,7 +118,7 @@ const productOf = (rows) => {
   const ids = [...new Set(rows.flatMap(idsOf))];
   if (!ids.length) return new Map();
   const ph = ids.map(() => '?').join(',');
-  const prods = q.all(`SELECT p.id, p.slug, p.name_ar, p.name_en, p.price, s.slug AS store_slug FROM products p LEFT JOIN stores s ON s.id=p.store_id WHERE p.status='active' AND p.id IN (${ph})`, ids);
+  const prods = q.all(`SELECT p.id, p.slug, p.name_ar, p.name_en, p.price, s.slug AS store_slug FROM products p JOIN stores s ON s.id=p.store_id WHERE p.status='active' AND s.status='active' AND s.hidden=0 AND p.id IN (${ph})`, ids);
   const first = new Map();
   for (const x of q.all(`SELECT product_id, media_id FROM product_media WHERE product_id IN (${ph}) ORDER BY is_primary DESC, position`, ids)) if (!first.has(x.product_id)) first.set(x.product_id, x.media_id);
   const media = mediaMap([...first.values()]);

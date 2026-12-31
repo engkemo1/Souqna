@@ -17,6 +17,7 @@ import { sweepConfirm } from './order-guard.js';
 import { followUpOffers } from './journey-offers.js';
 import { sweepPlatformDaily } from './platform-daily.js';
 import { notifyAdminFcm, notifyOrderFcm } from './fcm.js';
+import { reviewReward } from './return-requests.js';
 
 db.exec(`CREATE TABLE IF NOT EXISTS engage_log (k TEXT PRIMARY KEY, at TEXT NOT NULL DEFAULT (datetime('now')));`);
 
@@ -122,7 +123,8 @@ export function sweepReviews(now = cairoNow(), nowMs = Date.now(), cap = 30) {
       AND NOT EXISTS (SELECT 1 FROM reviews r WHERE r.order_id=oi.order_id AND r.product_id=oi.product_id)`, [o.id]).n;
     mark(k);
     if (!open) continue;
-    const text = `إزاي كانت مشترياتك من ${o.sname}؟ قيّمها في ثواني وساعد غيرك يختار`;
+    const gift = reviewReward();
+    const text = `إزاي كانت مشترياتك من ${o.sname}؟ قيّمها في ثواني وساعد غيرك يختار${gift.on ? `. حط صورة وخد خصم ${gift.value} ج.م على طلبك الجاي` : ''}`;
     let buyerId = o.buyer_id;
     if (!buyerId) {
       if (!accounts) accounts = new Map(q.all('SELECT id, phone FROM buyers').map((b) => [last10(b.phone), b.id]));

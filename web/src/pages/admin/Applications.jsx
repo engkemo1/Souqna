@@ -6,7 +6,8 @@ import { ErrorState, EmptyState } from '../../components/ui/States.jsx';
 import Skeleton from '../../components/ui/Skeleton.jsx';
 import { useToast } from '../../components/ui/Toast.jsx';
 import { usePicker, PickAll, PickBar, PickBox } from '../../components/dash/Picker.jsx';
-import { cityName } from '../../lib/storeJoin.js';
+import SmartImage from '../../components/ui/SmartImage.jsx';
+import { PIECES, SELLS_FROM, cityName, hoursText, nameOf } from '../../lib/storeJoin.js';
 import { tokenStore } from '../../lib/api.js';
 import { adminApi, useAdminApi, fmtDateTime, fmtNum, waLink } from './adminApi.js';
 import { JoinButtons, REASONS, useJoinAnswer, waitedFor } from './joinParts.jsx';
@@ -22,7 +23,7 @@ const pageLink = (v) => { const s = String(v || '').trim(); return /^https?:\/\/
 function Card({ a, pick, answer }) {
   const toast = useToast();
   const page = pageLink(a.instagram);
-  const missing = [!a.kind && 'نوع البضاعة', !a.address && 'العنوان', !a.instagram && 'صفحة المحل'].filter(Boolean);
+  const missing = (a.missing || []).map((m) => m.label);
   const enter = async () => {
     try { const { token } = await adminApi(`/stores/${a.slug}/login-as`, { method: 'POST', body: {} }); tokenStore.set(token); window.open('/dashboard', '_blank'); } catch (x) { toast({ title: x?.message || 'حصل خطأ', tone: 'error' }); }
   };
@@ -30,6 +31,7 @@ function Card({ a, pick, answer }) {
     <div className="flex flex-col rounded-2xl border border-line bg-elevated p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <PickBox pick={pick} id={a.id} label={a.name} />
+        {a.logo && <SmartImage media={a.logo} alt="" ratio="1 / 1" sizes="48px" className="h-12 w-12 shrink-0 rounded-xl border border-line" />}
         <div className="min-w-0 flex-1">
           <p className="break-words text-lg font-bold">{a.name}</p>
           <p className="mt-0.5 flex items-center gap-1.5 text-sm text-muted" title={fmtDateTime(a.appliedAt)}><UserRound className="h-3.5 w-3.5 shrink-0" />{a.owner} · {waitedFor(a.appliedAt)}</p>
@@ -39,14 +41,19 @@ function Card({ a, pick, answer }) {
       <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-sm">
         <a href={`tel:${a.phone}`} className="flex items-center gap-1.5 hover:underline" dir="ltr"><Phone className="h-3.5 w-3.5 text-muted" />{a.phone}</a>
         <span className="flex min-w-0 items-center gap-1.5"><MapPin className="h-3.5 w-3.5 shrink-0 text-muted" /><span className="break-words">{[cityName(a.city), a.address].filter(Boolean).join(' · ')}</span></span>
+        {a.phone2 && <a href={`tel:${a.phone2}`} className="flex items-center gap-1.5 hover:underline" dir="ltr"><Phone className="h-3.5 w-3.5 text-muted" />{a.phone2}</a>}
+        {a.mapUrl && <a href={a.mapUrl} target="_blank" rel="noreferrer" className="font-semibold text-brand hover:underline">افتح الخريطة</a>}
         {a.kind && <span>بيبيع: <b>{a.kind}</b></span>}
+        {a.sellsFrom && <span>من: <b>{nameOf(SELLS_FROM, a.sellsFrom)}</b></span>}
+        {a.pieces && <span>القطع: <b>{nameOf(PIECES, a.pieces)}</b></span>}
+        {a.hours && <span>{hoursText(a.hours)}</span>}
         {a.instagram && <span className="flex min-w-0 items-center gap-1.5" dir="ltr"><Instagram className="h-3.5 w-3.5 shrink-0 text-muted" />{page ? <a href={page} target="_blank" rel="noreferrer" className="break-all text-brand hover:underline">{a.instagram}</a> : <span className="break-all">{a.instagram}</span>}</span>}
         {a.products > 0 && <span className="flex items-center gap-1.5"><Package className="h-3.5 w-3.5 text-muted" />{fmtNum(a.products)} منتج مضاف قبل كده</span>}
       </div>
       {a.note && <p className="mt-3 break-words rounded-xl bg-surface px-3 py-2 text-sm">«{a.note}»</p>}
       {a.status === 'pending' && a.times > 1 && <p className="mt-3 flex items-start gap-2 rounded-xl bg-[#FFF1E6] px-3 py-2 text-sm text-[#9A3412]"><RotateCcw className="mt-0.5 h-4 w-4 shrink-0" />عدّل وبعت تاني{a.lastReason ? `. كنت طلبت: ${a.lastReason}` : ''}</p>}
       {a.reviewNote && <p className="mt-3 rounded-xl bg-sale/10 px-3 py-2 text-sm text-sale">طلبت منه: {a.reviewNote}</p>}
-      {missing.length > 0 && <p className="mt-3 text-[13px] text-muted">ناقص: {missing.join('، ')}</p>}
+      <p className={`mt-3 text-[13px] ${missing.length ? 'text-muted' : 'font-semibold text-[#157337]'}`}>{missing.length ? `ناقص: ${missing.join('، ')}` : 'بياناته كاملة'}</p>
       <div className="mt-auto flex flex-wrap gap-2 pt-4">
         <JoinButtons a={a} answer={answer} />
         <Button variant="ghost" icon={MessageCircle} href={waLink(a.phone, `أهلاً ${String(a.owner || '').split(' ')[0]}، معاك فريق Twist بخصوص طلب انضمام محل «${a.name}».`)} target="_blank" rel="noreferrer">واتساب</Button>
