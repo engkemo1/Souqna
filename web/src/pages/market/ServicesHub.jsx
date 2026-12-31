@@ -11,7 +11,7 @@ const BG = { background: 'radial-gradient(120% 120% at 15% 90%, #274a85 0%, #143
 export default function ServicesHub() {
   const { t, lang } = useI18n();
   const ar = lang === 'ar';
-  useEffect(() => { document.title = `${ar ? 'خدمات تويست' : 'Twist services'} · ${t('app.name')}`; window.scrollTo(0, 0); }, [ar, t]);
+  useEffect(() => { document.title = ar ? 'خدمات تويست: بحث بصورة وتصميم خاص | Twist بنها' : `Twist services · ${t('app.name')}`; window.scrollTo(0, 0); }, [ar, t]);
 
   const items = [
     { key: 'twila', onClick: () => window.dispatchEvent(new CustomEvent('moda:open')), img: '/brand/svc-twila.webp', cta: ar ? 'ابدأ المحادثة' : 'Start chatting', title: ar ? 'تويلا، مساعدة الستايل' : 'Twila, your style assistant' },

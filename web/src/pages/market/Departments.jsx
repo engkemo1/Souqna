@@ -42,7 +42,7 @@ export default function Departments() {
   const covers = useApi('/departments/covers').data?.covers || {};
   const mains = useMemo(() => tops.filter((d) => d.product_count > 0), [tops]);
   const active = mains.find((d) => d.slug === sp.get('d')) || mains[0];
-  useEffect(() => { document.title = ar ? 'الأقسام | تويست' : 'Sections | Twist'; }, [ar]);
+  useEffect(() => { document.title = ar ? 'كل أقسام الملابس والأزياء في بنها | Twist' : 'Sections | Twist'; }, [ar]);
 
   const subs = useMemo(() => {
     if (!active) return [];

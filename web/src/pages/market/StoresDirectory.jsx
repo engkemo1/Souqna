@@ -20,9 +20,9 @@ export default function StoresDirectory() {
   const { data, error, loading, reload } = useApi(path);
 
   useEffect(() => {
-    document.title = `${t('market.allStores')} · ${t('app.name')}`;
+    document.title = lang === 'ar' ? 'كل محلات الملابس في بنها | Twist' : `${t('market.allStores')} · ${t('app.name')}`; // same as the server's: Google reads the title after the scripts
     window.scrollTo(0, 0);
-  }, [t]);
+  }, [t, lang]);
 
   return (
     <div className="min-h-dvh bg-[#F6F8FB] text-[#03244D]">
@@ -31,7 +31,7 @@ export default function StoresDirectory() {
         <section className="container pb-2 pt-6 sm:pt-10" aria-label={t('market.allStores')}>
           {/* one title, one search box, one sort — everything else (back link, badge, offers button, repeated captions) was noise */}
           <div className="flex items-end justify-between gap-3">
-            <h1 className="font-display text-2xl font-black leading-tight sm:text-4xl">{lang === 'ar' ? 'كل المحلات' : 'All stores'}</h1>
+            <h1 className="font-display text-2xl font-black leading-tight sm:text-4xl">{lang === 'ar' ? 'كل محلات الملابس في بنها' : 'All stores'}</h1>
             {data?.stores?.length ? <span className="pb-1 text-sm font-medium text-muted">{lang === 'ar' ? `${new Intl.NumberFormat('ar-EG-u-nu-latn').format(data.stores.length)} محل` : `${data.stores.length} stores`}</span> : null}
           </div>
           <div className="mb-5 mt-4 flex gap-2">

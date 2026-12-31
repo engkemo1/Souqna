@@ -194,12 +194,12 @@ const POLICY_PAGES = {
     <h2>قبل الاستلام</h2>
     <p>تقدر تلغي الطلب قبل ما يخرج للتوصيل بالتواصل معنا.</p>
     <p>رقم التواصل: <a href="tel:+201206928670" dir="ltr">${CONTACT_PHONE}</a></p>` },
-  shipping: { title: 'سياسة الشحن والتوصيل', desc: 'مدة ومصاريف التوصيل على تويست بنها: عادة من يوم لـ ٣ أيام عمل، والمصاريف حسب منطقتك وبتظهر قبل ما تأكد الطلب.', body: `
+  shipping: { title: 'سياسة الشحن والتوصيل', desc: 'مدة ومصاريف التوصيل على تويست بنها: عادة من يوم لـ ٣ أيام عمل، والمصاريف حسب منطقتك وبتعرفها قبل ما طلبك يتحرك.', body: `
     <p>بنوصّل لبنها والقرى والمدن القريبة في القليوبية، وللمحافظات المتاحة وقت الطلب.</p>
     <h2>مدة التوصيل</h2>
     <p>التجهيز من اليوم نفسه لحد يوم، والتوصيل من يوم لـ يومين، يعني عادة من ١ لـ ٣ أيام عمل.</p>
     <h2>مصاريف الشحن</h2>
-    <p>مصاريف الشحن بتختلف حسب منطقتك، وبتظهر لك بالظبط في صفحة إتمام الطلب قبل ما تأكد.</p>
+    <p>مصاريف الشحن بتختلف حسب منطقتك. اختار مكانك في صفحة المنتج أو السلة وشوف السعر قبل ما تأكد. ولو مكانك لسه ملوش سعر محدد، بنتفق معاك على الشحن على الموبايل قبل ما الطلب يتحرك.</p>
     <h2>تتبّع الطلب</h2>
     <p>بعد الطلب بتوصلك حالة طلبك، وتقدر تتابعه من صفحة تتبع الطلب.</p>
     <p>للاستفسار: <a href="tel:+201206928670" dir="ltr">${CONTACT_PHONE}</a></p>` },
@@ -270,8 +270,10 @@ app.get('/feed/google.xml', (_req, res) => {
 
 // category pages worth indexing: only sections that really contain products (empty ones stay reachable for shoppers but are noindex + out of the sitemap)
 const indexableDepartments = () => browsableDepartments().filter((d) => d.product_count > 0);
+// app pages with their own title and text (APP_PAGE_SEO below); the legal ones repeat the policy pages, so they stay out
+const SITEMAP_PAGES = ['categories', 'about', 'services', 'custom-design', 'jihaz'];
 app.get('/sitemap.xml', (_req, res) => {
-  const entries = [{ loc: `${SITE_ORIGIN}/` }, { loc: `${SITE_ORIGIN}/join` }, { loc: `${SITE_ORIGIN}/stores` }, ...Object.keys(POLICY_PAGES).map((k) => ({ loc: `${SITE_ORIGIN}/${k}` }))];
+  const entries = [{ loc: `${SITE_ORIGIN}/` }, { loc: `${SITE_ORIGIN}/join` }, { loc: `${SITE_ORIGIN}/stores` }, ...[...SITEMAP_PAGES, ...Object.keys(POLICY_PAGES)].map((k) => ({ loc: `${SITE_ORIGIN}/${k}` }))];
   entries.push(...indexableDepartments().map((d) => ({ loc: `${SITE_ORIGIN}/c/${encodeURIComponent(publicSlug(d.slug))}` })));
   entries.push(...indexableKinds().map((k) => ({ loc: `${SITE_ORIGIN}${kindPath(k.slug, k.v)}` })));
   const stores = q.all(`SELECT s.slug, (SELECT MAX(p.updated_at) FROM products p WHERE p.store_id=s.id AND p.status='active') AS lastmod FROM stores s
@@ -279,11 +281,16 @@ app.get('/sitemap.xml', (_req, res) => {
     AND EXISTS (SELECT 1 FROM products p WHERE p.store_id=s.id AND p.status='active') ORDER BY s.id LIMIT 49990`);
   entries.push(...stores.map(({ slug, lastmod }) => ({ loc: `${SITE_ORIGIN}/s/${encodeURIComponent(slug)}`, lastmod: isoDate(lastmod) })));
   const remaining = 50000 - entries.length;
-  if (remaining > 0) entries.push(...q.all(`SELECT s.slug AS store_slug, p.slug AS product_slug, p.updated_at AS lastmod FROM products p
-    JOIN stores s ON s.id=p.store_id WHERE p.status='active' AND s.status='active' AND s.hidden=0 AND s.search_indexable=1
-    ORDER BY p.id LIMIT ?`, [remaining]).map(({ store_slug, product_slug, lastmod }) =>
-    ({ loc: `${SITE_ORIGIN}/s/${encodeURIComponent(store_slug)}/p/${encodeURIComponent(product_slug)}`, lastmod: isoDate(lastmod) })));
-  const body = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries.map((e) => `  <url><loc>${xml(e.loc)}</loc>${e.lastmod ? `<lastmod>${e.lastmod}</lastmod>` : ''}</url>`).join('\n')}\n</urlset>`;
+  if (remaining > 0) {
+    const rows = q.all(`SELECT s.slug AS store_slug, p.slug AS product_slug, p.updated_at AS lastmod,
+      (SELECT media_id FROM product_media pm WHERE pm.product_id=p.id ORDER BY pm.is_primary DESC, pm.position LIMIT 1) AS media_id FROM products p
+      JOIN stores s ON s.id=p.store_id WHERE p.status='active' AND s.status='active' AND s.hidden=0 AND s.search_indexable=1
+      ORDER BY p.id LIMIT ?`, [remaining]);
+    const media = mediaMap(rows.map((r) => r.media_id).filter(Boolean)); // the photo of each product, so Google Images finds it
+    entries.push(...rows.map(({ store_slug, product_slug, lastmod, media_id }) => { const base = media.get(media_id)?.base;
+      return { loc: `${SITE_ORIGIN}/s/${encodeURIComponent(store_slug)}/p/${encodeURIComponent(product_slug)}`, lastmod: isoDate(lastmod), image: base ? `${base.startsWith('http') ? '' : SITE_ORIGIN}${base}/original.jpg` : null }; }));
+  }
+  const body = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${entries.map((e) => `  <url><loc>${xml(e.loc)}</loc>${e.lastmod ? `<lastmod>${e.lastmod}</lastmod>` : ''}${e.image ? `<image:image><image:loc>${xml(e.image)}</image:loc></image:image>` : ''}</url>`).join('\n')}\n</urlset>`;
   res.type('application/xml').set('Cache-Control', 'public, max-age=900, stale-while-revalidate=3600').send(body);
 });
 
@@ -452,8 +459,8 @@ if (fs.existsSync(config.webDist)) {
       logNotFound(req);
       return notFoundPage(res);
     }
-    const mediaId = q.get('SELECT media_id FROM product_media WHERE product_id=? ORDER BY is_primary DESC, position LIMIT 1', [item.id])?.media_id;
-    const imageBase = mediaMap([mediaId]).get(mediaId)?.base;
+    const mediaIds = [...new Set(q.all('SELECT media_id FROM product_media WHERE product_id=? ORDER BY is_primary DESC, position LIMIT 6', [item.id]).map((m) => m.media_id))];
+    const mediaOf = mediaMap(mediaIds); const imageBase = mediaOf.get(mediaIds[0])?.base;
     const url = `${SITE_ORIGIN}${req.path}`;
     const sameName = q.get("SELECT COUNT(*) AS n FROM products p JOIN stores s ON s.id=p.store_id WHERE s.slug=? AND p.name_ar=? AND p.status='active'", [req.params.slug, item.name_ar])?.n || 1;
     // same name AND price in the same store (e.g. 3 listings of one dress): number the 2nd, 3rd... so titles/descriptions stay unique
@@ -465,9 +472,14 @@ if (fs.existsSync(config.webDist)) {
     const baseDesc = String(item.seo_description || item.description_ar || '').replace(/\s+/g, ' ').trim();
     const autoDesc = `${item.name_ar}${model} من ${item.store_name_ar} في بنها بسعر ${item.price} ج.م. توصيل خلال ١-٣ أيام. اطلب أونلاين من Twist.`;
     // the same text pasted on several products of the store: start with this product's name and price so every page has its own description
-    const sharedDesc = baseDesc.length >= 70 && !item.seo_description && (q.get("SELECT COUNT(*) AS n FROM products p JOIN stores s ON s.id=p.store_id WHERE s.slug=? AND p.status='active' AND substr(trim(p.description_ar),1,60)=substr(trim(?),1,60)", [req.params.slug, item.description_ar])?.n || 0) > 1;
+    const opening = (x) => String(x || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+    const sharedDesc = baseDesc.length >= 70 && q.all("SELECT substr(COALESCE(NULLIF(p.seo_description,''), p.description_ar), 1, 200) AS d FROM products p JOIN stores s ON s.id=p.store_id WHERE s.slug=? AND p.status='active'", [req.params.slug]).filter((x) => opening(x.d) === opening(baseDesc)).length > 1;
     const description = trunc(sharedDesc ? `${trunc(item.name_ar, 60)}${model} بسعر ${item.price} ج.م. ${baseDesc}` : baseDesc.length >= 70 ? baseDesc : (baseDesc ? `${baseDesc.replace(/[.،]+$/, '')}. ${autoDesc}` : autoDesc));
     const image = imageBase ? `${imageBase.startsWith('http') ? '' : SITE_ORIGIN}${imageBase}/original.jpg` : `${SITE_ORIGIN}/brand/twist-share.png`;
+    const photos = mediaIds.map((id) => mediaOf.get(id)?.base).filter(Boolean).map((b) => `${b.startsWith('http') ? '' : SITE_ORIGIN}${b}/original.jpg`);
+    // the sections above the product (حريمي > فساتين): the way back in the search result, and a link that strengthens the section page
+    const depts = new Map(browsableDepartments().map((d) => [d.slug, d])); const trail = [];
+    for (let d = depts.get(item.department), i = 0; d && i < 10; d = depts.get(d.parent), i++) trail.unshift({ name: d.name.ar, path: kindPath(d.slug) });
     const html = readIndexHtml();
     const inStock = !item.track_stock || item.stock > 0;
     let realAgg = null; // Google only gets the average of REAL published reviews (the products.rating column can hold a starting value)
@@ -479,7 +491,7 @@ if (fs.existsSync(config.webDist)) {
         reviewBody: String(x.comment).slice(0, 400), datePublished: String(x.created_at).slice(0, 10) }));
     } catch { reviewLd = []; }
     const product = {
-      '@context': 'https://schema.org', '@type': 'Product', name: item.name_ar, image: [image], description,
+      '@context': 'https://schema.org', '@type': 'Product', name: item.name_ar, image: photos.length ? photos : [image], description,
       brand: { '@type': 'Brand', name: item.store_name_ar },
       ...(item.sku ? { sku: item.sku } : {}),
       offers: { '@type': 'Offer', url, priceCurrency: 'EGP', price: item.price, priceValidUntil: new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10), itemCondition: 'https://schema.org/NewCondition',
@@ -489,11 +501,10 @@ if (fs.existsSync(config.webDist)) {
       ...(realAgg?.n > 0 ? { aggregateRating: { '@type': 'AggregateRating', ratingValue: Math.round(realAgg.a * 10) / 10, reviewCount: realAgg.n, bestRating: 5, worstRating: 1 } } : {}),
       ...(reviewLd.length ? { review: reviewLd } : {}),
     };
-    const crumbs = { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
-      { '@type': 'ListItem', position: 1, name: 'الرئيسية', item: `${SITE_ORIGIN}/` },
-      { '@type': 'ListItem', position: 2, name: item.store_name_ar, item: `${SITE_ORIGIN}/s/${encodeURIComponent(req.params.slug)}` },
-      { '@type': 'ListItem', position: 3, name: item.name_ar, item: url }] };
-    res.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=1800').type('html').send(withLd(withSeo(html, { title, description, url, image, h1: item.name_ar, intro: description, links: [[`/s/${encodeURIComponent(req.params.slug)}`, item.store_name_ar], ...productLinks(alikeProducts(item.id, item.department))] }), [product, crumbs]));
+    const above = trail.length ? trail : [{ name: item.store_name_ar, path: `/s/${encodeURIComponent(req.params.slug)}` }];
+    const crumbs = { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [{ name: 'الرئيسية', item: `${SITE_ORIGIN}/` }, ...above.map((c) => ({ name: c.name, item: `${SITE_ORIGIN}${c.path}` })), { name: item.name_ar, item: url }]
+      .map((x, i) => ({ '@type': 'ListItem', position: i + 1, name: x.name, item: x.item })) };
+    res.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=1800').type('html').send(withLd(withSeo(html, { title, description, url, image, h1: item.name_ar, intro: description, links: [[`/s/${encodeURIComponent(req.params.slug)}`, item.store_name_ar], ...trail.map((c) => [c.path, c.name]), ...productLinks(alikeProducts(item.id, item.department))] }), [product, crumbs]));
   });
   app.get('/c/:slug/:kind?', (req, res) => {
     const pub = publicSlug(req.params.slug);
