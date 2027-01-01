@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'owner_questions_screen.dart';
 import 'reviews_screen.dart';
 import 'order_detail_screen.dart';
 
@@ -53,6 +54,7 @@ class _OwnerHomeState extends State<OwnerHome> {
       setState(() => _index = keys.contains(want) ? keys.indexOf(want) : 0);
       final id = int.tryParse(RegExp(r'/dashboard/orders/(\d+)').firstMatch('${m.data['url'] ?? ''}')?.group(1) ?? '');
       if (id != null) Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => OrderDetailScreen(orderId: id)));
+      if (url.startsWith('/dashboard/questions')) Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const OwnerQuestionsScreen()));
       if (id == null && '${m.data['url'] ?? ''}'.startsWith('/dashboard/reviews')) Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const OwnerReviewsScreen()));
     }).then((s) => _disposed ? s?.cancel() : _openSub = s);
   }

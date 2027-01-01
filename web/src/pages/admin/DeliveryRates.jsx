@@ -93,6 +93,9 @@ function GovernorateFees({ fees, suggested = {}, agreed = {}, reload }) {
   );
 }
 
+/** '*' with a name is a place around Banha; only '*' without a name is the default price. */
+const isDefaultRate = (r) => r.governorate === '*' && (!r.city || r.city === '*');
+
 export default function DeliveryRates() {
   const { data, error, loading, reload } = useAdminApi('/delivery-rates');
   const toast = useToast();
@@ -149,7 +152,7 @@ export default function DeliveryRates() {
       toast({ title: editing ? 'تم تحديث رسوم المنطقة' : 'تمت إضافة رسوم المنطقة بنجاح' });
       reset(); reload();
     } catch (e) {
-      toast({ tone: 'error', title: e.fields?.city === 'area_taken' ? 'فيه رسوم مسجلة للمنطقة دي بالفعل' : e.message });
+      toast({ tone: 'error', title: e.fields?.city === 'area_taken' ? 'فيه رسوم مسجلة للمنطقة دي بالفعل' : e.fields?.city === 'city_required' ? 'اكتب اسم المنطقة الأول' : e.message });
     }
     setBusy(false);
   };
@@ -208,7 +211,7 @@ export default function DeliveryRates() {
   };
 
   const remove = async (item) => {
-    if (!window.confirm(`حذف رسوم ${item.city || item.governorate}؟`)) return;
+    if (!window.confirm(`حذف رسوم ${isDefaultRate(item) ? 'باقي المناطق (السعر الافتراضي)' : item.city || item.governorate}؟`)) return;
     try {
       await adminApi(`/delivery-rates/${item.id}`, { method: 'DELETE' });
       toast({ title: 'تم حذف سعر المنطقة' }); reload();
@@ -307,15 +310,15 @@ export default function DeliveryRates() {
           <form onSubmit={save} className="space-y-4">
             <Field label="المحافظة">
               <Select value={form.governorate} onChange={(e) => setForm({ ...form, governorate: e.target.value, city: e.target.value === '*' ? '*' : '' })}>
-                <option value="*">باقي المناطق (السعر الافتراضي)</option>
+                <option value="*">{form.governorate === '*' && form.city !== '*' ? 'بنها وحواليها' : 'باقي المناطق (السعر الافتراضي)'}</option>
                 {GOVERNORATES.map((gov) => <option key={gov} value={gov}>{gov}</option>)}
               </Select>
             </Field>
 
-            <Field label="المدينة أو المنطقة" hint={form.governorate === '*' ? 'السعر سيُستخدم للمناطق التي ليس لها سعر محدد' : 'اكتب أي منطقة، شارع، كلية أو معلم (مثلاً: شبرا الخيمة، كفر ابوزكري، مسجد الخضر)'}>
+            <Field label="المدينة أو المنطقة" hint={form.governorate === '*' && form.city === '*' ? 'السعر سيُستخدم للمناطق التي ليس لها سعر محدد' : 'اكتب أي منطقة، شارع، كلية أو معلم (مثلاً: شبرا الخيمة، كفر ابوزكري، مسجد الخضر)'}>
               <PlaceAutocomplete
                 value={form.city === '*' ? '' : form.city}
-                disabled={form.governorate === '*'}
+                disabled={form.governorate === '*' && form.city === '*'}
                 onChange={(v) => setForm({ ...form, city: v })}
                 onSelect={(place) => {
                   setForm((f) => ({
@@ -428,15 +431,15 @@ export default function DeliveryRates() {
                   <MapPin className={`h-4 w-4 shrink-0 ${item.lat != null && item.lng != null ? 'text-brand' : 'text-muted/40'}`} aria-label={item.lat != null && item.lng != null ? 'ليها موقع على الخريطة' : 'من غير موقع على الخريطة'} />
                   <div className="min-w-0 flex-1">
                     <p className="font-medium text-sm">
-                      {item.governorate === '*'
+                      {isDefaultRate(item)
                         ? 'السعر الافتراضي — باقي المناطق'
                         : item.city
-                        ? `${item.city}، ${item.governorate}`
+                        ? `${item.city}، ${item.governorate === '*' ? 'بنها وحواليها' : item.governorate}`
                         : item.governorate}
                     </p>
                     <p className="text-xs text-muted">
                       {item.distanceKm == null ? '' : `${item.distanceKm} كم من بنها · `}
-                      {item.governorate !== '*' || item.city ? (item.lat != null && item.lng != null ? '' : 'من غير موقع · ') : ''}
+                      {!isDefaultRate(item) ? (item.lat != null && item.lng != null ? '' : 'من غير موقع · ') : ''}
                       <span className="font-semibold text-fg">{fmtMoney(item.fee)}</span>
                     </p>
                   </div>

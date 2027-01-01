@@ -17,6 +17,7 @@ export const NAV_GROUPS = [
     { to: '/admin/orders', icon: ShoppingBag, label: 'الطلبات', desc: 'كل أوردرات المنصة. ابحث برقم الطلب أو المحل وافتح التفاصيل.' },
     { to: '/admin/deliveries', icon: Truck, label: 'التوصيل', badge: 'open', desc: 'طلبات التوصيل علينا: الجاهز للاستلام وتعيين المندوب.' },
     { to: '/admin/returns', icon: RefreshCw, label: 'الاستبدال والاسترجاع', badge: 'returns', desc: 'عميل عايز يبدّل أو يرجّع قطعة: وافق أو ارفض ورد عليه، وخصم الشكر للي يقيّم بصورة.' },
+    { to: '/admin/questions', icon: MessagesSquare, label: 'أسئلة العملاء', badge: 'questions', desc: 'عميل سأل تحت منتج: رد عليه إنت أو المحل، والرد بيظهر لكل الناس.' },
     { to: '/admin/sourcing', icon: PackagePlus, label: 'طلبات من برّه', badge: 'sourcing', desc: 'عميل طلب حاجة مش موجودة في بنها: ابعتله السعر وجيبهاله.' },
     { to: '/admin/custom-requests', icon: Shirt, label: 'تصميمات مخصصة', badge: 'custom', desc: 'طلبات تصميم ملابس على الطلب (تخرّج، شركات، سبوع، فساتين…): كلّم العميل واتفق على السعر.' },
     { to: '/admin/brides', icon: Gem, label: 'جهاز العروسة', badge: 'brides', desc: 'عروسة كتبت اللي محتاجاه وميزانيتها: جهّز اختيارات بالصور والأسعار، انشرها على صفحتها، وهي تختار.' },
@@ -87,7 +88,7 @@ export function navSection(to) {
     'delivery-zones': 'network', 'delivery-rates': 'network', 'delivery-people': 'network',
     couriers: 'finance',
     growth: 'analytics', traffic: 'analytics', visitors: 'analytics', insights: 'analytics', reports: 'analytics',
-    reviews: 'reviews', 'stylist-log': 'ai', 'look-review': 'ai', stylist: 'ai',
+    reviews: 'reviews', questions: 'reviews', 'stylist-log': 'ai', 'look-review': 'ai', stylist: 'ai',
     audit: 'system', staff: 'owner',
   };
   if (seg === 'system') { const sec = new URLSearchParams(query).get('section') || 'security'; return sec === 'moda' || sec === 'visual' ? 'ai' : 'system'; }

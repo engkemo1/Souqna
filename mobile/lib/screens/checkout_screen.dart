@@ -22,6 +22,7 @@ import '../util/size_label.dart';
 import '../widgets/app_chrome.dart';
 import '../widgets/app_states.dart';
 import '../widgets/area_suggestions.dart';
+import '../widgets/gift_fields.dart';
 import '../widgets/net_image.dart';
 import '../widgets/ship_to_card.dart';
 import '../widgets/try_sizes_card.dart';
@@ -67,6 +68,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   final _city = TextEditingController();
   final _address = TextEditingController();
   final _notes = TextEditingController();
+  final _gift = GiftDraft();
   final _coupon = TextEditingController();
   final _scroll = ScrollController();
   final _cityFocus = FocusNode();
@@ -200,6 +202,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     for (final c in [_name, _phone, _city, _address, _notes, _coupon]) {
       c.dispose();
     }
+    _gift.dispose();
     _scroll.dispose();
     _cityFocus.dispose();
     super.dispose();
@@ -474,6 +477,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         'city': _city.text.trim(),
         'address': _address.text.trim(),
         'notes': _notes.text.trim(),
+        if (_gift.on) 'gift': _gift.toJson(),
         'shipments': _mixed != null ? _shipMode : 'together',
         if (_needsFee && fee != null && !fee.pending) 'expectedShipping': _shipping.round(),
         'expectedTotal': _total.round(),
@@ -488,7 +492,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             },
         ],
       });
-      await saved.saveCustomer(CustomerDetails(
+      // a gift sent straight to someone: the address is theirs, it does not become this shopper's
+      if (!(_gift.on && _gift.direct)) await saved.saveCustomer(CustomerDetails(
         name: _name.text.trim(),
         phone: phone,
         governorate: _gov,
@@ -631,6 +636,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                             validator: (v) => _egyptPhone.hasMatch(_digits(v?.trim() ?? '')) ? null : 'اكتب رقم موبايل مصري صحيح (11 رقم بيبدأ بـ 01)',
                           ),
                         ]),
+                        const SizedBox(height: 12),
+                        GiftFields(gift: _gift, onChanged: () => setState(() {})),
                         const SizedBox(height: 12),
                         _card('3', 'كود خصم', LucideIcons.ticketPercent, [
                           Row(

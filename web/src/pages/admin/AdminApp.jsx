@@ -92,7 +92,7 @@ function Gate({ onAuthed }) {
 /** Polls for new delivery requests: bell counter, toast, optional sound + browser notification. */
 function useDeliveryAlerts() {
   const toast = useToast();
-  const [counts, setCounts] = useState({ open: 0, ready: 0, services: 0, returns: 0, sourcing: 0, custom: 0, brides: 0, joins: 0, depts: 0, products: 0, wa: 0 });
+  const [counts, setCounts] = useState({ open: 0, ready: 0, services: 0, returns: 0, questions: 0, sourcing: 0, custom: 0, brides: 0, joins: 0, depts: 0, products: 0, wa: 0 });
   const [recent, setRecent] = useState([]);
   const [sound, setSound] = useState(() => { try { return localStorage.getItem('bo.adminSound') !== '0'; } catch { return true; } });
   const since = useRef(null);
@@ -112,7 +112,7 @@ function useDeliveryAlerts() {
       try {
         const d = await adminApi(`/notifications${since.current ? `?since=${encodeURIComponent(since.current)}` : ''}`);
         if (stop) return;
-        setCounts({ open: d.open, ready: d.ready, services: d.servicesNew, returns: d.returnsNew || 0, sourcing: d.sourcingNew, custom: d.customNew || 0, brides: d.bridesNew || 0, joins: d.applicationsNew || 0, depts: d.deptsPending || 0, products: d.productsIssues || 0, wa: d.waUpgradeNew || 0 });
+        setCounts({ open: d.open, ready: d.ready, services: d.servicesNew, returns: d.returnsNew || 0, questions: d.questionsNew || 0, sourcing: d.sourcingNew, custom: d.customNew || 0, brides: d.bridesNew || 0, joins: d.applicationsNew || 0, depts: d.deptsPending || 0, products: d.productsIssues || 0, wa: d.waUpgradeNew || 0 });
         const freshDepts = (d.deptPendingItems || []).filter((x) => !seenDepts.current.has(x.id));
         (d.deptPendingItems || []).forEach((x) => seenDepts.current.add(x.id));
         const freshStores = since.current ? (d.newStores || []) : [];
@@ -125,6 +125,7 @@ function useDeliveryAlerts() {
         if (since.current && d.custom?.length) { for (const cr of d.custom.slice().reverse()) toast({ title: `طلب تصميم مخصص من ${cr.name}`, description: cr.number, tone: 'info', duration: 10000 }); if (soundRef.current) beep(); }
         if (since.current && d.brides?.length) { for (const br of d.brides.slice().reverse()) toast({ title: `جهاز عروسة جديد: ${br.name}`, description: br.number, tone: 'info', duration: 12000 }); if (soundRef.current) beep(); }
         if (since.current && d.returns?.length) { for (const x of d.returns.slice().reverse()) toast({ title: `طلب ${x.kind === 'exchange' ? 'استبدال' : 'استرجاع'} جديد`, description: x.number, tone: 'info', duration: 12000 }); if (soundRef.current) beep(); }
+        if (since.current && d.questions?.length) { for (const x of d.questions.slice().reverse()) toast({ title: `سؤال جديد على منتج من ${x.store_name}`, description: x.body.slice(0, 90), tone: 'info', duration: 12000 }); if (soundRef.current) beep(); }
         if (since.current && d.sourcing?.length) { for (const sr of d.sourcing.slice().reverse()) toast({ title: `طلب من برّه بنها: ${sr.title}`, description: sr.number, tone: 'info', duration: 10000 }); if (soundRef.current) beep(); }
         if (since.current && d.services?.length) {
           for (const sv of d.services.slice().reverse()) toast({ title: `${sv.type === 'design_banner' ? 'طلب تصميم بنر' : sv.type === 'design_cover' ? 'طلب تصميم غلاف' : 'طلب تصوير جديد'} من ${sv.store_name}`, description: sv.type?.startsWith('design') ? 'عايز يشوف أشكال ويختار' : sv.plan === 'monthly' ? 'اشتراك شهري' : 'مرة واحدة', tone: 'info', duration: 10000 });

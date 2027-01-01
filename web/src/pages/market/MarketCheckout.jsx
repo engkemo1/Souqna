@@ -37,6 +37,7 @@ import { sizeWithWord } from '../../lib/childSize.js';
 import { journeyPlace, journeyContact, journeyLog } from '../../lib/journey.js';
 import StickyBuyBar from '../../components/market/StickyBuyBar.jsx';
 import { cleanPhone, typePhone } from '../../lib/phone.js';
+import GiftBox, { EMPTY_GIFT } from '../../components/market/GiftBox.jsx';
 
 const PHONE = /^01[0125][0-9]{8}$/;
 // fills the delivery fields from one of the signed-in shopper's saved addresses (name / phone only when still empty)
@@ -64,6 +65,7 @@ export default function MarketCheckout() {
   // The saved customer can be partial (e.g. only {city}) or hold non-strings from an older build: fill every field so the form never holds undefined (.trim() on it crashed the page).
   const [form, setForm] = useState(() => ({ name: '', phone: '', governorate: 'Qalyubia', city: '', address: '', ...Object.fromEntries(Object.entries(saved && typeof saved === 'object' ? saved : {}).filter(([, v]) => typeof v === 'string')), ...(typeof saved?.city === 'string' && saved.city.trim() ? {} : readShipTo() || {}), notes: '' })); // the place chosen in the basket comes along
   useEffect(() => { if (cart.items.length) markCheckout(true); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const [gift, setGift] = useState(EMPTY_GIFT);
   const { buyer } = useBuyer() || {};
   const [myAddrs, setMyAddrs] = useState([]);
   useEffect(() => {
@@ -231,8 +233,8 @@ export default function MarketCheckout() {
   /** Name each missing field under the field itself and take the shopper to the first one (a general «راجع البيانات» at the bottom left people guessing). */
   const showFieldErrors = (errs) => {
     setFieldErr(errs);
-    const first = ['city', 'address', 'name', 'phone'].find((k) => errs[k]);
-    const el = first && document.getElementById(`co-${first}`);
+    const first = ['city', 'address', 'name', 'phone', 'giftTo', 'giftPhone'].find((k) => errs[k]);
+    const el = first && document.getElementById(`co-${{ giftTo: 'gift-to', giftPhone: 'gift-phone' }[first] || first}`);
     if (el) { el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
   };
   const missingFields = () => {
@@ -240,6 +242,10 @@ export default function MarketCheckout() {
     if (form.name.trim().length < 2) e.name = ar ? 'اكتب اسمك' : 'Enter your name';
     if (!phoneForQuote) e.phone = form.phone.trim() ? (ar ? 'الرقم ناقص أو غلط. لازم 11 رقم ويبدأ بـ 010 أو 011 أو 012 أو 015' : 'Enter all 11 digits, starting with 010, 011, 012 or 015') : (ar ? 'اكتب رقم موبايلك عشان المندوب يكلمك' : 'Enter your mobile so the courier can call you');
     if (form.city.trim().length < 2) e.city = pinCoords ? (ar ? 'اختار منطقتك من الأزرار القريبة من الدبوس، أو اكتبها' : 'Pick your area from the buttons near your pin, or type it') : (ar ? 'اكتب منطقتك أو اختارها من القايمة' : 'Type or choose your area');
+    if (gift.on && gift.way === 'direct') {
+      if (gift.to.trim().length < 2) e.giftTo = ar ? 'اكتب اسم اللي هيستلم' : 'Enter their name';
+      if (!PHONE.test(cleanPhone(gift.phone))) e.giftPhone = ar ? 'اكتب موبايله صح: 11 رقم' : 'Enter their 11-digit mobile';
+    }
     if (form.address.trim().length < 6) e.address = ar ? 'اكتب الشارع ورقم العمارة أو علامة مميزة' : 'Add the street, building or a landmark';
     return e;
   };
@@ -323,12 +329,13 @@ export default function MarketCheckout() {
     journeyPlace(`${form.city.trim()}${form.governorate ? `، ${t(`gov.${form.governorate}`)}` : ''}`, showMap && coords ? 'gps' : 'area'); // admin «رحلة الزوار»: confirmed location of this visitor
     try {
       const result = await api('/marketplace/orders', { method: 'POST', body: {
-        name: form.name.trim(), phone, governorate: form.governorate, city: form.city.trim(), address: withPin(form.address, showMap ? pinCoords : null), notes: form.notes.trim(), shipments: mixedInfo ? shipMode : 'together',
+        name: form.name.trim(), phone, governorate: form.governorate, city: form.city.trim(), address: withPin(form.address, showMap ? pinCoords : null), notes: form.notes.trim(), ...(gift.on ? { gift: { way: gift.way, to: gift.way === 'direct' ? gift.to.trim() : '', phone: gift.way === 'direct' ? cleanPhone(gift.phone) : '', message: gift.message.trim() } } : {}), shipments: mixedInfo ? shipMode : 'together',
         ...(feePending ? {} : { expectedShipping: shipping }), expectedTotal: total,
         stores: groups.map((g) => ({ slug: g.slug, gifts: loadGifts(g.slug), storeNote: (storeNotes[g.slug] || '').trim(), items: g.items.map((l) => ({ productId: l.productId, variantId: l.variantId, color: l.color || null, size: l.size || null, qty: l.qty, ...(tryPick && tryPick.key === `${g.slug}:${l.productId}:${l.variantId || 0}` ? { tryVariantId: tryPick.altVariantId } : {}) })), ...(codes[g.slug] ? { coupon: codes[g.slug] } : {}) })),
       } });
       if (result.rememberToken) { try { const m = JSON.parse(localStorage.getItem('souqna.rb') || '{}'); m[phone] = result.rememberToken; localStorage.setItem('souqna.rb', JSON.stringify(m)); } catch { /* private mode */ } }
-      setSaved({ name: form.name, phone, governorate: form.governorate, city: form.city, address: form.address });
+      if (gift.on && gift.way === 'direct') setSaved((s) => ({ ...s, name: form.name, phone })); // the address is the other person's
+      else setSaved({ name: form.name, phone, governorate: form.governorate, city: form.city, address: form.address });
       journeyLog('order', (result.orders || []).map((o) => o.number).join(', '));
       for (const order of result.orders) rememberOrder({ number: order.number, token: order.trackToken, store: order.store?.[lang] || order.store?.ar || order.storeSlug });
       syncOrderPush(result.orders.map((order) => order.trackToken).filter(Boolean));
@@ -434,6 +441,7 @@ export default function MarketCheckout() {
           <Field id="co-name" error={fieldErr.name} label={ar ? 'الاسم' : 'Name'}><Input autoComplete="name" value={form.name} onChange={set('name')} required minLength={2} /></Field>
           <div className="min-w-0"><Field id="co-phone" error={fieldErr.phone} label={ar ? 'رقم الموبايل' : 'Mobile number'}><Input dir="ltr" type="tel" inputMode="tel" autoComplete="tel" value={form.phone} onChange={set('phone')} required placeholder="01xxxxxxxxx" /></Field>{returning && <span role="status" className="mt-1.5 block text-xs font-medium text-success">{returning.verified ? (ar ? `أهلاً بعودتك ${returning.firstName}! رجّعنا بياناتك من آخر طلب، راجعها وعدّلها لو اتغيّرت.` : `Welcome back ${returning.firstName}! We filled your details from your last order; review and edit if changed.`) : (ar ? `أهلاً ${returning.firstName}! كمّل عنوانك وهيوصلك طلبك.` : `Hi ${returning.firstName}! Add your address and your order is on its way.`)}</span>}</div>
         </div></section>
+        <GiftBox ar={ar} value={gift} onChange={(g) => { setGift(g); clearErr('giftTo'); clearErr('giftPhone'); setError(''); }} errors={fieldErr} />
         <details className="group"><summary className="cursor-pointer list-none rounded-2xl border border-dashed border-line px-4 py-3 text-sm font-medium text-muted">+ {ar ? 'ملاحظات على الطلب (اختياري)' : 'Order notes (optional)'}</summary><div className="mt-3">
         <OrderComments ar={ar} general={form.notes} onGeneral={(v) => { setError(''); setForm((f) => ({ ...f, notes: v })); }}
           stores={groups.map((g) => ({ slug: g.slug, name: g.name?.[lang] || g.name?.ar || g.slug, value: storeNotes[g.slug] || '' }))}

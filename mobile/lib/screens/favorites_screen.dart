@@ -10,7 +10,9 @@ import '../widgets/app_chrome.dart';
 import '../widgets/cart_button.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/net_image.dart';
+import '../widgets/poll_sheet.dart';
 import '../widgets/product_tile.dart';
+import '../widgets/share_list_sheet.dart';
 import '../widgets/quick_add_sheet.dart';
 
 /// "المفضلة": the products the shopper hearted, one row each, with a quick order button.
@@ -49,6 +51,18 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
             )
           : Column(
               children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: Row(
+                    children: [
+                      if (all.length > 1) ...[
+                        Expanded(child: OutlinedButton.icon(onPressed: () => showPollSheet(context), icon: const Icon(LucideIcons.users, size: 17), label: const FittedBox(child: Text('خد رأي صحابك')))),
+                        const SizedBox(width: 10),
+                      ],
+                      Expanded(child: OutlinedButton.icon(onPressed: () => showShareListSheet(context), icon: const Icon(LucideIcons.share2, size: 17), label: const FittedBox(child: Text('ابعت قايمتك')))),
+                    ],
+                  ),
+                ),
                 if (all.length >= 5)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),

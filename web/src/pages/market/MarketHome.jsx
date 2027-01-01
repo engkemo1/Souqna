@@ -30,6 +30,7 @@ import { useCampaigns } from '../../lib/campaigns.js';
 import ProductRail from '../../components/market/ProductRail.jsx';
 import MoreDepartments from '../../components/market/MoreDepartments.jsx';
 import RecentlyViewed from '../../components/market/RecentlyViewed.jsx';
+import WornStrip from '../../components/market/WornStrip.jsx';
 import BuyAgain from '../../components/market/BuyAgain.jsx';
 import SimilarViewed from '../../components/market/SimilarViewed.jsx';
 import StoreStrip from '../../components/market/StoreStrip.jsx';
@@ -177,6 +178,7 @@ export default function MarketHome() {
       </div>}
       <LookOfDay />
       <ProductRail title={t('market.newArrivals')} items={base?.newest} to="/search?sort=newest" />
+      <WornStrip />
       <BuyAgain />
       {!phone && <RecentlyViewed />}
       <SimilarViewed />

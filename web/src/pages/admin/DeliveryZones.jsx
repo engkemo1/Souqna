@@ -67,7 +67,7 @@ export default function DeliveryZones() {
 
   return <div>
     <PageHeader title="مناطق الاستلام والخصم" subtitle="سعر الدليفري لكل منطقة استلام، والخصم لما العميل يطلب من أكتر من منطقة، مع حماية بتمنع الخصم من إنه يخسّرك." />
-    <div className="mb-5 rounded-xl bg-emerald-50 p-4 text-sm leading-6 text-emerald-900"><b>القاعدة الحالية:</b> سعر التوصيل بيتحسب من جدول المناطق (صفحة "رسوم التوصيل"). المحلات في <b>نفس المنطقة</b> بسعر الجدول من غير زيادة. كل منطقة استلام تانية في نفس الطلب بتضيف الرقم اللي في خانة "إضافة لو طُلب مع محل تاني" (5 ج.م لو سبته فاضي، و10 للمنطقة البعيدة). باقي الخانات (سعر العميل/الخصم/الربح) قديمة ومش بتأثر على سعر الطلب دلوقتي.</div>
+    <div className="mb-5 rounded-xl bg-emerald-50 p-4 text-sm leading-6 text-emerald-900"><b>القاعدة الحالية:</b> سعر التوصيل بيتحسب من جدول المناطق (صفحة "رسوم التوصيل"). المحلات في <b>نفس المنطقة</b> بسعر الجدول من غير زيادة. كل منطقة استلام تانية في نفس الطلب بتضيف الرقم اللي في خانة "إضافة لو طُلب مع محل تاني" (لو سبته فاضي بيتحسب المكتوب في صفحة "رسوم المناطق" تحت "زيادة الطلب من أكتر من محل"). باقي الخانات (سعر العميل/الخصم/الربح) قديمة ومش بتأثر على سعر الطلب دلوقتي.</div>
     <div className="mb-5 rounded-xl bg-amber-50 p-4 text-sm leading-6 text-amber-900">المحلات اللي في نفس المنطقة بتتحسب <b>مرة واحدة</b> (المندوب بيعدّي مكان واحد). المنطقة بتتحدد من خانة "منطقة استلام الطلبات" في تعديل كل محل. لو منطقة سعرها فاضي، بنستخدم سعر منطقة العميل العادي ({fmtMoney(fallback)}).</div>
 
     <Panel title="أسعار مناطق الاستلام" subtitle={`${zones.length} منطقة`} className="mb-5">
@@ -79,7 +79,7 @@ export default function DeliveryZones() {
               <div className="min-w-0"><p className="flex items-center gap-2 font-semibold"><MapPin className="h-4 w-4 shrink-0 text-brand" />{z.name}</p>
                 <p className="mt-1 text-xs text-muted">{z.stores.map((s) => s.name).join(' · ')}</p>
                 {z.stores.some((s) => s.lat == null) && <p className="mt-1 text-xs text-amber-700">📍 فيه محل بدون موقع على الخريطة</p>}</div>
-              <Field label="إضافة لو طُلب مع محل تاني" hint="فاضي = 5. حط 10 للمنطقة البعيدة"><Input inputMode="numeric" suffix="ج.م" value={z.extraFee} placeholder="5" onChange={patch(i, 'extraFee')} /></Field>
+              <Field label="إضافة لو طُلب مع محل تاني" hint="فاضي = المكتوب في صفحة رسوم المناطق"><Input inputMode="numeric" suffix="ج.م" value={z.extraFee} placeholder="—" onChange={patch(i, 'extraFee')} /></Field>
               <Field label="سعر العميل (قديم)"><Input inputMode="numeric" suffix="ج.م" value={z.fee} placeholder={String(fallback)} onChange={patch(i, 'fee')} /></Field>
               <Field label="تكلفة المندوب علينا"><Input inputMode="numeric" suffix="ج.م" value={z.courierCost} onChange={patch(i, 'courierCost')} /></Field>
               <p className={`pb-2 text-sm font-semibold ${profit == null ? 'text-muted' : profit < 0 ? 'text-sale' : 'text-emerald-700'}`}>{profit == null ? 'الربح: —' : `الربح: ${profit} ج`}</p>

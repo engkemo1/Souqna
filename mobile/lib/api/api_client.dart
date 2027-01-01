@@ -57,8 +57,8 @@ class ApiClient {
     return (query == null || query.isEmpty) ? base : base.replace(queryParameters: query);
   }
 
-  Future<dynamic> get(String path, {Map<String, String>? query}) =>
-      _send(() => _http.get(_uri(path, query), headers: _headers()));
+  Future<dynamic> get(String path, {Map<String, String>? query, Map<String, String>? headers}) =>
+      _send(() => _http.get(_uri(path, query), headers: {..._headers(), ...?headers}));
 
   Future<dynamic> post(String path, [Object? body]) => _send(
         () => _http.post(
@@ -145,10 +145,10 @@ class ApiClient {
         ),
       );
 
-  Future<dynamic> put(String path, [Object? body]) => _send(
+  Future<dynamic> put(String path, [Object? body, Map<String, String>? headers]) => _send(
         () => _http.put(
           _uri(path),
-          headers: _headers(withBody: true),
+          headers: {..._headers(withBody: true), ...?headers},
           body: jsonEncode(body ?? <String, dynamic>{}),
         ),
       );

@@ -60,6 +60,7 @@ import { smartLookText, acceptSmartLook, isFormalAnchor, reviewLook, minimumPiec
 import { visualGateConfig, visualOutfitCheck } from '../lib/moda/visualtags.js';
 import { activeStories, expireStories, bumpStory } from '../lib/stories.js';
 import { enrichAll as enrichModaRows, enrichAllSoftly } from '../lib/moda/products.js';
+import { giftField, giftNotes } from '../lib/gift.js';
 import { careForReply, withinBudget } from '../lib/moda/care.js';
 import { getModaPrompts } from '../lib/modaPrompts.js';
 import { AUDIENCE_KEYS } from '../lib/product-types.js';
@@ -1902,6 +1903,7 @@ r.get('/marketplace/delivery-areas', h((_req, res) => {
 export const cleanComment = (v) => String(v ?? '').replace(/<[^>]*>/g, '').replace(/[<>]/g, '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u200E\u200F\u202A-\u202E]/g, '').replace(/\r\n?/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 const commentField = z.string().max(500, 'comment_too_long').optional().default('').transform(cleanComment);
 
+const withGift = (b) => ({ ...b, notes: giftNotes(b.gift, b.notes) });
 const orderSchema = z.object({
   name: z.string().trim().min(2, 'name_required').max(80),
   phone: egMobile,
@@ -1909,6 +1911,7 @@ const orderSchema = z.object({
   city: z.string().trim().min(2, 'city_required').max(60),
   address: z.string().trim().min(6, 'address_required').max(240),
   notes: commentField,                 // general order instructions
+  gift: giftField,                     // «ابعتها هدية»: written into the notes (lib/gift.js)
   storeNote: commentField,             // instructions for this store
   coupon: z.string().trim().max(40).optional().nullable(),
   items: cartItems,
@@ -1964,7 +1967,7 @@ function consumeCouponAtomically(coupon) {
 r.post('/stores/:slug/orders', h((req, res) => {
   checkRateLimit(`public:order:${req.ip}`, { max: 30, windowMs: 10 * 60e3, code: 'rate_limited', message: 'Too many orders placed in a short time. Please wait a few minutes.' });
   const s = loadStore(req.params.slug);
-  const body = orderSchema.parse(req.body);
+  const body = withGift(orderSchema.parse(req.body));
   assertCustomerAllowed(body.phone, req);
   const result = tx(() => {
     if (body.idempotencyKey) {
@@ -2109,7 +2112,7 @@ const marketplaceOrderSchema = orderSchema.omit({ coupon: true, items: true, gif
 // A single marketplace checkout is recorded as one independently managed order per store.
 r.post('/marketplace/orders', h((req, res) => {
   checkRateLimit(`public:market-order:${req.ip}`, { max: 30, windowMs: 10 * 60e3, code: 'rate_limited', message: 'Too many orders placed in a short time. Please wait a few minutes.' });
-  const body = marketplaceOrderSchema.parse(req.body);
+  const body = withGift(marketplaceOrderSchema.parse(req.body));
   assertCustomerAllowed(body.phone, req);
   if (new Set(body.stores.map((s) => s.slug)).size !== body.stores.length) throw badRequest('duplicate_store', 'A store can only appear once.');
   const result = tx(() => {
@@ -2150,8 +2153,9 @@ r.post('/marketplace/orders', h((req, res) => {
         const id = insert('customers', { store_id: store.id, name: body.name, phone: body.phone, governorate: body.governorate, city: body.city, address: body.address, created_at: now });
         customer = { id };
       }
+      const keep = body.gift?.way === 'direct' ? customer : null; // the address belongs to whoever gets the gift, not to this customer
       q.run('UPDATE customers SET name=?, governorate=?, city=?, address=?, orders_count=orders_count+1, total_spent=total_spent+?, last_order_at=? WHERE id=?',
-        [body.name, body.governorate, body.city, body.address, qt.subtotal, now, customer.id]);
+        [body.name, keep?.governorate ?? body.governorate, keep?.city ?? body.city, keep?.address ?? body.address, qt.subtotal, now, customer.id]);
       const number = nextOrderNumber(store.id, store.code);
       const trackToken = freshTrackToken();
       const orderId = insert('orders', {

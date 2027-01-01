@@ -62,7 +62,7 @@ const RULES = [
   [/^\/(sale-campaigns|coupons|wheel|growth-tools|notify|featured|homepage-ads|campaigns|free-shipping)(\/|$)/, 'marketing'],
   [/^\/(delivery-zones|delivery-rates|delivery-people)(\/|$)/, 'network'],
   [/^\/(traffic|visitors|insights|growth|metrics|reports|export|search-fix|search-synonyms)(\/|$)/, 'analytics'],
-  [/^\/reviews(\/|$)/, 'reviews'],
+  [/^\/(reviews|questions)(\/|$)/, 'reviews'],
   [/^\/(stylist|stylist-log|look-review|moda-prompts|ai-usage)(\/|$)/, 'ai'],
   [/^\/(whatsapp|cashier-sync|backup|status|resources|audit)(\/|$)/, 'system'],
 ];

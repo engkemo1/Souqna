@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 process.env.DB_FILE = path.join(os.tmpdir(), `souqna-bad-${randomUUID()}.db`);
 process.env.JWT_SECRET = `bad-jwt-secret-${randomUUID()}-min32charslong`;
 process.env.NODE_ENV = 'test';
-process.env.MEDIA_BASE_URL = 'https://media.example.com';
+process.env.R2_PUBLIC_URL = 'https://media.example.com'; // the live setting: photos are on R2, MEDIA_BASE_URL is still «/media»
 
 const { app } = await import('../src/index.js');
 const { errorHandler } = await import('../src/lib/errors.js');

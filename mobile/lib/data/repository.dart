@@ -18,6 +18,7 @@ import '../models/story.dart';
 import '../models/street.dart';
 import '../models/tracking.dart';
 import '../models/visual.dart';
+import '../util/friends.dart';
 import '../util/home_cache.dart';
 
 Map<String, dynamic> _map(Object? v) =>
@@ -545,6 +546,71 @@ class Repository {
       ));
 
   Future<Map<String, dynamic>> cancelReturn(String token, int id) async => _map(await _api.post('/track/$token/returns/$id/cancel'));
+
+  // ---- «اسأل عن القطعة» ----
+
+  Future<List<Map<String, dynamic>>> questions(String slug, String product, String askKey) async =>
+      _list(_map(await _api.get('/stores/$slug/products/${Uri.encodeComponent(product)}/questions', query: {'mine': askKey}))['items']);
+
+  Future<List<Map<String, dynamic>>> askQuestion(String slug, String product, {required String text, required String name, required String key}) async =>
+      _list(_map(await _api.post('/stores/$slug/products/${Uri.encodeComponent(product)}/questions', {'text': text, if (name.isNotEmpty) 'name': name, 'key': key}))['items']);
+
+  Future<Map<String, dynamic>> ownerQuestions(String status) async => _map(await _api.get('/owner/questions', query: {if (status.isNotEmpty) 'status': status}));
+  Future<void> answerOwnerQuestion(int id, String text) async => _api.put('/owner/questions/$id', {'answer': text});
+
+  // ---- links for friends: «رأي صحابي» and «قايمتي» ----
+
+  Future<({String token, String key})> createPoll(List<int> products, {String name = ''}) async {
+    final j = _map(await _api.post('/polls', {'productIds': products, if (name.isNotEmpty) 'name': name}));
+    return (token: '${j['token'] ?? ''}', key: '${j['key'] ?? ''}');
+  }
+
+  Future<Map<String, dynamic>> poll(String token, {required String voter, String? ownerKey}) async => _map(await _api.get('/polls/$token', query: {'voter': voter}, headers: {if (ownerKey != null) 'x-owner-key': ownerKey}));
+  Future<Map<String, dynamic>> votePoll(String token, {required String voter, required int productId}) async => _map(await _api.post('/polls/$token/vote', {'voter': voter, 'productId': productId}));
+
+  /// One list per phone: sending it again keeps the same link and puts in it what is in the favourites now.
+  Future<String> saveMyList(List<int> products, {required String title, String name = ''}) async {
+    final mine = await FriendKeys.myList();
+    final key = mine == null ? null : await FriendKeys.ownerKey(mine);
+    if (mine != null && key != null) {
+      try {
+        await _api.put('/lists/$mine', {'productIds': products, 'title': title}, {'x-owner-key': key});
+        return mine;
+      } on ApiException catch (e) {
+        if (e.statusCode != 403 && e.statusCode != 404) rethrow;
+      }
+    }
+    final j = _map(await _api.post('/lists', {'productIds': products, 'title': title, if (name.isNotEmpty) 'name': name}));
+    final token = '${j['token'] ?? ''}';
+    await FriendKeys.own(token, '${j['key'] ?? ''}');
+    await FriendKeys.setMyList(token);
+    return token;
+  }
+
+  Future<({String title, String name, List<ProductCard> products})> sharedList(String token) async {
+    final j = _map(await _api.get('/lists/$token'));
+    return (title: '${j['title'] ?? 'قايمة'}', name: '${j['name'] ?? ''}', products: _list(j['products']).map(ProductCard.tryFromJson).whereType<ProductCard>().toList());
+  }
+
+  // ---- «قريب منك» and «لابسينها» ----
+
+  /// How many shops have a place on the map: the page is offered only when there are a few.
+  Future<int> locatedShops() async {
+    final n = (await _keptGet('/near-stores', keep: const Duration(minutes: 10)))['located'];
+    return n is num ? n.toInt() : 0;
+  }
+
+  Future<List<Map<String, dynamic>>> nearStores(num lat, num lng) async => _list(_map(await _api.get('/near-stores', query: {'lat': '$lat', 'lng': '$lng'}))['items']);
+
+  Future<List<({String name, int rating, MediaImage photo, ProductCard product})>> worn() async {
+    final out = <({String name, int rating, MediaImage photo, ProductCard product})>[];
+    for (final x in _list((await _keptGet('/worn', keep: const Duration(minutes: 10)))['items'])) {
+      final photo = MediaImage.fromJson(x['photo']);
+      final product = x['product'] is Map<String, dynamic> ? ProductCard.tryFromJson(x['product'] as Map<String, dynamic>) : null;
+      if (photo != null && product != null) out.add((name: '${x['name'] ?? ''}', rating: x['rating'] is num ? (x['rating'] as num).toInt().clamp(0, 5) : 0, photo: photo, product: product));
+    }
+    return out;
+  }
 
   /// «احجزها وجرّبها في المحل»: the private token and the number of the reservation.
   Future<({String token, String number})> reserve(String slug, {required String name, required String phone, required int productId, int? variantId, int qty = 1, String branch = ''}) async {

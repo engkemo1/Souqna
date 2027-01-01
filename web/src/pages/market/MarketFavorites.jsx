@@ -1,6 +1,8 @@
 import { useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { Heart, Trash2, ArrowRight } from 'lucide-react';
+import { Heart, Trash2, ArrowRight, Share2, UsersRound } from 'lucide-react';
+import PollSheet from '../../components/market/PollSheet.jsx';
+import ShareListSheet from '../../components/market/ShareListSheet.jsx';
 import MarketHeader from '../../components/market/MarketHeader.jsx';
 import MobileBottomNav from '../../components/market/MobileBottomNav.jsx';
 import ProductCard, { ProductCardSkeleton, ProductGrid } from '../../components/store/ProductCard.jsx';
@@ -18,6 +20,7 @@ export default function MarketFavorites() {
   const ar = lang === 'ar';
   const { ids, count, clear } = useMarketFavorites();
   const [quick, setQuick] = useState(null);
+  const [polling, setPolling] = useState(false); const [sharing, setSharing] = useState(false);
 
   const idsParam = useMemo(() => (ids.length ? ids.join(',') : null), [ids]);
   const { data, error, loading, reload } = useApi(idsParam ? `/search?ids=${idsParam}` : null, { keepPrevious: false });
@@ -65,6 +68,15 @@ export default function MarketFavorites() {
             </button>
           )}
         </div>
+
+        {count > 0 && (
+          <div className="mb-6 grid grid-cols-2 gap-2.5 sm:flex">
+            {count > 1 && <Button variant="outline" icon={UsersRound} onClick={() => setPolling(true)}>{ar ? 'خد رأي صحابك' : 'Ask friends'}</Button>}
+            <Button variant="outline" icon={Share2} onClick={() => setSharing(true)}>{ar ? 'ابعت قايمتك' : 'Share the list'}</Button>
+          </div>
+        )}
+        <PollSheet open={polling} onClose={() => setPolling(false)} />
+        <ShareListSheet open={sharing} onClose={() => setSharing(false)} ids={ids} />
 
         {/* Content */}
         {!ids.length ? (

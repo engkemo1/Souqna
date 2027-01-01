@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../../push/admin_push.dart';
 import '../../state/admin_session.dart';
 import 'admin_brides_screen.dart';
+import 'admin_questions_screen.dart';
 import 'admin_requests_screen.dart';
 import 'admin_more_tab.dart';
 import 'admin_order_sheet.dart';
@@ -70,7 +71,9 @@ class _AdminHomeState extends State<AdminHome> {
       Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => bride != null ? AdminBrideScreen(id: bride) : const AdminRequestsScreen()));
       return;
     }
-    final Widget? screen = url.startsWith('/admin/applications')
+    final Widget? screen = url.startsWith('/admin/questions')
+        ? const AdminQuestionsScreen()
+        : url.startsWith('/admin/applications')
         ? const AdminApplicationsScreen()
         : url.startsWith('/admin/deliveries')
             ? const AdminDeliveriesScreen()

@@ -22,7 +22,7 @@ const tokenOk = (token, phone) => {
 /** What the checkout may pre-fill for this phone. Never throws. */
 export function returningFor(phone, token) {
   if (!PHONE_RE.test(String(phone || ''))) return { found: false };
-  const o = q.get("SELECT customer_name, governorate, city, address FROM orders WHERE phone=? AND status<>'cancelled' ORDER BY id DESC LIMIT 1", [phone]);
+  const o = q.get("SELECT customer_name, governorate, city, address FROM orders WHERE phone=? AND status<>'cancelled' AND COALESCE(notes,'') NOT LIKE '🎁%توصل للمستلم%' ORDER BY id DESC LIMIT 1", [phone]);
   if (!o) return { found: false };
   const full = String(o.customer_name || '').trim();
   const out = { found: true, verified: false, firstName: full.split(/\s+/)[0] || '', governorate: o.governorate || null, city: o.city || null };

@@ -37,6 +37,9 @@ Future<void> rememberViewed(ProductCard c) async {
   await p.setStringList(_recentKey, list.take(12).toList());
 }
 
+/// What the shopper opened last, newest first.
+Future<List<ProductCard>> viewedProducts() => _viewed();
+
 Future<List<ProductCard>> _viewed() async {
   final p = await SharedPreferences.getInstance();
   final recent = <ProductCard>[];

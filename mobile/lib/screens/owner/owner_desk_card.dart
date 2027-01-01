@@ -10,6 +10,7 @@ import 'customers_screen.dart';
 import 'orders_tab.dart';
 import 'owner_restock_screen.dart';
 import 'products_tab.dart';
+import 'owner_questions_screen.dart';
 import 'reviews_screen.dart';
 
 class _Todo {
@@ -31,6 +32,7 @@ Widget _page(String title, Widget body) => Scaffold(appBar: navyAppBar(title: ti
 final _todos = <String, _Todo>{
   'late': _Todo(Icons.schedule_rounded, _redInk, _redTint, 'طلبات متأخرة', 'جديدة من أكتر من ساعتين أو متأكدة من يوم', () => _page('طلبات متأخرة', const OrdersTab(initial: 'late'))),
   'pending': _Todo(Icons.notifications_active_rounded, _amberInk, _amberTint, 'طلبات جديدة مستنية تأكيدك', 'كل ما أكدت أسرع، الإلغاء بيقل', () => _page('طلبات جديدة', const OrdersTab(initial: 'pending'))),
+  'questions': _Todo(Icons.question_answer_rounded, _amberInk, _amberTint, 'عملاء مستنيين ردك', 'سألوا عن قطعة، واللي بيسأل قرّب يشتري', () => const OwnerQuestionsScreen()),
   'lowReviews': _Todo(Icons.sms_failed_rounded, _redInk, _redTint, 'تقييمات 3 نجوم أو أقل من غير رد', 'ردك بيظهر لكل اللي بيقرا التقييم', () => const OwnerReviewsScreen(initial: 'low')),
   'flagged': _Todo(Icons.flag_rounded, _redInk, _redTint, 'منتجات موقوفة محتاجة تعديل', 'فريق Twist كاتب المطلوب', () => _page('محتاجة تعديل', const ProductsTab(initial: 'flagged'))),
   'outSelling': _Todo(Icons.remove_shopping_cart_rounded, _amberInk, _amberTint, 'منتجات خلصت', 'هات غيرها أو زوّد الكمية', () => const OwnerRestockScreen()),

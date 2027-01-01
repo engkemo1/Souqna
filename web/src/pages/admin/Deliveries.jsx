@@ -1,3 +1,4 @@
+import { giftOf } from '../../lib/giftNote.js';
 import { useState } from 'react';
 import { ATTEMPT_REASONS } from '../../lib/orderReasons.js';
 import DeleteButton from './DeleteButton.jsx';
@@ -112,6 +113,7 @@ export default function Deliveries() {
     const collect = o.delivery_mode === 'split' && !collectionLead
       ? '💵 ماتاخدش فلوس من العميل، مندوب المسار التاني هو اللي بيحصّل.'
       : `💵 تاخد من العميل: ${plain(amount)}`;
+    const gift = giftOf(o.notes);
     return [
       `أهلاً ${personName || ''} 👋`,
       `عندك ${list.length > 1 ? `${list.length} أوردرات` : 'أوردر'} من Twist`,
@@ -121,9 +123,10 @@ export default function Deliveries() {
       ...(list.length > 1 ? ['', `إجمالي اللي تدفعه للمحلات: ${plain(payTotal)}`] : []),
       '',
       '🏠 تسلّم لـ:',
-      `${o.customer_name} — ${o.phone}`,
+      gift?.phone ? `${gift.to || 'المستلم'} — ${gift.phone}` : `${o.customer_name} — ${o.phone}`,
       `📍 ${[o.address, o.city, o.governorate].filter(Boolean).join('، ')}`,
-      collect,
+      gift?.phone ? `🎁 هدية: ماتاخدش أي فلوس من اللي بيستلم، وماتقولوش السعر.\n💵 الحساب (${plain(amount)}) مع صاحب الطلب: ${o.customer_name} — ${o.phone}` : collect,
+      ...(gift && !gift.phone ? ['🎁 هدية: من غير فاتورة ولا سعر جوه الكيس.'] : []),
       '',
       'من فضلك أكد استلام المهمة.',
     ].join('\n');
@@ -307,7 +310,7 @@ export default function Deliveries() {
                         <div><p className="text-xs font-semibold text-muted">تسليم لـ</p><p className="font-medium">{o.customer_name}</p><p className="text-[13px] text-muted">{[o.address, o.city, o.governorate].filter(Boolean).join('، ')}</p>
                           <div className="mt-1.5 flex flex-wrap gap-1.5"><Button size="xs" variant="outline" icon={Phone} href={`tel:${o.phone}`}>اتصال</Button><Button size="xs" variant="outline" icon={MessageCircle} href={waLink(o.phone, `أهلاً ${o.customer_name}، بنتواصل معاك بخصوص طلبك ${o.number} من ${o.store_name}`)} target="_blank" rel="noreferrer">واتساب</Button><Button size="xs" variant="outline" icon={MapPin} href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([o.address, o.city, o.governorate, 'مصر'].filter(Boolean).join(' '))}`} target="_blank" rel="noreferrer">خريطة</Button></div></div>
                       </div>
-                      {o.notes && <p className="mt-3 rounded-lg bg-amber-50 p-2.5 text-sm text-amber-900">ملاحظة: {o.notes}</p>}
+                      {o.notes && <p className="mt-3 whitespace-pre-line rounded-lg bg-amber-50 p-2.5 text-sm text-amber-900">ملاحظة: {o.notes}</p>}
                       {!!o.items?.length && (
                         <div className="mt-3">
                           <p className="mb-1.5 text-xs font-semibold text-muted">المنتجات ({fmtNum(o.items.reduce((a, i) => a + i.qty, 0))} قطعة)</p>

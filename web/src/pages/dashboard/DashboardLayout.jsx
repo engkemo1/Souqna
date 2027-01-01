@@ -20,6 +20,7 @@ import { StoreQrButton } from '../../components/dash/QrShare.jsx';
 import ForcedPasswordChangeModal from '../../components/auth/ForcedPasswordChangeModal.jsx';
 import Skeleton from '../../components/ui/Skeleton.jsx';
 import { cx } from '../../components/ui/cx.js';
+import { MessageCircleQuestion } from 'lucide-react';
 
 export function useNav() {
   const { t, isRtl } = useI18n();
@@ -39,6 +40,7 @@ export function useNav() {
     { group: isRtl ? 'العملاء' : 'Customers', items: [
       { to: '/dashboard/customers', icon: Users, label: t('dash.customers') },
       { to: '/dashboard/reviews', icon: Star, label: t('dash.reviews') },
+      { to: '/dashboard/questions', icon: MessageCircleQuestion, label: isRtl ? 'أسئلة العملاء' : 'Questions', hint: isRtl ? 'سألوا تحت منتج ومستنيين ردك' : 'Asked under a product' },
       { to: '/dashboard/messages', icon: MessageSquareText, label: isRtl ? 'الرسايل الجاهزة' : 'Ready messages', hint: isRtl ? 'واتساب ورد التقييمات بكلامك' : 'WhatsApp and review replies' },
     ] },
     { group: t('dash.manage'), items: [
@@ -57,7 +59,7 @@ export function useNav() {
     ] },
   ];
   // A staff account only sees what its role can open.
-  const ALLOWED = { orders: ['/dashboard/orders', '/dashboard/customers', '/dashboard/reviews'], catalog: ['/dashboard/products', '/dashboard/restock', '/dashboard/categories'] };
+  const ALLOWED = { orders: ['/dashboard/orders', '/dashboard/customers', '/dashboard/reviews', '/dashboard/questions'], catalog: ['/dashboard/products', '/dashboard/restock', '/dashboard/categories', '/dashboard/questions'] };
   if (!perm || perm === 'manager') return groups;
   return groups.map((g) => ({ ...g, items: g.items.filter((it) => ALLOWED[perm].includes(it.to)) })).filter((g) => g.items.length);
 }

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Clock3, BellRing, MessageSquareWarning, Flag, PackageX, PackageMinus, MessageSquareText, ImageOff, Hourglass, Snail, UserRoundX, ChevronLeft, ChevronRight, CheckCircle2, Target, Pencil } from 'lucide-react';
+import { MessageCircleQuestion, Clock3, BellRing, MessageSquareWarning, Flag, PackageX, PackageMinus, MessageSquareText, ImageOff, Hourglass, Snail, UserRoundX, ChevronLeft, ChevronRight, CheckCircle2, Target, Pencil } from 'lucide-react';
 import { useApi } from '../../lib/hooks.js';
 import { api } from '../../lib/api.js';
 import { useI18n } from '../../lib/i18n.jsx';
@@ -18,6 +18,7 @@ const RED = 'bg-red-50 text-red-700'; const AMBER = 'bg-amber-50 text-amber-800'
 const ITEMS = {
   late: [Clock3, RED, 'طلبات متأخرة', 'Late orders', 'جديدة من أكتر من ساعتين أو متأكدة من يوم', 'New for 2+ hours, or accepted a day ago', '/dashboard/orders?late=1'],
   pending: [BellRing, AMBER, 'طلبات جديدة مستنية تأكيدك', 'New orders to confirm', 'كل ما أكدت أسرع، الإلغاء بيقل', 'Faster replies mean fewer cancellations', '/dashboard/orders?status=pending'],
+  questions: [MessageCircleQuestion, AMBER, 'عملاء مستنيين ردك', 'Customers waiting for an answer', 'سألوا عن قطعة، واللي بيسأل قرّب يشتري', 'They asked about a piece and are close to buying', '/dashboard/questions'],
   lowReviews: [MessageSquareWarning, RED, 'تقييمات ٣ نجوم أو أقل من غير رد', 'Low reviews without a reply', 'ردك بيظهر لكل اللي بيقرا التقييم', 'Everyone reading the review sees your reply', '/dashboard/reviews?filter=low'],
   flagged: [Flag, RED, 'منتجات موقوفة محتاجة تعديل', 'Products paused until you fix them', 'فريق Twist كاتب المطلوب', 'The Twist team wrote what is needed', '/dashboard/products'],
   outSelling: [PackageX, AMBER, 'منتجات خلصت', 'Products out of stock', 'هات غيرها أو زوّد الكمية', 'Restock or update the quantity', '/dashboard/restock'],

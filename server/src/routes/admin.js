@@ -75,6 +75,8 @@ import { mountCashierAdmin } from './admin-cashier.js';
 import { mountCustomAdmin } from './custom-design.js';
 import { mountSourcingAdmin } from './sourcing.js';
 import { mountReturnsAdmin } from './return-requests.js';
+import { mountAdminQuestions } from './social.js';
+import { newQuestions, questionsSince } from '../lib/product-questions.js';
 import { mountAppRelease } from './app-release.js';
 import { mountBrideAdmin } from './bride.js';
 import { adminStoryStores, setStoriesAllowed, setAllStoriesAllowed, adminActiveStories, adminRemoveStory, addPlatformStory, searchStoryProducts, PLATFORM_MAX_ACTIVE, PLATFORM_HOURS } from '../lib/stories.js';
@@ -690,7 +692,7 @@ const normalizedDeliveryRate = (parsed) => {
   const distanceKm = parsed.distanceKm == null ? null : Math.round(parsed.distanceKm * 10) / 10;
   return {
     governorate: parsed.governorate,
-    city: parsed.governorate === '*' ? '*' : parsed.city,
+    city: parsed.governorate === '*' ? (parsed.city || '*') : parsed.city, // '*' + a name = a Banha-area place; only a nameless '*' is the default row
     distance_km: distanceKm,
     fee: distanceKm == null ? parsed.fee : deliveryFeeForDistance(distanceKm),
     ...(parsed.lat !== undefined && parsed.lng !== undefined ? { lat: parsed.lat, lng: parsed.lng } : {}),
@@ -735,7 +737,9 @@ r.post('/delivery-rates', h((req, res) => {
 r.patch('/delivery-rates/:id', h((req, res) => {
   const id = Number(req.params.id);
   const rate = normalizedDeliveryRate(deliveryRateSchema.parse(req.body));
-  if (!q.get('SELECT id FROM delivery_rates WHERE id=?', [id])) throw new AppError(404, 'not_found', 'Delivery fee not found.');
+  const current = q.get('SELECT id, city FROM delivery_rates WHERE id=?', [id]);
+  if (!current) throw new AppError(404, 'not_found', 'Delivery fee not found.');
+  if (rate.governorate === '*' && !String(req.body?.city || '').trim() && current.city && current.city !== '*') throw new AppError(422, 'validation_failed', 'The area name is required.', { city: 'city_required' });
   if (q.get('SELECT id FROM delivery_rates WHERE lower(governorate)=lower(?) AND lower(city)=lower(?) AND id<>?', [rate.governorate, rate.city, id])) throw new AppError(422, 'validation_failed', 'A delivery fee is already set for this area.', { city: 'area_taken' });
   update('delivery_rates', id, rate);
   res.json({ id, ...rate });
@@ -1623,6 +1627,7 @@ r.post('/buyers/:id/reset-password', h((req, res) => {
 /* «مش لاقيها؟ نوفرهالك» */
 mountSourcingAdmin(r);
 mountReturnsAdmin(r);
+mountAdminQuestions(r);
 mountAppRelease(r);
 /* custom clothing requests («تصميم خاص») */
 mountCustomAdmin(r);
@@ -1677,6 +1682,7 @@ r.get('/notifications', h((req, res) => {
     custom: q.all("SELECT id, number, name, created_at AS at FROM custom_requests WHERE created_at > ? ORDER BY created_at DESC LIMIT 10", [since]), customNew: q.val("SELECT COUNT(*) FROM custom_requests WHERE status='new' OR (seen_at IS NULL AND status IN ('contacted','agreed') AND updated_at > created_at)"),
     brides: q.all("SELECT id, number, name, created_at AS at FROM bride_requests WHERE created_at > ? ORDER BY created_at DESC LIMIT 10", [since]), bridesNew: q.val("SELECT COUNT(*) FROM bride_requests WHERE seen_at IS NULL AND status NOT IN ('delivered','cancelled')"),
     returns: q.all('SELECT r.id, r.kind, o.number, r.created_at AS at FROM return_requests r JOIN orders o ON o.id=r.order_id WHERE r.created_at > ? ORDER BY r.id DESC LIMIT 10', [since]), returnsNew: q.val("SELECT COUNT(*) FROM return_requests WHERE status='new'"),
+    questions: questionsSince(since), questionsNew: newQuestions(),
     deptsPending: pendingDepts.length, deptPendingItems: pendingDepts.map((d) => ({ id: d.id, name: d.name_ar })),
     productsIssues: countProductsWithIssues(),
     waUpgradeNew: waAsks.length, waUpgrade: waAsks.filter((x) => x.at > since),

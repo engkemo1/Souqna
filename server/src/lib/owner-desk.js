@@ -2,6 +2,7 @@
  * The shop owner's desk: what needs them now, the monthly goal, private notes, ready messages, restock and slow-moving lists,
  * customer groups and the monthly money statement. Everything here is read from data the shop already has; nothing is sent to anyone.
  */
+import './product-questions.js'; // its table
 import { q, db } from '../db/index.js';
 import { nowIso } from './util.js';
 import { payoutState, settleAll } from './commission.js';
@@ -190,6 +191,7 @@ export function todayDesk(storeId) {
   const add = (key, n, extra = {}) => { if (n > 0) todo.push({ key, count: n, ...extra }); };
   add('late', count(`SELECT COUNT(*) FROM orders WHERE store_id=? AND ${late.sql}`, late.params));
   add('pending', count("SELECT COUNT(*) FROM orders WHERE store_id=? AND status='pending'"));
+  add('questions', count("SELECT COUNT(*) FROM product_questions WHERE store_id=? AND status='new'"));
   add('lowReviews', count("SELECT COUNT(*) FROM reviews WHERE store_id=? AND status='published' AND rating<=3 AND (reply IS NULL OR reply='')"));
   add('flagged', count("SELECT COUNT(*) FROM products WHERE store_id=? AND status<>'archived' AND admin_review_status='flagged'"));
   add('outSelling', count("SELECT COUNT(*) FROM products p WHERE p.store_id=? AND p.status='active' AND p.track_stock=1 AND p.stock<=0"));

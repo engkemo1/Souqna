@@ -25,6 +25,7 @@ import { addStory, ownStories, removeStory, activeCount, storiesAllowed, STORY_M
 import { saveStoryVideo, deleteStoryVideo, looksLikeVideo, VIDEO_MAX_SECONDS, VIDEO_MAX_BYTES } from '../lib/story-video.js';
 import promotionsRouter from './owner-promotions.js';
 import deskRouter from './owner-desk.js';
+import { mountOwnerQuestions } from './social.js';
 import { ownerQuickAdd } from './quick-add.js';
 import { pickableSections, sectionTakesProducts } from '../lib/quick-add.js';
 import { looksOf } from '../lib/product-colors.js';
@@ -77,6 +78,7 @@ r.use(applicationRouter);
 r.use((req, res, next) => (req.staffPerm && !staffAllowed(req.staffPerm, req.method, req.path) ? next(new AppError(403, 'staff_forbidden', 'This account is not allowed to do that. Ask the store owner.')) : next()));
 r.use('/promotions', promotionsRouter);
 r.use(deskRouter);
+mountOwnerQuestions(r); // «اسأل عن القطعة»
 r.use(ownerQuickAdd); // «الإضافة السريعة»: off unless the admin opens it for the shop
 r.get('/product-types', h((_req, res) => res.json(productTypeTree())));
 r.get('/moda-types', h((_req, res) => {

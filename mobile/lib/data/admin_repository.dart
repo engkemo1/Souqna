@@ -504,6 +504,11 @@ class AdminRepository {
     return _list(j['items']).map((e) => AdminRequest(raw: e, sourcing: sourcing)).toList();
   }
 
+  // ---- «أسئلة العملاء» ----
+  Future<Map<String, dynamic>> questions(String status) async => _map(await _api.get('/admin/questions', query: {if (status.isNotEmpty) 'status': status}));
+  Future<void> answerQuestion(int id, String text) async => _api.put('/admin/questions/$id', {'answer': text});
+  Future<void> hideQuestion(int id, bool hidden) async => _api.put('/admin/questions/$id', {'hidden': hidden});
+
   // ---- «الاستبدال والاسترجاع» ----
   Future<Map<String, dynamic>> returns(String status) async => _map(await _api.get('/admin/returns', query: {if (status != 'all') 'status': status}));
 

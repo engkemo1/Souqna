@@ -20,6 +20,11 @@ const CategoryPage = lazy(() => import('./pages/market/CategoryPage.jsx'));
 const Departments = lazy(() => import('./pages/market/Departments.jsx'));
 const MarketCart = lazy(() => import('./pages/market/MarketCart.jsx'));
 const MarketInvite = lazy(() => import('./pages/market/Invite.jsx'));
+const FriendVote = lazy(() => import('./pages/market/FriendVote.jsx'));
+const SharedList = lazy(() => import('./pages/market/SharedList.jsx'));
+const NearMe = lazy(() => import('./pages/market/NearMe.jsx'));
+const Questions = lazy(() => import('./pages/dashboard/Questions.jsx'));
+const AdminQuestions = lazy(() => import('./pages/admin/Questions.jsx'));
 const MarketRoom = lazy(() => import('./pages/market/Room.jsx'));
 const MarketFavorites = lazy(() => import('./pages/market/MarketFavorites.jsx'));
 const Compare = lazy(() => import('./pages/market/Compare.jsx'));
@@ -175,6 +180,9 @@ const router = createBrowserRouter([
       { path: '/market-order-success', element: <MarketOrderSuccess /> },
       { path: '/favorites', element: <MarketFavorites /> },
       { path: '/invite', element: <MarketInvite /> },
+      { path: '/vote/:token', element: <FriendVote /> },
+      { path: '/list/:token', element: <SharedList /> },
+      { path: '/near', element: <NearMe /> },
       { path: '/room', element: <MarketRoom /> },
       { path: '/room/:code', element: <MarketRoom /> },
       { path: '/compare', element: <Compare /> },
@@ -247,6 +255,7 @@ const router = createBrowserRouter([
           { path: 'settings', element: <Settings /> },
           { path: 'services', element: <Services /> },
           { path: 'reviews', element: <Reviews /> },
+          { path: 'questions', element: <Questions /> },
           { path: 'theme', element: <ThemeEditor /> },
           { path: 'design', element: <StoreDesigner /> },
           { path: 'staff', element: <Staff /> },
@@ -273,6 +282,7 @@ const router = createBrowserRouter([
           { path: 'subscriptions', element: <AdminSubscriptions /> },
           { path: 'services', element: <AdminServices /> },
           { path: 'returns', element: <AdminReturns /> },
+          { path: 'questions', element: <AdminQuestions /> },
           { path: 'sourcing', element: <AdminSourcing /> },
           { path: 'custom-requests', element: <AdminCustomRequests /> },
           { path: 'brides', element: <AdminBrides /> },

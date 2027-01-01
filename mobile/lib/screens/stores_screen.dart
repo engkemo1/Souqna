@@ -8,6 +8,8 @@ import '../widgets/app_states.dart';
 import '../widgets/cart_button.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/store_card.dart';
+import '../theme.dart';
+import 'near_screen.dart';
 import 'store_screen.dart';
 
 /// "محلات بنها": every shop on Twist, like the website's shops page.
@@ -22,6 +24,15 @@ class _StoresScreenState extends State<StoresScreen> {
   late Future<List<Store>> _future = context.read<Repository>().marketplaceStores();
   final _search = TextEditingController();
   String _term = '';
+  int _located = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    context.read<Repository>().locatedShops().then((n) {
+      if (mounted) setState(() => _located = n);
+    }, onError: (_) {});
+  }
 
   @override
   void dispose() {
@@ -62,6 +73,14 @@ class _StoresScreenState extends State<StoresScreen> {
                   decoration: const InputDecoration(hintText: 'ابحث عن محل', prefixIcon: Icon(Icons.search)),
                 ),
               ),
+              if (_located >= 3)
+                ListTile(
+                  tileColor: Colors.white,
+                  leading: const Icon(Icons.near_me_rounded, color: kOrange),
+                  title: const Text('شوف الأقرب ليك ومين فاتح دلوقتي', style: TextStyle(fontWeight: FontWeight.w700, color: kNavy, fontSize: 14.5)),
+                  trailing: const Icon(Icons.chevron_right_rounded, color: kMuted),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const NearScreen())),
+                ),
               Expanded(
                 child: stores.isEmpty
                     ? const EmptyState(icon: Icons.storefront_outlined, title: 'مفيش محل بالاسم ده')

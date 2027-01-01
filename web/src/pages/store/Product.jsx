@@ -20,10 +20,12 @@ import QuickAddSheet from '../../components/store/QuickAddSheet.jsx';
 import SizeAdvisor, { sizeHint, fitNote } from '../../components/store/SizeAdvisor.jsx';
 import { savedSuggestion } from '../../lib/sizeAdvisor.js';
 import { rememberedSize } from '../../lib/mySize.js';
+import ProductQuestions from '../../components/store/ProductQuestions.jsx';
+import PollSheet from '../../components/market/PollSheet.jsx';
 import ReviewsSection from '../../components/store/ReviewsSection.jsx';
 import { useBuyer } from '../../lib/buyer.jsx';
 import { api } from '../../lib/api.js';
-import { Bell } from 'lucide-react';
+import { Bell, MessageCircleQuestion, UsersRound } from 'lucide-react';
 import { ProductOffersPanel } from '../../components/promo/OfferCards.jsx';
 import { SectionHeader } from './StoreHome.jsx';
 import { Price, QtyStepper } from '../../components/ui/Commerce.jsx';
@@ -180,6 +182,7 @@ export default function Product() {
   const [addState, setAddState] = useState('idle');
   const [quick, setQuick] = useState(null);
   const [reserving, setReserving] = useState(false);
+  const [polling, setPolling] = useState(false);
   const galleryRef = useRef(null);
   const ctaRef = useRef(null);
   const [ctaVisible, setCtaVisible] = useState(true);
@@ -409,6 +412,11 @@ export default function Product() {
           <ReserveSheet open={reserving} onClose={() => setReserving(false)} store={store} product={p} variant={variant} color={color} size={size} qty={Math.max(1, Math.min(qty, available || 1, 3))} />
 
 
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button type="button" onClick={() => setPolling(true)} className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-line-strong px-3.5 text-[13px] font-semibold hover:bg-fg/[0.04]"><UsersRound className="h-4 w-4" />{lang === 'ar' ? 'محتار؟ خد رأي صحابك' : 'Ask your friends'}</button>
+            <button type="button" onClick={() => document.getElementById('ask')?.scrollIntoView({ behavior: 'smooth' })} className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-line-strong px-3.5 text-[13px] font-semibold hover:bg-fg/[0.04]"><MessageCircleQuestion className="h-4 w-4" />{lang === 'ar' ? 'اسأل عن القطعة' : 'Ask about this piece'}</button>
+          </div>
+          <PollSheet open={polling} onClose={() => setPolling(false)} seed={p.id} />
           <ProductAlerts product={p} store={store} />
 
           {/* Complete the look: a ready outfit only when the engine finds a complete one; nothing is shown otherwise (no chat on product pages) */}
@@ -431,6 +439,7 @@ export default function Product() {
         </section>
       </div>
 
+      <ProductQuestions slug={store.slug} pslug={p.slug} storeName={tr(store.name)} />
       <ReviewsSection slug={store.slug} pslug={p.slug} />
 
       {data.related?.length > 0 && (

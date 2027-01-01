@@ -314,7 +314,7 @@ r.delete('/orders/:id', h((req, res) => {
 
 const PHONE = /^[0-9+\s-]{6,20}$/;
 r.patch('/orders/:id/details', h((req, res) => {
-  const b = z.object({ customer_name: z.string().trim().min(1).max(80), phone: z.string().trim().regex(PHONE), governorate: z.string().trim().max(60).optional().nullable(), city: z.string().trim().max(80).optional().nullable(), address: z.string().trim().max(300).optional().nullable(), notes: z.string().trim().max(500).optional().nullable() }).partial().parse(req.body);
+  const b = z.object({ customer_name: z.string().trim().min(1).max(80), phone: z.string().trim().regex(PHONE), governorate: z.string().trim().max(60).optional().nullable(), city: z.string().trim().max(80).optional().nullable(), address: z.string().trim().max(300).optional().nullable(), notes: z.string().trim().max(1500).optional().nullable() }).partial().parse(req.body);
   const o = q.get('SELECT * FROM orders WHERE id=?', [Number(req.params.id)]); if (!o) throw notFound();
   if (o.status === 'cancelled') throw new AppError(409, 'order_cancelled', 'A cancelled order cannot be edited.');
   const changed = Object.keys(b).filter((k) => b[k] !== undefined && String(b[k] ?? '') !== String(o[k] ?? ''));

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Search, Store } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { MapPin, Search, Store } from 'lucide-react';
 import MarketHeader from '../../components/market/MarketHeader.jsx';
 import StoreCard, { StoreCardSkeleton } from '../../components/market/StoreCard.jsx';
 import Button from '../../components/ui/Button.jsx';
@@ -18,6 +19,7 @@ export default function StoresDirectory() {
   const q = useDebounced(term.trim(), 250);
   const path = useMemo(() => `/marketplace?${new URLSearchParams({ q, category, sort })}`, [q, category, sort]);
   const { data, error, loading, reload } = useApi(path);
+  const near = useApi('/near-stores'); // the door to «قريب منك» shows once a few shops have a place on the map
 
   useEffect(() => {
     document.title = lang === 'ar' ? 'كل محلات الملابس في بنها | Twist' : `${t('market.allStores')} · ${t('app.name')}`; // same as the server's: Google reads the title after the scripts
@@ -44,6 +46,7 @@ export default function StoresDirectory() {
             </Select>
           </div>
 
+          {near.data?.located >= 3 && <Link to="/near" className="mb-4 flex min-h-12 items-center gap-2.5 rounded-2xl border border-line bg-white px-4 text-sm font-semibold hover:border-fg/30"><MapPin className="h-5 w-5 text-brand" />{lang === 'ar' ? 'شوف الأقرب ليك ومين فاتح دلوقتي' : 'Nearest to you and open now'}</Link>}
           <CategoryBrowser value={category} onChange={setCategory} />
 
           {error ? <ErrorState error={error} onRetry={reload} /> : loading && !data ? (

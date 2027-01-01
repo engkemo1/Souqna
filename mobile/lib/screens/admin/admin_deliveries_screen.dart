@@ -239,6 +239,14 @@ class _RunCard extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(_t(first['address']), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kMuted, fontSize: 12.5)),
+            if (_t(first['notes']).isNotEmpty)
+              Container(
+                width: double.infinity,
+                margin: const EdgeInsets.only(top: 8),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(color: const Color(0xFFFFF3D6), borderRadius: BorderRadius.circular(12)),
+                child: Text('ملاحظة: ${_t(first['notes'])}', style: const TextStyle(fontSize: 12.5, height: 1.6)),
+              ),
             const SizedBox(height: 10),
             Wrap(
               spacing: 6,

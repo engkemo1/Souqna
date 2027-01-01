@@ -10,10 +10,13 @@ import '../screens/cart_screen.dart';
 import '../screens/custom_design_screen.dart';
 import '../screens/departments_screen.dart';
 import '../screens/favorites_screen.dart';
+import '../screens/friend_vote_screen.dart';
 import '../screens/invite_screen.dart';
 import '../screens/my_orders_screen.dart';
+import '../screens/near_screen.dart';
 import '../screens/product_screen.dart';
 import '../screens/search_screen.dart';
+import '../screens/shared_list_screen.dart';
 import '../screens/sourcing_screen.dart';
 import '../screens/store_screen.dart';
 import '../screens/stores_screen.dart';
@@ -84,6 +87,12 @@ Future<void> openAppLink(BuildContext context, String href, {bool external = fal
       push(InviteScreen(friendCode: q['ref']));
     case LinkKind.favorites:
       push(const FavoritesScreen());
+    case LinkKind.vote:
+      push(FriendVoteScreen(token: link.a));
+    case LinkKind.sharedList:
+      push(SharedListScreen(token: link.a));
+    case LinkKind.near:
+      push(const NearScreen());
     case LinkKind.about:
       push(const AboutScreen());
     case LinkKind.sitePage:

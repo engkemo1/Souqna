@@ -270,6 +270,9 @@ r.post('/delete-account', h((req, res) => {
     q.run('DELETE FROM buyer_addresses WHERE buyer_id=?', [req.buyer.id]);
     q.run('DELETE FROM buyer_watches WHERE buyer_id=?', [req.buyer.id]);
     q.run('DELETE FROM buyer_follows WHERE buyer_id=?', [req.buyer.id]);
+    q.run('UPDATE product_questions SET buyer_id=NULL, name=NULL WHERE buyer_id=?', [req.buyer.id]); // the answer stays useful, the name goes
+    q.run('DELETE FROM friend_polls WHERE buyer_id=?', [req.buyer.id]);
+    q.run('DELETE FROM wish_lists WHERE buyer_id=?', [req.buyer.id]);
     q.run('DELETE FROM buyers WHERE id=?', [req.buyer.id]);
   });
   res.json({ ok: true, message: 'Account and associated data deleted.' });

@@ -26,6 +26,7 @@ import 'owner_services_screen.dart';
 import 'owner_staff_screen.dart';
 import 'owner_stories_screen.dart';
 import 'owner_theme_screen.dart';
+import 'owner_questions_screen.dart';
 import 'reviews_screen.dart';
 import 'store_settings_screen.dart';
 
@@ -62,6 +63,7 @@ const _groups = <_Group>[
   _Group('العملاء', Icons.groups_rounded, [
     _Item('العملاء', 'الأهم، الجداد، واللي بقالهم فترة', Icons.groups_rounded, OwnerCustomersScreen(), roles: 'omr'),
     _Item('التقييمات', 'رد على العملاء أو أخفي تقييم', Icons.star_rounded, OwnerReviewsScreen(), roles: 'omr', badge: ['lowReviews', 'reviews']),
+    _Item('أسئلة العملاء', 'سألوا تحت منتج ومستنيين ردك', Icons.question_answer_rounded, OwnerQuestionsScreen(), roles: 'omrc', badge: ['questions']),
     _Item('الرسايل الجاهزة', 'واتساب ورد التقييمات بكلامك', Icons.chat_rounded, OwnerMessagesScreen()),
   ]),
   _Group('العروض والتسويق', Icons.local_offer_rounded, [

@@ -72,6 +72,18 @@ test('orders waiting for a delivery price: one list for the team, longest wait f
   assert.equal((await call('GET', '/admin/orders/waiting-shipping')).json.total, 0);
   for (const id of [one, two, late]) q.run('DELETE FROM orders WHERE id=?', [id]);
 });
+test('editing a Banha place in the admin keeps its name and never turns it into the default price', async () => {
+  const id = q.val("SELECT id FROM delivery_rates WHERE city='قويسنا'");
+  const save = (body) => call('PATCH', `/admin/delivery-rates/${id}`, body);
+  assert.equal((await save({ governorate: '*', city: 'قويسنا', fee: 70 })).status, 200);
+  assert.deepEqual({ ...q.get('SELECT governorate, city, fee FROM delivery_rates WHERE id=?', [id]) }, { governorate: '*', city: 'قويسنا', fee: 70 });
+  assert.equal(resolveDeliveryRate('Monufia', 'قويسنا').fee, 70);
+  assert.equal((await save({ governorate: '*', city: '', fee: 70 })).status, 422);
+  assert.equal(q.val('SELECT city FROM delivery_rates WHERE id=?', [id]), 'قويسنا');
+  assert.equal((await save({ governorate: '*', city: 'قويسنا', fee: 80 })).status, 200);
+  const def = await call('POST', '/admin/delivery-rates', { governorate: '*', fee: 90 }); assert.equal(def.status, 201); assert.equal(def.json.city, '*');
+  assert.equal((await call('DELETE', `/admin/delivery-rates/${def.json.id}`)).status, 200);
+});
 test('the order is saved with the same price the shopper saw', async () => {
   const body = { name: 'سارة أحمد', phone: '01012345678', governorate: 'Cairo', city: 'مدينة نصر', address: 'شارع عباس العقاد عمارة 5', expectedShipping: 90, expectedTotal: 490, stores: [{ slug: 'gov-a', items: [{ productId: pa, qty: 1 }] }] };
   const r = await call('POST', '/marketplace/orders', body); assert.equal(r.status, 201, JSON.stringify(r.json));

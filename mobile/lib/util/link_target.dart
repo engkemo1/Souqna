@@ -20,6 +20,9 @@ enum LinkKind {
   cart,
   invite,
   favorites,
+  vote,
+  sharedList,
+  near,
   about,
 
   /// One of our own pages the app has no screen for: shown inside the app.
@@ -79,6 +82,10 @@ class LinkTarget {
         return second.length >= 8 ? to(LinkKind.track, a: second) : to(LinkKind.trackLookup);
       case 'bride':
         return second.length >= 8 ? to(LinkKind.bridePage, a: second) : to(LinkKind.bride);
+      case 'vote':
+        return second.length >= 8 ? to(LinkKind.vote, a: second) : to(LinkKind.favorites);
+      case 'list':
+        return second.length >= 8 ? to(LinkKind.sharedList, a: second) : to(LinkKind.favorites);
       case 'account':
         return to(q['tab'] == 'orders' ? LinkKind.orders : LinkKind.account);
     }
@@ -95,6 +102,7 @@ class LinkTarget {
       'market-cart' || 'cart' || 'market-checkout' => to(LinkKind.cart),
       'invite' => to(LinkKind.invite),
       'favorites' => to(LinkKind.favorites),
+      'near' => to(LinkKind.near),
       'about' => to(LinkKind.about),
       _ => sitePage,
     };

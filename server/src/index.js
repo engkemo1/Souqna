@@ -10,6 +10,8 @@ import { alikeProducts, indexableKinds, itemListLd, kindIndexable, kindPages, ki
 import { sectionPageDescription, sectionPageTitle, sectionTitle } from '@souqna/shared/catalog';
 import { SERVICE_PAGES } from '@souqna/shared/services';
 import { feedFacts } from './lib/google-feed.js';
+import socialRoutes from './routes/social.js';
+import { shareCard } from './lib/friends-share.js';
 import { prewarm } from './lib/micro-cache.js';
 import compression from 'compression';
 import cors from 'cors';
@@ -308,7 +310,7 @@ app.get('/sitemap.xml', (_req, res) => {
 app.use((req, res, next) => {
   // internal search results, request forms and store "shop" filter/sort pages are for shoppers, not for Google (they were showing up as thin duplicate pages)
   // private / transactional app screens (also disallowed in robots.txt): never index them if a crawler ignores robots
-  if (/^\/(account|market-cart|favorites|market-checkout|market-order-success|login|register|visual|track|admin|dashboard|pos|compare|room|scan|setup|invite|custom|sizes|bride|request\/[^/]+)(\/|$)/.test(req.path)) res.set('X-Robots-Tag', 'noindex');
+  if (/^\/(account|market-cart|favorites|market-checkout|market-order-success|login|register|visual|track|admin|dashboard|pos|compare|room|vote|list|scan|setup|invite|custom|sizes|bride|request\/[^/]+)(\/|$)/.test(req.path)) res.set('X-Robots-Tag', 'noindex');
   if (req.path === '/search' || req.path.startsWith('/request/') || /^\/s\/[^/]+\/(shop|search|categories|favorites)\/?$/.test(req.path)) res.set('X-Robots-Tag', 'noindex, follow');
   if (req.path.startsWith('/s/')) {
     const [, , slug, ...tail] = req.path.split('/');
@@ -322,7 +324,7 @@ app.use((req, res, next) => {
 
 // Media renditions are content-addressed → cache forever (CDN friendly).
 // photos moved to the media domain: links shared or indexed before the move (/media/…) are sent to the photo's new address
-const movedMedia = /^https?:\/\//.test(config.mediaBaseUrl) ? config.mediaBaseUrl.replace(/\/+$/, '') : '';
+const movedMedia = [config.r2?.publicUrl, config.mediaBaseUrl].find((u) => /^https?:\/\//.test(u || ''))?.replace(/\/+$/, '') || '';
 app.use('/media', express.static(config.mediaDir, { immutable: true, maxAge: '365d', fallthrough: true }), (req, res) => {
   if (movedMedia && ['GET', 'HEAD'].includes(req.method) && /^\/[\w-]+(\/[\w-]+)*\.\w{2,5}$/.test(req.path)) return res.redirect(301, movedMedia + req.path);
   return res.status(404).json({ error: { code: 'not_found', message: 'File not found.' } });
@@ -374,6 +376,7 @@ app.use('/api', customDesignRoutes);
 app.use('/api', brideRoutes);
 app.use('/api', sourcingRoutes);
 app.use('/api', appReleaseRoutes);
+app.use('/api', socialRoutes); // questions under a product, friends' votes, shared lists, shops nearby
 app.use('/api', returnRoutes); // «عايز أبدّل أو أرجّع» on the private order page
 app.use('/api/admin', adminRoutes);
 app.use('/api/cashier/v1', cashierRoutes);
@@ -646,6 +649,16 @@ if (fs.existsSync(config.webDist)) {
       res.set('Cache-Control', 'no-cache').type('html').send(html);
     } catch (e) { next(); }
   });
+  // «رأي صحابي» and «قايمتي»: the first piece and a short line, so the friend knows what he is opening
+  app.get('/:kind(vote|list)/:token', (req, res, next) => {
+    try {
+      const card = shareCard(req.params.kind, req.params.token); if (!card) return next();
+      const img = card.image ? `${String(card.image.base).startsWith('http') ? '' : SITE_ORIGIN}${card.image.base}/original.jpg` : `${SITE_ORIGIN}/brand/twist-share.png`;
+      const tags = `<meta property="og:type" content="website" /><meta property="og:title" content="${esc(card.title)}" /><meta property="og:description" content="${esc(card.desc)}" /><meta property="og:image" content="${esc(img)}" /><meta property="og:url" content="${esc(`${SITE_ORIGIN}/${req.params.kind}/${req.params.token}`)}" /><meta name="twitter:card" content="summary_large_image" /><meta name="robots" content="noindex" />`;
+      const html = fs.readFileSync(path.join(config.webDist, 'index.html'), 'utf8').replace(/<title>.*?<\/title>/, `<title>${esc(card.title)}</title>${tags}`);
+      res.set('Cache-Control', 'no-cache').type('html').send(html);
+    } catch (e) { next(); }
+  });
   // shared looks get their own preview card (WhatsApp / Facebook read the OG tags, not the SPA)
   app.get('/look/:token', (req, res, next) => {
     try {
@@ -673,9 +686,10 @@ if (fs.existsSync(config.webDist)) {
   // the offline cache would keep the page as if it were the script and the screen would break until a reload.
   app.get(/^\/assets\//, (_req, res) => res.status(404).type('text/plain').send('Not found'));
   // first path segment of every page the web app really has (App.jsx); anything else is a 404
-  const KNOWN_APP_ROUTES = /^\/(stores|search|c|market-cart|market-checkout|market-order-success|favorites|visual|login|register|setup|track|join|account|look|look-of-day|a|legal|about|categories|compare|custom-design|custom|sizes|bride|jihaz|invite|room|services|request|play|pos|scan|s|dashboard|admin)(\/|$)/;
+  const KNOWN_APP_ROUTES = /^\/(stores|search|c|market-cart|market-checkout|market-order-success|favorites|visual|login|register|setup|track|join|account|look|look-of-day|a|legal|about|categories|compare|custom-design|custom|sizes|bride|jihaz|invite|room|vote|list|near|services|request|play|pos|scan|s|dashboard|admin)(\/|$)/;
   // public pages without their own route above: each needs its own title/description, otherwise they all repeat the home page's
   const APP_PAGE_SEO = {
+    '/near': ['محلات ملابس قريبة منك ومفتوحة دلوقتي | تويست', 'اختار منطقتك وشوف أقرب محلات الملابس ليك، مين فاتح دلوقتي، والطريق لحد المحل. أو اطلب أونلاين وادفع عند الاستلام.', 'محلات قريبة منك'],
     '/about': ['عن تويست | سوق الملابس أونلاين', 'تويست سوق أونلاين بيجمع محلات الملابس في مكان واحد. اطلب من بيتك، ادفع عند الاستلام، وإحنا نوصّلك.', 'عن تويست'],
     '/categories': ['كل أقسام الملابس والأزياء في بنها | Twist', 'تصفّح كل أقسام تويست: حريمي ورجالي وأطفال وأحذية وشنط وإكسسوارات من محلات بنها، واطلب أونلاين بسهولة.', 'كل الأقسام'],
     '/services': ['خدمات تويست: بحث بصورة وتصميم خاص | Twist بنها', 'خدمات تويست غير التسوّق العادي: مساعدة الستايل تويلا، البحث بصورة، طلب منتج مش لاقيه، تصميم خاص وتتبّع الطلب.', 'خدمات تويست'],

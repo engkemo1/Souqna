@@ -22,7 +22,9 @@ import '../widgets/app_chrome.dart';
 import '../widgets/app_states.dart';
 import '../widgets/personal_shelves.dart' show rememberViewed;
 import '../widgets/product_gallery.dart';
+import '../widgets/poll_sheet.dart';
 import '../widgets/product_options.dart';
+import '../widgets/product_questions.dart';
 import '../widgets/product_reviews.dart';
 import '../widgets/product_tile.dart';
 import '../widgets/reserve_sheet.dart';
@@ -364,6 +366,7 @@ class _ProductScreenState extends State<ProductScreen> {
                 _Section(title: 'المواصفات', child: _details(p)),
                 if (reviews != null && reviews.count > 0)
                   _Section(key: _reviewsKey, title: 'تقييمات العملاء', child: ProductReviews(summary: reviews)),
+                _Section(title: 'اسأل عن القطعة', child: ProductQuestions(storeSlug: widget.storeSlug, productSlug: widget.productSlug, storeName: _storeName)),
                 _Section(padded: false, child: _help(p)),
                 if (p.related.isNotEmpty) ..._related(p),
                 SimilarShelf(title: 'منتجات شبهه من محلات تانية', ids: [p.card.id], notStore: widget.storeSlug),
@@ -691,6 +694,14 @@ class _ProductScreenState extends State<ProductScreen> {
         color: Colors.white,
         child: Column(
           children: [
+            ListTile(
+              onTap: () => showPollSheet(context, seed: p.card),
+              leading: const Icon(LucideIcons.users, color: kOrange),
+              title: const Text('محتار؟ خد رأي صحابك', style: TextStyle(fontWeight: FontWeight.w800, color: kNavy, fontSize: 15)),
+              subtitle: const Text('ابعتلهم كام قطعة ويختاروا بدوسة', style: TextStyle(color: kMuted, fontSize: 12.5)),
+              trailing: const Icon(LucideIcons.chevronLeft, color: kMuted, size: 18),
+            ),
+            const Divider(height: 1, indent: 16, endIndent: 16, color: kLine),
             WatchTile(key: _watchKey, productId: p.card.id, soldOut: p.card.isOutOfStock),
             const Divider(height: 1, indent: 16, endIndent: 16, color: kLine),
             ListTile(

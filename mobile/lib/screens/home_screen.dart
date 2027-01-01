@@ -35,6 +35,7 @@ import 'stores_screen.dart';
 import 'visual_search_screen.dart';
 import '../widgets/day_looks.dart';
 import '../widgets/store_logo.dart';
+import '../widgets/worn_strip.dart';
 
 /// Marketplace home. The first screen says what Twist is and where to go: search, the street of shops
 /// (the way into the departments), the two services and the offers. Then the banner, what they looked at before, the shelves and the shops. Store owners use their own app, not this one.
@@ -216,6 +217,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ..._stores(home),
       for (final shelf in home.shelves.skip(4)) ..._shelf(shelf),
       if (home.more.isNotEmpty) MoreDepartments(shelves: home.more, onOpen: (s) => _seeAll(s.title, s.href)),
+      const _Keep(key: ValueKey('worn'), child: WornStrip()),
       const _Keep(key: ValueKey('looks'), child: DayLooks()),
       const _Keep(key: ValueKey('personal'), child: PersonalShelves()),
       // 4. The game and the ads sit lower, so they do not push the products down.

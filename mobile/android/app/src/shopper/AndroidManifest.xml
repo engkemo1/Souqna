@@ -17,6 +17,10 @@
                 <data android:scheme="https" android:host="www.twistegy.com" android:pathPrefix="/invite"/>
                 <data android:scheme="https" android:host="twistegy.com" android:pathPrefix="/bride/"/>
                 <data android:scheme="https" android:host="www.twistegy.com" android:pathPrefix="/bride/"/>
+                <data android:scheme="https" android:host="twistegy.com" android:pathPrefix="/vote/"/>
+                <data android:scheme="https" android:host="www.twistegy.com" android:pathPrefix="/vote/"/>
+                <data android:scheme="https" android:host="twistegy.com" android:pathPrefix="/list/"/>
+                <data android:scheme="https" android:host="www.twistegy.com" android:pathPrefix="/list/"/>
                 <data android:scheme="https" android:host="twistegy.com" android:pathPrefix="/jihaz"/>
                 <data android:scheme="https" android:host="www.twistegy.com" android:pathPrefix="/jihaz"/>
             </intent-filter>
