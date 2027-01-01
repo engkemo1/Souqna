@@ -17,7 +17,7 @@ const far = (km, ar) => (km < 1 ? (ar ? `${Math.max(50, Math.round(km * 20) * 50
 
 /** «قريب منك»: pick your area (or let the phone say where you are) and see the closest shops and who is open now. */
 export default function NearMe() {
-  const { lang, tr } = useI18n(); const ar = lang === 'ar'; useTitle(ar ? 'محلات قريبة منك' : 'Shops near you');
+  const { lang, tr } = useI18n(); const ar = lang === 'ar'; useTitle(ar ? 'محلات ملابس قريبة منك ومفتوحة دلوقتي' : 'Shops near you');
   const [pt, setPt] = useLocalState('twist.near', null); const [asking, setAsking] = useState(false); const [say, setSay] = useState(''); const [openOnly, setOpenOnly] = useState(false);
   const areas = useApi('/marketplace/delivery-areas');
   const list = useMemo(() => (areas.data?.areas || []).filter((a) => a.lat != null && a.lng != null).sort((a, b) => a.city.localeCompare(b.city, 'ar')), [areas.data]);

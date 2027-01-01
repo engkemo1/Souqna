@@ -477,7 +477,7 @@ function Van({ x, flip }) {
       <rect x="-20" y="-76" width="92" height="62" rx="5" fill={NAVY} />
       <rect x="-20" y="-34" width="92" height="8" fill={ORANGE} />
       <Mark x={26} y={-48} flip={flip} size={25} fill="#FFFFFF">Twist</Mark>
-      <Mark x={26} y={-38.5} flip={flip} size={7.5} fill="#FFC9A3" weight={700}>توصيل من محلات بنها</Mark>
+      <Mark x={26} y={-38.5} flip={flip} size={7.5} fill="#FFC9A3" weight={700}>توصيل لحد بيتك</Mark>
       <path d="M-22 -14 L-22 -42 Q-22 -48 -17 -50 L-46 -50 Q-56 -50 -62 -36 L-66 -26 Q-68 -14 -66 -14 Z" fill={ORANGE} />
       <path d="M-50 -45 L-58 -31 L-26 -31 L-26 -45 Z" fill="#DCEAF4" stroke={NAVY} strokeWidth="1.5" />
       <rect x="-69" y="-22" width="4" height="6" rx="1.5" fill="#FFE2B8" />
@@ -626,7 +626,7 @@ const Art = memo(function Art({ lang, labels, counts, camp, min, fill }) {
         <div className="relative shrink-0 overflow-hidden [--h:250px] sm:[--h:440px] lg:[--h:max(clamp(540px,26.5vw,680px),calc(100vw*var(--r)))]" style={{ '--r': VB_H / usedW, height: 'var(--h)', width: `calc(var(--h) * ${usedW / VB_H})` }}>
         <div className="absolute right-0 top-0 select-none overflow-hidden" style={{ height: 'var(--h)', width: `calc(var(--h) * ${W / VB_H})`, background: 'linear-gradient(180deg,#F6F9FD 0%,#EEF3FA 50%,#F4F7FB 100%)' }}>
         <Sky />
-        <svg viewBox={`0 ${VB_Y0} ${W} ${VB_H}`} role="img" aria-label={ar ? 'شارع محلات الملابس في بنها' : 'A street of clothing shops in Banha'} className="st-main absolute inset-0 block h-full w-full">
+        <svg viewBox={`0 ${VB_Y0} ${W} ${VB_H}`} role="img" aria-label={ar ? 'شارع محلات الملابس' : 'A street of clothing shops'} className="st-main absolute inset-0 block h-full w-full">
           <defs>
             <radialGradient id="st-lamp" cx="50%" cy="50%" r="50%"><stop offset="0" stopColor="#FFD9A8" stopOpacity="0.8" /><stop offset="1" stopColor="#FFD9A8" stopOpacity="0" /></radialGradient>
           </defs>

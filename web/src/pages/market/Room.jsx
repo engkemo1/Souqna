@@ -109,7 +109,7 @@ function Create() {
   if (cfg === undefined) return <p className="text-muted">لحظة...</p>;
   if (!cfg.on) return <p className="rounded-2xl bg-secondary p-5 text-center">غرفة الصحاب مش شغالة دلوقتي. جرّب تاني قريب.</p>;
   const tiers = cfg.tiers || [];
-  const steps = [['1', 'افتح غرفة لمنطقتك في بنها'], ['2', 'شارك الرابط على واتساب'], ['3', 'الكل يوفر في التوصيل']];
+  const steps = [['1', 'افتح غرفة لمنطقتك'], ['2', 'شارك الرابط على واتساب'], ['3', 'الكل يوفر في التوصيل']];
   return (
     <div className={`${card} overflow-hidden p-5 sm:p-6`}>
       <Hero />
@@ -130,7 +130,7 @@ function Create() {
           <><Button to="/account" size="lg" full onClick={() => goLogin('/room')}>سجّل دخول وافتح غرفة</Button><p className="text-center text-[12.5px] text-muted">حساب جوجل كفاية.</p></>
         ) : (
           <>
-            <label className="block font-display text-lg font-bold">اختار منطقتك في بنها
+            <label className="block font-display text-lg font-bold">اختار منطقتك
               <select value={pick} onChange={(e) => { setPick(e.target.value); setErr(''); }} className="mt-2 h-12 w-full rounded-xl border border-line bg-surface px-3 text-base font-normal">
                 <option value="">مثال: الفلل، المنشية، الأهرام</option>
                 {areas.map((a) => <option key={a.id ?? a.city} value={a.city}>{a.city}</option>)}
@@ -171,7 +171,7 @@ function View({ code }) {
   const link = `${window.location.origin}/room/${room.code}`;
   const top = room.tiers[room.tiers.length - 1]?.off || 0;
   const share = async () => {
-    const how = await shareLink({ title: 'غرفة الصحاب من Twist', text: `👯 ${room.mine.joined && room.mine.host ? 'فتحت' : `${room.hostName} فتح`} غرفة طلب جماعي من Twist بنها لمنطقة ${room.city}! ادخل معانا والخصم بيكبر مع كل واحد (لحد ${top} جنيه). الغرفة بتقفل كمان ${left.text.slice(0, 5)} ساعة، ادخل بسرعة:`, url: link });
+    const how = await shareLink({ title: 'غرفة الصحاب من Twist', text: `👯 ${room.mine.joined && room.mine.host ? 'فتحت' : `${room.hostName} فتح`} غرفة طلب جماعي من Twist لمنطقة ${room.city}! ادخل معانا والخصم بيكبر مع كل واحد (لحد ${top} جنيه). الغرفة بتقفل كمان ${left.text.slice(0, 5)} ساعة، ادخل بسرعة:`, url: link });
     if (how === 'copied') toast({ title: 'اتنسخ الرابط' });
   };
   const copyLink = async () => { try { await navigator.clipboard.writeText(link); toast({ title: 'اتنسخ الرابط' }); } catch { /* shown on screen */ } };

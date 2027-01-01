@@ -555,7 +555,7 @@ async function runModaCore(messages, opts = {}) {
           if (ask) return reply(ask);
         } else {
           const qName = strippedTokens.join(' ');
-          return reply(`مش لاقية متجر مسجل باسم «${qName}» في بنها على الموقع. اتأكد من اسم المحل، أو قولي بتدور على إيه بالظبط (زي شوزات أو كوتشيات أو لبس) وأرشحلك المحلات المتاحة عندنا.`);
+          return reply(`مش لاقية متجر مسجل باسم «${qName}» على الموقع. اتأكد من اسم المحل، أو قولي بتدور على إيه بالظبط (زي شوزات أو كوتشيات أو لبس) وأرشحلك المحلات المتاحة عندنا.`);
         }
       }
     }
@@ -703,7 +703,7 @@ async function runModaCore(messages, opts = {}) {
         try { live = typeof offers === 'function' ? offers() : Array.isArray(offers) ? offers : []; } catch { live = []; }
         const real = offersAnswer({ offers: live, products });
         if (real) { say = real; lang = 'ar'; }
-        else say = 'مفيش عروض أو خصومات شغالة على الموقع دلوقتي. لو اتضاف عرض هيظهر على المنتج وفي «عروض بنها». تقدر تقولي تدور على إيه وأرشحلك أحسن سعر متاح.';
+        else say = 'مفيش عروض أو خصومات شغالة على الموقع دلوقتي. لو اتضاف عرض هيظهر على المنتج وفي «عروض تويست». تقدر تقولي تدور على إيه وأرشحلك أحسن سعر متاح.';
       }
       if (say) return { state: 'chat', intent: 'faq', faq, say, tips: [], styleTips: [], questions: [], blocks: null, session: { ...(session || {}), turn: (session?.turn || 0) + 1 }, parsed };
     }
@@ -1483,7 +1483,7 @@ async function runModaCore(messages, opts = {}) {
   if (!g.ok) res = { ...res, say: pick(K.phrases.ar.fallback_generic, seed), guard: g.problems };
 
   if (parsed.preferredStoreName && !needsClarificationFirst && ['full', 'alternatives', 'partial'].includes(plan.state) && !res.say?.includes(parsed.preferredStoreName)) {
-    res = { ...res, say: `رشحتلك أولاً من كولكشن «${parsed.preferredStoreName}» في بنها:\n\n${res.say}` };
+    res = { ...res, say: `رشحتلك أولاً من كولكشن «${parsed.preferredStoreName}»:\n\n${res.say}` };
   }
   if (sizeMiss && plan.people?.length) {
     const sizes = [...new Set(plan.people.flatMap((pe) => pe.picks.map((pk) => sizesLabel(pk.product || {})).filter(Boolean)))];

@@ -23,6 +23,7 @@ enum LinkKind {
   vote,
   sharedList,
   near,
+  occasion,
   about,
 
   /// One of our own pages the app has no screen for: shown inside the app.
@@ -103,6 +104,7 @@ class LinkTarget {
       'invite' => to(LinkKind.invite),
       'favorites' => to(LinkKind.favorites),
       'near' => to(LinkKind.near),
+      'ramadan' || 'eid' => to(LinkKind.occasion, a: parts.first),
       'about' => to(LinkKind.about),
       _ => sitePage,
     };

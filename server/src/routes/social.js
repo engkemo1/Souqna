@@ -1,5 +1,7 @@
 /** What shoppers say to each other and to the shops: questions under a product, a friends' vote, a shared list, the shops nearby, customers' photos. */
 import { Router } from 'express';
+import { BUDGETS } from '@souqna/shared';
+import { occasionPage } from '../lib/occasion-pages.js';
 import { z } from 'zod';
 import { q } from '../db/index.js';
 import { h, notFound } from '../lib/errors.js';
@@ -42,6 +44,12 @@ r.get('/near-stores', h((req, res) => {
   if (process.env.NODE_ENV !== 'test' && Date.now() - lastLook > 10 * 60e3) { lastLook = Date.now(); followShortLinks().catch(() => {}); } // shops that gave a short map link
   const pt = z.object({ lat: z.coerce.number().min(21).max(32.5), lng: z.coerce.number().min(24).max(37.5) }).safeParse(req.query);
   res.set('Cache-Control', 'private, max-age=60').json({ located: locatedStores(), items: pt.success ? nearStores(pt.data.lat, pt.data.lng) : [] });
+}));
+const kept = new Map(); // the same answer for everybody, kept two minutes
+r.get('/occasions/:key', h((req, res) => {
+  const max = BUDGETS.includes(Number(req.query.max)) ? Number(req.query.max) : 0; const id = `${req.params.key}|${max}`; let hit = kept.get(id);
+  if (!hit || Date.now() - hit.at > 120e3) { const page = occasionPage(req.params.key, { max }); if (!page) throw notFound('Page'); hit = { at: process.env.NODE_ENV === 'test' ? 0 : Date.now(), page }; kept.set(id, hit); }
+  res.set('Cache-Control', 'public, max-age=120').json({ ...hit.page, budgets: BUDGETS, max });
 }));
 r.get('/worn', h((_req, res) => res.set('Cache-Control', 'public, max-age=300').json({ items: wornWall() })));
 export default r;

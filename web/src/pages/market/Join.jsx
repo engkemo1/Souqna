@@ -150,7 +150,7 @@ export default function Join() {
       <section className="py-16 sm:py-24">
         <div className={wrap}>
           <h2 className={h2}>بتبيع إيه؟ ليك مكان</h2>
-          <p className="mt-2 text-lg text-[#5B6577]">من محل على الشارع أو من البيت، في بنها والقليوبية.</p>
+          <p className="mt-2 text-lg text-[#5B6577]">من محل على الشارع أو من البيت، الاتنين ينفعوا.</p>
         </div>
         <ul className="no-scrollbar mx-auto mt-8 flex max-w-6xl snap-x scroll-px-5 gap-3 overflow-x-auto px-5 sm:px-8 lg:grid lg:grid-cols-6">
           {SELLS.map(([k, label]) => (

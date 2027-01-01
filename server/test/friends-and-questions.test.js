@@ -87,5 +87,5 @@ test('a short map link is followed once, only on Google, and never changes the d
 });
 test('the links open with their own card and are not for Google', async () => {
   const t = (await req('POST', '/lists', { productIds: [a], title: 'قايمة' })).body.token;
-  const html = await (await fetch(`http://127.0.0.1:${server.address().port}/list/${t}`)).text(); if (html.includes('<title>')) { assert.match(html, /noindex/); assert.match(html, /قايمة/); }
+  const html = await (await fetch(`http://127.0.0.1:${server.address().port}/list/${t}`)).text(); if (html.includes('<title>')) { assert.match(html, /noindex/); assert.match(html, /قايمة/); assert.equal(html.split('property="og:title"').length, 2, 'one card, not the home page\'s and this one\'s'); }
 });

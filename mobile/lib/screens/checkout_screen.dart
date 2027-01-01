@@ -161,7 +161,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       // The default address fills in by itself only when nothing is typed yet.
       if (_address.text.trim().isNotEmpty) return;
       for (final a in items) {
-        if (a.isDefault) _useAddress(a);
+        if (!a.isDefault) continue;
+        // never over another place just chosen in the basket: its price is the one the shopper saw
+        final newer = await newerShipTo(govCodeOf(a.governorate), a.city);
+        if (!mounted || _address.text.trim().isNotEmpty) return;
+        if (newer == null) _useAddress(a);
       }
     } catch (_) {
       // Saved addresses are a shortcut: the shopper can always type.
@@ -216,6 +220,17 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       final prices = await _repo.deliveryPrices();
       final at = await readShipTo(); // the place chosen on the product page or in the basket
       if (!mounted) return;
+      final saved = context.read<SavedState>().customer;
+      final newer = saved == null ? null : await newerShipTo(govCodeOf(saved.governorate), saved.city);
+      if (!mounted) return;
+      // chosen after the last order: the address must not go back to the old place (and its old price), unless the shopper is already typing
+      final untouched = saved != null && _city.text.trim() == saved.city.trim() && _address.text.trim() == saved.address.trim();
+      if (newer != null && untouched) {
+        _gov = newer.gov; // before the text, so the area listener sees the pair together
+        _follower.reset();
+        _address.clear();
+        _city.text = newer.city;
+      }
       setState(() {
         _areas = prices.areas;
         _govFees = prices.governorates;
@@ -245,7 +260,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   void _followArea() {
     final city = _city.text.trim();
     if (!mounted) return;
-    final next = _follower.follow(city, _gov, banhaZone: _isZone(city));
+    final next = _follower.follow(city, _gov, banhaZone: isBanhaVillage(_areas, city));
     if (next == _gov) return;
     setState(() => _gov = next);
     _scheduleFee(now: true);
@@ -419,6 +434,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         if (fee.mixed == null) _shipMode = 'together';
         _loadingFee = false;
       });
+      unawaited(saveShipTo(_gov, _city.text.trim())); // the basket and the product page show this place from now on
     } catch (_) {
       if (!mounted || seq != _feeSeq) return;
       setState(() {
@@ -493,13 +509,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         ],
       });
       // a gift sent straight to someone: the address is theirs, it does not become this shopper's
-      if (!(_gift.on && _gift.direct)) await saved.saveCustomer(CustomerDetails(
-        name: _name.text.trim(),
-        phone: phone,
-        governorate: _gov,
-        city: _city.text.trim(),
-        address: _address.text.trim(),
-      ));
+      if (!(_gift.on && _gift.direct)) {
+        await saved.saveCustomer(CustomerDetails(
+          name: _name.text.trim(),
+          phone: phone,
+          governorate: _gov,
+          city: _city.text.trim(),
+          address: _address.text.trim(),
+        ));
+      }
       for (final o in orders) {
         await saved.remember(token: o.trackToken, number: o.number, storeName: o.storeName);
       }

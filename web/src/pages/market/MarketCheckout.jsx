@@ -25,7 +25,7 @@ import SmartImage from '../../components/ui/SmartImage.jsx';
 import { areaLooksReal } from '../../lib/areaCheck.js';
 import { followGov, govCodesOfArea, GOV_CODE_BY_AR } from '../../lib/egyptAreas.js';
 import { ask } from '../../lib/ask.js';
-import { SHEET_GOVS, areasFor, readShipTo, saveShipTo } from '../../lib/shipTo.js';
+import { SHEET_GOVS, areasFor, isBanhaVillage, newerShipTo, readShipTo, saveShipTo } from '../../lib/shipTo.js';
 import { markCheckout } from '../../components/market/WhyLeft.jsx';
 import ShipByPhone from '../../components/market/ShipByPhone.jsx';
 import AreaCombobox from '../../components/market/AreaCombobox.jsx';
@@ -63,7 +63,8 @@ export default function MarketCheckout() {
   const toast = useToast();
   const [saved, setSaved] = useLocalState('souqna.customer', { name: '', phone: '', governorate: 'Qalyubia', city: '', address: '' });
   // The saved customer can be partial (e.g. only {city}) or hold non-strings from an older build: fill every field so the form never holds undefined (.trim() on it crashed the page).
-  const [form, setForm] = useState(() => ({ name: '', phone: '', governorate: 'Qalyubia', city: '', address: '', ...Object.fromEntries(Object.entries(saved && typeof saved === 'object' ? saved : {}).filter(([, v]) => typeof v === 'string')), ...(typeof saved?.city === 'string' && saved.city.trim() ? {} : readShipTo() || {}), notes: '' })); // the place chosen in the basket comes along
+  const [newerPlace] = useState(() => newerShipTo(saved)); // chosen in the basket after the last order: the address must not go back to the old place (and its old price)
+  const [form, setForm] = useState(() => ({ name: '', phone: '', governorate: 'Qalyubia', city: '', address: '', ...Object.fromEntries(Object.entries(saved && typeof saved === 'object' ? saved : {}).filter(([, v]) => typeof v === 'string')), ...(typeof saved?.city === 'string' && saved.city.trim() ? (newerPlace ? { ...newerPlace, address: '' } : {}) : readShipTo() || {}), notes: '' })); // the place chosen in the basket comes along
   useEffect(() => { if (cart.items.length) markCheckout(true); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [gift, setGift] = useState(EMPTY_GIFT);
   const { buyer } = useBuyer() || {};
@@ -75,7 +76,7 @@ export default function MarketCheckout() {
       if (!live) return;
       const items = r.items || []; setMyAddrs(items);
       const d = items.find((x) => x.isDefault);
-      if (d) setForm((f) => (f.address.trim() ? f : withSavedAddress(f, d))); // only when nothing is typed yet
+      if (d && !(newerPlace && (newerPlace.governorate !== d.governorate || (newerPlace.city && newerPlace.city !== d.city)))) setForm((f) => (f.address.trim() ? f : withSavedAddress(f, d))); // only when nothing is typed yet, and never over a place just chosen in the basket
     }).catch(() => {});
     return () => { live = false; };
   }, [buyer?.id]);
@@ -206,9 +207,9 @@ export default function MarketCheckout() {
   const zoneNames = useMemo(() => new Set(areas.map((x) => String(x.name || '').trim())), [areas]);
   useEffect(() => {
     const c = form.city.trim();
-    const { gov: next, auto } = followGov(govAuto.current, c, form.governorate, zoneNames.has(c));
+    const { gov: next, auto } = followGov(govAuto.current, c, form.governorate, isBanhaVillage(areas, c));
     govAuto.current = auto;
-    if (next !== form.governorate) setForm((f) => (f.city.trim() === c ? { ...f, governorate: next } : f));
+    if (next !== form.governorate) setForm((f) => ({ ...f, governorate: next })); // always applied: when it was skipped while typing fast, a half-typed name left its governorate behind («شبرا» → القاهرة for «شبرا الخيمة المنشية»)
   }, [form.city, zoneNames]); // eslint-disable-line react-hooks/exhaustive-deps
   const sortedAreas = useMemo(() => [...areas].sort((a, b) => String(a.name).localeCompare(String(b.name), 'ar')), [areas]);
   const [pinnedArea, setPinnedArea] = useState('');

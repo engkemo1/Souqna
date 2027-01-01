@@ -65,6 +65,9 @@ const STATUS_META = {
   archived: { label: 'مؤرشف', tone: 'neutral' },
 };
 
+/** A live product in a suspended shop is not on the site at all. */
+const statusMeta = (p) => (p.status === 'active' && p.store?.status && p.store.status !== 'active' ? { label: 'مش ظاهر: المحل موقوف', tone: 'danger' } : STATUS_META[p.status]);
+
 const REVIEW_META = {
   approved: { label: 'تمت المعاينة ✓', tone: 'success' },
   flagged: { label: 'فيه مشكلة ⚠️', tone: 'danger' },
@@ -973,8 +976,8 @@ function AdminProductSheet({ productId, onClose, onSaved, depts, issueTypes, aud
               <Badge tone={REVIEW_META[p.moderation.reviewStatus]?.tone || 'warning'} dot>
                 {REVIEW_META[p.moderation.reviewStatus]?.label}
               </Badge>
-              <Badge tone={STATUS_META[p.status]?.tone || 'neutral'}>
-                {STATUS_META[p.status]?.label || p.status}
+              <Badge tone={statusMeta(p)?.tone || 'neutral'}>
+                {statusMeta(p)?.label || p.status}
               </Badge>
               <span className="text-xs text-muted" dir="ltr">#{p.id}</span>
               <span className="text-xs text-muted">· {fmtRelativeTime(p.created_at)}</span>
@@ -1931,7 +1934,7 @@ export default function AdminProducts() {
               const issues = p.moderation?.issues || [];
               const sugDept = p.moderation?.suggestedDepartment;
               const revMeta = REVIEW_META[p.moderation?.reviewStatus] || REVIEW_META.pending;
-              const stMeta = STATUS_META[p.status] || STATUS_META.active;
+              const stMeta = statusMeta(p) || STATUS_META.active;
 
               return (
                 <li

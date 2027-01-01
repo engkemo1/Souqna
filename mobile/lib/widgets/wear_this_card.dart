@@ -37,7 +37,7 @@ class WearThisCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   const Text(
-                    'ارفع صورته من إنستجرام أو تيك توك، وتويلا تلاقيلك أقرب قطع ليه من محلات بنها.',
+                    'ارفع صورته من إنستجرام أو تيك توك، وتويلا تلاقيلك أقرب قطع ليه من المحلات اللي حواليك.',
                     style: TextStyle(color: Color(0xFFD5DEEC), fontSize: 13, height: 1.6),
                   ),
                   const SizedBox(height: 14),

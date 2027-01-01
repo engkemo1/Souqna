@@ -328,8 +328,8 @@ export default function CategoryPage() {
                         </h3>
                         <p className="mt-2 text-sm leading-6 text-muted">
                           {lang === 'ar'
-                            ? 'محلات بنها بتضيف موديلات جديدة باستمرار. لو بتدور على قطعة معينة ومش لاقيها، اطلبها وفريق تويست هيوفرهالك لحد باب بيتك!'
-                            : 'Banha stores add new items regularly. Looking for a specific piece? Request it and the Twist team will get it for you!'}
+                            ? 'المحلات بتضيف موديلات جديدة باستمرار. لو بتدور على قطعة معينة ومش لاقيها، اطلبها وفريق تويست هيوفرهالك لحد باب بيتك!'
+                            : 'Stores add new items regularly. Looking for a specific piece? Request it and the Twist team will get it for you!'}
                         </p>
 
                         <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:justify-center">

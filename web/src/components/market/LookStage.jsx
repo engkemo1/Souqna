@@ -48,7 +48,7 @@ export default function LookStage({ entry, avatar = null, headingAs: Heading = '
         </div>
         <p className="mt-5 text-[13px] font-bold text-brand">{entry.occasion}{entry.age ? ` · ${entry.age}` : ''}</p>
         <Heading className="mt-1 font-display text-[30px] font-black leading-[1.12] tracking-tight sm:text-[38px]">{title}</Heading>
-        <p className="mt-3 text-[14px] leading-6 text-muted sm:text-[15px]">{entry.description || entry.say || (lang === 'ar' ? 'اختيارات متناسقة من محلات بنها، جاهزة تكمّل إطلالتك.' : 'A coordinated outfit selected from Banha stores.')}</p>
+        <p className="mt-3 text-[14px] leading-6 text-muted sm:text-[15px]">{entry.description || entry.say || (lang === 'ar' ? 'اختيارات متناسقة من محلات حواليك، جاهزة تكمّل إطلالتك.' : 'A coordinated outfit selected from shops near you.')}</p>
         <LookSet data={entry} name={title} showcase="studio" />
       </div>
     </section>

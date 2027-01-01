@@ -361,6 +361,7 @@ class _AdminProductsScreenState extends State<AdminProductsScreen> {
                   ]),
                   const SizedBox(height: 4),
                   Wrap(spacing: 5, runSpacing: 4, children: [
+                    if (status == 'active' && !['', 'active'].contains(_t(_m(p['store'])['status']))) _tag('مش ظاهر: المحل موقوف', kSale),
                     if (status == 'draft') _tag('مسودة', kMuted),
                     if (status == 'archived') _tag('مؤرشف', kMuted),
                     if (tracked) _tag(stock <= 0 ? 'خلص' : 'المخزون $stock', stock <= 0 ? kSale : (stock <= 5 ? kOrangeInk : kOk)),

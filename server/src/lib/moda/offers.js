@@ -27,7 +27,7 @@ export function offersAnswer({ offers = [], products = [], intro = '' } = {}) {
   if (!lines.length && !dl.length) return null;
   const parts = [];
   if (intro && dl.length && !lines.length) parts.push(intro);
-  if (lines.length) parts.push(`دي العروض الشغالة دلوقتي في محلات بنها:\n${lines.join('\n')}`);
+  if (lines.length) parts.push(`دي العروض الشغالة دلوقتي في المحلات اللي حواليك:\n${lines.join('\n')}`);
   if (dl.length) parts.push(intro && !lines.length ? dl.join('\n') : `وأكبر خصومات على قطع متاحة:\n${dl.join('\n')}`);
   parts.push('الشروط والتفاصيل بتظهر على المنتج نفسه وفي سلة المشتريات، وكل محل بيغيّر عروضه، فالأرقام دي حسب اللحظة دي.');
   return parts.join('\n\n');

@@ -71,7 +71,7 @@ export function careForReply(result, { text = '', products = [], K, delivery = n
   const chat = (say) => ({ ...result, state: 'chat', intent: 'faq', say, blocks: null, questions: [], tips: [], styleTips: [], missing: [], relaxed: [] });
 
   if (!garments.length && delivery) { const say = deliveryAnswer(text, delivery); if (say) return chat(say); }
-  if (!garments.length && !picksOf(result).length && NOT_SOLD.test(n)) return chat('مابنبيعش أجهزة. Twist بيجمع محلات اللبس والجزم والشنط والإكسسوارات والتجميل في بنها. قولي عايز تلبس إيه أو لأنهي مناسبة وأنا أدورلك.');
+  if (!garments.length && !picksOf(result).length && NOT_SOLD.test(n)) return chat('مابنبيعش أجهزة. Twist بيجمع محلات اللبس والجزم والشنط والإكسسوارات والتجميل اللي حواليك. قولي عايز تلبس إيه أو لأنهي مناسبة وأنا أدورلك.');
 
   const familyOf = (key) => K.items.get(key)?.family || null;
   const asked = parsed.persons?.length ? parsed.persons : parsed.genderHint === 'female' ? ['women'] : parsed.genderHint === 'male' ? ['men'] : [];

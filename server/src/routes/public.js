@@ -36,6 +36,7 @@ import { subscribeVisitor } from '../lib/journey-offers.js';
 import { messageFor, answerMessage, saveWaOptin } from '../lib/site-messages.js';
 import { wheelConfig, spinWheel, wheelNeedsLogin } from '../lib/wheel.js';
 import { logSearch, undoMiss, trackEvent } from '../lib/insights.js';
+import { typedSize } from '../lib/typed-size.js';
 import { buildQuery, matchProducts, prepareRow, vocabFrom, suggestCorrection, setExtraGroups } from '../lib/search-text.js';
 import { ensureSearchAltColumns, startSearchAltJobs } from '../lib/search-alt.js';
 import { synonymGroups, synonymVersion } from '../lib/search-synonyms.js';
@@ -505,7 +506,9 @@ r.get('/search', h((req, res) => {
   // relevance + matching live in lib/search-text.js: words match at the start of a word, spellings / synonyms / typos are understood,
   // and if nothing matches strictly the search widens (descriptions, then "at least one word") instead of showing an empty page.
   // ?prefix=1: the page asks for it only after the strict search found nothing, so a half-typed word («ترن») finds the products that start with it
-  const plan = searchPlan(term, null, { prefix: req.query.prefix === '1' });
+  // «كوتشي مقاس 42»: the size is a filter, not a word to look for in the names (see lib/typed-size.js)
+  const typed = term && !ids && !sizes ? typedSize(term) : null;
+  const plan = searchPlan(typed ? typed.rest : term, null, { prefix: req.query.prefix === '1' });
   const scoreSql = plan ? [plan.score] : []; const scoreParams = plan ? [...plan.scoreParams] : [];
   if (plan) { where.push(plan.where); params.push(...plan.params); }
   if (min) { where.push('p.price >= ?'); params.push(clampInt(min, 0, 1e7, 0)); }
@@ -615,8 +618,9 @@ r.get('/search', h((req, res) => {
   const preAttr = { where: [...where], params: [...params] };
   for (const d of attrDefs) if (attrSel.has(d.key)) { const c = attrCond(d, attrSel.get(d.key)); where.push(c.sql); params.push(...c.params); }
   const preVariant = { where: [...where], params: [...params] }; // facets for size/colour ignore their own filter
-  if (sizes) {
-    const list = String(sizes).split(',').map((x) => x.trim()).filter(Boolean).slice(0, 12);
+  let typedUsed = null;
+  if (sizes || typed) {
+    const list = (typed ? typed.sizes : String(sizes).split(',')).map((x) => x.trim()).filter(Boolean).slice(0, 12);
     if (list.length) {
       // the chosen labels (an age bucket, a canonical size, or an old raw spelling) → every raw spelling they cover: 10Y / 10y / ١٠ are one size; ages match by range
       const { kidSizes, anySizes } = sizeFilterSets(list, distinctSizeRows()); const kidList = deptSubtree('kids');
@@ -629,7 +633,10 @@ r.get('/search', h((req, res) => {
       const textIds = textAgeProducts().filter((t) => kidSizes.includes(t.label)).map((t) => t.pid); // age named only in the name / description
       const textSql = textIds.length ? ` OR p.id IN (${textIds.map(() => '?').join(',')})` : '';
       const noSize = babyChip ? " OR ((EXISTS (SELECT 1 FROM json_each(p.attrs_json, '$.age') aj WHERE aj.value='baby')" + (newbornChip ? " OR p.department='kids_newborn'" : '') + ") AND NOT EXISTS (SELECT 1 FROM variants nv WHERE nv.product_id=p.id AND nv.size IS NOT NULL AND nv.size<>'') AND EXISTS (SELECT 1 FROM variants sv WHERE sv.product_id=p.id AND sv.stock>0))" : '';
-      where.push(parts.length || noSize || textSql ? `(${parts.length ? `EXISTS (SELECT 1 FROM variants v WHERE v.product_id=p.id AND v.stock>0 AND (${parts.join(' OR ')}))` : '0=1'}${noSize}${textSql})` : '0=1'); sp.push(...textIds); params.push(...sp);
+      const sizeClause = parts.length || noSize || textSql ? `(${parts.length ? `EXISTS (SELECT 1 FROM variants v WHERE v.product_id=p.id AND v.stock>0 AND (${parts.join(' OR ')}))` : '0=1'}${noSize}${textSql})` : '0=1'; sp.push(...textIds);
+      // a typed size nobody has in stock is dropped: the same products without it beat an empty page
+      const any = !typed || q.get(`SELECT 1 AS ok FROM products p JOIN stores s ON s.id=p.store_id WHERE ${[...where, sizeClause].join(' AND ')} LIMIT 1`, [...params, ...sp]);
+      if (any) { where.push(sizeClause); params.push(...sp); if (typed) typedUsed = typed.sizes[0]; }
     }
   }
   if (colors) {
@@ -718,7 +725,7 @@ r.get('/search', h((req, res) => {
   // "did you mean": when the words didn't match as typed (nothing, or only a loose match) offer the corrected spelling if it really finds products
   let didYouMean;
   if (term && !ids && plan && (plan.level >= 3 || total === 0)) {
-    const fixed = suggestCorrection(term, searchLookups().vocab);
+    const fixed = typed ? null : suggestCorrection(term, searchLookups().vocab);
     if (fixed && fixed !== normText(String(term))) { const p2 = searchPlan(fixed); if (p2 && p2.level <= 2 && p2.count > 0) didYouMean = fixed; }
   }
   let matchedStore = null;
@@ -741,7 +748,7 @@ r.get('/search', h((req, res) => {
     } catch (_) {}
   }
   cache(res, 20);
-  res.json({ items, total, didYouMean, matchedStore, moved: moved || undefined, match: plan ? (plan.level === 1 ? 'exact' : plan.level === 2 ? 'wide' : 'partial') : undefined, page: pg, pages: Math.max(1, Math.ceil(total / limit)), price: { min: price?.min ?? 0, max: price?.max ?? 0 }, facets: { departments, stores, sizes: facetSizes, colors: facetColors, categories, audiences, materials, attrs: attrFacets } });
+  res.json({ items, total, didYouMean, matchedStore, typedSize: typed ? { size: typed.sizes[0], applied: Boolean(typedUsed) } : undefined, moved: moved || undefined, match: plan ? (plan.level === 1 ? 'exact' : plan.level === 2 ? 'wide' : 'partial') : undefined, page: pg, pages: Math.max(1, Math.ceil(total / limit)), price: { min: price?.min ?? 0, max: price?.max ?? 0 }, facets: { departments, stores, sizes: facetSizes, colors: facetColors, categories, audiences, materials, attrs: attrFacets } });
 }));
 
 /* ---------------------------------------------------------- visual search: "snap it, find it in Banha" */
@@ -1416,16 +1423,17 @@ r.get('/stores/:slug/products', h((req, res) => {
     const cur = allCats.find((c) => c.slug === String(category));
     if (cur) { const w = catWhere(catScopeMany(allCats, sameNameCats(allCats, cur))); where.push(w.sql); params.push(...w.params); } else where.push('1=0');
   }
+  const typed = term && !ids && !sizes ? typedSize(term) : null; // «كوتشي مقاس 42», as in the marketplace search
   if (term) {
     // same engine as the marketplace search, limited to this shop's products
-    const plan = searchPlan(term, s.id);
+    const plan = searchPlan(typed ? typed.rest : term, s.id);
     where.push(plan ? plan.where : '1=0'); if (plan) params.push(...plan.params);
   }
   if (sale === '1') where.push(onSaleSql('p'));
   if (min) { where.push('p.price >= ?'); params.push(clampInt(min, 0, 1e7, 0)); }
   if (max) { where.push('p.price <= ?'); params.push(clampInt(max, 0, 1e7, 1e7)); }
-  if (sizes) {
-    const list = String(sizes).split(',').map((x) => x.trim()).filter(Boolean).slice(0, 12);
+  if (sizes || typed) {
+    const list = (typed ? typed.sizes : String(sizes).split(',')).map((x) => x.trim()).filter(Boolean).slice(0, 12);
     if (list.length) {
       // same understanding as the marketplace filter: 10Y = 10y = ١٠, and a chosen age bucket covers every spelling inside it
       const { kidSizes, anySizes } = sizeFilterSets(list, distinctSizeRows()); const kidList = deptSubtree('kids');
@@ -1438,7 +1446,8 @@ r.get('/stores/:slug/products', h((req, res) => {
       const textIds = textAgeProducts().filter((t) => kidSizes.includes(t.label)).map((t) => t.pid); // age named only in the name / description
       const textSql = textIds.length ? ` OR p.id IN (${textIds.map(() => '?').join(',')})` : '';
       const noSize = babyChip ? " OR ((EXISTS (SELECT 1 FROM json_each(p.attrs_json, '$.age') aj WHERE aj.value='baby')" + (newbornChip ? " OR p.department='kids_newborn'" : '') + ") AND NOT EXISTS (SELECT 1 FROM variants nv WHERE nv.product_id=p.id AND nv.size IS NOT NULL AND nv.size<>'') AND EXISTS (SELECT 1 FROM variants sv WHERE sv.product_id=p.id AND sv.stock>0))" : '';
-      where.push(parts.length || noSize || textSql ? `(${parts.length ? `EXISTS (SELECT 1 FROM variants v WHERE v.product_id=p.id AND v.stock>0 AND (${parts.join(' OR ')}))` : '0=1'}${noSize}${textSql})` : '0=1'); sp.push(...textIds); params.push(...sp);
+      const sizeClause = parts.length || noSize || textSql ? `(${parts.length ? `EXISTS (SELECT 1 FROM variants v WHERE v.product_id=p.id AND v.stock>0 AND (${parts.join(' OR ')}))` : '0=1'}${noSize}${textSql})` : '0=1'; sp.push(...textIds);
+      if (!typed || q.get(`SELECT 1 AS ok FROM products p WHERE ${[...where, sizeClause].join(' AND ')} LIMIT 1`, [...params, ...sp])) { where.push(sizeClause); params.push(...sp); } // nobody has it in stock: drop the size, keep the products
     }
   }
   if (colors) {

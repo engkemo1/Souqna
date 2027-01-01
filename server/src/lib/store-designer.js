@@ -12,7 +12,7 @@ const KIND_TEMPLATE = { men: 'menswear', women: 'boutique', kids: 'playground', 
 const VIBE_TEMPLATE = { luxury: 'atelier', soft: 'boutique', street: 'streetwear', simple: 'editorial', deals: 'deals', classic: 'menswear' };
 const KIND_AR = { men: 'ملابس رجالي', women: 'ملابس حريمي', kids: 'ملابس أطفال', sport: 'ملابس رياضية', wedding: 'فساتين وبدل مناسبات', shoes: 'أحذية', mixed: 'ملابس للعيلة كلها' };
 const KIND_TAGLINE = {
-  men: 'لبس رجالي شيك لكل مناسبة', women: 'اختياراتك الأنيقة من قلب بنها', kids: 'لبس مريح وحلو لأطفالك',
+  men: 'لبس رجالي شيك لكل مناسبة', women: 'اختياراتك الأنيقة', kids: 'لبس مريح وحلو لأطفالك',
   sport: 'لبس رياضي مريح وعملي', wedding: 'طلتك في يومك المميز', shoes: 'جزم وكوتشيات لكل ذوق', mixed: 'كل اللي تحتاجه للبس العيلة',
 };
 const VIBE_ANNOUNCE = { luxury: 'تشكيلة جديدة وصلت — الفخامة في التفاصيل', soft: 'تشكيلة جديدة بألوان هادية وصلت', street: 'دروب جديد نزل — الحق قطعتك', simple: 'تشكيلة جديدة وصلت', deals: 'عروض مختارة على تشكيلة المحل', classic: 'تشكيلة جديدة وصلت' };

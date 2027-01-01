@@ -21,6 +21,10 @@
                 <data android:scheme="https" android:host="www.twistegy.com" android:pathPrefix="/vote/"/>
                 <data android:scheme="https" android:host="twistegy.com" android:pathPrefix="/list/"/>
                 <data android:scheme="https" android:host="www.twistegy.com" android:pathPrefix="/list/"/>
+                <data android:scheme="https" android:host="twistegy.com" android:path="/ramadan"/>
+                <data android:scheme="https" android:host="www.twistegy.com" android:path="/ramadan"/>
+                <data android:scheme="https" android:host="twistegy.com" android:path="/eid"/>
+                <data android:scheme="https" android:host="www.twistegy.com" android:path="/eid"/>
                 <data android:scheme="https" android:host="twistegy.com" android:pathPrefix="/jihaz"/>
                 <data android:scheme="https" android:host="www.twistegy.com" android:pathPrefix="/jihaz"/>
             </intent-filter>

@@ -55,10 +55,14 @@ function OtherShops({ productId, storeSlug }) {
   }, [productId, storeSlug]);
   return <ProductRail title={lang === 'ar' ? 'منتجات شبهه من محلات تانية' : 'Similar from other shops'} items={items} />;
 }
+import { productTitle } from '@souqna/shared';
 import { displaySize, ageLabel, ageText } from '../../lib/childSize.js';
 import { pickSrc } from '../../lib/image.js';
 import FreeShipNudge from '../../components/store/FreeShipNudge.jsx';
 import { SALES_WHATSAPP } from '../../config/contact.js';
+
+// the address this tab was opened on (not where the shopper is now: this file loads when he first opens a product) and the title it came with
+const SERVED = (() => { try { const first = performance.getEntriesByType('navigation')[0]; return { path: first ? new URL(first.name).pathname : '', title: document.title }; } catch { return { path: '', title: '' }; } })();
 
 function Accordion({ title, children, defaultOpen }) {
   const [open, setOpen] = useState(!!defaultOpen);
@@ -203,7 +207,8 @@ export default function Product() {
     setAuto(p.sizes.length > 1 ? last : null);
     setQty(1);
     setSizeError(false);
-    document.title = `${p.seo?.title || `${tr(p.name)} - ${p.price} ${lang === 'ar' ? 'ج.م' : 'EGP'}`} | ${tr(store.name)}`; // same shape as the server title: Google reads the title after the scripts run
+    // Google reads the title after the scripts run: the page that came from the server keeps the server's title, any other gets the same shape
+    document.title = window.location.pathname === SERVED.path && SERVED.title.includes(String(p.price)) ? SERVED.title : productTitle({ name: tr(p.name), seoTitle: p.seo?.title, price: p.price, store: tr(store.name), currency: lang === 'ar' ? 'ج.م' : 'EGP' });
   }, [p, tr, store.name]);
 
   useEffect(() => {

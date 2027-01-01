@@ -35,7 +35,7 @@ export default function About() {
       <MarketHeader />
       <main className="container pb-20 pt-4 sm:pt-6">
         <div className="overflow-hidden rounded-2xl shadow-[0_14px_30px_-18px_rgba(11,31,66,.75)] ring-1 ring-black/5 sm:rounded-3xl">
-          <img src="/brand/banner-about.webp" alt="إحنا تويست" width="1584" height="672" decoding="async" fetchpriority="high" className="block h-auto w-full" />
+          <img src="/brand/about-twist.webp" alt="إحنا تويست" width="1584" height="672" decoding="async" fetchpriority="high" className="block h-auto w-full" />
         </div>
         <h1 className="sr-only">{c.title}</h1>
 

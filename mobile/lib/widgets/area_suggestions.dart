@@ -10,6 +10,21 @@ bool isPricedArea(List<Map<String, dynamic>> areas, String name) {
   return k.isNotEmpty && areas.any((a) => areaKey((a['city'] ?? '').toString()) == k);
 }
 
+/// Does this row of the price list count in [governorate]? The names around Banha are stored without one ('*'). Banha's own neighbourhoods
+/// (`banha`: «وسط البلد», «المحطة»…) have names every city has, so they count for Qalyubia only. Same rule as the server and the website.
+bool areaCovers(Map<String, dynamic> area, String governorate) {
+  final gov = (area['governorate'] ?? '').toString();
+  if (gov.toLowerCase() == governorate.toLowerCase()) return true;
+  return gov == '*' && (governorate == 'Qalyubia' || (governorate == 'Monufia' && area['banha'] != true));
+}
+
+/// May this typed name move the governorate to Qalyubia? Only a village or town of the price list: a shopper who chose Cairo and types
+/// «كورنيش النيل» stays in Cairo. Same as `isBanhaVillage` on the website.
+bool isBanhaVillage(List<Map<String, dynamic>> areas, String name) {
+  final k = areaKey(name);
+  return k.isNotEmpty && areas.any((a) => a['banha'] != true && areaKey((a['city'] ?? '').toString()) == k);
+}
+
 /// Tap-to-fill areas: the courier's priced areas first (with the fee), then other places in Egypt. Same list as the website.
 class AreaSuggestions extends StatelessWidget {
   const AreaSuggestions({
@@ -36,15 +51,17 @@ class AreaSuggestions extends StatelessWidget {
     final fits = govCodesOfArea(text)?.contains(governorate) ?? false;
     if (isPricedArea(areas, text) || fits) return const SizedBox.shrink(); // already a complete choice
     final zones = <String, num>{};
+    final town = <String>{}; // inside Banha: said on the chip, so nobody from another town picks it by mistake
     for (final a in areas) {
       final name = (a['city'] ?? '').toString().trim();
       if (name.isEmpty || name == '*') continue;
       // Most priced areas are stored for "any governorate" ('*'); they all sit around Banha, so an empty field shows them for Qalyubia only.
       final gov = (a['governorate'] ?? '').toString();
       final here = gov.toLowerCase() == governorate.toLowerCase() || (gov == '*' && governorate == 'Qalyubia');
-      if (text.isEmpty ? !here : !areaKey(name).contains(key)) continue;
+      if (text.isEmpty ? !here : !(areaCovers(a, governorate) && areaKey(name).contains(key))) continue;
       final fee = a['fee'];
       zones.putIfAbsent(name, () => fee is num ? fee : 0);
+      if (a['banha'] == true && !name.contains('بنها')) town.add(name);
     }
     final zoneKeys = zones.keys.map(areaKey).toSet();
     final others = [
@@ -58,7 +75,7 @@ class AreaSuggestions extends StatelessWidget {
         spacing: 8,
         runSpacing: 6,
         children: [
-          for (final z in zones.entries.take(8)) _chip(z.value > 0 ? '${z.key} · ${formatEgp(z.value)}' : z.key, () => onPick(z.key, null)),
+          for (final z in zones.entries.take(8)) _chip([town.contains(z.key) ? '${z.key} (بنها)' : z.key, if (z.value > 0) formatEgp(z.value)].join(' · '), () => onPick(z.key, null)),
           for (final p in others) _chip('${p.name} (${govName(p.gov)})', () => onPick(p.name, p.gov)),
         ],
       ),

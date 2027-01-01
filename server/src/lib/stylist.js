@@ -839,8 +839,8 @@ async function similarFromPhoto(image) {
   const ordered = picked.map((x) => ({ ...x, row: byId.get(x.id) })).filter((x) => x.row);
   const cards = serializeCards(ordered.map((x) => x.row));
   const looks = ordered.map((x, i) => ({ label: x.label || 'قطعة', shown: x.label || 'قطعة', palette: [], items: [{ ...cards[i], store: { slug: x.row.store_slug, name: bi(x.row, 'store_name') } }], pick: 0 }));
-  const say = !looks.length ? 'دورت بالصورة في محلات بنها ومالقيتش حاجة قريبة منها دلوقتي. ابعت طلب ونوفرهولك.'
-    : exact.length ? 'دي أقرب القطع لصورتك من محلات بنها.'
+  const say = !looks.length ? 'دورت بالصورة في المحلات اللي حواليك ومالقيتش حاجة قريبة منها دلوقتي. ابعت طلب ونوفرهولك.'
+    : exact.length ? 'دي أقرب القطع لصورتك من المحلات اللي حواليك.'
       : 'مفيش نفس القطعة بالظبط دلوقتي، بس دي أقرب بدائل ليها.';
   return { intent: looks.length ? 'shop' : 'chat', state: looks.length ? 'full' : 'chat', say, remember: {}, palette: [], tips: '', looks, tabs: [], total: 0, budget: null, overBudget: false, missing: [], questions: [] };
 }
@@ -919,7 +919,7 @@ export async function runStylist(messages, { image, image2, profile, session, an
   const total = fitBudgetCandidates(looks, budget);
   const missing = slots.filter((s) => !looks.find((l) => l.label === s.label)).map((s) => s.shown);
   // Never leave the model's upbeat line ("this will suit you") on screen when nothing was actually found.
-  if (!looks.length) say = 'دورت في محلات بنها ومالقيتش قطع مناسبة للطلب ده دلوقتي. جرّب تحدد القطعة أو الميزانية بشكل تاني، أو ابعت طلب ونوفرهولك.';
+  if (!looks.length) say = 'دورت في المحلات اللي حواليك ومالقيتش قطع مناسبة للطلب ده دلوقتي. جرّب تحدد القطعة أو الميزانية بشكل تاني، أو ابعت طلب ونوفرهولك.';
   else if (missing.length) say = `${say}${say ? ' ' : ''}لقيت جزء من اللوك، والباقي مش متاح دلوقتي.`;
   return { intent, say, remember, palette, tips: looks.length ? String(plan.tips || '').slice(0, 300) : '', looks, total, budget, overBudget: !!(budget && total > budget), missing };
 }

@@ -20,6 +20,7 @@ const CategoryPage = lazy(() => import('./pages/market/CategoryPage.jsx'));
 const Departments = lazy(() => import('./pages/market/Departments.jsx'));
 const MarketCart = lazy(() => import('./pages/market/MarketCart.jsx'));
 const MarketInvite = lazy(() => import('./pages/market/Invite.jsx'));
+const Occasion = lazy(() => import('./pages/market/Occasion.jsx'));
 const FriendVote = lazy(() => import('./pages/market/FriendVote.jsx'));
 const SharedList = lazy(() => import('./pages/market/SharedList.jsx'));
 const NearMe = lazy(() => import('./pages/market/NearMe.jsx'));
@@ -183,6 +184,8 @@ const router = createBrowserRouter([
       { path: '/vote/:token', element: <FriendVote /> },
       { path: '/list/:token', element: <SharedList /> },
       { path: '/near', element: <NearMe /> },
+      { path: '/ramadan', element: <Occasion key="ramadan" which="ramadan" /> },
+      { path: '/eid', element: <Occasion key="eid" which="eid" /> },
       { path: '/room', element: <MarketRoom /> },
       { path: '/room/:code', element: <MarketRoom /> },
       { path: '/compare', element: <Compare /> },

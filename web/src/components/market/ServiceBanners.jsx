@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, ChevronLeft, ChevronRight, ShoppingBag, PackageSearch, Shirt, Store, Flame } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, PackageSearch, Shirt, Flame } from 'lucide-react';
 import { useI18n } from '../../lib/i18n.jsx';
 import SliderDots from '../ui/SliderDots.jsx';
 
@@ -13,25 +13,29 @@ export default function ServiceBanners() {
   const ar = lang === 'ar';
 
   const ALL = [
+    // the season opens the banner; clothes for the feast are bought in the second half of Ramadan
+    { k: 'ramadan', noTile: true, from: '2027-01-08', until: '2027-02-19', to: '/ramadan', Icon: Flame, tone: 'linear-gradient(110deg,#03244D 35%,#1d4482)', title: ar ? 'لبس رمضان والعيد' : 'Ramadan & Eid outfits', cta: ar ? 'تسوق الآن' : 'Shop now', img: '/brand/seasonal/banner-ramadan.webp', bx: 50.1, bm: 18, bd: 13 },
+    { k: 'eid', noTile: true, from: '2027-02-20', until: '2027-03-12', to: '/eid', Icon: Flame, tone: 'linear-gradient(110deg,#03244D 35%,#1d4482)', title: ar ? 'فرحة العيد بلبس جديد' : 'Eid joy in new clothes', cta: ar ? 'تسوق الآن' : 'Shop now', img: '/brand/seasonal/banner-eid.webp', bx: 49.9, bm: 17, bd: 12 },
     { k: 'new', full: true, noBtn: true, noTile: true, to: '/search', title: ar ? 'وصل جديد' : 'New arrivals', img: '/brand/bn-new.webp', tone: '#0b1f42' },
     { k: 'winter-art', full: true, noTile: true, until: '2027-02-28', to: '/search?sale=1', title: ar ? 'عروض الشتا' : 'Winter deals', cta: ar ? 'تسوق العروض' : 'Shop deals', img: '/brand/bn-winter.webp', tone: '#0b1f42' },
     { k: 'delivery', full: true, noTile: true, to: '/track', title: ar ? 'توصيل لحد باب بيتك' : 'Delivery to your door', cta: ar ? 'تتبّع طلبك' : 'Track your order', img: '/brand/bn-delivery.webp', tone: '#0b1f42' },
-    { k: 'shop', to: '/#products', anchor: 'products', Icon: ShoppingBag, tone: 'linear-gradient(110deg,#03244D 35%,#1d4482)', kicker: ar ? 'تسوق الآن' : 'Shop now', title: ar ? 'كل محلات الملابس في مكان واحد' : 'All your fashion stores in one place', body: ar ? 'آلاف المنتجات من محلات حقيقية. ادفع عند الاستلام وجرّب قبل ما تدفع.' : 'Thousands of products from real stores. Pay on delivery.', cta: ar ? 'تسوق الآن' : 'Shop now', tile: ar ? 'تسوق الآن' : 'Shop now',
-      img: '/brand/banner-shop.webp', bx: 50, bm: 12, bd: 8 },
-    { k: 'winter', noTile: true, until: '2027-02-28', to: '/search?sale=1', Icon: Flame, tone: 'linear-gradient(110deg,#03244D 35%,#1d4482)', title: ar ? 'عروض الشتاء' : 'Winter deals', cta: ar ? 'تسوق العروض' : 'Shop deals', img: '/brand/seasonal/banner-winter.webp', bx: 48.7, bm: 13, bd: 8 },
-    { k: 'ramadan', noTile: true, from: '2027-01-25', until: '2027-03-09', to: '/search', Icon: Flame, tone: 'linear-gradient(110deg,#03244D 35%,#1d4482)', title: ar ? 'لبس رمضان والعيد' : 'Ramadan & Eid outfits', cta: ar ? 'تسوق الآن' : 'Shop now', img: '/brand/seasonal/banner-ramadan.webp', bx: 50.1, bm: 18, bd: 13 },
-    { k: 'eid', noTile: true, from: '2027-03-05', until: '2027-03-20', to: '/search', Icon: Flame, tone: 'linear-gradient(110deg,#03244D 35%,#1d4482)', title: ar ? 'فرحة العيد بلبس جديد' : 'Eid joy in new clothes', cta: ar ? 'تسوق الآن' : 'Shop now', img: '/brand/seasonal/banner-eid.webp', bx: 49.9, bm: 17, bd: 12 },
+    { k: 'shop', full: true, noBtn: true, noTile: true, to: '/search', title: ar ? 'كل المحلات اللي حواليك' : 'All the stores near you', img: '/brand/bn-shop.webp', tone: '#FFC21A' },
+    // one gift slide at a time: the occasion's own while it lasts, the general one the rest of the year
+    { k: 'love', gift: true, full: true, noBtn: true, noTile: true, from: '2027-02-01', until: '2027-02-14', to: '/search', title: ar ? 'هدية عيد الحب' : 'Valentine gifts', img: '/brand/bn-love.webp', tone: '#B80F33' },
+    { k: 'mom', gift: true, full: true, noBtn: true, noTile: true, from: '2027-03-10', until: '2027-03-21', to: '/search', title: ar ? 'هدايا عيد الأم' : 'Mother’s Day gifts', img: '/brand/bn-mom.webp', tone: '#F6E9DC' },
+    { k: 'gift', gift: true, full: true, noBtn: true, noTile: true, to: '/search', title: ar ? 'ابعتها هدية' : 'Send it as a gift', img: '/brand/bn-gift.webp', tone: '#FFD3DC' },
+    { k: 'near', full: true, noBtn: true, noTile: true, to: '/near', title: ar ? 'أقرب محل ليك فين؟' : 'Stores near you', img: '/brand/bn-near.webp', tone: '#E6ECEF' },
     { k: 'request', to: '/request?from=home-sourcing', Icon: PackageSearch, tone: 'linear-gradient(110deg,#7a2e0c 35%,#c2410c)', kicker: ar ? 'مش لاقيها؟' : 'Can’t find it?', title: ar ? 'مش لاقيها؟ نوفرهالك' : 'Can’t find it? We’ll source it', body: ar ? 'ابعت صورة أو وصف للي بتدور عليه، وإحنا بندوّر لك في المحلات ونرجعلك.' : 'Send a photo or description and we’ll find it for you.', cta: ar ? 'اطلب منتجك' : 'Request it', tile: ar ? 'مش لاقيها؟' : 'Can’t find it?',
       img: '/brand/banner-request.webp', bx: 61.6, bm: 20, bd: 36 },
     { k: 'design', to: '/custom-design', Icon: Shirt, tone: 'linear-gradient(110deg,#0b1f42 35%,#2a4f8c)', kicker: ar ? 'تصميم خاص' : 'Custom made', title: ar ? 'صمّم لبسك بنفسك' : 'Design your own clothes', body: ar ? 'يونيفورم شركتك، تيشيرتات فريقك، فستان بتصميمك. قولنا فكرتك ونجهّزها.' : 'Uniforms, team tees, dresses. Tell us the idea.', cta: ar ? 'ابعت تصميمك' : 'Send your design', tile: ar ? 'تصميم ملابس' : 'Custom design',
       img: '/brand/banner-design.webp', bx: 46.9, bm: 31, bd: 27 },
     ...(ar ? [{ k: 'bride', full: true, noTile: true, to: '/jihaz', title: 'جهاز العروسة', cta: 'اكتبي جهازك', img: '/brand/bn-bride.webp', tone: '#0b1f42' }] : []),
-    { k: 'store', to: '/join', Icon: Store, tone: 'linear-gradient(110deg,#064e3b 35%,#0f766e)', kicker: ar ? 'لصاحب المحل' : 'For store owners', title: ar ? 'عندك محل؟ افتحه أونلاين' : 'Have a store? Sell online', body: ar ? 'اعرض منتجاتك لآلاف العملاء واستقبل الطلبات من مكان واحد.' : 'Show your products to thousands of shoppers.', cta: ar ? 'افتح محلك' : 'Open your store', tile: ar ? 'افتح محلك' : 'Open a store',
-      img: '/brand/banner-store.webp', bx: 50.5, bm: 15, bd: 10 },
+    { k: 'store', full: true, noBtn: true, to: '/join', title: ar ? 'عندك محل؟ افتحه أونلاين' : 'Have a store? Sell online', img: '/brand/bn-store.webp', tone: '#FB6A08' },
   ];
   // Seasonal slides switch themselves on/off by date (from / until, inclusive).
   const now = Date.now();
-  const slides = ALL.filter((x) => (!x.from || now >= Date.parse(x.from)) && (!x.until || now <= Date.parse(x.until) + 864e5));
+  const live = ALL.filter((x) => (!x.from || now >= Date.parse(x.from)) && (!x.until || now <= Date.parse(x.until) + 864e5));
+  const slides = live.filter((x) => !x.gift || x === live.find((y) => y.gift));
 
   // "Shop now" drops down to the product shelves on the home page (instead of leaving to the search page)
   const toAnchor = (e, s) => {

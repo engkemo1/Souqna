@@ -61,7 +61,7 @@ function Friend({ code, cfg }) {
           <p className="text-sm font-semibold text-muted">صاحبك باعتلك هدية 🎁</p>
           <p className="my-1 font-display text-5xl font-extrabold text-brand">{formatMoney(cfg.inviteeValue, lang)}</p>
           <p className="font-display text-lg font-bold">خصم على أول طلب ليك من Twist</p>
-          <p className="mt-1 text-[13px] text-muted">كل محلات بنها في مكان واحد · الدفع عند الاستلام</p>
+          <p className="mt-1 text-[13px] text-muted">كل المحلات اللي حواليك في مكان واحد · الدفع عند الاستلام</p>
         </div>
       ) : <h1 className="mt-1 font-display text-2xl font-bold">صاحبك دعاك لـ Twist 🎁</h1>}
       {res && !res.code ? (
@@ -103,7 +103,7 @@ function Inviter({ cfg }) {
   useEffect(() => { if (mine?.token) api(`/growth/referral/status?token=${encodeURIComponent(mine.token)}`).then(setSt).catch(() => {}); }, [mine?.token]);
   const link = mine ? `${window.location.origin}/invite?ref=${mine.code}` : '';
   const share = async () => {
-    const how = await shareLink({ title: 'هدية من Twist', text: cfg?.inviteeValue > 0 ? `🎁 باعتلك هدية ${formatMoney(cfg.inviteeValue, lang)} خصم على أول طلب ليك من Twist بنها! كل محلات بنها في مكان واحد والدفع عند الاستلام. افتح الرابط وخدها:` : '🎁 جرّب Twist بنها: كل محلات بنها في مكان واحد والدفع عند الاستلام. افتح الرابط:', url: link });
+    const how = await shareLink({ title: 'هدية من Twist', text: cfg?.inviteeValue > 0 ? `🎁 باعتلك هدية ${formatMoney(cfg.inviteeValue, lang)} خصم على أول طلب ليك من Twist! كل المحلات اللي حواليك في مكان واحد والدفع عند الاستلام. افتح الرابط وخدها:` : '🎁 جرّب Twist: كل المحلات اللي حواليك في مكان واحد والدفع عند الاستلام. افتح الرابط:', url: link });
     if (how === 'copied') toast({ title: 'اتنسخ الرابط' });
   };
   return (

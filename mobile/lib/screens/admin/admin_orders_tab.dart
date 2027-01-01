@@ -338,14 +338,14 @@ class _AdminOrdersTabState extends State<AdminOrdersTab> {
   }
 
   Widget _stat(String label, String value, {bool warn = false}) => Container(
-        width: 118,
+        constraints: const BoxConstraints(minWidth: 118),
         margin: const EdgeInsetsDirectional.only(end: 8),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
         decoration: BoxDecoration(color: warn ? const Color(0xFFFFF4EC) : Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: warn ? kOrange : kLine)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(label, style: const TextStyle(color: kMuted, fontSize: 11.5)),
+          Text(label, maxLines: 1, style: const TextStyle(color: kMuted, fontSize: 11.5)),
           const SizedBox(height: 2),
-          Text(value, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15.5, color: warn ? kOrangeInk : kNavy)),
+          Text(value, maxLines: 1, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15.5, color: warn ? kOrangeInk : kNavy)),
         ]),
       );
 
@@ -512,9 +512,11 @@ class _AdminOrdersTabState extends State<AdminOrdersTab> {
         ]),
       ),
       if (_stats.isNotEmpty && widget.store.isEmpty)
-        SizedBox(
-          height: 66,
-          child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(12, 4, 4, 4), children: [
+        // as tall as the words need (also with a bigger phone font): a fixed height cut them and showed the overflow stripes
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsetsDirectional.fromSTEB(12, 4, 4, 4),
+          child: Row(children: [
             _stat('طلبات النهاردة', '${_n(_stats['todayOrders']).round()}'),
             _stat('مبيعات النهاردة', formatEgp(_n(_stats['todayCash']))),
             _stat('ملغي النهاردة', '${_n(_stats['todayCancelled']).round()}'),

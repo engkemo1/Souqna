@@ -35,7 +35,7 @@ export default function WearThis({ className = '' }) {
           <h2 className="font-display text-[26px] font-bold leading-[1.3] sm:text-[30px] lg:text-[42px]">
             {ar ? <>شفت لبس عجبك؟<span className="block text-[#FF8A3D]">البسه زيه</span></> : <>Saw a look you love?<span className="block text-[#FF8A3D]">Wear it too</span></>}
           </h2>
-          <p className="mt-2 max-w-sm text-[14.5px] leading-7 text-white/85 lg:text-[17px]">{ar ? 'ارفع صورته، ونوريك أقرب قطع ليه في محلات بنها بأسعارها.' : 'Upload its photo and see the closest pieces in Banha shops, with prices.'}</p>
+          <p className="mt-2 max-w-sm text-[14.5px] leading-7 text-white/85 lg:text-[17px]">{ar ? 'ارفع صورته، ونوريك أقرب قطع ليه في المحلات اللي حواليك بأسعارها.' : 'Upload its photo and see the closest pieces in shops near you, with prices.'}</p>
           <button type="button" onClick={() => input.current?.click()} className="mt-5 inline-flex h-[52px] items-center gap-2.5 rounded-2xl bg-white px-6 text-[16px] font-bold text-[#03244D] transition hover:bg-[#FFF3EB] active:scale-[.98]">
             <ImageUp className="h-5 w-5 text-[#D94F00]" aria-hidden="true" />{ar ? 'اختار الصورة' : 'Choose a photo'}
           </button>

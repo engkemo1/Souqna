@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 
 import '../../api/api_client.dart';
 import '../../state/session.dart';
-import '../../theme.dart';
 import '../../util/phone.dart';
 import '../../widgets/app_states.dart';
 import '../../widgets/auth_shell.dart';

@@ -7,6 +7,10 @@
 export const SHEET_GOVS = ['Qalyubia', 'Monufia'];
 export const areasFor = (areas = [], gov) => areas.filter((a) => a.governorate === gov || (a.governorate === '*' && SHEET_GOVS.includes(gov) && !(gov === 'Monufia' && a.banha)));
 
+/** May this typed name move the governorate to Qalyubia? Only the villages and towns of the price list: a neighbourhood inside Banha («كورنيش النيل», «المحطة», «السوق»)
+ *  has a name that every city has, so a shopper who chose Cairo stays in Cairo. */
+export const isBanhaVillage = (areas = [], name = '') => areas.some((a) => !a.banha && String(a.name || a.city || '').trim() === name.trim());
+
 const KEY = 'twist.shipTo';
 const text = (v) => (typeof v === 'string' ? v.trim() : '');
 export function readShipTo() {
@@ -17,6 +21,16 @@ export function readShipTo() {
     } catch { /* storage unavailable */ }
   }
   return null;
+}
+/** The place chosen last in the basket / on a product page, when it is not the one of the last order: the checkout has to open on it (same price as the basket),
+ *  without the street of the old address. null = nothing newer was chosen. */
+export function newerShipTo(saved) {
+  let v = null;
+  try { v = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { /* storage unavailable */ }
+  if (!v || typeof v !== 'object' || !text(v.governorate)) return null;
+  const place = { governorate: text(v.governorate), city: text(v.city) };
+  if (place.governorate === text(saved?.governorate) && (!place.city || place.city === text(saved?.city))) return null;
+  return place;
 }
 export function saveShipTo(place) { try { localStorage.setItem(KEY, JSON.stringify({ governorate: place.governorate, city: place.city || '' })); } catch { /* storage unavailable */ } }
 

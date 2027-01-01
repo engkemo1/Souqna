@@ -138,7 +138,7 @@ export default function Stories() {
 
   return (
     <PageTransition>
-      <PageHeader title={ar ? 'الستوري' : 'Stories'} subtitle={ar ? 'انزل صورة أو فيديو أو كلام بس. بتظهر لأهل بنها في الصفحة الرئيسية وبتختفي بعد 24 ساعة. المنتجات والزرار اختياريين.' : 'Post a photo, video or text. It shows on the home page and disappears after 24 hours. Products and button are optional.'} />
+      <PageHeader title={ar ? 'الستوري' : 'Stories'} subtitle={ar ? 'انزل صورة أو فيديو أو كلام بس. بتظهر للزباين في الصفحة الرئيسية وبتختفي بعد 24 ساعة. المنتجات والزرار اختياريين.' : 'Post a photo, video or text. It shows on the home page and disappears after 24 hours. Products and button are optional.'} />
 
       <div className="mb-8 rounded-2xl border border-line bg-surface p-4 sm:p-5">
         <div className="mb-4 flex gap-2">{tab('media', ImageIcon, ar ? 'صورة / فيديو' : 'Photo / Video')}{tab('text', Type, ar ? 'كلام بس' : 'Text')}</div>

@@ -20,6 +20,7 @@ import { Field, Input, Select, Textarea } from '../../components/ui/Field.jsx';
 import AreaCombobox from '../../components/market/AreaCombobox.jsx';
 import { GOVERNORATES } from '@souqna/shared';
 import { followGov, govCodesOfArea, GOV_CODE_BY_AR } from '../../lib/egyptAreas.js';
+import { areasFor, isBanhaVillage } from '../../lib/shipTo.js';
 import { EmptyState, errorMessage, fieldErrors } from '../../components/ui/States.jsx';
 import { useToast } from '../../components/ui/Toast.jsx';
 import { SALES_WHATSAPP } from '../../config/contact.js';
@@ -242,7 +243,7 @@ function Addresses() {
   const govAuto = useRef(null);
   const setArea = (city, govName) => {
     const picked = govName ? GOV_CODE_BY_AR[govName] : null;
-    const r = picked ? { gov: picked, auto: null } : followGov(govAuto.current, city, f.governorate, areas.some((a) => a.name === city.trim()));
+    const r = picked ? { gov: picked, auto: null } : followGov(govAuto.current, city, f.governorate, isBanhaVillage(areas, city));
     govAuto.current = r.auto;
     setF({ ...f, city, governorate: r.gov });
   };
@@ -300,7 +301,7 @@ function Addresses() {
             <Input className="min-w-0 flex-1" placeholder={L('أو اسم تاني للعنوان', 'Or another name')} value={f.label} onChange={set('label')} maxLength={30} />
           </div>
           <Field label={L('المحافظة', 'Governorate')}><Select value={f.governorate} onChange={set('governorate')}>{GOVERNORATES.map((g) => <option key={g} value={g}>{t(`gov.${g}`)}</option>)}</Select></Field>
-          <Field label={L('المنطقة', 'Area')}><AreaCombobox areas={areas} value={f.city} lang={lang} onText={(v, govName) => setArea(v, govName)} onPick={(a) => setArea(a.name)} /></Field>
+          <Field label={L('المنطقة', 'Area')}><AreaCombobox areas={areasFor(areas, f.governorate)} gov={f.governorate} value={f.city} lang={lang} onText={(v, govName) => setArea(v, govName)} onPick={(a) => setArea(a.name)} /></Field>
           <Field label={L('العنوان بالتفصيل', 'Full address')} className="sm:col-span-2" hint={L('الشارع ورقم العمارة والدور وأقرب علامة مميزة', 'Street, building, floor and a nearby landmark')}><Textarea rows={2} value={f.address} onChange={set('address')} required minLength={6} maxLength={300} /></Field>
           <Field label={L('اسم المستلم (اختياري)', 'Recipient name (optional)')}><Input value={f.name} onChange={set('name')} maxLength={60} /></Field>
           <Field label={L('موبايل المستلم (اختياري)', 'Recipient mobile (optional)')}><Input dir="ltr" inputMode="tel" className="text-start" value={f.phone} onChange={(e) => set('phone')({ target: { value: typePhone(e.target.value) } })} placeholder="01XXXXXXXXX" /></Field>

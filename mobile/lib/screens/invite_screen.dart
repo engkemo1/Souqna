@@ -147,8 +147,8 @@ class _InviterState extends State<_Inviter> {
   void _share(String link) {
     final gift = widget.cfg.inviteeValue;
     final text = gift > 0
-        ? '🎁 باعتلك هدية ${formatEgp(gift)} خصم على أول طلب ليك من Twist بنها! كل محلات بنها في مكان واحد والدفع عند الاستلام. افتح الرابط وخدها:'
-        : '🎁 جرّب Twist بنها: كل محلات بنها في مكان واحد والدفع عند الاستلام. افتح الرابط:';
+        ? '🎁 باعتلك هدية ${formatEgp(gift)} خصم على أول طلب ليك من Twist! كل المحلات اللي حواليك في مكان واحد والدفع عند الاستلام. افتح الرابط وخدها:'
+        : '🎁 جرّب Twist: كل المحلات اللي حواليك في مكان واحد والدفع عند الاستلام. افتح الرابط:';
     Share.share('$text\n$link', subject: 'هدية من Twist');
   }
 

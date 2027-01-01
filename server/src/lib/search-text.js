@@ -33,6 +33,7 @@ const stripAlPhrase = (p) => p.split(' ').map(stripAl).join(' ');
 const wordNorm = (w) => stripAlPhrase(norm(w));
 
 const STOP = new Set(['ملابس', 'لبس', 'هدوم', 'حاجه', 'حاجات', 'من', 'في', 'علي', 'عن', 'مع', 'ليا', 'لي', 'عايز', 'عاوز', 'عايزه', 'محتاج', 'محتاجه', 'ابغي', 'for', 'with', 'and', 'the', 'of', 'a', 'و']);
+const SHOP_WORDS = new Set(['ستور', 'استور', 'store', 'stor', 'shop', 'شوب', 'متجر']);
 
 /**
  * Groups of words that mean (almost) the same thing in this shop's world. Each variant is a word or a phrase.
@@ -301,7 +302,9 @@ export function buildQuery(term, { vocab = null, prefix = false } = {}) {
     }
   }
   const words = rest.split(' ').filter(Boolean);
-  const kept = words.filter((w) => !STOP.has(w) && (w.length > 1 || /\d/.test(w)));
+  let kept = words.filter((w) => !STOP.has(w) && (w.length > 1 || /\d/.test(w)));
+  // «نور ستور», «spider store»: the word only says «shop» (it also matched «مستورد»), so it is ignored when another word is there
+  if (kept.some((w) => !SHOP_WORDS.has(w))) kept = kept.filter((w) => !SHOP_WORDS.has(w));
   for (const w of kept.slice(0, 6)) tokens.push({ raw: w });
   // groups from phrases and single words
   const out = [];

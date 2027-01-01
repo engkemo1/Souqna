@@ -113,7 +113,7 @@ export default function MarketOrderSuccess() {
         {ar ? 'محتاج مساعدة أو استفسار بخصوص شحنتك؟' : 'Need help with your shipment?'}
       </p>
       <p className="mt-1 text-xs text-muted">
-        {ar ? 'فريق خدمة عملاء Twist في بنها معاك ومتابع طلبياتك خطوة بخطوة' : 'Twist customer support in Banha is here to help'}
+        {ar ? 'فريق خدمة عملاء Twist معاك ومتابع طلبياتك خطوة بخطوة' : 'Twist customer support is here to help'}
       </p>
       <a
         href={`https://wa.me/201206928670?text=${encodeURIComponent(ar ? `أهلاً Twist، بخصوص طلبي رقم ${state.orders.map((o) => o.number).join(' و ')}` : `Hi Twist, regarding my order ${state.orders.map((o) => o.number).join(', ')}`)}`}

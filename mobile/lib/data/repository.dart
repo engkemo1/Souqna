@@ -592,6 +592,17 @@ class Repository {
     return (title: '${j['title'] ?? 'قايمة'}', name: '${j['name'] ?? ''}', products: _list(j['products']).map(ProductCard.tryFromJson).whereType<ProductCard>().toList());
   }
 
+  /// «لبس رمضان» / «لبس العيد»: the rows of the page, all within [max] pounds when it is given.
+  Future<({String name, String intro, List<int> budgets, List<({String title, String href, List<ProductCard> items})> rows})> occasion(String which, {int max = 0}) async {
+    final j = await _keptGet('/occasions/$which', query: {if (max > 0) 'max': '$max'});
+    return (
+      name: '${j['name'] ?? ''}',
+      intro: '${j['intro'] ?? ''}',
+      budgets: j['budgets'] is List ? (j['budgets'] as List).whereType<num>().map((n) => n.toInt()).toList() : const <int>[],
+      rows: [for (final r in _list(j['rows'])) (title: '${r['title'] ?? ''}', href: '${r['href'] ?? ''}', items: _list(r['items']).map(ProductCard.tryFromJson).whereType<ProductCard>().toList())],
+    );
+  }
+
   // ---- «قريب منك» and «لابسينها» ----
 
   /// How many shops have a place on the map: the page is offered only when there are a few.

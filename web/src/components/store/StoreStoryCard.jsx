@@ -119,7 +119,7 @@ export default function StoreStoryCard() {
                   className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface/60 px-3.5 py-2 text-xs font-semibold text-muted transition hover:border-fg/40 hover:text-fg"
                 >
                   <MapPin className="h-3.5 w-3.5 text-accent" />
-                  <span>{lang === 'ar' ? 'موقع الفرع في بنها' : 'Branch Location'}</span>
+                  <span>{lang === 'ar' ? 'موقع الفرع' : 'Branch Location'}</span>
                 </a>
               )}
             </div>

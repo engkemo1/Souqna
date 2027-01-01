@@ -56,6 +56,9 @@ export function nearStores(lat, lng) {
 }
 export const locatedStores = () => q.all(`SELECT s.id, s.lat, s.lng, s.map_url FROM stores s WHERE ${LIVE}`).filter(pointOf).length;
 
+/** The same shops as plain links, for the page's own HTML. */
+export const locatedLinks = () => q.all(`SELECT s.id, s.slug, s.name_ar, s.lat, s.lng, s.map_url FROM stores s WHERE ${LIVE} AND s.search_indexable=1 ORDER BY s.id`).filter(pointOf).map((s) => [`/s/${encodeURIComponent(s.slug)}`, s.name_ar]);
+
 export function wornWall() {
   const rows = q.all("SELECT r.id, r.name, r.rating, r.media_ids, r.product_id FROM reviews r JOIN products p ON p.id=r.product_id JOIN stores s ON s.id=p.store_id WHERE r.status='published' AND r.rating>=4 AND r.media_ids<>'[]' AND p.status='active' AND s.status='active' AND s.hidden=0 ORDER BY r.id DESC LIMIT 60");
   const first = (r) => { try { return JSON.parse(r.media_ids)[0]; } catch { return null; } };

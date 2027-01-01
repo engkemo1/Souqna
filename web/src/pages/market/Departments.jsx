@@ -178,7 +178,7 @@ export default function Departments() {
             )}
 
             <div className="mt-8 grid grid-cols-2 gap-2.5">
-              <Link to="/search?sale=1" className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-[#EAF0F8] text-sm font-bold text-brand transition active:scale-[.98]"><Flame className="h-4 w-4" />{ar ? 'عروض بنها' : 'Banha deals'}</Link>
+              <Link to="/search?sale=1" className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-[#EAF0F8] text-sm font-bold text-brand transition active:scale-[.98]"><Flame className="h-4 w-4" />{ar ? 'عروض تويست' : 'Twist deals'}</Link>
               <Link to="/stores" className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-[#EAF0F8] text-sm font-bold text-brand transition active:scale-[.98]"><Store className="h-4 w-4" />{ar ? 'كل المحلات' : 'All stores'}</Link>
             </div>
           </div>

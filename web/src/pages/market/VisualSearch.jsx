@@ -185,7 +185,7 @@ export default function VisualSearch() {
                 </div>
                 <div className="flex flex-col justify-center p-4 sm:p-8 lg:p-12">
                   <h1 className="font-display text-[21px] font-bold leading-[1.3] text-[#03244D] sm:text-[26px] lg:text-[36px]">{ar ? <>شفت لبس عجبك؟ <span className="text-[#D94F00]">البسه زيه</span></> : t('visual.title')}</h1>
-                  <p className="mt-1 text-[13.5px] leading-6 text-muted sm:mt-2 sm:text-[15px] sm:leading-7 lg:text-[16px]">{ar ? 'ارفع صورته، ونوريك أقرب قطع ليه في محلات بنها بأسعارها.' : t('visual.sub')}</p>
+                  <p className="mt-1 text-[13.5px] leading-6 text-muted sm:mt-2 sm:text-[15px] sm:leading-7 lg:text-[16px]">{ar ? 'ارفع صورته، ونوريك أقرب قطع ليه في المحلات اللي حواليك بأسعارها.' : t('visual.sub')}</p>
 
                   {/* computers: one box to click, or to drop / paste a photo on. The camera button means nothing there. */}
                   <button type="button" onClick={() => input.current?.click()}

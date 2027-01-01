@@ -28,9 +28,30 @@ Future<({String gov, String city})?> readShipTo() async {
   }
 }
 
-Future<void> _saveShipTo(String gov, String city) async {
+/// The place chosen after the last order, when it is not the place of that order ([gov], [city]): the checkout has to open on it, with the
+/// basket's price, and without the street of the old address. null = nothing newer. Same as `newerShipTo` on the website.
+Future<({String gov, String city})?> newerShipTo(String? gov, String city) async {
+  final at = await readShipTo();
+  if (at == null || !await _isDated()) return null;
+  return placeDiffers(at, gov, city) ? at : null;
+}
+
+/// Is [at] another place than [gov] + [city]? An empty area in the same governorate says nothing new.
+bool placeDiffers(({String gov, String city}) at, String? gov, String city) => at.gov != gov || (at.city.trim().isNotEmpty && at.city.trim() != city.trim());
+
+/// Choices saved by older versions of the app carry no date and may be older than the last order: they never replace its address.
+Future<bool> _isDated() async {
   try {
-    await (await SharedPreferences.getInstance()).setString(_key, jsonEncode({'gov': gov, 'city': city}));
+    final j = jsonDecode((await SharedPreferences.getInstance()).getString(_key) ?? 'null');
+    return j is Map && j['t'] is num;
+  } catch (_) {
+    return false;
+  }
+}
+
+Future<void> saveShipTo(String gov, String city) async {
+  try {
+    await (await SharedPreferences.getInstance()).setString(_key, jsonEncode({'gov': gov, 'city': city, 't': DateTime.now().millisecondsSinceEpoch}));
   } catch (_) {
     // only a convenience
   }
@@ -134,16 +155,17 @@ class _ShipToCardState extends State<ShipToCard> {
     }
   }
 
-  List<(String, num)> get _areas {
-    final out = <String, num>{};
+  /// Name, price, and whether it is a neighbourhood inside Banha itself.
+  List<(String, num, bool)> get _areas {
+    final out = <String, (num, bool)>{};
     for (final a in _prices?.areas ?? const <Map<String, dynamic>>[]) {
       final name = '${a['city'] ?? ''}'.trim();
       final gov = '${a['governorate'] ?? ''}';
       final fee = a['fee'];
       if (name.isEmpty || name == '*' || fee is! num || (gov != '*' && gov != 'Qalyubia')) continue;
-      out.putIfAbsent(name, () => fee);
+      out.putIfAbsent(name, () => (fee, a['banha'] == true && !name.contains('بنها')));
     }
-    final list = [for (final e in out.entries) (e.key, e.value)];
+    final list = [for (final e in out.entries) (e.key, e.value.$1, e.value.$2)];
     // cheapest first: Banha's own neighbourhoods cost less than the general «بنها» price, which is for a neighbourhood that is not named
     list.sort((a, b) => a.$2 == b.$2 ? a.$1.compareTo(b.$1) : a.$2.compareTo(b.$2));
     return list;
@@ -207,7 +229,7 @@ class _ShipToCardState extends State<ShipToCard> {
       _known = false;
     });
     widget.onFee?.call(null); // the total drops the other place's price until the new one arrives
-    _saveShipTo(gov, city);
+    saveShipTo(gov, city);
     _price();
   }
 
@@ -252,7 +274,7 @@ class _ShipToCardState extends State<ShipToCard> {
               isExpanded: true,
               decoration: const InputDecoration(labelText: 'المنطقة', isDense: true),
               items: [
-                for (final a in areas) DropdownMenuItem(value: a.$1, child: Text(a.$1 == 'بنها' ? 'بنها، حي تاني' : a.$1)),
+                for (final a in areas) DropdownMenuItem(value: a.$1, child: Text(a.$1 == 'بنها' ? 'بنها، حي تاني' : (a.$3 ? '${a.$1} (بنها)' : a.$1))),
                 const DropdownMenuItem(value: _other, child: Text('منطقة تانية')),
               ],
               onChanged: (v) {

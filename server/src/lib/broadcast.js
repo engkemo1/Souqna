@@ -25,7 +25,7 @@ q.run(`CREATE TABLE IF NOT EXISTS admin_broadcasts (
 /** Ready-made messages. {number} is replaced in order messages. The team can edit any of them before sending. */
 export const TEMPLATES = {
   customers: [
-    { id: 'offers', icon: '🛍️', name: 'عروض جديدة', title: 'عروض جديدة على Twist 🛍️', body: 'فيه خصومات جديدة النهاردة من محلات بنها. افتح التطبيق وشوفها قبل ما تخلص.' },
+    { id: 'offers', icon: '🛍️', name: 'عروض جديدة', title: 'عروض جديدة على Twist 🛍️', body: 'فيه خصومات جديدة النهاردة من المحلات اللي حواليك. افتح التطبيق وشوفها قبل ما تخلص.' },
     { id: 'weekend', icon: '🔥', name: 'عروض الويك إند', title: 'عروض الويك إند 🔥', body: 'خصومات على الملابس والأحذية لحد آخر الأسبوع. الحق اطلب.' },
     { id: 'arrivals', icon: '👗', name: 'وصل جديد', title: 'وصل جديد 👗', body: 'قطع جديدة وصلت النهاردة. اتفرج عليها دلوقتي.' },
     { id: 'season', icon: '🎉', name: 'موسم / مناسبة', title: 'موسم جديد على Twist 🎉', body: 'جهّز لمناسبتك: تشكيلة كبيرة من الملابس والإكسسوارات بتوصلك لحد البيت.' },

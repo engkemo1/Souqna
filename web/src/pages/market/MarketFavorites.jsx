@@ -69,9 +69,14 @@ export default function MarketFavorites() {
           )}
         </div>
 
+        {ar && count > 1 && (
+          <button type="button" onClick={() => setPolling(true)} aria-label="محتار؟ اسأل صحابك وهم يختاروا معاك" className="mb-4 block w-full overflow-hidden rounded-3xl shadow-sm sm:max-w-xl">
+            <img src="/brand/bn-vote.webp" alt="" width="1200" height="600" loading="lazy" decoding="async" className="block h-auto w-full" />
+          </button>
+        )}
         {count > 0 && (
           <div className="mb-6 grid grid-cols-2 gap-2.5 sm:flex">
-            {count > 1 && <Button variant="outline" icon={UsersRound} onClick={() => setPolling(true)}>{ar ? 'خد رأي صحابك' : 'Ask friends'}</Button>}
+            {count > 1 && !ar && <Button variant="outline" icon={UsersRound} onClick={() => setPolling(true)}>{ar ? 'خد رأي صحابك' : 'Ask friends'}</Button>}
             <Button variant="outline" icon={Share2} onClick={() => setSharing(true)}>{ar ? 'ابعت قايمتك' : 'Share the list'}</Button>
           </div>
         )}

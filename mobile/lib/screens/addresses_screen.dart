@@ -194,7 +194,7 @@ class _AddressFormState extends State<_AddressForm> {
   }
 
   void _follow(String city) {
-    setState(() => _gov = _follower.follow(city, _gov, banhaZone: isPricedArea(_areas, city)));
+    setState(() => _gov = _follower.follow(city, _gov, banhaZone: isBanhaVillage(_areas, city)));
   }
 
   Future<void> _save() async {

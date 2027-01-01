@@ -11,6 +11,12 @@ import '../../util/egypt_areas.dart';
 String _s(Object? v) => v == null ? '' : '$v';
 num? _n(Object? v) => v is num ? v : num.tryParse(_s(v).trim());
 
+/// The default price for every place without one. A '*' row with a name is a place around Banha, not the default.
+bool isDefaultRate(Map<String, dynamic>? r) => r != null && _s(r['governorate']) == '*' && (_s(r['city']).isEmpty || _s(r['city']) == '*');
+
+/// How the rows that are saved without a governorate are named on the screen.
+const _aroundBanha = 'بنها وحواليها';
+
 /// Delivery fees in one place: Twist free shipping, the per-km formula, the extra for
 /// ordering from several shops, and the saved area prices. Everything is a clear card.
 class AdminDeliveryRatesScreen extends StatefulWidget {
@@ -215,7 +221,7 @@ class _AdminDeliveryRatesScreenState extends State<AdminDeliveryRatesScreen> {
         builder: (context, snap) {
           if (snap.connectionState != ConnectionState.done) return const LoadingView();
           if (snap.hasError) return ErrorView(message: errorText(snap.error), onRetry: _refresh);
-          final items = _term.isEmpty ? _items : _items.where((r) => '${r['governorate']} ${r['city']}'.contains(_term)).toList();
+          final items = _term.isEmpty ? _items : _items.where((r) => '${r['governorate']} ${govName(_s(r['governorate']))} ${r['city']}'.contains(_term)).toList();
           final sample = _sampleFee;
           return RefreshIndicator(
             onRefresh: _refresh,
@@ -323,10 +329,10 @@ class _AdminDeliveryRatesScreenState extends State<AdminDeliveryRatesScreen> {
   }
 
   Widget _rateTile(Map<String, dynamic> r) {
-    final isDefault = _s(r['governorate']) == '*';
+    final isDefault = isDefaultRate(r);
     final city = _s(r['city']);
     final km = r['distanceKm'];
-    final name = isDefault ? 'باقي المناطق (السعر الافتراضي)' : (city.isEmpty || city == '*' ? _s(r['governorate']) : city);
+    final name = isDefault ? 'باقي المناطق (السعر الافتراضي)' : (city.isEmpty || city == '*' ? govName(_s(r['governorate'])) : city);
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: InkWell(
@@ -342,7 +348,7 @@ class _AdminDeliveryRatesScreenState extends State<AdminDeliveryRatesScreen> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(name, style: const TextStyle(fontWeight: FontWeight.w800, color: kNavy)),
                 const SizedBox(height: 2),
-                Text(isDefault ? 'لأي منطقة ملهاش سعر' : '${_s(r['governorate'])} · ${km == null ? 'سعر ثابت' : '$km كم من وسط بنها'}', style: const TextStyle(color: kMuted, fontSize: 12)),
+                Text(isDefault ? 'لأي منطقة ملهاش سعر' : '${_s(r['governorate']) == '*' ? _aroundBanha : govName(_s(r['governorate']))} · ${km == null ? 'سعر ثابت' : '$km كم من وسط بنها'}', style: const TextStyle(color: kMuted, fontSize: 12)),
               ]),
             ),
             Text('${r['fee']} ج.م', style: const TextStyle(fontWeight: FontWeight.w900, color: kOrange, fontSize: 15.5)),
@@ -393,12 +399,12 @@ class _RateSheet extends StatefulWidget {
 }
 
 class _RateSheetState extends State<_RateSheet> {
-  late final _gov = TextEditingController(text: _s(widget.rate?['governorate']) == '*' ? '' : _s(widget.rate?['governorate']));
+  late final _gov = TextEditingController(text: isDefaultRate(widget.rate) ? '' : (_s(widget.rate?['governorate']) == '*' ? _aroundBanha : govName(_s(widget.rate?['governorate']))));
   late final _city = TextEditingController(text: _s(widget.rate?['city']) == '*' ? '' : _s(widget.rate?['city']));
   late final _km = TextEditingController(text: _s(widget.rate?['distanceKm']));
   late final _fee = TextEditingController(text: widget.rate?['distanceKm'] == null ? _s(widget.rate?['fee']) : '');
   late bool _byKm = widget.rate == null ? true : widget.rate!['distanceKm'] != null;
-  late bool _rest = _s(widget.rate?['governorate']) == '*';
+  late bool _rest = isDefaultRate(widget.rate);
   bool _busy = false;
 
   @override
@@ -420,8 +426,11 @@ class _RateSheetState extends State<_RateSheet> {
 
   Future<void> _save() async {
     final km = _n(_km.text), fee = _n(_fee.text);
-    final gov = _rest ? '*' : _gov.text.trim();
-    if (!_rest && gov.length < 2) return _say('اكتب المحافظة.');
+    final typed = _gov.text.trim();
+    // the server knows a governorate by its code: «القليوبية» saved as it is typed would never match a customer's place
+    final gov = _rest || typed == _aroundBanha ? '*' : govCodeOf(typed);
+    if (gov == null) return _say(typed.isEmpty ? 'اكتب المحافظة.' : 'اسم المحافظة مش مظبوط. اكتبها زي «القليوبية».');
+    if (gov == '*' && !_rest && _city.text.trim().isEmpty) return _say('اكتب اسم المنطقة.');
     if (_byKm && !_rest && km == null) return _say('اكتب المسافة بالكيلو.');
     if ((!_byKm || _rest) && fee == null) return _say('اكتب السعر.');
     setState(() => _busy = true);

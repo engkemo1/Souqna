@@ -233,7 +233,7 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Widget> _stores(MarketHome home) {
     if (home.stores.isEmpty) return const [];
     return [
-      SectionHeader(title: 'محلات بنها', onSeeAll: () => _open(const StoresScreen())),
+      SectionHeader(title: 'محلات حواليك', onSeeAll: () => _open(const StoresScreen())),
       SizedBox(
         height: 112,
         child: ListView.separated(
@@ -657,7 +657,7 @@ class _Footer extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 6),
-          const Text('افتح محلك على تويست وابدأ تبيع أونلاين لأهل بنها وكل مصر.', style: TextStyle(color: Color(0xFFC2CAD6), height: 1.6)),
+          const Text('افتح محلك على تويست وابدأ تبيع أونلاين لزباين أكتر.', style: TextStyle(color: Color(0xFFC2CAD6), height: 1.6)),
           const SizedBox(height: 14),
           Row(
             children: [

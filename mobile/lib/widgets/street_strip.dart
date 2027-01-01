@@ -80,7 +80,7 @@ class _StreetStripState extends State<StreetStrip> with WidgetsBindingObserver {
   void didChangeDependencies() {
     super.didChangeDependencies();
     // false behind another tab or page, and from the moment another page starts to open over this one
-    _shown = TickerMode.of(context) && (ModalRoute.of(context)?.isCurrent ?? true);
+    _shown = TickerMode.valuesOf(context).enabled && (ModalRoute.of(context)?.isCurrent ?? true);
     final page = Scrollable.maybeOf(context)?.position;
     if (!identical(page, _page)) {
       _leavePage();

@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import '../theme.dart';
 
 class _Slide {
-  const _Slide(this.asset, this.href, {this.from, this.until, this.title, this.sub, this.cta, this.color});
+  const _Slide(this.asset, this.href, {this.from, this.until, this.title, this.sub, this.cta, this.color, this.gift = false});
 
   final String asset;
   final String href;
@@ -13,6 +13,7 @@ class _Slide {
   final String? sub;
   final String? cta;
   final Color? color;
+  final bool gift;
   final DateTime? from;
   final DateTime? until;
 
@@ -33,20 +34,34 @@ class ServiceBanners extends StatefulWidget {
 
 class _ServiceBannersState extends State<ServiceBanners> {
   static final _all = <_Slide>[
+    _Slide('assets/brand/seasonal-ramadan.webp', '/ramadan', from: DateTime(2027, 1, 8), until: DateTime(2027, 2, 19)),
+    _Slide('assets/brand/seasonal-eid.webp', '/eid', from: DateTime(2027, 2, 20), until: DateTime(2027, 3, 12)),
     const _Slide('assets/brand/bn-new.webp', '/search'),
     _Slide('assets/brand/bn-winter.webp', '/search?sale=1', until: DateTime(2027, 2, 28)),
     const _Slide('assets/brand/bn-delivery.webp', '/track'),
-    const _Slide('assets/brand/banner-shop.webp', '/search', title: 'كل محلات الملابس في مكان واحد', sub: 'ادفع عند الاستلام وجرّب قبل ما تدفع', cta: 'تسوّق الآن', color: Color(0xFF04254A)),
-    _Slide('assets/brand/seasonal-winter.webp', '/search?sale=1', until: DateTime(2027, 2, 28)),
-    _Slide('assets/brand/seasonal-ramadan.webp', '/search', from: DateTime(2027, 1, 25), until: DateTime(2027, 3, 9)),
-    _Slide('assets/brand/seasonal-eid.webp', '/search', from: DateTime(2027, 3, 5), until: DateTime(2027, 3, 20)),
+    const _Slide('assets/brand/bn-shop.webp', '/search'),
+    // one gift slide at a time: the occasion's own while it lasts, the general one the rest of the year
+    _Slide('assets/brand/bn-love.webp', '/search', gift: true, from: DateTime(2027, 2, 1), until: DateTime(2027, 2, 14)),
+    _Slide('assets/brand/bn-mom.webp', '/search', gift: true, from: DateTime(2027, 3, 10), until: DateTime(2027, 3, 21)),
+    const _Slide('assets/brand/bn-gift.webp', '/search', gift: true),
+    const _Slide('assets/brand/bn-near.webp', '/near'),
     const _Slide('assets/brand/banner-request.webp', '/request', title: 'مش لاقيها؟ نوفرهالك', sub: 'ابعت صورة أو وصف ونوفرهالك', cta: 'ابعت طلبك', color: Color(0xFF8E3406)),
     const _Slide('assets/brand/banner-design.webp', '/custom-design', title: 'صمّم لبسك بنفسك', sub: 'فساتين، بدل، تيشيرتات، يونيفورم', cta: 'ابعت تصميمك', color: Color(0xFF022240)),
     const _Slide('assets/brand/bn-bride.webp', '/jihaz'),
-    const _Slide('assets/brand/banner-store.webp', '/join'),
+    const _Slide('assets/brand/bn-store.webp', '/join'),
   ];
 
-  late final List<_Slide> _slides = _all.where((s) => s.activeAt(DateTime.now())).toList();
+  late final List<_Slide> _slides = _liveSlides();
+
+  static List<_Slide> _liveSlides() {
+    final live = _all.where((s) => s.activeAt(DateTime.now())).toList();
+    final firstGift = live.indexWhere((s) => s.gift);
+    return [
+      for (var i = 0; i < live.length; i++)
+        if (!live[i].gift || i == firstGift) live[i],
+    ];
+  }
+
   final _controller = PageController();
   Timer? _timer;
   int _index = 0;

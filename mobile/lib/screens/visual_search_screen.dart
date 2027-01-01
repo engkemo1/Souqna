@@ -204,7 +204,7 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
             ),
             const SizedBox(height: 4),
             const Text(
-              'ارفع صورته، ونوريك أقرب قطع ليه في محلات بنها بأسعارها.',
+              'ارفع صورته، ونوريك أقرب قطع ليه في المحلات اللي حواليك بأسعارها.',
               textAlign: TextAlign.center,
               style: TextStyle(color: Color(0xFFDCE5F2), fontSize: 14, height: 1.6),
             ),

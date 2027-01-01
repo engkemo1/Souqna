@@ -156,7 +156,7 @@ class _AdminZonesScreenState extends State<AdminZonesScreen> {
                       Expanded(child: _field(z.cost, 'تكلفة المندوب')),
                     ]),
                     const SizedBox(height: 8),
-                    _field(z.extra, 'إضافة لو طُلب مع محل تاني', hint: '5'),
+                    _field(z.extra, 'إضافة لو طُلب مع محل تاني', hint: 'زي رسوم التوصيل'),
                     if (_num(z.cost.text) > 0)
                       Padding(
                         padding: const EdgeInsets.only(top: 8),

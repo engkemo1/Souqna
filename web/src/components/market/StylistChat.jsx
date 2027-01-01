@@ -88,7 +88,7 @@ function StoreCardView({ c, lang }) {
             <p className="text-[15px] font-bold text-fg">{c.name}</p>
           </div>
           <span className="rounded-full bg-secondary px-2.5 py-0.5 text-[11px] font-medium text-muted">
-            {ar ? 'محل في بنها 📍' : 'Banha Store 📍'}
+            {ar ? 'محل على تويست 📍' : 'Store on Twist 📍'}
           </span>
         </div>
         {c.address && (
@@ -436,8 +436,8 @@ export default function StylistChat({ hideLauncher = false }) {
                           </p>
                           <p className="mt-0.5 text-xs text-emerald-800/80">
                             {lang === 'ar'
-                              ? 'فريق تويست في بنها يقدر ينسقلك طلبك بنفسه على واتساب فوراً'
-                              : 'Twist Banha team can assist you directly on WhatsApp'}
+                              ? 'فريق تويست يقدر ينسقلك طلبك بنفسه على واتساب فوراً'
+                              : 'The Twist team can assist you directly on WhatsApp'}
                           </p>
                           <a
                             href={`https://wa.me/201206928670?text=${encodeURIComponent(lang === 'ar' ? `أهلاً Twist، كنت بكلم تويلا ومحتاج مساعدة بخصوص: ${msgs.slice(0, i + 1).reverse().find((x) => x.role === 'user')?.content || ''}` : `Hi Twist, I was chatting with Twyla and need help with: ${msgs.slice(0, i + 1).reverse().find((x) => x.role === 'user')?.content || ''}`)}`}

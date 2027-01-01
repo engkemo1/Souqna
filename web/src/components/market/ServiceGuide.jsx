@@ -9,8 +9,8 @@ export function useServiceTitle(path, on = true) {
 }
 
 /** What the service does, how it goes and the common questions, under the form. Arabic only, like the pages themselves. */
-export default function ServiceGuide({ path }) {
-  const s = SERVICE_PAGES[path];
+export default function ServiceGuide({ path, page = SERVICE_PAGES[path] }) {
+  const s = page;
   return (
     <section className="mt-10 space-y-8 border-t border-line pt-8" aria-label={s.name}>
       {s.sections.map((x) => (

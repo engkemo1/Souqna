@@ -93,6 +93,6 @@ export function shareCard(kind, t) {
     const who = v.name ? `${v.name}` : '';
     return kind === 'vote'
       ? { title: `🗳️ ${v.question || (who ? `رأيك يهم ${who}: أنهي أحلى؟` : 'قول رأيك: أنهي أحلى؟')}`, desc: `${v.products.map((p, i) => `${i + 1}. ${p.name.ar}`).join(' · ')}. اختار بدوسة واحدة، من غير تسجيل.`, image: first.image }
-      : { title: `💝 ${v.title}${who ? ` · ${who}` : ''}`, desc: `${v.products.length} قطعة من محلات بنها على تويست. افتح القايمة واطلب منها على طول.`, image: first.image };
+      : { title: `💝 ${v.title}${who ? ` · ${who}` : ''}`, desc: `${v.products.length} قطعة على تويست. افتح القايمة واطلب منها على طول.`, image: first.image };
   } catch { return null; }
 }

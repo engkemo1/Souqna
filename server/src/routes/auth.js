@@ -129,7 +129,7 @@ r.post('/register', h(async (req, res) => {
       show_when_empty: 1, free_shipping_over: 0,
       owner_id: uid, slug, code, name_ar: d.store_name, name_en: d.store_name, phone: d.phone, whatsapp: d.phone,
       city, address_ar: d.address || null, instagram: d.instagram || null,
-      tagline_ar: 'أحدث صيحات الموضة في بنها', tagline_en: 'The latest fashion in Banha',
+      tagline_ar: 'أحدث صيحات الموضة', tagline_en: 'The latest fashion',
       theme_json: JSON.stringify(THEME_PRESETS.noir),
       status: 'pending', applied_at: new Date().toISOString(), // hidden from shoppers until the platform approves
       application_json: JSON.stringify({ kind: d.kind || null, source: 'self-signup' }),

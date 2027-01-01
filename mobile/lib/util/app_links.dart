@@ -14,6 +14,7 @@ import '../screens/friend_vote_screen.dart';
 import '../screens/invite_screen.dart';
 import '../screens/my_orders_screen.dart';
 import '../screens/near_screen.dart';
+import '../screens/occasion_screen.dart';
 import '../screens/product_screen.dart';
 import '../screens/search_screen.dart';
 import '../screens/shared_list_screen.dart';
@@ -91,6 +92,8 @@ Future<void> openAppLink(BuildContext context, String href, {bool external = fal
       push(FriendVoteScreen(token: link.a));
     case LinkKind.sharedList:
       push(SharedListScreen(token: link.a));
+    case LinkKind.occasion:
+      push(OccasionScreen(which: link.a));
     case LinkKind.near:
       push(const NearScreen());
     case LinkKind.about:

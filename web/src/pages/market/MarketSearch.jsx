@@ -207,7 +207,7 @@ export default function MarketSearch() {
 
         {params.get('sale') === '1' && !department && !q && (
           <div className="mx-auto mt-5 max-w-4xl overflow-hidden rounded-2xl shadow-[0_14px_30px_-18px_rgba(11,31,66,.75)] ring-1 ring-black/5 sm:rounded-3xl">
-            <img src="/brand/banner-offers.webp" alt={lang === 'ar' ? 'عروض بنها: خصومات لحد 50%' : 'Banha deals'} width="1584" height="672" decoding="async" fetchpriority="high" className="block h-auto w-full" />
+            <img src="/brand/banner-offers.webp" alt={lang === 'ar' ? 'عروض تويست: خصومات لحد 50%' : 'Twist deals'} width="1584" height="672" decoding="async" fetchpriority="high" className="block h-auto w-full" />
           </div>
         )}
 
@@ -252,7 +252,7 @@ export default function MarketSearch() {
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="inline-flex items-center rounded-full bg-brand/10 px-2 py-0.5 text-xs font-semibold text-brand">
-                      {lang === 'ar' ? 'محل في بنها' : 'Banha Store'}
+                      {lang === 'ar' ? 'محل على تويست' : 'Store on Twist'}
                     </span>
                   </div>
                   <h3 className="mt-0.5 font-display text-lg font-bold text-fg">
@@ -347,7 +347,7 @@ export default function MarketSearch() {
                       {lang === 'ar' ? `مش لاقي "${q}" في النتايج السريعة؟` : `Can't find "${q}" in results?`}
                     </h4>
                     <p className="text-xs text-muted">
-                      {lang === 'ar' ? 'تويلا الفاشونيستا تقدر تدورلك في كل محلات بنها وتنسقلك اللوك المناسب' : 'Twyla can search all Banha stores and find the right outfit for you'}
+                      {lang === 'ar' ? 'تويلا الفاشونيستا تقدر تدورلك في كل المحلات اللي حواليك وتنسقلك اللوك المناسب' : 'Twyla can search all the stores near you and find the right outfit for you'}
                     </p>
                   </div>
                 </div>

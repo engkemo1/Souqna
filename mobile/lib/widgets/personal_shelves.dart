@@ -119,7 +119,7 @@ class _RecentlyViewedState extends State<RecentlyViewed> {
 }
 
 Widget _shelf(BuildContext context, List<ProductCard> items) => SizedBox(
-      height: 282,
+      height: productTileHeight(context, 150),
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 16),
