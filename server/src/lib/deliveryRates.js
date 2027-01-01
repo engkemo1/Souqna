@@ -125,13 +125,28 @@ export function saveGovernorateFees(fees) {
 // The price sheet's rows («وسط البلد», «المنشية», «المحطة»…) are places around Banha saved without a governorate. The same names exist in
 // Cairo and Alexandria, so such a row only counts for the governorates the sheet really covers.
 const SHEET_GOVS = new Set(['', 'qalyubia', 'monufia', 'القليوبيه', 'المنوفيه']);
+// Neighbourhoods INSIDE Banha. Their names («وسط البلد», «المنشية», «المحطة»…) exist in every town, so they never count in Monufia, and inside
+// Qalyubia they do not count when the text names another town («شبرا الخيمة المنشية», «قليوب المحطة»).
+const BANHA_TOWN = new Set(['الفلل', 'أهرام', 'الأهرام', 'بعد الفحص', 'الفحص', 'علوم', 'مساكن الموالح', 'وسط البلد', 'المحطة', 'المنشية', 'منشية', 'منشية النور', 'فنون تطبيقية', 'تمريض', 'حاسبات ومعلومات',
+  'حقوق', 'تجارة', 'كلية التجارة', 'كلية الطب', 'كفر الجزار', 'كفر مناقر', 'عزبة الزراعة', 'الحرس', 'عزبة السوق', 'السوق', 'البرنس', 'بطا', 'مساكن بطا', 'بطا القاعات', 'ورورة', 'عزبة السلام', 'السلام', 'الرملة', 'الوكالة',
+  'عزبة المتيني', 'المتيني', 'أتريب', 'نصف أتريب', 'الموقف', 'الزهور', 'الترعة', 'المدينة', 'بن سينا', 'الخلايلة', 'مفارق الزقازيق', 'مساكن طابا', 'كفر السرايا', 'الاستاد', 'فريد ندا', 'شارع فريد ندا',
+  'سعد زغلول', 'شارع سعد زغلول', 'كورنيش النيل'].map(clean));
+export const isBanhaTown = (city) => BANHA_TOWN.has(clean(city));
+const OTHER_TOWNS = ['شبرا', 'شبرا الخيمة', 'بهتيم', 'مسطرد', 'قليوب', 'الخانكة', 'أبو زعبل', 'سرياقوس', 'العبور', 'الخصوص', 'القناطر', 'شبين القناطر', 'باسوس', 'طوخ', 'قها', 'كفر شكر', 'قويسنا'].map(clean);
+// «شارع طوخ», «طريق قليوب», «موقف شبرا» are places inside Banha named after a town, not the town itself
+const namesOtherTown = (area) => {
+  const text = ` ${area} `;
+  if (text.includes(' بنها ')) return false;
+  return OTHER_TOWNS.some((t) => text.includes(` ${t} `) && !new RegExp(` (شارع|طريق|موقف|كوبري|ميدان) ${t} `).test(text));
+};
 
 export function resolveDeliveryRate(governorate, city, storeSlugs = []) {
   const gov = clean(governorate);
   const area = clean(city);
   const rows = q.all('SELECT governorate, city, fee, distance_km FROM delivery_rates ORDER BY id');
 
-  const covers = (r) => { const g = clean(r.governorate); return g === gov || (g === '*' && SHEET_GOVS.has(gov)); };
+  const inMonufia = gov === 'monufia' || gov === clean('المنوفية');
+  const covers = (r) => { const g = clean(r.governorate); return g === gov || (g === '*' && SHEET_GOVS.has(gov) && !(inMonufia && isBanhaTown(r.city))); };
 
   // 1. Try exact city match in same governorate
   let cityMatch = area ? rows.find((r) => covers(r) && clean(r.city) === area) : null;
@@ -140,11 +155,13 @@ export function resolveDeliveryRate(governorate, city, storeSlugs = []) {
   // (whole words only, longest listed area wins: "الفلل بنها" -> الفلل, but "بنها" alone never matches "كفر الشيخ بنها")
   if (!cityMatch && area && area.length >= 2) {
     const padded = ` ${area} `;
+    const elsewhere = namesOtherTown(area);
     let best = null;
     for (const r of rows) {
       if (!covers(r)) continue;
       const rateCity = clean(r.city);
       if (!rateCity || rateCity === '*' || rateCity.length < 3) continue;
+      if (elsewhere && isBanhaTown(rateCity)) continue;
       if (padded.includes(` ${rateCity} `) && (!best || rateCity.length > clean(best.city).length)) best = r;
     }
     cityMatch = best;

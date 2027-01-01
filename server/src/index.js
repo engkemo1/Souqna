@@ -617,7 +617,7 @@ if (fs.existsSync(config.webDist)) {
     const description = 'بتبيع لبس أو شنط أو جزم أو ميك أب؟ صفحة باسم محلك بالأسعار والمقاسات، والأوردر يوصلك على موبايلك. سجّل مجانًا ونرد عليك خلال ساعات.';
     const html = readIndexHtml();
     res.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=1800').type('html').send(withSeo(html, {
-      title, description, url: `${SITE_ORIGIN}/join`, image: `${SITE_ORIGIN}/brand/twist-share.png`, h1: 'افتح محلك أونلاين على Twist', intro: description,
+      title, description, url: `${SITE_ORIGIN}/join`, image: `${SITE_ORIGIN}/brand/join-share.jpg`, h1: 'افتح محلك أونلاين على Twist', intro: description,
     }));
   });
   // an invite link opens with a card that makes the friend want to tap it (WhatsApp / Facebook read these tags, not the SPA)

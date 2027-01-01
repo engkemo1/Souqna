@@ -2,10 +2,10 @@
  * Where the shopper wants the order delivered, chosen on the product page / in the basket so the delivery price is known BEFORE the checkout.
  * (27 of 49 shoppers left the checkout without touching a field: the price of delivery was the first thing they looked for and could not find.)
  * Kept on this device only and carried into the checkout form. The names around Banha are saved without a governorate («وسط البلد», «المنشية»):
- * they only count for the governorates the price sheet covers, the same rule as the server.
+ * they only count for the governorates the price sheet covers, and Banha's own neighbourhoods (`banha`) for Qalyubia only, the same rule as the server.
  */
 export const SHEET_GOVS = ['Qalyubia', 'Monufia'];
-export const areasFor = (areas = [], gov) => areas.filter((a) => a.governorate === gov || (a.governorate === '*' && SHEET_GOVS.includes(gov)));
+export const areasFor = (areas = [], gov) => areas.filter((a) => a.governorate === gov || (a.governorate === '*' && SHEET_GOVS.includes(gov) && !(gov === 'Monufia' && a.banha)));
 
 const KEY = 'twist.shipTo';
 const text = (v) => (typeof v === 'string' ? v.trim() : '');

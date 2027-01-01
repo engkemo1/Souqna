@@ -66,7 +66,7 @@ import { getModaPrompts } from '../lib/modaPrompts.js';
 import { AUDIENCE_KEYS } from '../lib/product-types.js';
 import { loadKnowledge as loadModaKnowledge } from '../lib/moda/knowledge.js';
 import { quote } from '../lib/cart.js';
-import { computeBasketDelivery, resolveDeliveryRate, splitSharedDeliveryFee, platformFreeApplies, shippingCampaignOnly, getPlatformFreeShipping, getGovernorateFees } from '../lib/deliveryRates.js';
+import { isBanhaTown, computeBasketDelivery, resolveDeliveryRate, splitSharedDeliveryFee, platformFreeApplies, shippingCampaignOnly, getPlatformFreeShipping, getGovernorateFees } from '../lib/deliveryRates.js';
 import { publicCampaigns as publicSaleCampaigns, onSaleSql } from '../lib/sale-campaigns.js';
 import { notifyStore, vapidPublicKey } from '../lib/push.js';
 import { knownTokens } from '../lib/known-tokens.js';
@@ -1890,6 +1890,7 @@ r.get('/marketplace/delivery-areas', h((_req, res) => {
       id: r.id,
       governorate: r.governorate,
       city: r.city,
+      banha: isBanhaTown(r.city), // a neighbourhood inside Banha itself
       fee: r.fee,
       distanceKm: r.distance_km == null ? null : Number(r.distance_km),
       lat: r.lat == null ? null : Number(r.lat),

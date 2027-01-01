@@ -46,7 +46,7 @@ export default function AreaCombobox({ id, areas, value, onText, onPick, govFees
           {list.map((a) => (
             <li key={a.name} role="option" aria-selected={a.name === value}>
               <button type="button" onClick={() => { onPick(a); setOpen(false); }} className="flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-start text-sm hover:bg-sunken">
-                <span className="font-medium text-fg">{a.name}</span>
+                <span className="font-medium text-fg">{a.name}{a.banha && !/بنها/.test(a.name) && <span className="ms-1.5 text-xs font-normal text-muted">{ar ? 'بنها' : 'Banha'}</span>}</span>
                 <span className="shrink-0 text-xs text-muted">{formatMoney(a.fee, lang)}</span>
               </button>
             </li>
@@ -59,8 +59,8 @@ export default function AreaCombobox({ id, areas, value, onText, onPick, govFees
               </button>
             </li>
           ))}
-          {!!list.length && <li className="border-t border-line px-3.5 py-2.5 text-xs leading-5 text-muted">{ar ? 'مش لاقي منطقتك؟ اكتبها بنفسك زي ما هي (مثلاً: 6 أكتوبر) وكمّل الطلب. بنوصّل لها، وهنكلمك بسعر الشحن.' : "Can't find your area? Type it yourself (e.g. 6th of October) and continue; the Twist team will contact you about shipping."}</li>}
-          {!list.length && !others.length && <li className="px-3.5 py-3 text-sm text-muted">{ar ? 'اكتب منطقتك زي ما هي وكمّل. بنوصّل لها، وهنكلمك بسعر الشحن.' : 'Not on our list. Type your area as is and continue; the Twist team will contact you about shipping.'}</li>}
+          {!!list.length && <li className="border-t border-line px-3.5 py-2.5 text-xs leading-5 text-muted">{govFees[gov] ? (ar ? `مش لاقي منطقتك؟ اكتبها بنفسك وكمّل الطلب. التوصيل لها ${formatMoney(govFees[gov], lang)}.` : `Can't find your area? Type it and continue. Delivery there is ${formatMoney(govFees[gov], lang)}.`) : ar ? 'مش لاقي منطقتك؟ اكتبها بنفسك زي ما هي (مثلاً: 6 أكتوبر) وكمّل الطلب. بنوصّل لها، وهنكلمك بسعر الشحن.' : "Can't find your area? Type it yourself (e.g. 6th of October) and continue; the Twist team will contact you about shipping."}</li>}
+          {!list.length && !others.length && <li className="px-3.5 py-3 text-sm text-muted">{govFees[gov] ? (ar ? `اكتب منطقتك زي ما هي وكمّل. التوصيل لها ${formatMoney(govFees[gov], lang)}.` : `Type your area as is and continue. Delivery there is ${formatMoney(govFees[gov], lang)}.`) : ar ? 'اكتب منطقتك زي ما هي وكمّل. بنوصّل لها، وهنكلمك بسعر الشحن.' : 'Not on our list. Type your area as is and continue; the Twist team will contact you about shipping.'}</li>}
         </ul>
       )}
       {!value.trim() && !open && <p className="mt-1.5 text-xs text-muted">{ar ? 'منطقتك مش في القايمة؟ اكتبها بنفسك وكمّل.' : 'Area not on the list? Just type it.'}</p>}

@@ -15,7 +15,7 @@ const { default: publicRoutes } = await import('../src/routes/public.js');
 const { default: adminRoutes } = await import('../src/routes/admin.js');
 const { errorHandler } = await import('../src/lib/errors.js');
 const { insert, q } = await import('../src/db/index.js');
-const { resolveDeliveryRate } = await import('../src/lib/deliveryRates.js');
+const { resolveDeliveryRate, saveGovernorateFees } = await import('../src/lib/deliveryRates.js');
 const app = express(); app.use(express.json()); app.use('/api/admin', adminRoutes); app.use('/api', publicRoutes); app.use(errorHandler);
 const server = createServer(app); await new Promise((r) => server.listen(0, '127.0.0.1', r)); test.after(() => new Promise((r) => server.close(r)));
 const call = async (method, url, body) => { const res = await fetch(`http://127.0.0.1:${server.address().port}/api${url}`, { method, headers: { 'content-type': 'application/json', 'x-admin-key': ADMIN_KEY }, body: body ? JSON.stringify(body) : undefined }); return { status: res.status, json: await res.json() }; };
@@ -83,6 +83,18 @@ test('editing a Banha place in the admin keeps its name and never turns it into 
   assert.equal((await save({ governorate: '*', city: 'قويسنا', fee: 80 })).status, 200);
   const def = await call('POST', '/admin/delivery-rates', { governorate: '*', fee: 90 }); assert.equal(def.status, 201); assert.equal(def.json.city, '*');
   assert.equal((await call('DELETE', `/admin/delivery-rates/${def.json.id}`)).status, 200);
+});
+test('a neighbourhood inside Banha never lends its price to another town', async () => {
+  const keep = q.val("SELECT value FROM app_settings WHERE key='delivery_governorate_fees'");
+  const ids = [['*', 'المحطة', 30], ['*', 'أجهور', 60], ['Qalyubia', 'الزهور', 25], ['Qalyubia', 'طوخ', 80]].map(([governorate, city, f]) => insert('delivery_rates', { governorate, city, fee: f }));
+  saveGovernorateFees({ Qalyubia: 80, Monufia: 80, Cairo: 80 });
+  try {
+    for (const [g, c, want] of [['Qalyubia', 'المنشية', 30], ['Qalyubia', 'الزهور', 25], ['Qalyubia', 'وسط البلد بنها', 30], ['Qalyubia', 'المحطة طريق طوخ', 30], ['Qalyubia', 'أجهور طوخ', 60],
+      ['Qalyubia', 'شبرا الخيمة المنشية', 80], ['Qalyubia', 'قليوب المحطة', 80], ['Qalyubia', 'الخانكة وسط البلد', 80], ['Qalyubia', 'القناطر الخيرية المنشية', 80], ['Qalyubia', 'العبور الزهور', 80], ['Qalyubia', 'طوخ وسط البلد', 80],
+      ['Monufia', 'وسط البلد', 80], ['Monufia', 'شبين الكوم المحطة', 80], ['Monufia', 'الزهور', 80], ['Monufia', 'قويسنا', 80], ['Cairo', 'المنشية', 80]]) assert.equal(resolveDeliveryRate(g, c).fee, want, `${g} / ${c}`);
+    const list = (await call('GET', '/marketplace/delivery-areas')).json.areas; // the same answer the shopper's list is built from
+    assert.equal(list.find((x) => x.city === 'المنشية').banha, true); assert.equal(list.find((x) => x.city === 'قويسنا').banha, false);
+  } finally { for (const id of ids) q.run('DELETE FROM delivery_rates WHERE id=?', [id]); q.run("UPDATE app_settings SET value=? WHERE key='delivery_governorate_fees'", [keep ?? '{}']); }
 });
 test('the order is saved with the same price the shopper saw', async () => {
   const body = { name: 'سارة أحمد', phone: '01012345678', governorate: 'Cairo', city: 'مدينة نصر', address: 'شارع عباس العقاد عمارة 5', expectedShipping: 90, expectedTotal: 490, stores: [{ slug: 'gov-a', items: [{ productId: pa, qty: 1 }] }] };
