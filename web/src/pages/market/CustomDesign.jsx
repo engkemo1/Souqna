@@ -1,10 +1,11 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowRight, PhoneCall, MessageCircle, GraduationCap, Building2, UtensilsCrossed, Trophy, Baby, Sparkles, Shirt, PartyPopper, Wand2, PenTool, ImagePlus, X, ChevronLeft, BadgeCheck, Send, Users } from 'lucide-react';
+import { ArrowRight, PhoneCall, MessageCircle, GraduationCap, Building2, UtensilsCrossed, Trophy, Baby, Sparkles, Shirt, PartyPopper, Wand2, PenTool, ImagePlus, X, ChevronLeft, BadgeCheck, Send, Users, User, Camera } from 'lucide-react';
 import { api } from '../../lib/api.js';
 import { useApi } from '../../lib/hooks.js';
 import ServiceGuide, { useServiceTitle } from '../../components/market/ServiceGuide.jsx';
 import { useI18n } from '../../lib/i18n.jsx';
+import StepFlow, { Ask, chip, useSteps } from '../../components/market/StepFlow.jsx';
 import MarketHeader from '../../components/market/MarketHeader.jsx';
 import Button from '../../components/ui/Button.jsx';
 import Skeleton from '../../components/ui/Skeleton.jsx';
@@ -18,9 +19,19 @@ import { shrinkPhoto, canvasFile } from '../../lib/imageTools.js';
 import { KIND_AR, GROUP_KINDS, STATUS_AR, myRequests, rememberRequest } from '../../lib/customDesign.js';
 
 const GarmentDesigner = lazy(() => import('../../components/market/GarmentDesigner.jsx'));
+const DrawnPicture = lazy(() => import('../../components/market/GarmentDesigner.jsx').then((m) => ({ default: m.DrawnPicture })));
 const CK = 'bo.custom.contact';
 const loadContact = () => { try { return JSON.parse(localStorage.getItem(CK) || '{}'); } catch { return {}; } };
-const KINDS = [['graduation', 'تخرّج / دفعة', GraduationCap], ['company', 'شركة / موظفين', Building2], ['restaurant', 'مطعم / كافيه', UtensilsCrossed], ['team', 'مدرسة / فريق', Trophy], ['dress', 'فستان بتصميمك', Sparkles], ['suit', 'بدلة بتصميمك', BadgeCheck], ['baby', 'طقم سبوع', Baby], ['event', 'فرح / مناسبة', PartyPopper], ['other', 'براند أو حاجة تانية', Wand2]];
+/** Who the printed pieces are for. «ليا» goes to the team as «other»: the drawing already says what it is. */
+const WHO = [['other', 'ليا أو هدية', User], ['graduation', 'دفعة تخرّج', GraduationCap], ['company', 'شركة', Building2], ['restaurant', 'مطعم أو كافيه', UtensilsCrossed], ['team', 'مدرسة أو فريق', Trophy], ['event', 'فرح أو مناسبة', PartyPopper]];
+const PRINT_KINDS = GROUP_KINDS;
+/** The start page: what is it? Everything after this fits the answer. */
+const PATHS = [['dress', 'فستان', 'بالشكل والقماش اللي تحبيه', Sparkles], ['suit', 'بدلة', 'مقاسك ولونك وقصّتك', BadgeCheck], ['baby', 'طقم سبوع', 'باسم المولود', Baby], ['other', 'حاجة تانية', 'براند أو فكرة مختلفة', Wand2]];
+const ASK = { dress: 'احكيلنا عن الفستان', suit: 'احكيلنا عن البدلة', baby: 'احكيلنا عن طقم السبوع', other: 'احكيلنا عن فكرتك', print: 'ورّينا التصميم' };
+const QTY = [1, 10, 20, 50, 100];
+const DRAFT = 'bo.custom.draft';
+const readDraft = () => { try { return JSON.parse(sessionStorage.getItem(DRAFT) || 'null'); } catch { return null; } };
+const keepDraft = (v) => { try { if (v) sessionStorage.setItem(DRAFT, JSON.stringify(v)); else sessionStorage.removeItem(DRAFT); } catch { /* private mode */ } };
 const HINT = {
   graduation: 'مثلاً: 80 تيشيرت أسود عليهم اسم الدفعة قدّام واسم كل واحد على الضهر', company: 'مثلاً: 30 بولو كحلي بلوجو الشركة على الصدر', restaurant: 'مثلاً: 12 مريلة و12 تيشيرت بلوجو الكافيه', team: 'مثلاً: 22 طقم رياضي بأرقام وأسماء اللعيبة',
   dress: 'مثلاً: فستان خطوبة موف بكم طويل ودانتيل من فوق، وطول الفستان لحد الأرض', suit: 'مثلاً: بدلة كحلي سليم فيت 3 قطع للفرح', baby: 'مثلاً: طقم سبوع ولد أبيض وذهبي، 3 شهور، ومكتوب عليه اسم المولود', event: 'مثلاً: تيشيرتات متشابهة للعيلة في عيد ميلاد', other: 'مثلاً: عاوز أعمل براند هوديز، 50 قطعة بلوجو بتاعي وتيكت باسمي',
@@ -60,40 +71,57 @@ export function PhotosField({ files, setFiles, label = 'ارفع صور لشكل
   );
 }
 
-const Num = ({ n }) => <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#03244D] text-xs text-white">{n}</span>;
-const chip = (on) => cx('rounded-full border px-3.5 py-2 text-[13px] font-semibold transition', on ? 'border-[#03244D] bg-[#03244D] text-white' : 'border-line-strong bg-elevated hover:border-fg');
+const noLogos = (d) => ({ ...d, front: d.front ? { ...d.front, logo: null } : null, back: d.back ? { ...d.back, logo: null } : null }); // pictures are not kept with the draft
+const PICS = [['hoodie', '#F8620A'], ['tshirt', '#03244D'], ['cap', '#16181D']];
 
 export default function CustomDesign({ draw = false }) {
   const { t } = useI18n();
   useServiceTitle('/custom-design');
   const toast = useToast(); const navigate = useNavigate();
-  const saved = useRef(loadContact()).current;
-  const [sp] = useSearchParams();
-  const startKind = KINDS.some(([k]) => k === sp.get('kind')) ? sp.get('kind') : '';
-  const [f, setF] = useState({ kind: startKind, item: '', qty: '', details: '', budget: '', needed_by: '', contact_pref: 'whatsapp', name: saved.name || '', phone: saved.phone || '' });
+  const [sp] = useSearchParams(); const asked = sp.get('kind') || '';
+  const start = useRef(null);
+  if (!start.current) {
+    const c = loadContact(); const d = readDraft();
+    const path = draw || PRINT_KINDS.includes(asked) ? 'print' : PATHS.some(([k]) => k === asked) ? asked : '';
+    const f = { path: '', kind: '', qty: '', details: '', budget: '', needed_by: '', contact_pref: 'whatsapp', ...(d?.f || {}), name: d?.f?.name || c.name || '', phone: d?.f?.phone || c.phone || '' };
+    start.current = { direct: !!path, f: path ? { ...f, path, kind: path === 'print' ? (PRINT_KINDS.includes(asked) ? asked : f.path === 'print' ? f.kind : '') : path } : f, design: d?.design || blankDesign, drawing: draw || (d?.drawing ?? true), lost: !!d?.hadLogo };
+  }
+  const [f, setF] = useState(start.current.f);
   const [photos, setPhotos] = useState([]);
-  const [designing, setDesigning] = useState(draw);
-  const [design, setDesign] = useState(blankDesign);
+  const [drawing, setDrawing] = useState(start.current.drawing);
+  const [design, setDesign] = useState(start.current.design);
   const [logos, setLogos] = useState({ front: null, back: null });
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState({});
+  const [money, setMoney] = useState(!!start.current.f.budget);
+  const [lost, setLost] = useState(start.current.lost); // the page was reloaded: the drawing is back, the picture on it is not
+  const sent = useRef(false);
+  useEffect(() => { if (!sent.current) keepDraft({ f, drawing, design: noLogos(design), hadLogo: lost || !!(logos.front || logos.back) }); }, [f, drawing, design, logos, lost]);
+  const print = f.path === 'print'; const tailored = f.path === 'dress' || f.path === 'suit'; const drawn = print && drawing;
+  const told = f.details.trim().length >= 5 || photos.length > 0;
+  const { step, go, back } = useSteps(start.current.direct ? 1 : 0, !f.path ? 0 : (drawn && !lost) || (!drawn && told) ? 3 : 1);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
-  const tailored = f.kind === 'dress' || f.kind === 'suit';
-  const showDesigner = designing && !tailored;
+  const num = (k, max) => (e) => setF({ ...f, [k]: typePhone(e.target.value).replace(/\D/g, '').slice(0, max) });
   const img = (s) => (logos[s] ? (logos[s].cut && logos[s].clear ? logos[s].cut : logos[s].plain) : null);
-  const drawn = showDesigner && (['front', 'back'].some((s) => hasArt(design[s], img(s))) || design.color !== blankDesign.color || design.garment !== blankDesign.garment);
+  const g = GARMENTS[design.garment].label;
+  const marked = ['front', 'back'].some((s) => hasArt(design[s], img(s)));
+  const label = drawn ? `${g} ${fabricName(design.color)}` : KIND_AR[f.kind] && f.kind !== 'other' ? KIND_AR[f.kind] : 'تصميم خاص';
+  const pick = (path) => { setErrors({}); setF({ ...f, path, kind: path === 'print' ? (PRINT_KINDS.includes(f.kind) ? f.kind : '') : path }); if (path === 'print') setDrawing(true); go(1); };
+  const next = () => {
+    if (step === 1 && !drawn && !told) { setErrors({ details: 'اكتب سطر واحد أو ارفع صورة، عشان نعرف نسعّرلك' }); document.getElementById('cd-details')?.focus(); return; }
+    setErrors({}); setLost(false); go(step + 1);
+  };
 
   const submit = async (e) => {
     e.preventDefault();
-    if (!drawn && f.details.trim().length < 5) { setErrors({ details: 'اكتب لنا عاوز إيه في سطر واحد على الأقل' }); document.getElementById('cd-details')?.focus(); return; }
-    // said in plain words here, before anything is sent: an empty name used to come back from the server as a refused request
     const miss = {};
     if (f.name.trim().length < 2) miss.name = 'اكتب اسمك';
     if (!isEgMobile(f.phone)) miss.phone = 'رقم الموبايل ناقص أو مش صحيح (١١ رقم)';
     if (Object.keys(miss).length) { setErrors(miss); document.querySelector(`[autocomplete="${miss.name ? 'name' : 'tel'}"]`)?.focus(); return; }
     setBusy(true); setErrors({});
-    const g = GARMENTS[design.garment].label; const fd = new FormData();
-    const body = { ...f, kind: f.kind || 'other', item: f.item || (drawn ? g : ''), details: f.details.trim().length >= 5 ? f.details : `${g} ${fabricName(design.color)} بالتصميم المرفق. ${f.details}` };
+    const fd = new FormData(); const said = f.details.trim();
+    const body = { kind: f.kind || 'other', item: drawn ? g : '', qty: f.qty, budget: money ? f.budget : '', needed_by: f.needed_by, contact_pref: f.contact_pref, name: f.name, phone: f.phone,
+      details: drawn ? `${label} ${marked ? 'بالتصميم المرفق' : 'سادة'}. ${said}` : said.length >= 5 ? said : `زي الصور المرفقة. ${said}` };
     Object.entries(body).forEach(([k, v]) => { if (String(v).trim()) fd.set(k, String(v).trim()); });
     photos.forEach((p) => fd.append('photos', p));
     try {
@@ -108,60 +136,76 @@ export default function CustomDesign({ draw = false }) {
         }
       }
       const r = await api('/custom-requests', { method: 'POST', body: fd });
+      sent.current = true; keepDraft(null);
       try { localStorage.setItem(CK, JSON.stringify({ name: f.name, phone: f.phone })); } catch { /* ignore */ }
       rememberRequest({ number: r.number, token: r.token, kind: body.kind, item: body.item });
       navigate(`/custom/${r.token}?new=1`, { replace: true });
     } catch (x) { setErrors(fieldErrors(t, x)); toast({ tone: 'error', title: errorMessage(t, x) }); setBusy(false); }
   };
 
+  if (step === 0) {
+    return (
+      <CustomShell wide>
+        <h1 className="font-display text-2xl font-bold leading-snug text-[#03244D] sm:text-3xl">عاوز تعمل إيه؟</h1>
+        <p className="mb-5 mt-1 text-[15px] leading-7 text-muted">اختار، ورّينا فكرتك، ويوصلك السعر. مفيش دفع دلوقتي.</p>
+        <button type="button" onClick={() => pick('print')} className="flex w-full flex-col overflow-hidden rounded-3xl border border-line bg-elevated text-start transition hover:border-[#F8620A] sm:flex-row-reverse sm:items-center">
+          <span className="flex w-full items-end justify-center gap-1 bg-surface px-4 pb-3 pt-4 sm:w-1/2 sm:py-6" aria-hidden="true"><Suspense fallback={<span className="h-28" />}>{PICS.map(([k, color], i) => <DrawnPicture key={k} design={{ ...blankDesign, garment: k, color }} logos={{ front: null, back: null }} className={i === 1 ? 'h-32 w-auto' : 'h-24 w-auto'} />)}</Suspense></span>
+          <span className="flex w-full items-center gap-3 p-4 sm:w-1/2 sm:p-6"><span className="min-w-0 flex-1"><b className="block text-lg font-bold text-[#03244D]">صمّم تيشيرت أو هودي</b><span className="mt-0.5 block text-sm leading-6 text-muted">حط لوجو أو كلام وشوف شكلها. قطعة واحدة أو مية.</span></span><span className="shrink-0 rounded-xl bg-[#03244D] px-4 py-3 text-sm font-bold text-white">ابدأ</span></span>
+        </button>
+        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">{PATHS.map(([k, name, sub, Icon]) => <button key={k} type="button" onClick={() => pick(k)} className="flex flex-col items-start gap-2 rounded-3xl border border-line bg-elevated p-4 text-start transition hover:border-[#F8620A]"><span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#FFF3EB] text-[#F8620A]"><Icon className="h-6 w-6" strokeWidth={1.75} /></span><b className="text-base font-bold text-[#03244D]">{name}</b><span className="-mt-1.5 text-[13px] leading-5 text-muted">{sub}</span></button>)}</div>
+        <div className="mt-6"><MyRequests /></div>
+        <ServiceGuide path="/custom-design" />
+      </CustomShell>
+    );
+  }
+
+  const flow = { name: 'تصميم خاص', home: '/', labels: ['التصميم', 'التفاصيل', 'الإرسال'], step, onBack: back };
+  if (step === 1) {
+    return (
+      <StepFlow {...flow} wide={drawn} title={drawn ? 'صمّمها زي ما تحب' : ASK[f.path]} hint={drawn ? undefined : 'صورة لحاجة شبهها، أو سطر واحد. أي حاجة منهم تكفي.'} footer={<Button size="lg" full onClick={next}>التالي</Button>}>
+        {drawn ? (
+          <>
+            {lost && !logos.front && !logos.back && <p role="status" className="mb-3 rounded-2xl bg-[#FFF3EB] p-3 text-sm font-semibold text-[#B03A00]">الصفحة اتفتحت من جديد. تصميمك موجود، بس ارفع الصورة تاني من «صورة».</p>}
+            <Suspense fallback={<Skeleton className="h-96 w-full rounded-3xl" />}><GarmentDesigner design={design} onDesign={setDesign} logos={logos} onLogos={setLogos} /></Suspense>
+            <button type="button" onClick={() => setDrawing(false)} className="mx-auto mt-3 flex min-h-11 items-center gap-2 px-3 text-sm font-semibold text-[#B03A00] hover:underline"><Camera className="h-4 w-4" />عندي صورة بالتصميم، هرفعها بدل ما أرسم</button>
+          </>
+        ) : (
+          <>
+            <Ask label="صور"><PhotosField files={photos} setFiles={(x) => { setErrors({}); setPhotos(x); }} label="ارفع صور (لحد 5)" /></Ask>
+            <Ask label="اكتب عاوز إيه"><Field error={errors.details} id="cd-details"><Textarea rows={4} aria-label="اكتب عاوز إيه" value={f.details} onChange={set('details')} placeholder={HINT[f.kind] || HINT.graduation} maxLength={1500} /></Field></Ask>
+            {print && <button type="button" onClick={() => { setErrors({}); setDrawing(true); }} className="mx-auto mt-3 flex min-h-11 items-center gap-2 px-3 text-sm font-semibold text-[#B03A00] hover:underline"><PenTool className="h-4 w-4" />أصمّمها هنا بنفسي</button>}
+          </>
+        )}
+      </StepFlow>
+    );
+  }
+  if (step === 2) {
+    return (
+      <StepFlow {...flow} title="كام سؤال سريع" hint="عشان السعر يطلع مظبوط. اللي مش عارفه عدّيه." footer={<Button size="lg" full onClick={next}>التالي</Button>}>
+        {print && <Ask label="لمين؟"><div className="flex flex-wrap gap-2">{WHO.map(([k, name, Icon]) => <button key={k} type="button" aria-pressed={f.kind === k} onClick={() => setF({ ...f, kind: f.kind === k ? '' : k })} className={chip(f.kind === k)}><Icon className="h-4 w-4" />{name}</button>)}</div></Ask>}
+        {!tailored && <Ask label="كام قطعة؟"><div className="flex flex-wrap items-center gap-2">{QTY.map((n) => <button key={n} type="button" aria-pressed={f.qty === String(n)} onClick={() => setF({ ...f, qty: String(n) })} className={cx(chip(f.qty === String(n)), 'min-w-14 justify-center')}>{n}</button>)}<Input inputMode="numeric" aria-label="عدد تاني" placeholder="عدد تاني" value={QTY.includes(Number(f.qty)) ? '' : f.qty} onChange={num('qty', 6)} className="!h-11 !w-28 !rounded-full text-center" /></div>
+          {GROUP_KINDS.includes(f.kind) && <p className="mt-3 flex items-start gap-2 text-[13px] leading-6 text-muted"><Users className="mt-1 h-4 w-4 shrink-0 text-[#F8620A]" />متشيلش هم المقاسات: هتاخد لينك تحطه في الجروب وكل واحد يكتب مقاسه.</p>}</Ask>}
+        <Ask label="محتاجه إمتى؟"><div className="flex flex-wrap gap-2">{WHEN.map((w) => <button key={w} type="button" aria-pressed={f.needed_by === w} onClick={() => setF({ ...f, needed_by: f.needed_by === w ? '' : w })} className={chip(f.needed_by === w)}>{w}</button>)}</div></Ask>
+        {drawn && <Ask label="حاجة تانية نعرفها؟" optional><Textarea rows={2} aria-label="ملاحظات" value={f.details} onChange={set('details')} placeholder="مثلاً: اسم كل واحد على الضهر" maxLength={1300} /></Ask>}
+        {money ? <Ask label="ميزانيتك كام؟" optional><Input autoFocus={!f.budget} dir="ltr" inputMode="numeric" aria-label="الميزانية" value={f.budget} onChange={num('budget', 7)} suffix="ج.م" className="max-w-52" /></Ask>
+          : <button type="button" onClick={() => setMoney(true)} className="mt-5 min-h-11 text-sm font-semibold text-[#B03A00] hover:underline">+ حاطط ميزانية معيّنة؟</button>}
+      </StepFlow>
+    );
+  }
   return (
-    <CustomShell wide>
-      <header className="mb-6 rounded-3xl bg-[#03244D] p-5 text-white sm:p-7">
-        <h1 className="font-display text-2xl font-bold leading-snug sm:text-3xl">اللي في دماغك.. بيتنفّذ</h1>
-        <p className="mt-1.5 max-w-xl text-[15px] leading-7 text-white/80">يونيفورم، دفعة تخرّج، فستان، براند بتاعك، أو قطعة واحدة ليك. ابعت الفكرة وهيوصلك عرض بالسعر تشوفه وتوافق عليه.</p>
-        <ol className="mt-4 grid gap-2 text-sm sm:grid-cols-3">{[[Send, 'ابعت فكرتك مجانًا'], [BadgeCheck, 'يوصلك السعر وتوافق أو تعدّل'], [Shirt, 'ننفّذ وتتابع كل خطوة']].map(([Icon, text]) => <li key={text} className="flex items-center gap-2.5 rounded-2xl bg-white/10 px-3 py-2.5 font-medium"><Icon className="h-[18px] w-[18px] shrink-0 text-[#FF9A5C]" />{text}</li>)}</ol>
-      </header>
-      <MyRequests />
-      <form onSubmit={submit} noValidate className="space-y-5">
-        <section className="rounded-3xl border border-line bg-elevated p-4 sm:p-6">
-          <h2 className="mb-3 flex items-center gap-2 font-semibold"><Num n={1} />بتعمل إيه؟</h2>
-          <div className="grid grid-cols-3 gap-2 sm:gap-2.5">{KINDS.map(([k, label, Icon]) => { const on = f.kind === k; return <button key={k} type="button" aria-pressed={on} onClick={() => setF({ ...f, kind: on ? '' : k })} className={cx('flex min-h-[84px] flex-col items-center justify-center gap-2 rounded-2xl border px-1.5 py-3 text-center text-[13px] font-semibold leading-tight transition sm:text-sm', on ? 'border-[#F8620A] bg-[#FFF3EB] text-[#B03A00] ring-1 ring-[#F8620A]' : 'border-line bg-elevated hover:border-line-strong')}><Icon className={cx('h-6 w-6', on ? 'text-[#F8620A]' : 'text-[#03244D]')} strokeWidth={1.75} />{label}</button>; })}</div>
-        </section>
-
-        <section className="rounded-3xl border border-line bg-elevated p-4 sm:p-6">
-          <h2 className="mb-3 flex items-center gap-2 font-semibold"><Num n={2} />ورّينا التصميم</h2>
-          {!tailored && (showDesigner ? (
-            <div className="mb-5">
-              <div className="mb-3 flex items-center justify-between gap-2"><p className="text-sm font-semibold text-[#B03A00]">صمّمها بنفسك</p><button type="button" onClick={() => setDesigning(false)} className="inline-flex h-9 items-center gap-1 rounded-full px-3 text-[13px] font-semibold text-muted hover:bg-surface"><X className="h-4 w-4" />من غير تصميم</button></div>
-              <Suspense fallback={<Skeleton className="h-80 w-full rounded-3xl" />}><GarmentDesigner design={design} onDesign={setDesign} logos={logos} onLogos={setLogos} /></Suspense>
-            </div>
-          ) : (
-            <button type="button" onClick={() => setDesigning(true)} className="mb-4 flex w-full items-center gap-3 rounded-2xl border border-[#F8620A] bg-[#FFF3EB] p-3.5 text-start transition hover:brightness-[.98]"><span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-[#F8620A] text-white"><PenTool className="h-6 w-6" /></span><span className="min-w-0 flex-1"><b className="block text-[15px] text-[#03244D]">صمّمها دلوقتي وشوف شكلها</b><span className="block text-[13px] text-[#43516a]">تيشيرت، هودي، بولو، كاب.. حط اللوجو والكلام عليها بنفسك</span></span><ChevronLeft className="h-5 w-5 shrink-0 text-[#B03A00]" /></button>
-          ))}
-          <p className="mb-2 text-sm font-semibold">صور <span className="font-normal text-muted">(اختياري)</span></p>
-          <PhotosField files={photos} setFiles={setPhotos} />
-          <div className="mt-4"><Field label="احكيلنا عاوز إيه" optional={drawn ? 'اختياري' : undefined} error={errors.details} id="cd-details"><Textarea rows={4} value={f.details} onChange={set('details')} placeholder={HINT[f.kind] || HINT.graduation} maxLength={1500} /></Field></div>
-          <div className="mt-4 grid grid-cols-2 gap-3">
-            <Field label="العدد" optional="اختياري" error={errors.qty}><Input dir="ltr" inputMode="numeric" value={f.qty} onChange={(e) => setF({ ...f, qty: typePhone(e.target.value).replace(/\D/g, '').slice(0, 6) })} placeholder={tailored ? '1' : '50'} className="text-start" /></Field>
-            <Field label="الميزانية (ج.م)" optional="اختياري" error={errors.budget}><Input dir="ltr" inputMode="numeric" value={f.budget} onChange={(e) => setF({ ...f, budget: typePhone(e.target.value).replace(/\D/g, '').slice(0, 7) })} className="text-start" /></Field>
-          </div>
-          <p className="mb-2 mt-4 text-sm font-medium">محتاجه إمتى؟</p>
-          <div className="flex flex-wrap gap-2">{WHEN.map((w) => <button key={w} type="button" aria-pressed={f.needed_by === w} onClick={() => setF({ ...f, needed_by: f.needed_by === w ? '' : w })} className={chip(f.needed_by === w)}>{w}</button>)}</div>
-          {GROUP_KINDS.includes(f.kind) && <p className="mt-4 flex items-start gap-2 rounded-2xl bg-surface px-3.5 py-3 text-[13px] leading-6 text-muted"><Users className="mt-1 h-4 w-4 shrink-0 text-[#F8620A]" />متجمّعش المقاسات بنفسك: بعد ما تبعت هتاخد لينك تحطه في الجروب، وكل واحد يكتب مقاسه.</p>}
-        </section>
-
-        <section className="rounded-3xl border border-line bg-elevated p-4 sm:p-6">
-          <h2 className="mb-3 flex items-center gap-2 font-semibold"><Num n={3} />نوصلك إزاي؟</h2>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="اسمك" error={errors.name}><Input value={f.name} onChange={set('name')} autoComplete="name" /></Field>
-            <Field label="رقم الموبايل" error={errors.phone}><Input dir="ltr" inputMode="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: typePhone(e.target.value) })} placeholder="01XXXXXXXXX" className="text-start" autoComplete="tel" /></Field>
-          </div>
-          <div className="mt-3 flex flex-wrap gap-2">{[['whatsapp', 'واتساب', MessageCircle], ['call', 'مكالمة', PhoneCall]].map(([k, label, Icon]) => <button key={k} type="button" aria-pressed={f.contact_pref === k} onClick={() => setF({ ...f, contact_pref: k })} className={cx(chip(f.contact_pref === k), 'inline-flex items-center gap-2')}><Icon className="h-4 w-4" />{label}</button>)}</div>
-          <Button type="submit" size="lg" full loading={busy} icon={Send} className="mt-5">ابعت الطلب</Button>
-          <p className="mt-2.5 text-center text-[13px] text-muted">مفيش دفع دلوقتي ولا التزام. بتوافق على السعر الأول.</p>
-        </section>
-      </form>
-      <ServiceGuide path="/custom-design" />
-    </CustomShell>
+    <form onSubmit={submit} noValidate>
+      <StepFlow {...flow} title="نبعتلك السعر فين؟" footer={<><Button type="submit" size="lg" full loading={busy} icon={Send}>ابعت واعرف السعر</Button><p className="mt-2 text-center text-[13px] text-muted">مفيش دفع دلوقتي. بتوافق على السعر الأول.</p></>}>
+        <div className="mb-6 flex items-center gap-3 rounded-3xl border border-line bg-elevated p-3">
+          {drawn ? <Suspense fallback={<span className="h-20 w-[72px]" />}><DrawnPicture design={design} logos={logos} className="h-20 w-auto shrink-0 rounded-xl bg-surface" /></Suspense> : <span className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-[#FFF3EB] text-[#F8620A]"><Shirt className="h-7 w-7" /></span>}
+          <p className="min-w-0 flex-1"><b className="block text-[15px] text-[#03244D]">{label}</b><span className="line-clamp-2 text-[13px] leading-5 text-muted">{[f.qty && !tailored && (f.qty === '1' ? 'قطعة واحدة' : `العدد: ${f.qty}`), f.needed_by, photos.length > 0 && (photos.length === 1 ? 'صورة مرفقة' : `الصور: ${photos.length}`), !drawn && f.details.trim()].filter(Boolean).join(' · ')}</span></p>
+          <button type="button" onClick={() => go(1)} className="h-11 shrink-0 rounded-xl px-3 text-sm font-semibold text-[#B03A00] hover:bg-[#FFF3EB]">عدّل</button>
+        </div>
+        <div className="space-y-4">
+          <Field label="اسمك" error={errors.name}><Input value={f.name} onChange={set('name')} autoComplete="name" /></Field>
+          <Field label="رقم الموبايل" error={errors.phone}><Input dir="ltr" inputMode="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: typePhone(e.target.value) })} placeholder="01XXXXXXXXX" className="text-start" autoComplete="tel" /></Field>
+        </div>
+        <Ask label="تحب نكلمك إزاي؟"><div className="flex flex-wrap gap-2">{[['whatsapp', 'واتساب', MessageCircle], ['call', 'مكالمة', PhoneCall]].map(([k, name, Icon]) => <button key={k} type="button" aria-pressed={f.contact_pref === k} onClick={() => setF({ ...f, contact_pref: k })} className={chip(f.contact_pref === k)}><Icon className="h-4 w-4" />{name}</button>)}</div></Ask>
+      </StepFlow>
+    </form>
   );
 }

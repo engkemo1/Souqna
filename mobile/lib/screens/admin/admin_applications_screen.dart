@@ -178,7 +178,7 @@ class _Card extends StatelessWidget {
               if (!rejected) OutlinedButton(onPressed: onReject, style: OutlinedButton.styleFrom(foregroundColor: kSale), child: const Text('محتاج تعديل')),
               OutlinedButton.icon(
                 onPressed: () => launchUrl(
-                  Uri.parse('https://wa.me/20${phone.replaceFirst(RegExp(r'^0'), '')}?text=${Uri.encodeComponent('أهلاً، معاك فريق Twist بخصوص طلب انضمام محلك.')}'),
+                  Uri.parse('https://wa.me/20${phone.replaceFirst(RegExp(r'^0'), '')}?text=${Uri.encodeComponent('أهلاً، معاك فريق Twist بخصوص طلب انضمام محلك.${missing.isEmpty ? '' : ' محتاجين نعرف: ${missing.join('، ')}.'}')}'),
                   mode: LaunchMode.externalApplication,
                 ),
                 icon: const Icon(Icons.chat_outlined, size: 18),

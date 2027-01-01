@@ -321,7 +321,12 @@ app.use((req, res, next) => {
 });
 
 // Media renditions are content-addressed → cache forever (CDN friendly).
-app.use('/media', express.static(config.mediaDir, { immutable: true, maxAge: '365d', fallthrough: false }));
+// photos moved to the media domain: links shared or indexed before the move (/media/…) are sent to the photo's new address
+const movedMedia = /^https?:\/\//.test(config.mediaBaseUrl) ? config.mediaBaseUrl.replace(/\/+$/, '') : '';
+app.use('/media', express.static(config.mediaDir, { immutable: true, maxAge: '365d', fallthrough: true }), (req, res) => {
+  if (movedMedia && ['GET', 'HEAD'].includes(req.method) && /^\/[\w-]+(\/[\w-]+)*\.\w{2,5}$/.test(req.path)) return res.redirect(301, movedMedia + req.path);
+  return res.status(404).json({ error: { code: 'not_found', message: 'File not found.' } });
+});
 
 // Lets the shopper app open twistegy.com cart / tracking links (Android App Links). ANDROID_CERT_SHA256 = the signing key's SHA-256 (comma separated for several).
 app.get('/.well-known/assetlinks.json', (_req, res) => {

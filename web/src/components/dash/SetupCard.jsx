@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, Clock3, Image, ImagePlus, Link2, Package, X } from 'lucide-react';
 import { api } from '../../lib/api.js';
-import { useApi } from '../../lib/hooks.js';
+import { invalidate, useApi } from '../../lib/hooks.js';
 import { useAuth } from '../../lib/auth.jsx';
 import { shrinkPhoto } from '../../lib/shrinkPhoto.js';
 import { DAYS, timeName } from '../../lib/storeJoin.js';
@@ -35,7 +35,7 @@ export default function SetupCard({ className }) {
   if (!setup || gone) return null;
   const left = setup.items.filter((i) => !i.done).length; const total = setup.items.length;
 
-  const done = (next) => { setSaved(next); setOpen(''); setErr(''); toast({ title: next ? 'اتحفظ' : 'تمام، محلك جاهز', tone: 'success' }); };
+  const done = (next) => { invalidate('/owner/store'); /* the settings page must not open on the old details and save them back */ setSaved(next); setOpen(''); setErr(''); toast({ title: next ? 'اتحفظ' : 'تمام، محلك جاهز', tone: 'success' }); };
   const put = async (body) => { setBusy('save'); setErr(''); try { done((await api('/owner/setup-list', { method: 'PUT', body })).setup); } catch (x) { setErr(x.fields?.page ? 'اكتب اسم الصفحة بالإنجليزي زي ما هو في اللينك، أو الصق اللينك.' : 'متحفظش. جرّب تاني.'); } setBusy(''); };
   const picture = async (e) => {
     const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;

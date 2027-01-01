@@ -56,7 +56,7 @@ function Card({ a, pick, answer }) {
       <p className={`mt-3 text-[13px] ${missing.length ? 'text-muted' : 'font-semibold text-[#157337]'}`}>{missing.length ? `ناقص: ${missing.join('، ')}` : 'بياناته كاملة'}</p>
       <div className="mt-auto flex flex-wrap gap-2 pt-4">
         <JoinButtons a={a} answer={answer} />
-        <Button variant="ghost" icon={MessageCircle} href={waLink(a.phone, `أهلاً ${String(a.owner || '').split(' ')[0]}، معاك فريق Twist بخصوص طلب انضمام محل «${a.name}».`)} target="_blank" rel="noreferrer">واتساب</Button>
+        <Button variant="ghost" icon={MessageCircle} href={waLink(a.phone, `أهلاً ${String(a.owner || '').split(' ')[0]}، معاك فريق Twist بخصوص طلب انضمام محل «${a.name}».${missing.length ? ` محتاجين نعرف: ${missing.join('، ')}.` : ''}`)} target="_blank" rel="noreferrer">واتساب</Button>
         <Button variant="ghost" icon={LogIn} onClick={enter} title="تقدر تجهّز المحل قبل ما توافق عليه">ادخل لوحته</Button>
       </div>
     </div>

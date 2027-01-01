@@ -44,6 +44,9 @@ export function errorHandler(err, req, res, _next) {
     console.error('[storage]', err.code, req.method, req.originalUrl, err.message);
     return res.status(507).json({ error: { code: 'storage_full', message: 'Storage is full or not writable.' } });
   }
+  // a request the visitor sent wrong (broken JSON, a badly written address, too large): not a server fault. (Errors from other companies' services carry a status too, but never «expose», so they stay 500.)
+  const status = Number(err?.status || err?.statusCode);
+  if (status >= 400 && status < 500 && (err.expose === true || err instanceof URIError)) return res.status(status).json({ error: { code: status === 404 ? 'not_found' : status === 413 ? 'file_too_large' : 'bad_request', message: status === 404 ? 'Not found.' : 'The request could not be read.' } });
   console.error('[unhandled]', req.method, req.originalUrl, err);
   res.status(500).json({ error: { code: 'server_error', message: 'Something went wrong. Please try again.' } });
 }

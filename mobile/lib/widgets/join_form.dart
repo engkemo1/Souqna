@@ -57,6 +57,7 @@ class _JoinFormState extends State<JoinForm> {
   late int _at = _firstStep();
   bool _busy = false;
   bool _logoBusy = false;
+  bool _more = false; // the extras, on the one-page form
   Map<String, String> _bad = const {};
   String? _error;
 
@@ -127,6 +128,7 @@ class _JoinFormState extends State<JoinForm> {
       setState(() {
         _busy = false;
         _bad = bad;
+        if (bad.containsKey('map_url') || bad.containsKey('phone2')) _more = true;
         _error = bad.isEmpty ? errorText(e) : null;
       });
     }
@@ -266,11 +268,11 @@ class _JoinFormState extends State<JoinForm> {
             ),
           ),
         ],
-        if (widget.steps && _from == 'online') ...[
+        if ((widget.steps || !_more) && _from == 'online') ...[
           const SizedBox(height: 14),
           TextField(controller: _page, maxLength: 400, autocorrect: false, decoration: const InputDecoration(labelText: 'اسم صفحتك', helperText: 'زي ما هو مكتوب على فيسبوك أو انستجرام', counterText: '')),
         ],
-        if (street && !widget.steps) ...[
+        if (street && !widget.steps && _more) ...[
           const SizedBox(height: 14),
           _title('المكان على الخريطة', '(اختياري)'),
           Row(
@@ -381,8 +383,15 @@ class _JoinFormState extends State<JoinForm> {
           _sell(),
           const SizedBox(height: 22),
           _place(),
-          const SizedBox(height: 22),
-          _show(),
+          const SizedBox(height: 10),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton(
+              onPressed: () => setState(() => _more = !_more),
+              child: Text(_more ? 'اخفي الإضافات' : _from == 'street' ? 'ضيف الخريطة والمواعيد واللوجو (اختياري)' : 'ضيف الصفحة واللوجو (اختياري)'),
+            ),
+          ),
+          if (_more) ...[const SizedBox(height: 10), _show()],
         ],
         if (_error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_error!, style: const TextStyle(color: kSale, fontWeight: FontWeight.w700))),
         const SizedBox(height: 20),

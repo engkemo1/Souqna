@@ -34,6 +34,7 @@ export default function JoinForm({ d, steps = false, rejected = false, onSaved, 
   const [busy, setBusy] = useState(''); // '' | save | logo | place
   const [error, setError] = useState(null);
   const [say, setSay] = useState('');
+  const [more, setMore] = useState(false); // the extras, on the one-page form
   const file = useRef(null);
   const top = useRef(null); const first = useRef(true);
   useEffect(() => { if (first.current) first.current = false; else top.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, [at]); // the next step starts at its title, not where the button was
@@ -57,7 +58,7 @@ export default function JoinForm({ d, steps = false, rejected = false, onSaved, 
       const last = !steps || at === STEPS.length - 1;
       if (last) { onSaved(r); return; }
       setAt(at + 1); setBusy('');
-    } catch (x) { setError(x); setBusy(''); }
+    } catch (x) { setError(x); setBusy(''); if (x.fields?.map_url || x.fields?.phone2) setMore(true); }
   };
   const skip = () => { setError(null); if (at < STEPS.length - 1) setAt(at + 1); else onCancel?.(); };
   const pickLogo = async (e) => {
@@ -92,9 +93,9 @@ export default function JoinForm({ d, steps = false, rejected = false, onSaved, 
       {f.sells_from && <>
         <Field label="المدينة"><Select value={f.city} onChange={(e) => put({ city: e.target.value })}>{cities.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select></Field>
         {f.sells_from !== 'online' && <Field label={street ? 'عنوان المحل' : 'المنطقة'} error={fe.address} hint={street ? 'الشارع وأقرب علامة' : 'المنطقة بس، من غير رقم البيت. العنوان بيظهر في صفحة محلك.'}><Input value={f.address} maxLength={200} onChange={(e) => put({ address: e.target.value })} placeholder={street ? 'شارع المحطة، جنب البنك الأهلي' : 'الفلل'} /></Field>}
-        {steps && f.sells_from === 'online' && <Field label="اسم صفحتك" hint="زي ما هو مكتوب على فيسبوك أو انستجرام"><Input value={f.instagram} maxLength={400} onChange={(e) => put({ instagram: e.target.value })} autoCapitalize="none" autoCorrect="off" spellCheck={false} /></Field>}
+        {(steps || !more) && f.sells_from === 'online' && <Field label="اسم صفحتك" hint="زي ما هو مكتوب على فيسبوك أو انستجرام"><Input value={f.instagram} maxLength={400} onChange={(e) => put({ instagram: e.target.value })} autoCapitalize="none" autoCorrect="off" spellCheck={false} /></Field>}
         {street && steps && <Button type="button" variant="outline" full icon={f.map_url ? Check : LocateFixed} loading={busy === 'place'} onClick={here}>{f.map_url ? 'المكان اتحدد' : 'أنا في المحل، حدد مكاني'}</Button>}
-        {street && !steps && <>
+        {street && !steps && more && <>
           <div>
             <Title hint="(اختياري)">المكان على الخريطة</Title>
             <Button type="button" variant="outline" full icon={f.map_url ? Check : LocateFixed} loading={busy === 'place'} onClick={here}>{f.map_url ? 'المكان اتحدد. حدده تاني' : 'أنا في المحل دلوقتي، حدد مكاني'}</Button>
@@ -122,7 +123,7 @@ export default function JoinForm({ d, steps = false, rejected = false, onSaved, 
       <Field label="حاجة تحب نعرفها؟" optional="اختياري"><Textarea rows={2} value={f.note} maxLength={400} onChange={(e) => put({ note: e.target.value })} /></Field>
     </div>
   );
-  const blocks = [sell, place, show];
+  const blocks = [sell, place];
   const problem = say || (error && !Object.keys(fe).length ? errorMessage(t, error) : '');
 
   return (
@@ -137,7 +138,9 @@ export default function JoinForm({ d, steps = false, rejected = false, onSaved, 
       ) : (
         <div className="space-y-7">
           <Field label="اسم المحل" error={raw.store_name === 'required' ? 'اكتب اسم المحل' : fe.store_name}><Input value={f.store_name} maxLength={60} onChange={(e) => put({ store_name: e.target.value })} /></Field>
-          {blocks.map((b, i) => <div key={i}>{b}</div>)}
+          <div>{sell}</div><div>{place}</div>
+          {!steps && <button type="button" aria-expanded={more} onClick={() => setMore((v) => !v)} className="min-h-11 text-sm font-semibold text-brand hover:underline">{more ? 'اخفي الإضافات' : street ? 'ضيف الخريطة والمواعيد واللوجو (اختياري)' : 'ضيف الصفحة واللوجو (اختياري)'}</button>}
+          {more && show}
         </div>
       )}
       {problem && <p role="alert" className="mt-4 rounded-xl bg-sale/10 px-4 py-3 text-sm font-medium text-sale">{problem}</p>}

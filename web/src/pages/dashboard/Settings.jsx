@@ -191,7 +191,7 @@ function ImageSlot({ label, media, slot, ratio, onUploaded, onDelete, deleteBusy
 function ChangePassword() {
   const toast = useToast();
   const { t } = useI18n();
-  const { changePassword, logoutEverywhere } = useAuth();
+  const { user, changePassword, logoutEverywhere } = useAuth();
   const [out, setOut] = useState(false);
   const [v, setV] = useState({ current: '', next: '' });
   const [show, setShow] = useState(false);
@@ -220,7 +220,7 @@ function ChangePassword() {
           </div>
         </Field>
         {err && <p role="alert" className="text-sm font-medium text-sale">{err}</p>}
-        <div><Button type="submit" loading={busy} disabled={!v.current || !v.next}>تغيير الباسورد</Button></div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2"><Button type="submit" loading={busy} disabled={!v.current || !v.next}>تغيير الباسورد</Button>{!user?.staffPerm && <Link to="/login/forgot" className="text-sm font-semibold text-brand hover:underline">مش فاكر الحالي؟</Link>}</div>
       </form>
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
         <p className="min-w-0 flex-1 text-sm text-muted">موبايلك ضاع أو دخلت من جهاز مش بتاعك؟ اخرج من كل الأجهزة مرة واحدة.</p>

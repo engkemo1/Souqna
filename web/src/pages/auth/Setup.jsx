@@ -39,7 +39,8 @@ export default function Setup() {
           <div className="grid gap-3">
             <p role="alert" className="text-red-700">{error}</p>
             <Link to="/login" className="rounded-full bg-black py-2.5 text-center font-semibold text-white">دخول لوحة المحل</Link>
-            <a href={`https://wa.me/201206928670?text=${encodeURIComponent('أهلاً Twist، لينك تفعيل حساب محلي انتهى. محتاج لينك جديد.')}`} target="_blank" rel="noreferrer" className="rounded-full border py-2.5 text-center font-semibold">اطلب لينك جديد على واتساب</a>
+            <Link to="/login/forgot" className="rounded-full border py-2.5 text-center font-semibold">هاتلي كود على واتساب المحل</Link>
+            <a href={`https://wa.me/201206928670?text=${encodeURIComponent('أهلاً Twist، لينك تفعيل حساب محلي انتهى. محتاج لينك جديد.')}`} target="_blank" rel="noreferrer" className="py-2 text-center text-sm font-semibold underline">محتاج مساعدة؟ كلّمنا واتساب</a>
           </div>
         )}
         {info && (

@@ -6,6 +6,7 @@ import '../../state/session.dart';
 import '../../theme.dart';
 import '../../widgets/app_chrome.dart';
 import '../../widgets/app_states.dart';
+import 'owner_forgot_screen.dart';
 
 /// Changes the owner password. When [forced] (first sign-in with a temporary password),
 /// the owner cannot leave without changing it, but can still sign out.
@@ -170,6 +171,11 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                       : const Text('حفظ'),
                 ),
                 if (!widget.forced) ...[
+                  if (context.read<SessionState>().staffPerm == null)
+                    TextButton(
+                      onPressed: _busy ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => OwnerForgotScreen(login: context.read<SessionState>().user?.email ?? ''))),
+                      child: const Text('مش فاكر الحالي؟ هات كود على واتساب'),
+                    ),
                   const SizedBox(height: 28),
                   const Text('موبايلك ضاع أو دخلت من جهاز مش بتاعك؟', textAlign: TextAlign.center, style: TextStyle(color: kMuted)),
                   const SizedBox(height: 8),

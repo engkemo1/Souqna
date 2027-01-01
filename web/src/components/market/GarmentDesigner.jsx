@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ImagePlus, Trash2, Type, RotateCcw, Move, AlertTriangle } from 'lucide-react';
+import { ImagePlus, Trash2, Type, RotateCcw, Move, AlertTriangle, Palette, Shirt } from 'lucide-react';
 import { BOX, GARMENTS, GARMENT_KEYS, sidesOf, SIDE_AR, FABRICS, fabricName, INKS, inkFor, clashes, centerOf, drawGarment, hitBoxes, hasArt } from '../../lib/garments.js';
 import { readLogo } from '../../lib/imageTools.js';
 import { useToast } from '../ui/Toast.jsx';
@@ -13,7 +13,7 @@ function Thumb({ garment, color, on, onClick }) {
   const ref = useRef(null);
   useEffect(() => { const c = ref.current; c.width = 120; c.height = 132; drawGarment(c.getContext('2d'), { garment, color, scale: 0.3 }); }, [garment, color]);
   return (
-    <button type="button" onClick={onClick} aria-pressed={on} className={cx('flex w-[76px] shrink-0 flex-col items-center gap-1 rounded-2xl border p-2 text-xs font-semibold transition', on ? 'border-[#F8620A] bg-[#FFF3EB] text-[#B03A00] ring-1 ring-[#F8620A]' : 'border-line bg-elevated hover:border-line-strong')}>
+    <button type="button" onClick={onClick} aria-pressed={on} className={cx('flex min-w-0 flex-col items-center gap-1 rounded-2xl border px-1 py-2 text-xs font-semibold leading-tight transition', on ? 'border-[#F8620A] bg-[#FFF3EB] text-[#B03A00] ring-1 ring-[#F8620A]' : 'border-line bg-elevated hover:border-line-strong')}>
       <canvas ref={ref} className="h-[52px] w-[48px]" aria-hidden="true" />{GARMENTS[garment].label}
     </button>
   );
@@ -21,13 +21,22 @@ function Thumb({ garment, color, on, onClick }) {
 function Slider({ label, value, min, max, onChange }) {
   return <label className="flex items-center gap-3 text-[13px] font-medium text-muted"><span className="w-12 shrink-0">{label}</span><input type="range" min={min} max={max} value={value} onChange={(e) => onChange(Number(e.target.value))} className="h-8 w-full accent-[#F8620A]" /></label>;
 }
-const Dot = ({ hex, label, on, onClick, small }) => <button type="button" onClick={onClick} title={label} aria-label={label} aria-pressed={on} className={cx('shrink-0 rounded-full border transition', small ? 'h-8 w-8' : 'h-9 w-9', on ? 'border-white ring-2 ring-[#F8620A]' : 'border-black/15 hover:scale-105')} style={{ backgroundColor: hex }} />;
+const Dot = ({ hex, label, on, onClick, small }) => <button type="button" onClick={onClick} title={label} aria-label={label} aria-pressed={on} className={cx('shrink-0 rounded-full border transition', small ? 'h-10 w-10' : 'h-11 w-11', on ? 'border-white ring-2 ring-[#F8620A]' : 'border-black/15 hover:scale-105')} style={{ backgroundColor: hex }} />;
+
+const TOOLS = [['garment', 'القطعة', Shirt], ['color', 'اللون', Palette], ['logo', 'صورة', ImagePlus], ['text', 'كلام', Type]];
+
+/** A small still picture of what was drawn (summary before sending). */
+export function DrawnPicture({ design, logos, className }) {
+  const ref = useRef(null); const side = !hasArt(design.front, logoOf(logos.front)) && hasArt(design.back, logoOf(logos.back)) ? 'back' : 'front';
+  useEffect(() => { const c = ref.current; c.width = BOX.w; c.height = BOX.h; drawGarment(c.getContext('2d'), { garment: design.garment, color: design.color, side, art: design[side], logoImg: logoOf(logos[side]) }); }, [design, logos, side]);
+  return <canvas ref={ref} role="img" aria-label="تصميمك" className={className} />;
+}
 
 /** The customer draws his own piece: garment, fabric colour, a logo and a line of text on the front and the back, moved with a finger. */
 export default function GarmentDesigner({ design, onDesign, logos, onLogos }) {
   const toast = useToast();
   const canvas = useRef(null); const file = useRef(null); const drag = useRef(null);
-  const [side, setSide] = useState('front'); const [selected, setSelected] = useState(null); const [reading, setReading] = useState(false); const [fonts, setFonts] = useState(0);
+  const [side, setSide] = useState('front'); const [selected, setSelected] = useState(null); const [reading, setReading] = useState(false); const [fonts, setFonts] = useState(0); const [tool, setTool] = useState('garment');
   const g = GARMENTS[design.garment]; const sides = sidesOf(design.garment); const now = sides.includes(side) ? side : 'front';
   const art = design[now]; const logo = logos[now]; const logoImg = logoOf(logo);
   const setArt = useCallback((patch) => onDesign((d) => ({ ...d, [now]: { ...(d[now] || {}), ...patch } })), [onDesign, now]);
@@ -43,7 +52,7 @@ export default function GarmentDesigner({ design, onDesign, logos, onLogos }) {
   const down = (e) => {
     const p = point(e); const boxes = hitBoxes(canvas.current.getContext('2d'), art, logoImg).reverse(); const pad = 14;
     const hit = boxes.find((b) => p.x >= b.x - pad && p.x <= b.x + b.w + pad && p.y >= b.y - pad && p.y <= b.y + b.h + pad);
-    setSelected(hit?.key || null);
+    setSelected(hit?.key || null); if (hit) setTool(hit.key);
     if (!hit) return;
     canvas.current.setPointerCapture(e.pointerId); drag.current = { key: hit.key, dx: art[hit.key].x - p.x, dy: art[hit.key].y - p.y };
   };
@@ -86,49 +95,46 @@ export default function GarmentDesigner({ design, onDesign, logos, onLogos }) {
   const setColor = (hex) => onDesign((d) => { const fix = (a) => (a?.text && clashes(a.text.color, hex) ? { ...a, text: { ...a.text, color: inkFor(hex) } } : a); return { ...d, color: hex, front: fix(d.front), back: fix(d.back) }; });
   const maxW = g.print[now][2];
 
+  const used = { garment: true, color: true, logo: !!(logoImg && art?.logo), text: !!art?.text?.value };
   return (
-    <div className="grid gap-4 md:gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      <div className="scroll-x -mx-1 gap-2 px-1 pb-1 md:col-span-2">{GARMENT_KEYS.map((k) => <Thumb key={k} garment={k} color={design.color} on={design.garment === k} onClick={() => setGarment(k)} />)}</div>
-      <div className="min-w-0 md:sticky md:top-24 md:self-start">
-        <div className="relative rounded-3xl bg-surface p-3">
+    <div className="grid gap-3 md:grid-cols-2 md:gap-6">
+      <div className="min-w-0">
+        <div className="relative rounded-3xl bg-surface p-2">
           {sides.length > 1 && (
             <div className="absolute start-3 top-3 z-10 flex rounded-full bg-elevated p-1 shadow-soft">{sides.map((s) => <button key={s} type="button" onClick={() => { setSide(s); setSelected(null); }} aria-pressed={now === s} className={cx('flex h-9 items-center gap-1 rounded-full px-3.5 text-[13px] font-semibold', now === s ? 'bg-[#03244D] text-white' : 'text-muted')}>{SIDE_AR[s]}{hasArt(design[s], logos[s]) && <span className="h-1.5 w-1.5 rounded-full bg-[#F8620A]" />}</button>)}</div>
           )}
-          <canvas ref={canvas} tabIndex={0} role="img" aria-label={`${g.label} ${fabricName(design.color)}، ${SIDE_AR[now]}`} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onKeyDown={keys} className="mx-auto block aspect-[400/440] w-full max-w-[300px] md:max-w-[380px] cursor-grab rounded-2xl outline-none focus-visible:shadow-ring active:cursor-grabbing" />
+          <canvas ref={canvas} tabIndex={0} role="img" aria-label={`${g.label} ${fabricName(design.color)}، ${SIDE_AR[now]}`} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onKeyDown={keys} className="mx-auto block aspect-[400/440] w-full max-w-[220px] md:max-w-[380px] cursor-grab rounded-2xl outline-none focus-visible:shadow-ring active:cursor-grabbing" />
         </div>
-        <p className="mt-2 flex items-center justify-center gap-1.5 text-center text-[13px] text-muted"><Move className="h-3.5 w-3.5" />{hasArt(art, logo) ? 'حرّك اللوجو أو الكلام بصباعك' : 'حط لوجو أو اكتب كلام وهيظهر هنا'}</p>
+        {hasArt(art, logo) && <p className="mt-2 flex items-center justify-center gap-1.5 text-center text-[13px] text-muted"><Move className="h-3.5 w-3.5" />حرّك اللوجو أو الكلام بصباعك</p>}
       </div>
 
-      <div className="min-w-0 space-y-5">
-        <div>
-          <p className="mb-2 text-sm font-semibold">لون القماش <span className="font-normal text-muted">· {fabricName(design.color)}</span></p>
-          <div className="flex flex-wrap gap-2">{FABRICS.map(([hex, label]) => <Dot key={hex} hex={hex} label={label} on={design.color === hex} onClick={() => setColor(hex)} />)}</div>
-        </div>
-        <div className="rounded-2xl border border-line p-3.5">
-          <p className="mb-2 flex items-center gap-2 text-sm font-semibold"><ImagePlus className="h-4 w-4 text-[#F8620A]" />اللوجو أو الرسمة {sides.length > 1 && <span className="font-normal text-muted">({SIDE_AR[now]})</span>}</p>
+      <div className="min-w-0">
+        <div role="tablist" aria-label="أدوات التصميم" className="grid grid-cols-4 gap-1.5 rounded-2xl bg-surface p-1.5">{TOOLS.map(([k, label, Icon]) => <button key={k} type="button" role="tab" id={`gd-tab-${k}`} aria-controls="gd-panel" aria-selected={tool === k} onClick={() => { setTool(k); setSelected(used[k] && (k === 'logo' || k === 'text') ? k : null); }} className={cx('relative flex h-14 flex-col items-center justify-center gap-1 rounded-xl text-[13px] font-semibold transition', tool === k ? 'bg-elevated text-[#B03A00] shadow-soft' : 'text-muted hover:text-fg')}><Icon className="h-5 w-5" />{label}{(k === 'logo' || k === 'text') && used[k] && <span className="absolute end-2.5 top-2 h-2 w-2 rounded-full bg-[#F8620A]" />}</button>)}</div>
+        <div role="tabpanel" id="gd-panel" aria-labelledby={`gd-tab-${tool}`} className="min-h-[190px] pt-4">
           <input ref={file} type="file" accept="image/*" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => { pickLogo(e.target.files?.[0]); e.target.value = ''; }} />
+          {tool === 'garment' && <div className="grid grid-cols-4 gap-2">{GARMENT_KEYS.map((k) => <Thumb key={k} garment={k} color={design.color} on={design.garment === k} onClick={() => setGarment(k)} />)}</div>}
+          {tool === 'color' && <><p className="mb-3 text-sm font-semibold">لون القماش: {fabricName(design.color)}</p><div className="flex flex-wrap gap-2.5">{FABRICS.map(([hex, label]) => <Dot key={hex} hex={hex} label={label} on={design.color === hex} onClick={() => setColor(hex)} />)}</div></>}
+          {tool === 'logo' && <>{sides.length > 1 && <p className="mb-3 text-sm font-semibold">الصورة هتتحط {now === 'front' ? 'قدّام' : 'على الضهر'}</p>}
           {logoImg && art?.logo ? (
             <div className="space-y-1.5">
               <Slider label="الحجم" value={Math.round(art.logo.w)} min={20} max={maxW} onChange={(w) => { setArt({ logo: { ...art.logo, w } }); setSelected('logo'); }} />
               <div className="flex flex-wrap gap-2">
-                {g.spot && now === 'front' && <button type="button" onClick={() => setArt({ logo: { ...g.spot } })} className="h-9 rounded-xl border border-line-strong px-3 text-[13px] font-semibold">صغير على الصدر</button>}
-                {logo.cut && <button type="button" onClick={() => onLogos((l) => ({ ...l, [now]: { ...logo, clear: !logo.clear } }))} className="h-9 rounded-xl border border-line-strong px-3 text-[13px] font-semibold">{logo.clear ? 'رجّع الخلفية' : 'شيل الخلفية'}</button>}
-                <button type="button" onClick={() => file.current.click()} className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-line-strong px-3 text-[13px] font-semibold"><RotateCcw className="h-3.5 w-3.5" />غيّره</button>
-                <button type="button" onClick={() => { setArt({ logo: null }); onLogos((l) => ({ ...l, [now]: null })); }} className="inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-[13px] font-semibold text-sale"><Trash2 className="h-3.5 w-3.5" />شيله</button>
+                {g.spot && now === 'front' && <button type="button" onClick={() => setArt({ logo: { ...g.spot } })} className="h-11 rounded-xl border border-line-strong px-3 text-[13px] font-semibold">صغير على الصدر</button>}
+                {logo.cut && <button type="button" onClick={() => onLogos((l) => ({ ...l, [now]: { ...logo, clear: !logo.clear } }))} className="h-11 rounded-xl border border-line-strong px-3 text-[13px] font-semibold">{logo.clear ? 'رجّع الخلفية' : 'شيل الخلفية'}</button>}
+                <button type="button" onClick={() => file.current.click()} className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-line-strong px-3 text-[13px] font-semibold"><RotateCcw className="h-3.5 w-3.5" />غيّره</button>
+                <button type="button" onClick={() => { setArt({ logo: null }); onLogos((l) => ({ ...l, [now]: null })); }} className="inline-flex h-11 items-center gap-1.5 rounded-xl px-3 text-[13px] font-semibold text-sale"><Trash2 className="h-3.5 w-3.5" />شيله</button>
               </div>
             </div>
-          ) : <button type="button" disabled={reading} onClick={() => file.current.click()} className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-line-strong text-sm font-semibold hover:bg-surface disabled:opacity-60"><ImagePlus className="h-5 w-5" />{reading ? 'بنفتح الصورة…' : 'اختار صورة'}</button>}
-        </div>
-        <div className="rounded-2xl border border-line p-3.5">
-          <label htmlFor="gd-text" className="mb-2 flex items-center gap-2 text-sm font-semibold"><Type className="h-4 w-4 text-[#F8620A]" />كلام على القطعة {sides.length > 1 && <span className="font-normal text-muted">({SIDE_AR[now]})</span>}</label>
-          <input id="gd-text" value={art?.text?.value || ''} onChange={(e) => setText(e.target.value)} maxLength={40} placeholder="مثلاً: دفعة 2027" className="h-12 w-full rounded-xl border border-line-strong bg-elevated px-3.5 text-base outline-none focus:border-ring focus:shadow-ring" />
+          ) : <button type="button" disabled={reading} onClick={() => file.current.click()} className="flex h-14 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-line-strong text-sm font-semibold hover:bg-surface disabled:opacity-60"><ImagePlus className="h-5 w-5" />{reading ? 'بنفتح الصورة…' : 'اختار صورة أو لوجو من موبايلك'}</button>}</>}
+          {tool === 'text' && <>{sides.length > 1 && <p className="mb-3 text-sm font-semibold">الكلام هيتكتب {now === 'front' ? 'قدّام' : 'على الضهر'}</p>}
+          <input id="gd-text" aria-label="الكلام اللي على القطعة" value={art?.text?.value || ''} onChange={(e) => setText(e.target.value)} maxLength={40} placeholder="مثلاً: دفعة 2027" className="h-12 w-full rounded-xl border border-line-strong bg-elevated px-3.5 text-base outline-none focus:border-ring focus:shadow-ring" />
           {art?.text?.value && (
             <div className="mt-2 space-y-2">
               <Slider label="الحجم" value={art.text.size} min={10} max={Math.round(maxW * 0.45)} onChange={(size) => { setArt({ text: { ...art.text, size } }); setSelected('text'); }} />
               <div className="flex flex-wrap gap-2">{INKS.map((hex) => <Dot key={hex} small hex={hex} label={`لون الكلام ${fabricName(hex)}`} on={art.text.color === hex} onClick={() => setArt({ text: { ...art.text, color: hex } })} />)}</div>
               {clashes(art.text.color, design.color) && <p className="flex items-center gap-1.5 text-[13px] font-medium text-[#B03A00]"><AlertTriangle className="h-3.5 w-3.5" />اللون قريب من لون القماش ومش هيبان كويس.</p>}
             </div>
-          )}
+          )}</>}
         </div>
       </div>
     </div>
