@@ -7,6 +7,7 @@ import ReserveSheet from '../../components/store/ReserveSheet.jsx';
 import { useStore, sp } from '../../lib/store.jsx';
 import { useApi } from '../../lib/hooks.js';
 import { useDepartments } from '../../lib/departments.js';
+import { savedTryOn, tryOnText } from '../../lib/tryOn.js';
 import { useI18n } from '../../lib/i18n.jsx';
 import { exchangeLabel, exchangeSentence, returnDaysOf } from '../../lib/returns.js';
 import { useFavorites } from '../../lib/cart.jsx';
@@ -138,6 +139,7 @@ function ProductSkeleton() {
 }
 
 export default function Product() {
+  const tryOn = tryOnText(savedTryOn(), useI18n().lang === 'ar'); // «قيس وعاين»: Banha only
   const { pslug } = useParams();
   const nav = useNavigate();
   const { store } = useStore();
@@ -379,7 +381,7 @@ export default function Product() {
           {/* the two reasons a shopper in Egypt trusts a new shop, right under the buttons */}
           <ul className="mt-4 grid gap-2 sm:grid-cols-2">
             <li className="flex items-center gap-2.5 rounded-xl bg-emerald-50 px-3 py-2.5 text-[13px] font-semibold leading-5 text-emerald-900"><Banknote className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />{t('store.cod')}</li>
-            <li className="flex items-center gap-2.5 rounded-xl bg-emerald-50 px-3 py-2.5 text-[13px] font-semibold leading-5 text-emerald-900"><Check className="h-[18px] w-[18px] shrink-0" strokeWidth={2.2} />{lang === 'ar' ? 'قيس وعاين مع المندوب قبل ما تدفع' : 'Try on with the courier before paying'}</li>
+            {tryOn && <li className="flex items-center gap-2.5 rounded-xl bg-emerald-50 px-3 py-2.5 text-[13px] font-semibold leading-5 text-emerald-900"><Check className="h-[18px] w-[18px] shrink-0" strokeWidth={2.2} />{tryOn}</li>}
           </ul>
 
           <FreeShipNudge store={store} product={p} qty={qty} />

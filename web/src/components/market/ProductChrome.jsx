@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Star, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useI18n } from '../../lib/i18n.jsx';
+import { savedTryOn, tryOnText } from '../../lib/tryOn.js';
 import { sp } from '../../lib/store.jsx';
 import { StoreLogo } from '../store/StoreChrome.jsx';
 
@@ -11,7 +12,7 @@ export function TwistTopBar() {
   return (
     <div className="bg-btn text-on-btn">
       <p className="container py-2 text-center text-[12.5px] font-semibold sm:text-[13px]">
-        {ar ? 'الدفع عند الاستلام · قيس وعاين قبل ما تدفع' : 'Cash on delivery · Try it before you pay'}
+        {[ar ? 'الدفع عند الاستلام' : 'Cash on delivery', tryOnText(savedTryOn(), ar)].filter(Boolean).join(' · ')}
         <span className="max-sm:hidden">{ar ? ' · توصيل لحد باب البيت' : ' · Delivered to your door'}</span>
       </p>
     </div>

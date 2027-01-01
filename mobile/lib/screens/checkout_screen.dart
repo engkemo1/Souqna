@@ -148,7 +148,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         for (final i in _cart.toQuoteItems(slug))
           {
             ...i,
-            if (_tryPick != null && _tryPick!.slug == slug && _tryPick!.variantId == i['variantId']) 'tryVariantId': _tryPick!.altVariantId,
+            if (_tryAtDoor && _tryPick != null && _tryPick!.slug == slug && _tryPick!.variantId == i['variantId']) 'tryVariantId': _tryPick!.altVariantId,
           },
       ];
 
@@ -245,6 +245,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   bool _isZone(String name) => isPricedArea(_areas, name);
+
+  /// «قيس وعاين» and «ابعتلي مقاسين» are for Banha only: shipping companies elsewhere do not wait at the door. Same rule as the website's `tryOn.js`.
+  bool get _tryAtDoor {
+    final city = _city.text.trim();
+    if (_gov != 'Qalyubia' || city.isEmpty) return false;
+    if (RegExp(r'^(بنها|banha|benha)( |$|،)', caseSensitive: false).hasMatch(city)) return true;
+    return _areas.any((a) => a['banha'] == true && '${a['city'] ?? a['name'] ?? ''}'.trim() == city);
+  }
 
   void _onCity() {
     final city = _city.text.trim();
@@ -693,21 +701,21 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                           Container(
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(color: const Color(0xFFEAF7EF), borderRadius: BorderRadius.circular(12)),
-                            child: const Row(
+                            child: Row(
                               children: [
-                                Image(image: AssetImage('assets/brand/ic-cod.webp'), width: 44, height: 44),
-                                SizedBox(width: 10),
+                                const Image(image: AssetImage('assets/brand/ic-cod.webp'), width: 44, height: 44),
+                                const SizedBox(width: 10),
                                 Expanded(
                                   child: Text(
-                                    'الدفع عند الاستلام، وتقدر تقيس وتعاين مع المندوب قبل ما تدفع.',
-                                    style: TextStyle(color: kOk, fontWeight: FontWeight.w700, height: 1.5),
+                                    _tryAtDoor ? 'الدفع عند الاستلام، وتقدر تقيس وتعاين مع المندوب قبل ما تدفع.' : 'الدفع كاش لما الطلب يوصلك. مش هتدفع حاجة دلوقتي.',
+                                    style: const TextStyle(color: kOk, fontWeight: FontWeight.w700, height: 1.5),
                                   ),
                                 ),
                               ],
                             ),
                           ),
                         ]),
-                        if (_tryOptions.isNotEmpty) ...[
+                        if (_tryAtDoor && _tryOptions.isNotEmpty) ...[
                           const SizedBox(height: 12),
                           TrySizesCard(
                             options: _tryOptions,

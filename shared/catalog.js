@@ -349,7 +349,7 @@ export function sectionTitle(name, root) {
 /** «بلانكيت حريمي | صور وأسعار وموديلات | Twist بنها»: people search the name with «صور» and «سعر», from all over Egypt. Shortened when Google would cut it. */
 const spoken = (name) => (/^(حريمي|رجالي|أطفال|ولادي|بناتي)( |$)/.test(name) ? `ملابس ${name}` : name); // «حريمي» alone is not what anybody types
 export const sectionPageTitle = (raw) => { const name = spoken(raw); const t = `${name} | صور وأسعار وموديلات | Twist بنها`; return t.length > 65 ? `${name} | صور وأسعار | Twist` : t; };
-export const sectionPageDescription = (raw, n = 0) => { const name = spoken(raw); return `${n >= 10 ? `${n} موديل` : 'موديلات'} ${name} بالصور والأسعار من محلات بنها في مكان واحد على Twist. قارن واطلب أونلاين، وقيس وعاين مع المندوب وبعدها ادفع كاش.`; };
+export const sectionPageDescription = (raw, n = 0) => { const name = spoken(raw); return `${n >= 10 ? `${n} موديل` : 'موديلات'} ${name} بالصور والأسعار من محلات بنها في مكان واحد على Twist. قارن واطلب أونلاين، وادفع كاش لما الطلب يوصلك.`; };
 
 /** Suggested storefront template per shopping profile (the store's biggest section decides). Pure data: the designer offers it, the owner decides. */
 export const TEMPLATE_BY_PROFILE = { women: 'boutique', men: 'menswear', modest: 'modest', hijab: 'hijab_studio', kids: 'playground', sport: 'activewear', shoes: 'footwear', accessories: 'accessories', perfume: 'fragrance', beauty: 'beauty' };

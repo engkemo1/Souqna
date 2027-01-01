@@ -5,6 +5,7 @@ import { useApi } from '../../lib/hooks.js';
 import { useI18n } from '../../lib/i18n.jsx';
 import { ask } from '../../lib/ask.js';
 import { formatMoney } from '../../lib/format.js';
+import { tryOnAt } from '../../lib/tryOn.js';
 import { areasFor, feeFor, readShipTo, saveShipTo } from '../../lib/shipTo.js';
 import { cx } from '../ui/cx.js';
 import ShipByPhone from './ShipByPhone.jsx';
@@ -30,7 +31,7 @@ export default function ShipTo({ stores = null, value = null, onChange = null, o
   }, [data]);
   // Banha's own neighbourhoods first: they cost less than the general «بنها» price, which is only for a neighbourhood that is not named
   const [town, around] = useMemo(() => { const rest = list.filter((a) => !/^(بنها|Banha)$/.test(a.name)); const top = list.find((a) => a.name === 'بنها')?.fee || 45; return [rest.filter((a) => a.fee < top), rest.filter((a) => a.fee >= top).sort((a, b) => a.name.localeCompare(b.name, 'ar'))]; }, [list]);
-  const put = (next) => { if (onChange) onChange(next); else { setOwn(next); } saveShipTo(next); };
+  const put = (next) => { if (onChange) onChange(next); else { setOwn(next); } saveShipTo({ ...next, banha: tryOnAt(next, data?.areas) === 'yes' }); };
   const near = place.governorate === 'Qalyubia';
   const listed = list.some((a) => a.name === place.city);
   const ready = Boolean(place.governorate) && (!near || other || Boolean(place.city));

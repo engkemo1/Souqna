@@ -1775,6 +1775,8 @@ const egMobile = z.string().trim().max(30).transform(normPhone).refine((p) => /^
 const cartItems = z.array(z.object({ productId: z.coerce.number().int(), variantId: z.coerce.number().int().nullable().optional(), qty: z.coerce.number().int().min(1).max(20), color: z.string().trim().max(20).nullable().optional(), size: z.string().trim().max(40).nullable().optional(), tryVariantId: z.coerce.number().int().positive().nullable().optional() })).min(1).max(50);
 
 /** "Send me two sizes": which basket lines can have a second size sent along to try, and which sizes. Public product data only. */
+/** Trying at the door is a Banha service: shipping companies elsewhere do not wait for it. The same rule as web/src/lib/tryOn.js. */
+const tryOnPlace = ({ governorate = '', city = '' }) => governorate === 'Qalyubia' && (/^(بنها|banha|benha)( |$|،)/i.test(city.trim()) || isBanhaTown(city));
 r.post('/marketplace/try-options', h((req, res) => {
   const body = z.object({
     phone: z.string().trim().max(20).optional(),
@@ -1987,7 +1989,7 @@ r.post('/stores/:slug/orders', h((req, res) => {
     const qt = quote(s, body.items, body.coupon, { phone: anyPhone(body.phone), giftChoices: body.gifts });
     if (body.coupon && qt.couponError) throw new AppError(409, qt.couponError, 'This coupon can no longer be applied.'); // never charge more than the customer was shown
     if (qt.hasErrors) throw new AppError(409, 'cart_changed', 'Some items in your cart are no longer available.', { lines: qt.lines });
-    const tryReq = prepareTry(s, body.items, body.phone); // a second size to try at the door (shop opted in per product)
+    const tryReq = prepareTry(s, body.items, body.phone, tryOnPlace(body)); // a second size to try at the door (shop opted in per product)
     if (body.expectedTotal != null && body.expectedTotal !== qt.total) throw new AppError(409, 'price_changed', 'The offers or prices changed. Please review the updated total.', { total: qt.total });
     const now = nowIso();
     let customer = q.get('SELECT * FROM customers WHERE store_id=? AND phone=?', [s.id, body.phone]);
@@ -2131,7 +2133,7 @@ r.post('/marketplace/orders', h((req, res) => {
       const qt = quote(store, items, coupon, { phone: body.phone, giftChoices: gifts });
       if (qt.hasErrors) throw new AppError(409, 'cart_changed', 'Some items are no longer available.', { slug, lines: qt.lines });
       if (coupon && qt.couponError) throw new AppError(409, qt.couponError, 'This coupon can no longer be applied.'); // never charge more than the customer was shown
-      const tryReq = prepareTry(store, items, body.phone); // a second size to try at the door (shop opted in per product)
+      const tryReq = prepareTry(store, items, body.phone, tryOnPlace(body)); // a second size to try at the door (shop opted in per product)
       return { store, qt, storeNote, tryReq };
     });
     // A fixed-amount or free-delivery Twist code is one gift per basket, not one per store.

@@ -33,7 +33,7 @@ const factsOf = (r) => [KIND_AR[r.kind], AUDIENCE_AR[r.audience], r.brand, r.siz
 function customerText(r) {
   const hi = `أهلاً ${r.name}،`;
   if (r.asks.length) return `${hi} بخصوص طلبك «${r.title}» من Twist، محتاجين منك:\n${r.asks.map((a) => `• ${a.label}`).join('\n')}\n\nكمّلهم من هنا:\n${trackUrl(r)}`;
-  if (r.status === 'quoted' && r.quote_price != null) return `${hi} «${r.title}» متاح بـ ${egp(r.quote_price)}${r.quote_days ? `، ويوصلك خلال ${r.quote_days} يوم` : ''}. بتعاينه قبل ما تدفع.\nوافق أو اطلب تعديل من هنا:\n${trackUrl(r)}`;
+  if (r.status === 'quoted' && r.quote_price != null) return `${hi} «${r.title}» متاح بـ ${egp(r.quote_price)}${r.quote_days ? `، ويوصلك خلال ${r.quote_days} يوم` : ''}. بتدفع كاش لما الطلب يوصلك.\nوافق أو اطلب تعديل من هنا:\n${trackUrl(r)}`;
   if (r.status === 'arrived') return `${hi} «${r.title}» وصل. تحب تستلمه إمتى؟`;
   return `${hi} بخصوص طلبك «${r.title}» من Twist. تابعه من هنا:\n${trackUrl(r)}`;
 }

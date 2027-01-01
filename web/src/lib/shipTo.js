@@ -17,7 +17,7 @@ export function readShipTo() {
   for (const k of [KEY, 'souqna.customer']) {
     try {
       const v = JSON.parse(localStorage.getItem(k) || 'null');
-      if (v && typeof v === 'object' && text(v.governorate) && (k === KEY || text(v.city))) return { governorate: text(v.governorate), city: text(v.city) };
+      if (v && typeof v === 'object' && text(v.governorate) && (k === KEY || text(v.city))) return { governorate: text(v.governorate), city: text(v.city), ...(typeof v.banha === 'boolean' ? { banha: v.banha } : {}) };
     } catch { /* storage unavailable */ }
   }
   return null;
@@ -32,7 +32,7 @@ export function newerShipTo(saved) {
   if (place.governorate === text(saved?.governorate) && (!place.city || place.city === text(saved?.city))) return null;
   return place;
 }
-export function saveShipTo(place) { try { localStorage.setItem(KEY, JSON.stringify({ governorate: place.governorate, city: place.city || '' })); } catch { /* storage unavailable */ } }
+export function saveShipTo(place) { try { localStorage.setItem(KEY, JSON.stringify({ governorate: place.governorate, city: place.city || '', ...(typeof place.banha === 'boolean' ? { banha: place.banha } : {}) })); } catch { /* storage unavailable */ } }
 
 /** The price for a place: a number, or null when the team has to confirm it. `undefined` = not enough is known yet. */
 export function feeFor({ areas = [], governorates = {} } = {}, gov, city = '') {

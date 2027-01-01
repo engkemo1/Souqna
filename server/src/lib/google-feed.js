@@ -83,7 +83,7 @@ export function feedTitle(name, who, colors, worn) {
 export function feedDescription({ text, title, store, section, colors, sizes }) {
   const own = plain(text);
   if (own.length >= 90) return own.slice(0, 4800);
-  return [own, `${title} من ${store}${section ? `، قسم ${section}` : ''}.`, colors.length ? `الألوان: ${colors.join('، ')}.` : '', sizes.length ? `المقاسات: ${sizes.slice(0, 14).join('، ')}.` : '', 'اطلب أونلاين من تويست، وقيس وعاين مع المندوب وبعدها ادفع كاش.'].filter(Boolean).join(' ');
+  return [own, `${title} من ${store}${section ? `، قسم ${section}` : ''}.`, colors.length ? `الألوان: ${colors.join('، ')}.` : '', sizes.length ? `المقاسات: ${sizes.slice(0, 14).join('، ')}.` : '', 'اطلب أونلاين من تويست، وادفع كاش لما الطلب يوصلك.'].filter(Boolean).join(' ');
 }
 
 /** Everything above for one row: { title, description, category, gender, ageGroup, color, size }. */

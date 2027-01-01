@@ -38,9 +38,10 @@ export function tryAlternatives(storeId, productId, variantId) {
 }
 
 /** Checks the "second size" the shopper asked for. Returns null when none was asked, else what attachTry needs. */
-export function prepareTry(store, items, phone) {
+export function prepareTry(store, items, phone, allowedHere = true) {
   const asked = (items || []).filter((it) => it.tryVariantId);
   if (!asked.length) return null;
+  if (!allowedHere) throw new AppError(409, 'try_unavailable', 'Two sizes can be tried at the door in Banha only.');
   if (asked.length > 1) throw new AppError(409, 'try_one_only', 'Only one item per order can be sent in two sizes.');
   const it = asked[0];
   if (Number(it.qty) !== 1) throw new AppError(409, 'try_one_only', 'Two sizes can be sent for a single piece only.');

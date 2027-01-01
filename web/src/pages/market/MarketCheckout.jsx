@@ -25,6 +25,7 @@ import SmartImage from '../../components/ui/SmartImage.jsx';
 import { areaLooksReal } from '../../lib/areaCheck.js';
 import { followGov, govCodesOfArea, GOV_CODE_BY_AR } from '../../lib/egyptAreas.js';
 import { ask } from '../../lib/ask.js';
+import { tryOnAt, tryOnText } from '../../lib/tryOn.js';
 import { SHEET_GOVS, areasFor, isBanhaVillage, newerShipTo, readShipTo, saveShipTo } from '../../lib/shipTo.js';
 import { markCheckout } from '../../components/market/WhyLeft.jsx';
 import ShipByPhone from '../../components/market/ShipByPhone.jsx';
@@ -96,7 +97,7 @@ export default function MarketCheckout() {
   const [appliedCode, setAppliedCode] = useState(() => { try { return localStorage.getItem('twist.pending.coupon') || null; } catch { return null; } }); // the friend's invite gift is applied for them
   const [codes, setCodes] = useState({});
   const [couponMsg, setCouponMsg] = useState('');
-  const [tryPick, setTryPick] = useState(null);   // { key, altVariantId, size } - one piece sent in two sizes
+  const [tryChoice, setTryPick] = useState(null);   // { key, altVariantId, size } - one piece sent in two sizes
   const [tryVersion, setTryVersion] = useState(0);
   const [applying, setApplying] = useState(false);
   const groups = useMemo(() => Object.values(cart.items.reduce((acc, line) => {
@@ -199,6 +200,8 @@ export default function MarketCheckout() {
   }, [groupKey, ar, form.governorate, quoteCity, quoteVersion, JSON.stringify(codes), phoneForQuote, shipMode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [areas, setAreas] = useState([]);
+  const tryOn = tryOnAt({ governorate: form.governorate, city: form.city }, areas.length ? areas : null); // trying at the door is for Banha only
+  const tryPick = tryOn === 'yes' ? tryChoice : null;
   const [areaDoubt, setAreaDoubt] = useState(false); // the typed area does not look like a place: ask once before ordering
   const [areaOk, setAreaOk] = useState(''); // the area text the shopper confirmed
   useEffect(() => { let alive = true; api('/marketplace/delivery-areas').then((d) => { if (alive) setGovFees(d?.governorates || {}); if (alive) setAreas((d?.areas || []).map((x) => ({ ...x, name: x?.name || x?.city })).filter((x, i, arr) => x.name && arr.findIndex((y) => y.name === x.name) === i)); }).catch(() => {}); return () => { alive = false; }; }, []);
@@ -281,7 +284,7 @@ export default function MarketCheckout() {
   };
 
   // going back to the basket shows the same place and price
-  useEffect(() => { if (deliveryQuote && quoteCity) saveShipTo({ governorate: form.governorate, city: form.city.trim() }); }, [deliveryQuote]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (deliveryQuote && quoteCity) saveShipTo({ governorate: form.governorate, city: form.city.trim(), banha: tryOn === 'yes' }); }, [deliveryQuote]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const quoteRows = groups.map((g) => ({ group: g, quote: quotes?.[g.slug] }));
   const hasErrors = quoteRows.some(({ quote }) => quote?.hasErrors);
@@ -390,7 +393,7 @@ export default function MarketCheckout() {
         </div>
         <div className="shrink-0 text-end"><p className="text-[11px] text-muted">{knowShipping ? (ar ? 'الإجمالي' : 'Total') : (ar ? 'المنتجات' : 'Items')}</p><p className="text-lg font-bold tabular">{payable}</p></div>
       </div>
-      <p className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-[13px] font-semibold text-emerald-800"><Banknote className="h-4 w-4 shrink-0" />{ar ? 'مش هتدفع حاجة دلوقتي. قيس وعاين مع المندوب وبعدها ادفع كاش.' : 'Nothing to pay now. Try it on with the courier, then pay cash.'}</p>
+      <p className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-[13px] font-semibold text-emerald-800"><Banknote className="h-4 w-4 shrink-0" />{tryOn === 'yes' ? (ar ? 'مش هتدفع حاجة دلوقتي. قيس وعاين مع المندوب وبعدها ادفع كاش.' : 'Nothing to pay now. Try it on with the courier, then pay cash.') : (ar ? 'مش هتدفع حاجة دلوقتي. ادفع كاش لما الطلب يوصلك.' : 'Nothing to pay now. Pay cash when it arrives.')}</p>
     </section>
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
       <form id="co-form" noValidate onSubmit={placeOrder} className="min-w-0 space-y-7 lg:col-span-7">
@@ -456,11 +459,11 @@ export default function MarketCheckout() {
               <span className="text-sm text-muted">{feePending ? (ar ? 'بتدفع لما تستلم. هنكلمك بسعر الشحن الأول، ولو مش مناسب نلغي من غير مصاريف.' : 'The Twist team will tell you the shipping cost before the courier moves.') : (ar ? 'بتدفع إجمالي الطلب مرة واحدة لمندوب Twist.' : 'Pay the order total once to the Twist courier.')}</span>
             </span>
           </div>
-          <div className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800">
-            <span>✨ {ar ? 'قيس وعاين مع المندوب عند الاستلام، وتقدر تبدل المقاس فوراً داخل بنها.' : 'Try on with the courier before paying, with instant local exchanges in Banha.'}</span>
-          </div>
+          {tryOn !== 'no' && <div className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800">
+            <span>✨ {tryOn === 'yes' ? (ar ? 'قيس وعاين مع المندوب عند الاستلام، وتقدر تبدل المقاس فوراً.' : 'Try on with the courier before paying, and swap the size right away.') : tryOnText(tryOn, ar)}</span>
+          </div>}
         </section>
-        <TrySizes items={cart.items} phone={phoneForQuote} pick={tryPick} onPick={setTryPick} version={tryVersion} />
+        {tryOn === 'yes' && <TrySizes items={cart.items} phone={phoneForQuote} pick={tryPick} onPick={setTryPick} version={tryVersion} />}
         <FinalSaleNote items={cart.items} />
         {mixedInfo && <ShipmentChoice mixed={mixedInfo} mode={shipMode} onMode={setShipMode} lang={lang} stores={Object.fromEntries(groups.map((g) => [g.slug, g.name?.[lang] || g.name?.ar || g.slug]))} />}
         {maxDays > 1 && !mixedInfo && <p className="rounded-xl bg-secondary px-3 py-2.5 text-center text-[13px] font-semibold text-on-secondary" role="status">{groups.length > 1 ? groups.map((g) => { const p = promiseOf(g.slug); return `${g.name?.[lang] || g.name?.ar || g.slug}: ${p.max > p.min ? (ar ? `من ${p.min} لـ ${p.max} أيام` : `${p.min}–${p.max} days`) : p.min === 1 ? (ar ? 'يوم' : '1 day') : (ar ? `${p.min} أيام` : `${p.min} days`)}`; }).join(' · ') : daysText(minDaysAll, ar, maxDays)}</p>}

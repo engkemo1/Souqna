@@ -1,13 +1,15 @@
 import { Banknote, Eye, Truck, ShieldCheck } from 'lucide-react';
 import { useI18n } from '../../lib/i18n.jsx';
+import { savedTryOn, tryOnText } from '../../lib/tryOn.js';
 
 /** One calm line of trust under the header: what the shopper can count on at Twist. Scrolls sideways on small phones. */
 export default function TrustStrip() {
   const { lang } = useI18n();
   const ar = lang === 'ar';
+  const tryOn = tryOnText(savedTryOn(), ar);
   const items = [
     { Icon: Banknote, text: ar ? 'الدفع عند الاستلام' : 'Cash on delivery' },
-    { Icon: Eye, text: ar ? 'قيس وعاين مع المندوب قبل ما تدفع' : 'Try it with the courier before you pay' },
+    ...(tryOn ? [{ Icon: Eye, text: tryOn }] : []),
     { Icon: Truck, text: ar ? 'توصيل لحد باب البيت' : 'Delivered to your door' },
     { Icon: ShieldCheck, text: ar ? 'الشحن والتحصيل من تويست' : 'Shipping & payment by Twist' },
   ];

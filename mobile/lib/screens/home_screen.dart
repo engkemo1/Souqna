@@ -235,7 +235,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return [
       SectionHeader(title: 'محلات حواليك', onSeeAll: () => _open(const StoresScreen())),
       SizedBox(
-        height: 112,
+        height: 86 + 26 * MediaQuery.textScalerOf(context).scale(1),
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -469,7 +469,7 @@ class _TrustLine extends StatelessWidget {
   Widget build(BuildContext context) {
     const items = <(IconData, String)>[
       (LucideIcons.banknote, 'الدفع عند الاستلام'),
-      (LucideIcons.shirt, 'قيس قبل ما تدفع'),
+      (LucideIcons.shirt, 'في بنها: قيس قبل ما تدفع'),
       (LucideIcons.truck, 'توصيل لكل مصر'),
     ];
     return Padding(

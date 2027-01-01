@@ -176,7 +176,7 @@ class _SourcingScreenState extends State<SourcingScreen> {
             ),
             const SizedBox(height: 6),
             const Text(
-              'الاسم أو الصورة أو اللينك، ونأكد لك السعر والتوافر قبل أي طلب. بتدفع بعد ما تستلم وتجرّب.',
+              'الاسم أو الصورة أو اللينك، ونأكد لك السعر والتوافر قبل أي طلب. بتدفع كاش لما الطلب يوصلك.',
               textAlign: TextAlign.center,
               style: TextStyle(color: kMuted, height: 1.6),
             ),

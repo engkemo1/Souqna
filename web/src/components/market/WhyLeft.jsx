@@ -11,8 +11,8 @@ const due = () => { try { return sessionStorage.getItem(FLAG) === '1' && Date.no
 const REASONS = [
   ['shipping', 'مصاريف الشحن', 'Delivery cost', 'اختار مكانك فوق وشوف سعر التوصيل قبل ما تكمّل.', 'Choose your place above to see the price first.'],
   ['price', 'السعر', 'The price', 'حط المنتج في المفضلة وهنبلغك لو سعره نزل.', 'Save it to favourites and we will tell you if the price drops.'],
-  ['size', 'مش متأكد من المقاس', 'Not sure of the size', 'قيس مع المندوب الأول، ولو مش مناسب متدفعش ثمنه.', 'Try it on with the courier first.'],
-  ['trust', 'عايز أتأكد من المحل', 'Checking the shop', 'مش بتدفع أي حاجة دلوقتي. بتعاين المنتج وإنت بتستلم وبعدها تدفع كاش.', 'Nothing to pay now. Inspect it on delivery, then pay cash.'],
+  ['size', 'مش متأكد من المقاس', 'Not sure of the size', 'شوف جدول المقاسات في صفحة المنتج. ولو طلع مش مناسب، الاستبدال حسب سياسة المحل.', 'Check the size chart on the product page. Exchanges follow the shop’s policy.'],
+  ['trust', 'عايز أتأكد من المحل', 'Checking the shop', 'مش بتدفع أي حاجة دلوقتي. بتدفع كاش لما الطلب يوصلك.', 'Nothing to pay now. You pay cash when the order arrives.'],
   ['later', 'بفكر وهرجع', 'Still thinking', 'تمام. سلتك محفوظة على الجهاز ده.', 'Fine. Your basket is saved on this device.'],
 ];
 

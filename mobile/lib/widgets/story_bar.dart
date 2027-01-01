@@ -15,7 +15,7 @@ class StoryBar extends StatelessWidget {
   Widget build(BuildContext context) {
     if (groups.isEmpty) return const SizedBox.shrink();
     return SizedBox(
-      height: 96,
+      height: 74 + 24 * MediaQuery.textScalerOf(context).scale(1), // the name grows with the phone's font
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),

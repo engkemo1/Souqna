@@ -629,7 +629,7 @@ class _ProductScreenState extends State<ProductScreen> {
           for (final l in storeArrivalLines(deliveryDays: store.deliveryDays, nearBanha: store.nearBanha))
             _Promise(LucideIcons.truck, l.text, lead: l.place),
         const _Promise(LucideIcons.banknote, 'الدفع عند الاستلام'),
-        const _Promise(LucideIcons.shirt, 'قيس وعاين مع المندوب قبل ما تدفع'),
+        const _Promise(LucideIcons.shirt, 'في بنها: قيس وعاين قبل ما تدفع'),
         _Promise(noExchange ? LucideIcons.ban : LucideIcons.refreshCw, noExchange ? 'مفيش استبدال للقطعة دي، إلا لو وصلتك بعيب' : exchange, last: true),
       ],
     );

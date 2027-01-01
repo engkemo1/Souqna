@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Minus, Plus, ShoppingBag, Store, Trash2 } from 'lucide-react';
 import { useApi } from '../../lib/hooks.js';
+import { savedTryOn, tryOnText } from '../../lib/tryOn.js';
 import { useMarketCart } from '../../lib/cart.jsx';
 import { useI18n } from '../../lib/i18n.jsx';
 import { formatMoney } from '../../lib/format.js';
@@ -83,6 +84,7 @@ export default function MarketCart() {
   const totalSaving = Object.values(savings).reduce((a, b) => a + b, 0);
   const cart = useMarketCart();
   const { lang } = useI18n();
+  const tryOn = tryOnText(savedTryOn(), lang === 'ar');
   const ar = lang === 'ar';
   useTitle(ar ? 'السلة' : 'Basket');
   const { data: market } = useApi('/marketplace?q=&category=all&sort=featured');
@@ -134,10 +136,10 @@ export default function MarketCart() {
           <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-brand/10 text-brand text-sm">⏱️</span>
           <span className="font-semibold leading-snug">{ar ? 'توصيل لباب بيتك: بنها خلال يوم، وباقي مصر لحد 3 أيام' : 'To your door: Banha within a day, the rest of Egypt up to 3 days'}</span>
         </div>
-        <div className="flex items-center gap-2.5 text-fg">
+        {tryOn && <div className="flex items-center gap-2.5 text-fg">
           <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-brand/10 text-brand text-sm">👕</span>
-          <span className="font-semibold leading-snug">{ar ? 'قيس وعاين مع المندوب قبل الدفع' : 'Try on with courier before paying'}</span>
-        </div>
+          <span className="font-semibold leading-snug">{tryOn}</span>
+        </div>}
       </div>
       <section className="mt-6 rounded-3xl border border-line bg-elevated p-5 sm:p-6"><div className="flex justify-between text-lg font-bold"><span>{ar ? 'إجمالي المنتجات' : 'Items subtotal'}</span><span>{formatMoney(cart.subtotal - totalSaving, lang)}</span></div>{totalSaving > 0 && <p className="mt-1 flex justify-between text-sm font-semibold text-success"><span>{ar ? 'وفّرت بالعروض' : 'Offers saved you'}</span><span>−{formatMoney(totalSaving, lang)}</span></p>}{known && <><p className="mt-2 flex justify-between text-sm"><span className="text-muted">{ar ? 'التوصيل' : 'Delivery'}</span><span className="font-semibold">{fee ? formatMoney(fee, lang) : (ar ? 'مجاني' : 'Free')}</span></p><p className="mt-2 flex justify-between border-t border-line pt-2 text-lg font-bold"><span>{ar ? 'هتدفع عند الاستلام' : 'You pay on delivery'}</span><span>{formatMoney(itemsTotal + fee, lang)}</span></p></>}<p className="mt-2 text-sm leading-6 text-muted">{ar ? 'بنجمع طلبك من كل المحلات ونوصّله مرة واحدة.' : 'We collect everything and deliver it once.'}</p><div className="mt-5 flex flex-col-reverse gap-3 sm:flex-row sm:justify-between"><button type="button" onClick={cart.clear} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm text-muted hover:bg-fg/[0.05]"><Trash2 className="h-4 w-4" />{ar ? 'فضّي السلة' : 'Empty basket'}</button><Button to="/market-checkout" iconEnd={ArrowRight}>{ar ? 'كمّل الطلب' : 'Continue to checkout'}</Button></div></section>
       <div className="mt-5"><CartPushPrompt /></div>

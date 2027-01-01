@@ -9,7 +9,7 @@ import Skeleton from '../ui/Skeleton.jsx';
 import { useToast } from '../ui/Toast.jsx';
 import { cx } from '../ui/cx.js';
 
-const QUICK = ['متوفر يا فندم، اطلبه دلوقتي.', 'المقاس مظبوط، خد مقاسك العادي.', 'الخامة مابتشفّش.', 'تقدر تقيسه قدام المندوب قبل ما تدفع.'];
+const QUICK = ['متوفر يا فندم، اطلبه دلوقتي.', 'المقاس مظبوط، خد مقاسك العادي.', 'الخامة مابتشفّش.', 'لو إنت في بنها، تقدر تقيسه قدام المندوب قبل ما تدفع.'];
 
 function One({ x, save, team, done }) {
   const toast = useToast(); const [text, setText] = useState(x.answer || ''); const [edit, setEdit] = useState(!x.answer); const [busy, setBusy] = useState('');

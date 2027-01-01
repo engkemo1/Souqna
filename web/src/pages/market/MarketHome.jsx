@@ -51,7 +51,7 @@ function HeroStats({ stats = {}, lang }) {
   const { t } = useI18n();
   const items = [
     [Package, stats.products ? `+${new Intl.NumberFormat(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-US').format(stats.products)}` : '—', t('market.stat.products')],
-    [Banknote, lang === 'ar' ? 'عند الاستلام' : 'On delivery', lang === 'ar' ? 'ادفع بعد ما تجرّب' : 'Pay after you try'],
+    [Banknote, lang === 'ar' ? 'عند الاستلام' : 'On delivery', lang === 'ar' ? 'ادفع لما الطلب يوصلك' : 'Pay when it arrives'],
     [Truck, lang === 'ar' ? 'نفس اليوم' : 'Same day', lang === 'ar' ? 'توصيل داخل بنها' : 'Delivery in Banha'],
   ];
   return (

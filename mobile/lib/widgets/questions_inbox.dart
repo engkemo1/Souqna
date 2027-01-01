@@ -7,7 +7,7 @@ import 'app_chrome.dart';
 import 'app_states.dart';
 import 'net_image.dart';
 
-const _quick = ['متوفر يا فندم، اطلبه دلوقتي.', 'المقاس مظبوط، خد مقاسك العادي.', 'الخامة مابتشفّش.', 'تقدر تقيسه قدام المندوب قبل ما تدفع.'];
+const _quick = ['متوفر يا فندم، اطلبه دلوقتي.', 'المقاس مظبوط، خد مقاسك العادي.', 'الخامة مابتشفّش.', 'لو إنت في بنها، تقدر تقيسه قدام المندوب قبل ما تدفع.'];
 
 /// «أسئلة العملاء»: one inbox for the shop and, with every shop in it, for the team.
 class QuestionsInbox extends StatefulWidget {

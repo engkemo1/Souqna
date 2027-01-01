@@ -21,4 +21,13 @@ test('rows: in stock, with a photo, no more than three of a shop first, nothing 
   assert.equal(row.items.length, 6); assert.equal(row.items.slice(0, 4).filter((p) => p.store.slug === 'bb').length, 1, 'the second shop is not buried'); assert.ok(!row.items.some((p) => /لانجيري|خلصت/.test(p.name.ar))); assert.equal(r.rows.length, 1, 'rows with little are not shown');
   assert.equal((await get('/api/occasions/ramadan?max=500')).body.rows[0].items.length, 5); assert.equal((await get('/api/occasions/ramadan?max=7')).body.max, 0); assert.equal((await get('/api/occasions/xmas')).status, 404);
 });
+test('the feast is in spring: light clothes come instead of winter ones, and gifts are taken in turns', async () => {
+  const u = q.get('SELECT id FROM users').id; const m = q.get('SELECT id FROM media').id; const s = insert('stores', { owner_id: u, slug: 'cc', code: 'CC', name_ar: 'cc', name_en: 'cc', status: 'active' }); let n = 0;
+  const add = (department, name) => { n += 1; const id = insert('products', { store_id: s, slug: `w-${n}`, name_ar: name, name_en: name, price: 100, status: 'active', track_stock: 0, department }); insert('product_media', { product_id: id, media_id: m, position: 0, is_primary: 1 }); };
+  for (let i = 0; i < 6; i += 1) { add('kids_boys', `طقم أولادي ${i}`); add('kids_boys', `جاكيت مبطن ${i}`); } add('shoes', 'حذاء كلاسيك'); add('shoes', 'هاف بوت'); add('shoes', 'شبشب');
+  for (let i = 0; i < 4; i += 1) { add('perfumes', `برفان ${i}`); add('perfumes', `اسبراي ${i}`); add('women_bags', `شنطة ${i}`); }
+  const eid = (await get('/api/occasions/eid')).body; const boys = eid.rows.find((r) => r.key === 'boys').items.map((p) => p.name.ar); assert.equal(boys.length, 6); assert.ok(!boys.some((x) => /جاكيت/.test(x)));
+  assert.deepEqual(eid.rows.find((r) => r.key === 'shoes_men').items.at(-1).name.ar, 'هاف بوت', 'kept, last, when there is little else');
+  const gifts = (await get('/api/occasions/ramadan')).body.rows.find((r) => r.key === 'gifts').items.map((p) => p.name.ar); assert.match(gifts[0], /برفان/); assert.match(gifts[1], /شنطة/); assert.ok(!gifts.some((x) => /اسبراي/.test(x)));
+});
 function mediaRow() { const cols = q.all("SELECT name, type, \"notnull\" AS nn, dflt_value AS d, pk FROM pragma_table_info('media')"); return Object.fromEntries(cols.filter((c) => c.nn && c.d == null && !c.pk).map((c) => [c.name, /INT|REAL/i.test(c.type) ? 100 : '[]'])); }

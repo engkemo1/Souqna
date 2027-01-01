@@ -15,7 +15,7 @@ class AboutScreen extends StatelessWidget {
 
   static const _why = <(IconData, String, String)>[
     (LucideIcons.store, 'محلات حقيقية', 'كل محل ليه صفحته ومنتجاته، وبتتعامل مع ناس تعرفهم.'),
-    (LucideIcons.banknote, 'ادفع عند الاستلام', 'مفيش دفع مقدم. تستلم وتجرّب وبعدين تدفع.'),
+    (LucideIcons.banknote, 'ادفع عند الاستلام', 'مفيش دفع مقدم. وفي بنها تقيس قدام المندوب وبعدين تدفع.'),
     (LucideIcons.truck, 'توصيل لحد البيت', 'بنوصّل طلبك لحد باب البيت.'),
   ];
   static const _how = <(IconData, String, String)>[
