@@ -109,11 +109,12 @@ export async function screenshotPhoto(buffer) {
 
 /** Returns [{ key, buffer }] — JPEG buffers, already rotated by EXIF. */
 /** `detect` (optional): async (jpegBuffer) => [l,t,r,b] | null — a person detector used only when the background heuristic cannot find the subject. It may throw; that falls back to the heuristic result. */
-export async function cropRegions(buffer, { detect } = {}) {
+export async function cropRegions(buffer, { detect, single = false } = {}) {
   const rotated = await sharp(buffer).rotate().flatten({ background: '#ffffff' }).jpeg({ quality: 90 }).toBuffer();
   let { width, height } = await sharp(rotated).metadata();
   let base = rotated;
   let keys = regionKeysFor(width, height);
+  if (single && height / width < 1.5) return [{ key: 'full', buffer: rotated }]; // one piece, already cut out: the slices would only show parts of it
   // A standing person inside a wide/roomy frame: work on the person, not on the empty backdrop around them.
   let box = await subjectBox(rotated).catch(() => null);
   if (!box && typeof detect === 'function') box = await Promise.resolve().then(() => detect(rotated)).catch(() => null);

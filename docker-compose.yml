@@ -20,6 +20,9 @@ services:
         APP_VERSION: ${APP_VERSION:-1.0.0}
     image: twist-store:latest
     restart: unless-stopped
+    # The image is built on this same machine: while it builds, the running site is served first and the build takes what is left
+    # (a deploy used to freeze the site for 10-20 s at a time). A weight, not a limit: it does nothing when the machine is free.
+    cpu_shares: 20480
     env_file: .env
     environment:
       NODE_ENV: production

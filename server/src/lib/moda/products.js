@@ -329,28 +329,45 @@ export function enrichProduct(row, K = loadKnowledge()) {
   const inferredFormality = key ? inferFormality(key, name, desc, K) : null;
   const requestedFormality = owner ?? (isFrenchCuff(key, name, desc) ? Math.max(inferredFormality ?? 0, 5) : inferredFormality);
   const formality = key && requestedFormality != null ? Math.max(range[0], Math.min(range[1], requestedFormality)) : requestedFormality;
-  const inStock = row.track_stock === 0 || row.track_stock === false ? true : Number(row.stock ?? 1) > 0;
+  const inStock = stockOf(row);
   const materials = fabricTokens(K, `${name} ${desc}`);
   const isSleeveless = hasAny(K, name, ['بدون اكمام', 'بدون كم', 'sleeveless', 'مكشوف', 'strapless', 'تانك', 'tank', 'كروب', 'crop top', 'camisole', 'كاميسول', 'حمالات', 'حمالة', 'ستراب']);
   return {
     ...row, key, notFashion, typeConflict, frenchCuff: isFrenchCuff(key, name, desc), ...dataChecks(row, K, key), headKey: (() => { const h = inferKey(String(name).trim().split(/\s+/)[0] || '', K); return h && h !== key && nearKeys(h, key) ? h : null; })(), minimalSneaker: isMinimalSneaker(key, name, colorKeysOf(row, K)), formality, gender: inferGender(row, key, K), colorKeys: colorKeysOf(row, K), materials, inStock,
-    sleeveless: isSleeveless, price: Number(row.price) || 0, popularity: Math.min(2.5, Number(row.sold_count || 0) / 24) + (Number(row.rating || 0) >= 4.3 ? 0.5 : 0),
+    sleeveless: isSleeveless, price: Number(row.price) || 0, popularity: popularityOf(row),
   };
 }
 
-// كاش بين الطلبات: نفس الصف (نفس القيم بالظبط) مايتحللش تاني. أي تعديل في المنتج بيغيّر المفتاح.
+const stockOf = (row) => (row.track_stock === 0 || row.track_stock === false ? true : Number(row.stock ?? 1) > 0);
+const popularityOf = (row) => Math.min(2.5, Number(row.sold_count || 0) / 24) + (Number(row.rating || 0) >= 4.3 ? 0.5 : 0);
+// كاش بين الطلبات: نفس المنتج مايتحللش تاني. الأرقام اللي بتتغيّر مع كل زيارة أو بيعة (مشاهدات، مبيعات، مخزون، تقييم) مش جزء من المفتاح:
+// كانت كل زيارة لمنتج بتلغي تحليله، فالتسخين كل 10 دقايق كان بيحلل جزء كبير من الكتالوج من الأول والموقع واقف. الأرقام بتتحدّث على النتيجة الجاهزة.
+const LIVE_FIELDS = ['views', 'sold_count', 'rating', 'rating_count', 'stock', 'updated_at'];
+const LIVE = new Set(LIVE_FIELDS); const withoutLive = (k, v) => (LIVE.has(k) ? undefined : v);
 const ENRICH_CACHE = new Map(); let ENRICH_K = null;
-export function enrichAll(rows, K = loadKnowledge()) {
+function enrichOne(r, K) {
+  let key = null;
+  try { key = JSON.stringify(r, withoutLive); } catch { /* صف غريب: نحلله من غير كاش */ }
+  if (key === null) return enrichProduct(r, K);
+  let hit = ENRICH_CACHE.get(key);
+  if (hit && LIVE_FIELDS.every((f) => hit[f] === r[f])) return hit;
+  if (hit) { hit = { ...hit, inStock: stockOf(r), popularity: popularityOf(r) }; for (const f of LIVE_FIELDS) if (f in r) hit[f] = r[f]; } else hit = enrichProduct(r, K);
+  ENRICH_CACHE.set(key, hit);
+  return hit;
+}
+function readyCache(K) {
   if (ENRICH_K !== K) { ENRICH_CACHE.clear(); ENRICH_K = K; }
   if (ENRICH_CACHE.size > 20000) ENRICH_CACHE.clear();
-  return rows.map((r) => {
-    let key = null;
-    try { key = JSON.stringify(r); } catch { /* صف غريب: نحلله من غير كاش */ }
-    if (key === null) return enrichProduct(r, K);
-    const hit = ENRICH_CACHE.get(key);
-    if (hit) return hit;
-    const out = enrichProduct(r, K);
-    ENRICH_CACHE.set(key, out);
-    return out;
-  });
+}
+export function enrichAll(rows, K = loadKnowledge()) {
+  readyCache(K);
+  return rows.map((r) => enrichOne(r, K));
+}
+/** التسخين في الخلفية: نفس التحليل على دفعات صغيرة، والزوار بيعدّوا بين كل دفعة والتانية. */
+export async function enrichAllSoftly(rows, K = loadKnowledge(), sliceMs = 12) {
+  readyCache(K); let from = performance.now();
+  for (const r of rows) {
+    enrichOne(r, K);
+    if (performance.now() - from > sliceMs) { await new Promise((ok) => setTimeout(ok, 4)); from = performance.now(); }
+  }
 }

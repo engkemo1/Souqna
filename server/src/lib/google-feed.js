@@ -19,6 +19,7 @@ const BY_SECTION = [
   [/عنايه شخصيه|تجميل/, CARE],
   [/ساعات/, 'Apparel & Accessories > Jewelry > Watches'],
   [/نظارات/, `${ACC} > Sunglasses`],
+  [/استشوار|(^| )مكواه|سيشوار|فير شعر/, `${CARE} > Hair Care > Hair Styling Tools`],
   [/اكسسوارات شعر/, `${ACC} > Hair Accessories`],
   [/شنط|محافظ/, 'Apparel & Accessories > Handbags, Wallets & Cases > Handbags'],
   [/احذيه|كوتش|شباشب|صنادل|كلوجز|صابو|بوت|سنيكرز/, 'Apparel & Accessories > Shoes'],
@@ -28,11 +29,11 @@ const BY_SECTION = [
   [/^اكسسوارات/, ACC],
   [/لانجيري|بدل رقص/, CLOTHING], // left general on purpose
   [/حديثي الولاده|سلوبيت|سالوبيت/, `${CLOTHING} > Baby & Toddler Clothing`],
-  [/بيجام|ملابس بيت|نوم/, `${CLOTHING} > Sleepwear & Loungewear`],
+  [/بيجام|ملابس بيت|نوم|(^| )روب( |$)/, `${CLOTHING} > Sleepwear & Loungewear`],
   [/داخلي|شرابات/, `${CLOTHING} > Underwear & Socks`],
   [/عبايات|جلاليب|اسدال|صلاه/, `${CLOTHING} > Traditional & Ceremonial Clothing`],
   [/بدل/, `${CLOTHING} > Suits`],
-  [/سوت|ترنج|اطقم|طقم/, `${CLOTHING} > Outfit Sets`],
+  [/سوت|ترنج|(^| )تراك( |$)|اطقم|طقم/, `${CLOTHING} > Outfit Sets`],
   [/جاكيت|كوت|معاطف|بليزر|فيست/, `${CLOTHING} > Outerwear > Coats & Jackets`],
   [/^فساتين وجيبات/, CLOTHING],
   [/فساتين|فستان|دريس/, `${CLOTHING} > Dresses`],
@@ -73,7 +74,7 @@ const SAID = /حريمي|نسائي|محجبات|للبنات|رجالي|شبا�
 const plain = (s) => String(s || '').replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}\u{20E3}]/gu, ' ').replace(/\s+/g, ' ').trim(); // Google refuses symbols used to draw attention
 const COLOUR = /اسود|سودا|سوده|ابيض|بيضا|احمر|حمرا|ازرق|زرقا|اخضر|خضرا|اصفر|صفرا|كحلي|بيج|رمادي|رصاصي|بني( |$)|وردي|بمبي|بينك|فوشيا|موف|بنفسجي|نبيتي|زيتي|كاكي|هافان|جملي|اوف وايت|black|white|blue|red|green|beige/i; // the name already says a colour («سوداء»): no second one
 export function feedTitle(name, who, colors, worn) {
-  let t = plain(name) || String(name || '');
+  let t = (plain(name) || String(name || '')).replace(/كابتشو/g, 'كابيشو'); // a common misspelling of «hood»: a tracksuit written this way was refused as a drink
   if (worn && WHO_AR[who] && !SAID.test(fold(t))) t += ` ${WHO_AR[who]}`;
   if (worn && colors.length === 1 && !COLOUR.test(fold(t)) && !fold(t).includes(fold(colors[0]))) t += ` ${colors[0]}`;
   return t.length > 150 ? t.slice(0, 150).trimEnd() : t;
@@ -88,7 +89,8 @@ export function feedDescription({ text, title, store, section, colors, sizes }) 
 /** Everything above for one row: { title, description, category, gender, ageGroup, color, size }. */
 export function feedFacts({ name, text, audience, slug, sections, store, colors = [], sizes = [], fallbackCategory }) {
   let category = googleCategory(sections, fallbackCategory);
-  if (category === CLOTHING && !sections.some((s) => /لانجيري|بدل رقص|فساتين وجيبات/.test(fold(s)))) { // a general section («رجالي»): the first words of the name say what it is
+  if (/استشوار|سيشوار|(^| )مكواه/.test(fold(name))) category = googleCategory([name], category); // a hair tool filed under hair accessories
+  if (category === CLOTHING && !sections.some((s) => /لانجيري|بدل رقص/.test(fold(s)))) { // a general section («رجالي»): the first words of the name say what it is
     const byName = googleCategory([String(name || '').trim().split(/\s+/).slice(0, 2).join(' ')], CLOTHING); if (isWorn(byName)) category = byName;
   }
   const worn = isWorn(category); const baby = category === 'Baby & Toddler' || /Baby & Toddler/.test(category);

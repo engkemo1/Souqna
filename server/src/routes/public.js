@@ -59,7 +59,7 @@ import { variantAvailability } from '../lib/moda/smartlook.js';
 import { smartLookText, acceptSmartLook, isFormalAnchor, reviewLook, minimumPiecesForLook, SOFT_MIN_SCORE } from '../lib/moda/smartlook.js';
 import { visualGateConfig, visualOutfitCheck } from '../lib/moda/visualtags.js';
 import { activeStories, expireStories, bumpStory } from '../lib/stories.js';
-import { enrichAll as enrichModaRows } from '../lib/moda/products.js';
+import { enrichAll as enrichModaRows, enrichAllSoftly } from '../lib/moda/products.js';
 import { careForReply, withinBudget } from '../lib/moda/care.js';
 import { getModaPrompts } from '../lib/modaPrompts.js';
 import { AUDIENCE_KEYS } from '../lib/product-types.js';
@@ -765,12 +765,13 @@ r.post('/visual-search', photoUpload.single('file'), h(async (req, res) => {
   try { await sharp(req.file.buffer).resize(8, 8, { fit: 'inside' }).toBuffer(); }
   catch { throw new AppError(422, 'photo_unreadable', 'This photo format cannot be opened. Take a screenshot of it and upload that.'); }
   // «حدّد القطعة» in the app: the marked part as "left,top,right,bottom" fractions; the phone sends the same photo again and the cut is made here
-  let photo = req.file.buffer;
+  let photo = req.file.buffer; let marked = false;
   const box = String(req.body?.box || '').split(',').map(Number);
   if (box.length === 4 && box.every((v) => v >= 0 && v <= 1) && box[2] - box[0] >= 0.05 && box[3] - box[1] >= 0.05) {
     const { data, info } = await sharp(photo).rotate().toBuffer({ resolveWithObject: true });
     const left = Math.min(info.width - 1, Math.floor(box[0] * info.width)), top = Math.min(info.height - 1, Math.floor(box[1] * info.height));
     photo = await sharp(data).extract({ left, top, width: Math.max(1, Math.min(info.width - left, Math.round((box[2] - box[0]) * info.width))), height: Math.max(1, Math.min(info.height - top, Math.round((box[3] - box[1]) * info.height))) }).flatten({ background: '#ffffff' }).jpeg({ quality: 90 }).toBuffer();
+    marked = true;
   }
   if (!repeat) { hits.set(ip, [...recent, now]); if (samePhoto.size > 2000) samePhoto.clear(); samePhoto.set(photoId, now); }
   const department = String(req.body?.department || '').replace(/[^a-z0-9_]/g, '');
@@ -778,7 +779,7 @@ r.post('/visual-search', photoUpload.single('file'), h(async (req, res) => {
   let found;
   let timer;
   const busy = new Promise((_, reject) => { timer = setTimeout(() => reject(new VisualProviderError('Visual search is busy, please try again in a moment.')), 25_000); timer.unref?.(); });
-  try { found = await Promise.race([searchByImage(photo, { department, type, limit: 24 }), busy]); }
+  try { found = await Promise.race([searchByImage(photo, { department, type, limit: 24, marked }), busy]); }
   catch (e) {
     if (e instanceof VisualProviderError) throw new AppError(e.status, e.code, e.message);
     throw new AppError(422, 'invalid_image', 'This file is not a supported image.');
@@ -858,7 +859,7 @@ export function modaCatalogRows() {
     ORDER BY p.featured DESC, p.sold_count DESC, p.id DESC LIMIT 5000`);
 }
 // تسخين: تحليل المنتجات أول مرة تقيل (ثواني)، فنعمله مرة عند التشغيل وكل 10 دقايق، والطلبات بتلاقيه جاهز في الكاش.
-const warmModa = () => { try { enrichModaRows(modaCatalogRows(), loadModaKnowledge()); } catch { /* مش حرج */ } };
+const warmModa = () => { try { enrichAllSoftly(modaCatalogRows(), loadModaKnowledge()).catch(() => { /* مش حرج */ }); } catch { /* مش حرج */ } };
 setTimeout(warmModa, 4000).unref?.();
 setInterval(warmModa, 10 * 60 * 1000).unref?.();
 function modaClientResponse(result) {

@@ -16,6 +16,10 @@ const rows = [ // name, sections, the shop's audience → gender, age, end of th
   ['سالوبيت بيبي نجوم✨', ['سلوبيت أطفال'], null, 'unisex', 'kids', 'Baby & Toddler Clothing', 'سالوبيت بيبي نجوم'],
   ['طاقية سوداء كلاسيك', ['إكسسوارات', 'حريمي'], 'unisex', 'unisex', 'adult', 'Clothing Accessories', 'طاقية سوداء كلاسيك'],
   ['جاكيت واقي رياح', ['رجالي'], 'men', 'male', 'adult', 'Coats & Jackets', 'جاكيت واقي رياح رجالي'],
+  ['فستان بناتي منقط', ['فساتين وجيبات بناتي', 'أطفال ورضع'], null, 'female', 'kids', 'Dresses', 'فستان بناتي منقط'],
+  ['تراك انديه مستورد', ['ملابس رياضية رجالي'], 'men', 'male', 'adult', 'Outfit Sets', 'تراك انديه مستورد رجالي'],
+  ['استشوار في جي ار', ['إكسسوارات شعر'], null, null, null, 'Hair Styling Tools', 'استشوار في جي ار'],
+  ['ترنج كابتشو رجالي', ['سوت وترنجات'], 'men', 'male', 'adult', 'Outfit Sets', 'ترنج كابيشو رجالي'],
   ['لانجيري سهرة قصير', ['لانجيري وبدل رقص', 'حريمي'], 'women', 'female', 'adult', 'Clothing', 'لانجيري سهرة قصير حريمي'],
 ];
 test('google feed: who it is for, category and title are filled only from what the shop wrote', () => {

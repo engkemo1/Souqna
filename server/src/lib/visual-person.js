@@ -9,6 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
 import { restoreModel, uploadModel } from './visual-model-store.js';
+import { SEPARATE, askHelper } from './visual-helper.js';
 
 const MODEL_ID = process.env.VISUAL_PERSON_MODEL || 'Xenova/yolos-tiny';
 const ENABLED = process.env.VISUAL_PERSON_DETECT !== '0';
@@ -57,6 +58,7 @@ export function pickPerson(detections, { minScore = 0.6, minArea = 0.05 } = {}) 
 /** → [left, top, right, bottom] fractions of the (EXIF-rotated) photo, or null (no person / model unavailable). Never throws. */
 export async function detectPerson(buffer) {
   try {
+    if (SEPARATE) return ENABLED ? await askHelper('person', buffer) : null;
     if (!(await ready())) return null;
     const jpeg = await sharp(buffer).rotate().resize(640, 640, { fit: 'inside', withoutEnlargement: true }).flatten({ background: '#ffffff' }).jpeg({ quality: 88 }).toBuffer();
     return await serial(async () => {

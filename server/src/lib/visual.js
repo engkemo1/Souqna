@@ -228,7 +228,7 @@ export function primeFamilies(batch = 25) {
 }
 export function startVisualIndexer() {
   setTimeout(() => primeFamilies(), 2000).unref?.();
-  if (visualSettings().model === 'clip') clipReady().then(() => triggerReindex(1000)).catch(() => {}); // load the model in the background
+  if (visualSettings().model === 'clip') clipReady().then(() => { warmVisual(); triggerReindex(1000); }).catch(() => {}); // load the model in the background
   triggerReindex(3000);
   setInterval(() => triggerReindex(0), 10 * 60 * 1000).unref?.();
 }
@@ -276,12 +276,13 @@ export async function protosFor(model, cat) {
 const seenPhotos = new Map(); // sha1 → { at, model, regions }
 const SEEN_TTL = 15 * 60e3, SEEN_MAX = 80;
 export const photoKey = (buffer) => crypto.createHash('sha1').update(buffer).digest('hex');
-async function photoRegions(buffer, model) {
-  const key = photoKey(buffer); const hit = seenPhotos.get(key);
+/** `marked`: the shopper already cut out the piece («حدّد القطعة»), so nobody has to be looked for; only a tall cut may still hold an outfit. */
+async function photoRegions(buffer, model, marked = false) {
+  const key = photoKey(buffer) + (marked ? ':m' : ''); const hit = seenPhotos.get(key);
   if (hit && hit.model === model && Date.now() - hit.at < SEEN_TTL) return hit.regions;
   const photo = (await screenshotPhoto(buffer).catch(() => null)) || buffer;
   const regions = [];
-  for (const crop of await cropRegions(photo, { detect: detectPerson })) regions.push({ key: crop.key, vec: normalize(await clipEmbedImage(crop.buffer)), hist: await colorDescriptor(crop.buffer) });
+  for (const crop of await cropRegions(photo, { detect: marked ? null : detectPerson, single: marked })) regions.push({ key: crop.key, vec: normalize(await clipEmbedImage(crop.buffer)), hist: await colorDescriptor(crop.buffer) });
   if (seenPhotos.size >= SEEN_MAX) seenPhotos.delete(seenPhotos.keys().next().value);
   seenPhotos.set(key, { at: Date.now(), model, regions });
   return regions;
@@ -298,7 +299,9 @@ export function warmVisual() {
       await primeFamilies();
       const cat = loadCatalog(CLIP_MODEL_NAME);
       await protosFor(CLIP_MODEL_NAME, cat);
-      await clipEmbedImage(await sharp({ create: { width: 64, height: 64, channels: 3, background: '#cccccc' } }).jpeg().toBuffer());
+      const blank = await sharp({ create: { width: 64, height: 64, channels: 3, background: '#cccccc' } }).jpeg().toBuffer();
+      await clipEmbedImage(blank);
+      await detectPerson(blank); // loads the second model too: the first shopper after a restart used to wait for it (26 s, then an error)
     } catch (e) { console.error('[visual] warm-up failed:', e.message); }
   });
 }
@@ -318,7 +321,7 @@ const floorOf = (settings, model) => (model === CLIP_MODEL_NAME ? settings.minSi
  * With `type`: only that family. A group with no item above the quality gate simply has an empty `items` list —
  * nothing weak is ever added as filler; the UI offers a sourcing request instead.
  */
-export async function searchByImage(buffer, { department = '', type = '', limit = 24, _model, _floor, _excludeSlot, _expectId } = {}) {
+export async function searchByImage(buffer, { department = '', type = '', limit = 24, _model, _floor, _excludeSlot, _expectId, marked = false } = {}) {
   if (type && !visualTypeOptions().some((candidate) => candidate.key === type)) throw new VisualProviderError('Unknown item type.', 422);
   const settings = visualSettings();
   const model = _model || await activeModel();
@@ -332,7 +335,7 @@ export async function searchByImage(buffer, { department = '', type = '', limit 
   let regions;
   if (isClip) {
     try {
-      regions = await photoRegions(buffer, model);
+      regions = await photoRegions(buffer, model, marked);
     } catch (e) {
       // CLIP failed on this photo (model error / out of memory): answer with the colour model instead of failing the customer
       if (!_model) { console.error('[visual] CLIP failed, using colour model:', e.message); return searchByImage(buffer, { department, type, limit, _model: 'color-v1' }); }

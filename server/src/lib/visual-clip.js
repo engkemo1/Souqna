@@ -14,6 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
 import { restoreModel, uploadModel } from './visual-model-store.js';
+import { SEPARATE, askHelper, onHelperGone } from './visual-helper.js';
 
 const MODEL_ID = process.env.VISUAL_CLIP_MODEL || 'Xenova/clip-vit-base-patch32';
 const RETRY_AFTER_MS = 10 * 60 * 1000;
@@ -97,7 +98,32 @@ export function createClip(modelId, { r2 = true, cacheDir = process.env.MODEL_CA
 }
 
 /* ---- the production instance (model chosen by VISUAL_CLIP_MODEL) ---- */
-const main = createClip(MODEL_ID);
+const LOAD_MS = 10 * 60e3; // the very first start also downloads the model
+/** The same calls as createClip(), answered by the separate process. */
+function remoteClip(modelId) {
+  const idle = () => ({ model: modelId, loaded: false, loading: false, error: null, dtypes: null });
+  let status = idle(); let loading = null; let failedAt = 0;
+  onHelperGone((why) => { status = { ...idle(), error: status.loaded ? null : why }; });
+  const api = {
+    name: `clip:${modelId}`,
+    async ready() {
+      if (status.loaded) return true;
+      if (failedAt && Date.now() - failedAt < RETRY_AFTER_MS) return false;
+      if (!loading) {
+        status = { ...status, loading: true };
+        loading = askHelper('ready', null, LOAD_MS).then((s) => { status = s; }, (e) => { status = { ...idle(), error: e.message }; console.error('[visual] photo helper:', e.message); })
+          .finally(() => { failedAt = status.loaded ? 0 : Date.now(); loading = null; });
+      }
+      await loading;
+      return status.loaded;
+    },
+    status: () => status,
+    async embedImage(buffer) { if (!(await api.ready())) throw new Error('CLIP model is not available'); return askHelper('image', buffer); },
+    async embedTexts(texts) { if (!(await api.ready())) throw new Error('CLIP model is not available'); return askHelper('texts', texts); },
+  };
+  return api;
+}
+const main = SEPARATE ? remoteClip(MODEL_ID) : createClip(MODEL_ID);
 export const CLIP_MODEL_NAME = main.name;
 export const clipReady = () => main.ready();
 export const clipStatus = () => main.status();
