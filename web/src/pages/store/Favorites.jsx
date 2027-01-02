@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Heart } from 'lucide-react';
 import { useStore, sp } from '../../lib/store.jsx';
 import { useApi } from '../../lib/hooks.js';
 import { useI18n } from '../../lib/i18n.jsx';
@@ -27,7 +26,7 @@ export default function Favorites() {
         {favs.count > 0 && <span className="text-sm text-muted">{t('common.items', { n: favs.count })}</span>}
       </div>
       {!ids ? (
-        <EmptyState icon={Heart} title={t('fav.empty')} body={t('fav.emptyBody')} action={<Button to={sp(store.slug, 'shop')}>{t('cart.startShopping')}</Button>} />
+        <EmptyState art="favorites" title={t('fav.empty')} body={t('fav.emptyBody')} action={<Button to={sp(store.slug, 'shop')}>{t('cart.startShopping')}</Button>} />
       ) : error ? <ErrorState error={error} onRetry={reload} /> : loading && !data ? (
         <ProductGrid>{Array.from({ length: Math.min(4, favs.count) }, (_, i) => <ProductCardSkeleton key={i} />)}</ProductGrid>
       ) : (

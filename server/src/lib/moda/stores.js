@@ -2,7 +2,7 @@
 import { norm, skeleton } from './text.js';
 
 const strip = (s) => String(s).split(' ').map((w) => (w.length > 3 ? w.replace(/^ال/, '') : w)).join(' ').trim();
-export const GENERIC = new Set(['ستايل', 'ستور', 'شوب', 'فاشن', 'مول', 'كلوثز', 'wear', 'style', 'store', 'shop', 'fashion', 'clothes', 'stores', 'ملابس', 'لبس', 'محل', 'متجر', 'بيت', 'عالم', 'house', 'world', 'collection', 'brand', 'man', 'men', 'women', 'kids', 'design', 'بنها', 'banha', 'benha', 'bnha', 'بنهه', 'مصر', 'egypt', 'القاهره', 'cairo']);
+export const GENERIC = new Set(['ستور', 'استور', 'stor', 'ستايل', 'ستور', 'شوب', 'فاشن', 'مول', 'كلوثز', 'wear', 'style', 'store', 'shop', 'fashion', 'clothes', 'stores', 'ملابس', 'لبس', 'محل', 'متجر', 'بيت', 'عالم', 'house', 'world', 'collection', 'brand', 'man', 'men', 'women', 'kids', 'design', 'بنها', 'banha', 'benha', 'bnha', 'بنهه', 'مصر', 'egypt', 'القاهره', 'cairo']);
 
 // كلمات أشخاص/ألوان/ملابس عامة: عمرها ما تطابق اسم محل (مثلاً «بنت» ≠ Bonita)
 const NOT_STORE = new Set(norm('بنت بنات ولد ولاد راجل رجل رجاله ست ستات واحده واحد حد انا هي هو طفل اطفال عيل عيله بيبي بنوته صبي شاب شابه سيده سيدات انسه اسمر اسود ابيض احمر اصفر اخضر ازرق بيج بني رمادي وردي بنفسجي برتقالي دهبي فضي كحلي نبيتي بدله طقم فستان قميص بنطلون جاكيت حذاء جزمه شنطه girl boy man men woman women lady ladies kid kids black white red blue green brown beige pink grey gray yellow orange purple navy gold silver dark light dress suit shirt pants').split(' '));

@@ -11,6 +11,24 @@ export const GROUP_ORDER = [...GROUPS.map((g) => g.key), 'other'];
 /** One tap for who does not know where to begin; every line can be changed. */
 export const STARTER = [['home', 'بيجامات', 6], ['home', 'قمصان نوم', 6], ['home', 'روب', 2], ['home', 'لبس داخلي', 12], ['out', 'فساتين خروج', 3], ['out', 'بلوزات', 6], ['out', 'أحذية', 4], ['linen', 'أطقم ملايات', 6], ['linen', 'فوط', 12], ['linen', 'لحاف', 2]];
 
+const GROUP_OF = new Map(GROUPS.flatMap((g) => g.items.map(([name]) => [name, g.key])));
+/**
+ * What she wrote, as a list: a line (or a comma) for each thing, with its number first if she gave one («6 بيجامات», «لحاف», «- 12 فوطة»).
+ * Only a number at the start is a count: «لبس مقاس 40» is one thing. The app reads it the same way (models/bride.dart).
+ */
+export function readList(text) {
+  const out = [];
+  for (const raw of String(text || '').replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 0x0660).split(/[\n،,]+/)) {
+    const line = raw.trim().replace(/^(?:[-•*–]+|\d{1,2}\s*[.)-])\s*/, '');
+    const m = /^(\d{1,3})\s*[x×]?\s+(.{2,})$/.exec(line); const name = (m ? m[2] : line).trim();
+    if (name.length < 2) continue;
+    const qty = m ? Math.min(500, Math.max(1, Number(m[1]))) : 1; const short = name.slice(0, 80).trim(); const same = out.find((i) => i.name === short);
+    if (same) same.qty = Math.min(500, same.qty + qty); else out.push({ name: short, qty, group: GROUP_OF.get(short) || 'other', note: name.slice(80, 280).trim() });
+  }
+  return out.slice(0, 120);
+}
+export const writeList = (items) => items.map((i) => `${i.qty > 1 ? `${i.qty} ` : ''}${i.name}${i.note ? ` ${i.note}` : ''}`).join('\n');
+
 export const BRIDE_STATUS_AR = { new: 'وصلنا طلبك', preparing: 'بنجهّزلك الاختيارات', ready: 'الاختيارات جاهزة، اختاري', confirmed: 'وصلتنا اختياراتك', buying: 'بنجهّز جهازك', delivered: 'جهازك وصل', cancelled: 'ملغي' };
 export const BRIDE_STEPS = ['الطلب وصل', 'الاختيارات', 'اخترتي', 'بيتجهّز', 'وصل'];
 export const brideStep = (s) => ({ new: 0, preparing: 0, ready: 1, confirmed: 2, buying: 3, delivered: 4 })[s] ?? 0;

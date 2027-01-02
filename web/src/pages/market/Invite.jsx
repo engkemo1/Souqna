@@ -1,3 +1,4 @@
+import { EmptyState } from '../../components/ui/States.jsx';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useBuyer } from '../../lib/buyer.jsx';
@@ -146,7 +147,7 @@ export default function Invite() {
   return (
     <div className="min-h-dvh"><MarketHeader />
       <main className="container max-w-xl py-8 sm:py-12">
-        {cfg === undefined ? <p className="text-muted">لحظة...</p> : !cfg.on ? <p className="rounded-2xl bg-secondary p-5 text-center">الدعوات مش شغالة دلوقتي. جرّب تاني قريب.</p> : ref ? <Friend code={ref} cfg={cfg} /> : <Inviter cfg={cfg} />}
+        {cfg === undefined ? <p className="text-muted">لحظة...</p> : !cfg.on ? <EmptyState art="coupon" title="الدعوات مش شغالة دلوقتي" body="هترجع قريب. لحد ما ترجع، شوف عروض المحلات." action={<Button to="/search">اكتشف المنتجات</Button>} /> : ref ? <Friend code={ref} cfg={cfg} /> : <Inviter cfg={cfg} />}
       </main>
     </div>
   );

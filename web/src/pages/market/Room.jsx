@@ -1,3 +1,4 @@
+import { EmptyState } from '../../components/ui/States.jsx';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Check, CheckCircle2, Circle, CircleDot, Clock, Copy, Link2, Share2 } from 'lucide-react';
@@ -107,7 +108,7 @@ function Create() {
     catch (e) { setErr(errText(e)); } finally { setBusy(false); }
   };
   if (cfg === undefined) return <p className="text-muted">لحظة...</p>;
-  if (!cfg.on) return <p className="rounded-2xl bg-secondary p-5 text-center">غرفة الصحاب مش شغالة دلوقتي. جرّب تاني قريب.</p>;
+  if (!cfg.on) return <EmptyState art="friends" title="غرفة الصحاب مش شغالة دلوقتي" body="هترجع قريب. تقدر تطلب عادي والتوصيل لحد بابك." action={<Button to="/search">اكتشف المنتجات</Button>} />;
   const tiers = cfg.tiers || [];
   const steps = [['1', 'افتح غرفة لمنطقتك'], ['2', 'شارك الرابط على واتساب'], ['3', 'الكل يوفر في التوصيل']];
   return (
@@ -165,7 +166,7 @@ function View({ code }) {
     try { const r = await api(`/growth/rooms/${encodeURIComponent(code)}/${path}`, { method: 'POST', body: {} }); setRoom(r.room); }
     catch (e) { toast({ title: errText(e), tone: 'error' }); } finally { setBusy(false); }
   };
-  if (err && !room) return <p role="alert" className="rounded-2xl bg-secondary p-5 text-center">{err}</p>;
+  if (err && !room) return <div role="alert"><EmptyState art="expired" title={err} body="اطلب من صاحبك يبعتلك الرابط تاني، أو افتح غرفة جديدة." action={<Button to="/room">افتح غرفة</Button>} /></div>;
   if (!room) return <p className="text-muted">لحظة...</p>;
 
   const link = `${window.location.origin}/room/${room.code}`;

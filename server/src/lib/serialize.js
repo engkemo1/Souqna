@@ -10,6 +10,15 @@ import { cardPricing } from './sale-campaigns.js';
 import { buyersFit } from './fit-votes.js';
 import { storeNearBanha } from './banhaZone.js';
 
+const LETTERS = ['XXXS', 'XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL', '4XL', '5XL', '6XL', '7XL', '8XL'];
+const SAME = { '2XL': 'XXL', XXXL: '3XL', XXXXL: '4XL', XXXXXL: '5XL' };
+/** Smallest first, whatever order the shop typed them in: letters, then plain numbers. A list with anything else in it (ages, ranges, «فري سايز») stays as the shop wrote it. */
+export function orderSizes(list) {
+  const rank = (v) => { const s = String(v).trim().toUpperCase(); const i = LETTERS.indexOf(SAME[s] || s); return i >= 0 ? i : /^\d{1,3}(\.\d)?$/.test(s) ? 100 + Number(s) : null; };
+  if (!Array.isArray(list) || list.some((v) => rank(v) == null)) return list;
+  return [...list].sort((a, b) => rank(a) - rank(b));
+}
+
 export const bi = (row, field) => ({ ar: row[`${field}_ar`] ?? '', en: row[`${field}_en`] ?? '' });
 
 /** Store rating comes only from genuinely published reviews. The stored stores.rating / rating_count columns can hold seed or stale values, so they are never shown. */
@@ -126,7 +135,7 @@ export function serializeCards(rows) {
       image: images[0] || null,
       hoverImage: images[1] || null,
       colors: mergeColors(json(p.colors_json, []), vc.get(p.id) || []),
-      sizes: json(p.sizes_json, []), // shown on the product card so shoppers see the sizes before opening it
+      sizes: orderSizes(json(p.sizes_json, [])), // shown on the product card so shoppers see the sizes before opening it
       isNew: isNew(p),
       noReturn: !!p.no_return,
       stock: stockStatus(p),
@@ -161,7 +170,7 @@ export function serializeProductDetail(p) {
     barcode: p.barcode || null,
     department: p.department || null,
     media,
-    sizes: (() => { const d = json(p.sizes_json, []); const seen = new Set(d.map(String)); for (const v of variants) if (v.size && !seen.has(String(v.size))) { seen.add(String(v.size)); d.push(v.size); } return d; })(), // sizes the variants carry but the declared list forgot (e.g. an age set by the age script) still show
+    sizes: (() => { const d = json(p.sizes_json, []); const seen = new Set(d.map(String)); for (const v of variants) if (v.size && !seen.has(String(v.size))) { seen.add(String(v.size)); d.push(v.size); } return orderSizes(d); })(), // sizes the variants carry but the declared list forgot (e.g. an age set by the age script) still show
     variants,
     trackStock: !!p.track_stock,
     stockCount: p.stock,

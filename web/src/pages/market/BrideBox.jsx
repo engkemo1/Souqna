@@ -10,7 +10,7 @@ import Button from '../../components/ui/Button.jsx';
 import Skeleton from '../../components/ui/Skeleton.jsx';
 import Sheet from '../../components/ui/Sheet.jsx';
 import { Field, Input, Select, Textarea } from '../../components/ui/Field.jsx';
-import { ErrorState, errorMessage } from '../../components/ui/States.jsx';
+import { EmptyState, ErrorState, errorMessage } from '../../components/ui/States.jsx';
 import { useToast } from '../../components/ui/Toast.jsx';
 import { cx } from '../../components/ui/cx.js';
 import { SALES_WHATSAPP } from '../../config/contact.js';
@@ -101,7 +101,7 @@ export default function BrideBox() {
   const act = async (sub, body, done) => { writing.current += 1; try { mutate(await api(`${path}${sub}`, { method: 'POST', body })); if (done) toast({ title: done }); return true; } catch (e) { toast({ tone: 'error', title: e.code === 'bride_closed' ? 'اختياراتك اتأكدت. ابعتيلنا رسالة لو عاوزة تغيّري.' : errorMessage(t, e) }); reload(); return false; } finally { writing.current -= 1; } };
   const pick = async (o, qty) => { if (busy === o.id) return; setBusy(o.id); await act('/pick', { option: o.id, qty }); setBusy(''); };
   const groups = useMemo(() => { if (!x) return []; const show = (it) => (filter === 'todo' ? it.options.length > 0 && !pickedOf(it) : filter === 'done' ? pickedOf(it) > 0 : true); return GROUP_ORDER.map((k) => [k, x.items.filter((i) => i.group === k && show(i))]).filter(([, l]) => l.length); }, [x, filter]);
-  if (error && !x) return <CustomShell back="/jihaz" backLabel="جهاز العروسة">{error.status === 404 ? <Card className="text-center"><p className="font-semibold">الصفحة دي مش موجودة</p><Button className="mt-4" to="/jihaz">اعملي جهازك</Button></Card> : <ErrorState error={error} onRetry={reload} compact />}</CustomShell>;
+  if (error && !x) return <CustomShell back="/jihaz" backLabel="جهاز العروسة">{error.status === 404 ? <EmptyState title="الصفحة دي مش موجودة" body="اتأكدي إن اللينك كامل." action={<Button to="/jihaz">اعملي جهازك</Button>} /> : <ErrorState error={error} onRetry={reload} compact />}</CustomShell>;
   if (!x) return <CustomShell back="/jihaz" backLabel="جهاز العروسة"><Skeleton className="h-80 w-full rounded-3xl" /></CustomShell>;
   const todo = x.items.filter((i) => i.options.length && !pickedOf(i)).length; const bar = x.status === 'ready' && x.total > 0; const chosen = x.items.filter((i) => pickedOf(i));
   const share = async () => { const r = await shareLink({ title: 'جهازي', text: 'شوفي معايا اختيارات جهازي:', url: `${window.location.origin}${path}` }); if (r === 'copied') toast({ title: 'اللينك اتنسخ' }); };

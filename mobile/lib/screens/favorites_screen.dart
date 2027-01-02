@@ -132,7 +132,7 @@ class _FavRow extends StatelessWidget {
                             decoration: BoxDecoration(color: kSale, borderRadius: BorderRadius.circular(8)),
                             child: Padding(
                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                              child: Text('-${product.discount}%', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
+                              child: Text('-${product.discount}%', textDirection: TextDirection.ltr, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
                             ),
                           ),
                         ),

@@ -1,6 +1,8 @@
+import PageHero from '../../components/market/PageHero.jsx';
+import Art from '../../components/ui/Art.jsx';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { PackageSearch, CheckCircle2, Copy, Share2, Pencil, XCircle, MessageCircle, ChevronLeft } from 'lucide-react';
+import { CheckCircle2, Copy, Share2, Pencil, XCircle, MessageCircle, ChevronLeft } from 'lucide-react';
 import { api } from '../../lib/api.js';
 import { useApi } from '../../lib/hooks.js';
 import { useI18n } from '../../lib/i18n.jsx';
@@ -119,10 +121,7 @@ function Lookup() {
   const TABS = [['all', L('الكل', 'All')], ['active', L('جاري', 'In progress')], ['delivered', L('اتسلّم', 'Delivered')], ['cancelled', L('ملغي', 'Cancelled')]];
   return (
     <Shell>
-      <div className="flex items-center gap-3">
-        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-secondary text-brand"><PackageSearch className="h-6 w-6" /></span>
-        <div><h1 className="font-display text-2xl font-bold sm:text-3xl">{L('طلباتي', 'My orders')}</h1><p className="text-sm text-muted">{L('كل طلباتك من الجهاز ده، من غير حساب.', 'All orders from this device, no account needed.')}</p></div>
-      </div>
+      <PageHero tone="sky" art="track" title={L('طلباتي', 'My orders')} sub={L('اعرف طلبك وصل فين. كل طلباتك من الجهاز ده، من غير حساب.', 'See where your order is. All orders from this device, no account needed.')} />
       {orders && orders.some((o) => !['cancelled', 'delivered'].includes(o.status)) && <OrderPushBanner tokens={orders.map((o) => o.token)} className="mt-5" />}
       {orders && orders.length > 0 && (
         <div className="mt-5 flex gap-2 overflow-x-auto pb-1" role="tablist">
@@ -131,7 +130,7 @@ function Lookup() {
       )}
       <div className="mt-4 space-y-4">
         {!orders ? <><Skeleton className="h-40 w-full rounded-3xl" /><Skeleton className="h-40 w-full rounded-3xl" /></>
-          : !orders.length ? <div className="rounded-3xl border border-line bg-elevated p-6 text-center"><p className="font-semibold">{L('لسه مفيش طلبات على الجهاز ده', 'No orders on this device yet')}</p><p className="mt-1 text-sm text-muted">{L('لو طلبت من جهاز تاني، دوّر على طلبك برقم الطلب والموبايل تحت.', 'If you ordered from another device, find it below with the order number and phone.')}</p><Button className="mt-4" to="/">{L('ابدأ التسوق', 'Start shopping')}</Button></div>
+          : !orders.length ? <div className="rounded-3xl border border-line bg-elevated p-6 text-center"><Art name="orders" className="mx-auto mb-3 h-32 w-40" /><p className="font-semibold">{L('لسه مفيش طلبات على الجهاز ده', 'No orders on this device yet')}</p><p className="mt-1 text-sm text-muted">{L('لو طلبت من جهاز تاني، دوّر على طلبك برقم الطلب والموبايل تحت.', 'If you ordered from another device, find it below with the order number and phone.')}</p><Button className="mt-4" to="/">{L('ابدأ التسوق', 'Start shopping')}</Button></div>
           : !shown.length ? <p className="rounded-2xl border border-dashed border-line p-6 text-center text-sm text-muted">{L('مفيش طلبات في القسم ده.', 'No orders in this section.')}</p>
           : shown.map((g) => {
             const first = g[0]; const multi = g.length > 1 && first.deliveryGroupTotal != null;

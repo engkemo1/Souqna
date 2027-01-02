@@ -568,6 +568,11 @@ class _SearchScreenState extends State<SearchScreen> {
                     if (head.store != null) _storeCard(head.store!),
                     if (head.didYouMean != null) _didYouMean(head.didYouMean!),
                     Text('${head.total} منتج', style: const TextStyle(color: kMuted, fontSize: 13)),
+                    if (head.note != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(head.note!, style: const TextStyle(color: kNavy, fontSize: 13, fontWeight: FontWeight.w600)),
+                      ),
                   ],
                 ),
               ),

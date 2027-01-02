@@ -1,7 +1,7 @@
 import { PROFILES } from '@souqna/shared/catalog';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { SlidersHorizontal, X, Check, PackageSearch } from 'lucide-react';
+import { SlidersHorizontal, X, Check } from 'lucide-react';
 import { useStore } from '../../lib/store.jsx';
 import { useApi } from '../../lib/hooks.js';
 import { api } from '../../lib/api.js';
@@ -265,7 +265,7 @@ export default function Shop() {
           {error ? <ErrorState error={error} onRetry={reload} /> : loading && !data ? (
             <ProductGrid className="xl:grid-cols-3 2xl:grid-cols-4">{Array.from({ length: 9 }, (_, i) => <ProductCardSkeleton key={i} />)}</ProductGrid>
           ) : items.length === 0 ? (
-            <EmptyState icon={PackageSearch} title={t('shop.empty')} body={t('shop.emptyBody')}
+            <EmptyState art="search" title={t('shop.empty')} body={t('shop.emptyBody')}
               action={<Button variant="outline" onClick={() => setParams({}, { replace: true })}>{t('common.clearAll')}</Button>} />
           ) : (
             <>

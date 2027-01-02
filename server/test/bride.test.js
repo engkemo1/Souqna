@@ -106,3 +106,11 @@ test('deleting leaves nothing behind', async () => {
   for (const t of ['bride_items', 'bride_options', 'bride_files', 'bride_messages']) assert.equal(q.val(`SELECT COUNT(*) FROM ${t}`), 0, t);
   assert.equal((await call('GET', `/bride/${token}`)).status, 404);
 });
+test('her own writing is read as a list', async () => {
+  const { readList, writeList, STARTER } = await import('../../web/src/lib/bride.js');
+  const list = readList('6 بيجامات\n- ١٢ فوط\nلحاف، 3 شنط\n1. لبس مقاس 40\n\nبيجامات');
+  assert.deepEqual(list.map((i) => [i.name, i.qty, i.group]), [['بيجامات', 7, 'home'], ['فوط', 12, 'linen'], ['لحاف', 1, 'linen'], ['شنط', 3, 'out'], ['لبس مقاس 40', 1, 'other']]);
+  assert.deepEqual(readList(writeList(list)), list, 'writing it back changes nothing');
+  assert.deepEqual(readList(writeList(STARTER.map(([, name, qty]) => ({ name, qty })))).map((i) => [i.group, i.name, i.qty]), STARTER);
+  assert.ok(readList('س'.repeat(200))[0].name.length <= 80);
+});

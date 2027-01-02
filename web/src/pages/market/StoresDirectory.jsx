@@ -1,6 +1,7 @@
+import PageHero from '../../components/market/PageHero.jsx';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { MapPin, Search, Store } from 'lucide-react';
+import { MapPin, Search } from 'lucide-react';
 import MarketHeader from '../../components/market/MarketHeader.jsx';
 import StoreCard, { StoreCardSkeleton } from '../../components/market/StoreCard.jsx';
 import Button from '../../components/ui/Button.jsx';
@@ -32,10 +33,9 @@ export default function StoresDirectory() {
       <main>
         <section className="container pb-2 pt-6 sm:pt-10" aria-label={t('market.allStores')}>
           {/* one title, one search box, one sort — everything else (back link, badge, offers button, repeated captions) was noise */}
-          <div className="flex items-end justify-between gap-3">
-            <h1 className="font-display text-2xl font-black leading-tight sm:text-4xl">{lang === 'ar' ? 'كل المحلات اللي حواليك' : 'All stores'}</h1>
-            {data?.stores?.length ? <span className="pb-1 text-sm font-medium text-muted">{lang === 'ar' ? `${new Intl.NumberFormat('ar-EG-u-nu-latn').format(data.stores.length)} محل` : `${data.stores.length} stores`}</span> : null}
-          </div>
+          <PageHero art="shop" title={lang === 'ar' ? 'كل المحلات اللي حواليك' : 'All stores'} sub={lang === 'ar' ? 'ادخل أي محل، اتفرج على منتجاته واطلب من بيتك.' : 'Step into any shop, browse and order from home.'}>
+            {data?.stores?.length ? <span className="inline-flex rounded-full bg-white/80 px-3.5 py-1.5 text-[13px] font-bold text-[#03244D] ring-1 ring-black/5">{lang === 'ar' ? `${new Intl.NumberFormat('ar-EG-u-nu-latn').format(data.stores.length)} محل` : `${data.stores.length} stores`}</span> : null}
+          </PageHero>
           <div className="mb-5 mt-4 flex gap-2">
             <div className="relative min-w-0 flex-1 sm:max-w-md">
               <Search className="pointer-events-none absolute start-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-muted" />
@@ -57,7 +57,7 @@ export default function StoresDirectory() {
                 {data.stores.map((shop, i) => <StoreCard key={shop.id} store={shop} index={i} />)}
               </div>
             </>
-          ) : <EmptyState icon={Store} title={t('market.noStores')} body={t('market.noStoresBody')} action={<Button variant="outline" onClick={() => { setTerm(''); setCategory('all'); }}>{t('common.clearAll')}</Button>} />}
+          ) : <EmptyState art="shop" title={t('market.noStores')} body={t('market.noStoresBody')} action={<Button variant="outline" onClick={() => { setTerm(''); setCategory('all'); }}>{t('common.clearAll')}</Button>} />}
         </section>
       </main>
     </div>

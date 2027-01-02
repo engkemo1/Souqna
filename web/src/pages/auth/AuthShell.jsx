@@ -1,16 +1,18 @@
 import { motion } from 'framer-motion';
 import { Check } from 'lucide-react';
 import Brand from '../../components/market/Brand.jsx';
+import Art from '../../components/ui/Art.jsx';
 import LangToggle from '../../components/LangToggle.jsx';
 import { useI18n } from '../../lib/i18n.jsx';
 
 export default function AuthShell({ children }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   return (
     <div className="grid min-h-dvh lg:grid-cols-[1fr_minmax(0,560px)] xl:grid-cols-[1fr_640px]">
       <div className="flex flex-col px-5 pb-10 pt-5 sm:px-10">
         <div className="flex items-center justify-between"><Brand /><LangToggle /></div>
-        <div className="mx-auto flex w-full max-w-[400px] flex-1 flex-col justify-center py-10">
+        <div className="mx-auto flex w-full max-w-[400px] flex-1 flex-col justify-center py-6 lg:py-10">
+          <Art name="shop" eager className="mx-auto mb-4 h-24 w-32 lg:hidden" />
           <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}>{children}</motion.div>
         </div>
       </div>
@@ -25,11 +27,12 @@ export default function AuthShell({ children }) {
             ))}
           </ul>
         </div>
+        <Art name="shop" eager className="relative mx-auto h-[min(34vh,320px)] w-full drop-shadow-[0_30px_40px_rgba(0,0,0,.45)]" />
         {/* mini dashboard preview */}
         <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3, duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
           className="relative rounded-3xl bg-white p-5 text-neutral-900 shadow-2xl">
           <p className="text-xs font-medium text-neutral-500">{t('dash.todaySales')}</p>
-          <p className="mt-1 font-display text-3xl font-bold">EGP 24,850</p>
+          <p className="mt-1 font-display text-3xl font-bold">{lang === 'ar' ? '24,850 ج.م' : 'EGP 24,850'}</p>
           <svg viewBox="0 0 300 80" className="mt-4 h-20 w-full" aria-hidden="true">
             <defs><linearGradient id="ag" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#F8620A" stopOpacity=".25" /><stop offset="1" stopColor="#F8620A" stopOpacity="0" /></linearGradient></defs>
             <path d="M0 62 C30 58 45 40 75 44 S120 22 150 30 S200 12 230 20 S275 6 300 10 V80 H0Z" fill="url(#ag)" />

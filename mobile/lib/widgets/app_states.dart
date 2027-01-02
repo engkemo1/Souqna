@@ -87,7 +87,10 @@ String? _pic(IconData i) {
   if (i == Icons.receipt_long_outlined) return 'st-owner-orders';
   if (i == Icons.inventory_2_outlined) return 'st-addfirst';
   if (i == Icons.notifications_none_rounded) return 'st-notifications';
-  if (i == Icons.search_off_rounded) return 'st-search';
+  if (i == Icons.search_off_rounded || i == Icons.search_off) return 'st-search';
+  if (i == Icons.card_giftcard_rounded) return 'st-coupon';
+  if (i == Icons.grid_view_outlined) return 'st-addfirst';
+  if (i == Icons.inbox_outlined) return 'st-orders';
   return null;
 }
 

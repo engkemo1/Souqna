@@ -209,7 +209,7 @@ export default function CategoryPage() {
 
   return (
     <div className="min-h-dvh bg-[#F6F8FB] text-[#03244D]">
-      <MarketHeader />
+      <MarketHeader autoHide />
       <main>
         {error && error.status !== 404 ? <div className="container py-10"><ErrorState error={error} onRetry={reload} /></div> : !dept && loading ? (
           <div className="container py-10"><div className="h-56 animate-pulse rounded-3xl bg-fg/5" /></div>
@@ -217,7 +217,7 @@ export default function CategoryPage() {
           <>
             {DEPT_BANNERS[dept.slug] ? (
             <section className="container pt-3 sm:pt-5">
-              <nav aria-label="breadcrumb" className="mb-2 flex flex-wrap items-center gap-1 text-[13px] text-muted">
+              <nav aria-label="breadcrumb" className="mb-2 flex items-center gap-1 overflow-x-auto whitespace-nowrap text-[13px] no-scrollbar sm:flex-wrap text-muted">
                 <Link to="/" className="hover:underline">{lang === 'ar' ? 'الرئيسية' : 'Home'}</Link>
                 {trail.map((c, i) => (
                   <span key={c.slug} className="inline-flex items-center gap-1"><ChevronLeft className="h-3.5 w-3.5 ltr:rotate-180" aria-hidden="true" />
@@ -235,7 +235,7 @@ export default function CategoryPage() {
               <div className="absolute inset-0 -z-10"><CategoryImage dept={dept} priority sizes="100vw" className="opacity-90" /></div>
               <div className="absolute inset-0 -z-10 bg-gradient-to-t from-black/70 via-black/25 to-black/10" />
               <div className="container flex min-h-[150px] flex-col justify-end py-4 sm:min-h-[300px] sm:py-10">
-                <nav aria-label="breadcrumb" className={`mb-3 flex flex-wrap items-center gap-1 text-[13px] text-white/85`}>
+                <nav aria-label="breadcrumb" className={`mb-3 flex items-center gap-1 overflow-x-auto whitespace-nowrap text-[13px] no-scrollbar sm:flex-wrap text-white/85`}>
                   <Link to="/" className="hover:underline">{lang === 'ar' ? 'الرئيسية' : 'Home'}</Link>
                   {trail.map((c, i) => (
                     <span key={c.slug} className="inline-flex items-center gap-1"><ChevronLeft className="h-3.5 w-3.5 ltr:rotate-180" aria-hidden="true" />
@@ -249,30 +249,30 @@ export default function CategoryPage() {
             </section>
             ) : (
             <section className="border-b border-line bg-white">
-              <div className="container flex items-center gap-4 py-4 sm:py-8">
+              <div className="container flex items-center gap-4 py-3 sm:py-5">
                 <div className="min-w-0 flex-1">
-                <nav aria-label="breadcrumb" className={`mb-1.5 flex flex-wrap items-center gap-1 text-[13px] text-muted`}>
+                <nav aria-label="breadcrumb" className={`mb-1.5 flex items-center gap-1 overflow-x-auto whitespace-nowrap text-[13px] no-scrollbar sm:flex-wrap text-muted`}>
                   <Link to="/" className="hover:underline">{lang === 'ar' ? 'الرئيسية' : 'Home'}</Link>
                   {trail.map((c, i) => (
-                    <span key={c.slug} className="inline-flex items-center gap-1"><ChevronLeft className="h-3.5 w-3.5 ltr:rotate-180" aria-hidden="true" />
+                    <span key={c.slug} className={`items-center gap-1 ${i === trail.length - 1 && i > 0 ? 'hidden sm:inline-flex' : 'inline-flex'}`}><ChevronLeft className="h-3.5 w-3.5 ltr:rotate-180" aria-hidden="true" />
                       {i === trail.length - 1 ? <span aria-current="page" className={`font-bold text-[#03244D]`}>{deptName(c, lang)}</span> : <Link to={`/c/${c.slug}`} className="hover:underline">{deptName(c, lang)}</Link>}
                     </span>
                   ))}
                 </nav>
                   <h1 className="font-display text-2xl font-black leading-tight text-[#03244D] sm:text-4xl">{kind ? kind.name : deptName(dept, lang)}</h1>
                   {total > 0 && <p className="mt-1 text-[13px] font-semibold text-muted">{lang === 'ar' ? `${new Intl.NumberFormat('ar-EG-u-nu-latn').format(total)} منتج` : `${total} items`}</p>}
-                  {desc && <p className="mt-2 line-clamp-2 max-w-2xl text-[13px] leading-6 text-muted sm:line-clamp-none sm:text-base sm:leading-7">{desc}</p>}
+                  {desc && <p className="mt-2 hidden max-w-2xl text-base leading-7 text-muted sm:block">{desc}</p>}
                 </div>
-                {dept.cover && <div className="h-[76px] w-[76px] shrink-0 overflow-hidden rounded-2xl bg-[#EAF0F8] ring-1 ring-black/5 sm:h-32 sm:w-32"><SmartImage media={dept.cover} sizes="128px" priority className="h-full w-full" /></div>}
+                {dept.cover && <div className="h-14 w-14 shrink-0 overflow-hidden rounded-2xl bg-[#EAF0F8] ring-1 ring-black/5 sm:h-24 sm:w-24"><SmartImage media={dept.cover} sizes="96px" priority className="h-full w-full" /></div>}
               </div>
             </section>
             )}
 
-            <div className="container py-6 sm:py-8">
-              {circles.length > 0 && <section aria-label={lang === 'ar' ? 'الأقسام' : 'Sections'} className="mb-6"><CircleRail items={circles} active={selectedChild} onPick={(c) => (grouped ? document.getElementById(`shelf-${c}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }) : setSelectedChild(c))} label={lang === 'ar' ? 'الأقسام' : 'Sections'} /></section>}
-              {related.length > 0 && <section aria-label={lang === 'ar' ? 'قد يهمك أيضًا' : 'You may also like'} className="mb-5 flex flex-wrap items-center gap-2"><span className="text-sm font-bold text-fg">{lang === 'ar' ? 'قد يهمك أيضًا:' : 'You may also like:'}</span>{related.map((d) => <Link key={d.slug} to={`/c/${d.slug}`} className="inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-elevated px-4 py-2 text-sm font-semibold transition hover:border-brand hover:text-brand">{deptName(d, lang)}<ChevronLeft className="h-3.5 w-3.5 ltr:rotate-180" aria-hidden="true" /></Link>)}</section>}
+            <div className="container py-4 sm:py-8">
+              {circles.length > 0 && <section aria-label={lang === 'ar' ? 'الأقسام' : 'Sections'} className={`mb-4 sm:mb-6 ${own.length ? '' : 'hidden sm:block'}`}><CircleRail items={circles} active={selectedChild} onPick={(c) => (grouped ? document.getElementById(`shelf-${c}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }) : setSelectedChild(c))} label={lang === 'ar' ? 'الأقسام' : 'Sections'} /></section>}
+              {related.length > 0 && <section aria-label={lang === 'ar' ? 'قد يهمك أيضًا' : 'You may also like'} className="mb-5 hidden flex-wrap items-center gap-2 sm:flex"><span className="text-sm font-bold text-fg">{lang === 'ar' ? 'قد يهمك أيضًا:' : 'You may also like:'}</span>{related.map((d) => <Link key={d.slug} to={`/c/${d.slug}`} className="inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-elevated px-4 py-2 text-sm font-semibold transition hover:border-brand hover:text-brand">{deptName(d, lang)}<ChevronLeft className="h-3.5 w-3.5 ltr:rotate-180" aria-hidden="true" /></Link>)}</section>}
 
-              {kindFacet && <KindChips facet={kindFacet} value={selectedChild ? '' : kindV} onPick={(v) => navigate(`/c/${activeDepartment}${v ? `/${v}` : ''}`, { replace: !selectedChild, state: { keepScroll: true } })} lang={lang} className="mb-5" />}
+              {kindFacet && <KindChips facet={kindFacet} value={selectedChild ? '' : kindV} onPick={(v) => navigate(`/c/${activeDepartment}${v ? `/${v}` : ''}`, { replace: !selectedChild, state: { keepScroll: true } })} lang={lang} className="mb-3 sm:mb-5" />}
               {(ageOptions.length > 1 || age) && (
                 <section aria-label={lang === 'ar' ? 'تسوّق بالعمر' : 'Shop by age'} className="mb-5">
                   <p className="mb-2 text-sm font-bold text-fg">{lang === 'ar' ? 'تسوّق بالعمر' : 'Shop by age'}</p>
@@ -291,7 +291,7 @@ export default function CategoryPage() {
 
               <section aria-label={lang === 'ar' ? 'المنتجات' : 'Products'}>
                 <div className="mb-4 grid grid-cols-2 gap-2.5 sm:flex sm:flex-row sm:items-center sm:gap-3">
-                  <div className="relative col-span-2 flex-1 sm:max-w-sm">
+                  <div className="relative hidden flex-1 sm:block sm:max-w-sm">
                     <Search className="pointer-events-none absolute start-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-muted" />
                     <input type="search" value={term} onChange={(e) => setTerm(e.target.value)} placeholder={lang === 'ar' ? `ابحث في ${deptName(dept, lang)}` : `Search in ${deptName(dept, lang)}`} aria-label={t('search.title')} className="h-11 w-full rounded-xl border border-line-strong bg-white ps-10 pe-3 text-base outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/10" />
                   </div>
@@ -359,6 +359,18 @@ export default function CategoryPage() {
                     </div>
                   )}
               </section>
+
+              {/* phones: where else to go, after the products instead of before them */}
+              <div className="space-y-4 pt-8 sm:hidden">
+                {!own.length && sibs.length > 1 && (
+                  <section aria-label={lang === 'ar' ? 'أقسام تانية' : 'Other sections'}>
+                    <h2 className="mb-3 font-display text-lg font-bold">{lang === 'ar' ? 'أقسام تانية' : 'Other sections'}</h2>
+                    <CircleRail items={circles.filter((c) => c.slug !== slug)} label={lang === 'ar' ? 'أقسام تانية' : 'Other sections'} />
+                  </section>
+                )}
+                {related.length > 0 && <div className="flex flex-wrap items-center gap-2"><span className="text-sm font-bold text-fg">{lang === 'ar' ? 'قد يهمك أيضًا:' : 'You may also like:'}</span>{related.map((d) => <Link key={d.slug} to={`/c/${d.slug}`} className="inline-flex min-h-10 items-center rounded-full border border-line-strong bg-elevated px-4 text-sm font-semibold">{deptName(d, lang)}</Link>)}</div>}
+                {desc && !hasPic && !DEPT_BANNERS[dept.slug] && <p className="text-[13px] leading-6 text-muted">{desc}</p>}
+              </div>
             </div>
           </>
         )}

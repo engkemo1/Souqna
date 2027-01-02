@@ -47,7 +47,7 @@ class NetImage extends StatelessWidget {
           fadeInDuration: const Duration(milliseconds: 160),
           fadeOutDuration: const Duration(milliseconds: 160),
           placeholder: (_, __) => early == null ? const _Placeholder() : NetImage(url: early, fit: fit),
-          errorWidget: (_, __, ___) => const _Placeholder(icon: Icons.broken_image_outlined),
+          errorWidget: (_, __, ___) => Image.asset('assets/brand/ph-product.webp', fit: BoxFit.cover),
         );
       },
     );
@@ -55,15 +55,8 @@ class NetImage extends StatelessWidget {
 }
 
 class _Placeholder extends StatelessWidget {
-  const _Placeholder({this.icon});
-
-  final IconData? icon;
+  const _Placeholder();
 
   @override
-  Widget build(BuildContext context) {
-    return ColoredBox(
-      color: kPlaceholder,
-      child: icon == null ? null : Center(child: Icon(icon, color: kMuted)),
-    );
-  }
+  Widget build(BuildContext context) => const ColoredBox(color: kPlaceholder);
 }

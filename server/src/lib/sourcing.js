@@ -76,7 +76,7 @@ export function requestView(x) {
   const photos = photoList(x).map(file);
   return {
     number: x.number, token: x.track_token, title: x.title, details: x.details, link: x.link, kind: x.kind, audience: x.audience, brand: x.brand, size: x.size, color: x.color, qty: x.qty, budget: x.budget,
-    status: x.status, quotePrice: x.quote_price, quoteDays: x.quote_days, note: x.admin_note, createdAt: x.created_at, updatedAt: x.updated_at, firstName: String(x.name).split(' ')[0],
+    status: x.status, quotePrice: x.quote_price, quoteDays: x.quote_days, note: x.admin_note, createdAt: x.created_at, updatedAt: x.updated_at, firstName: String(x.name).split(' ')[0], needsAddress: !x.address,
     photos, photo: photos[0] || null, asks: json(x.asks_json, []).filter((k) => ASKS[k]).map((key) => ({ key, label: ASKS[key] })), canComplete: ['new', 'info', 'quoted'].includes(x.status),
     messages: q.all('SELECT * FROM sourcing_messages WHERE request_id=? ORDER BY id', [x.id]).map((m) => ({ id: m.id, who: m.who, body: m.body, image: m.file_id ? file(m.file_id) : null, createdAt: m.created_at })),
   };

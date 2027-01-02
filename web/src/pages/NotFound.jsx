@@ -11,7 +11,7 @@ export default function NotFound({ crashed, inStore }) {
   return (
     <div className="grid min-h-[70dvh] place-items-center px-4">
       <EmptyState
-        art={<img src={crashed ? '/brand/st-error.webp' : '/brand/st-notfound.webp'} alt="" width="800" height="640" className="mb-4 h-48 w-auto sm:h-60" />}
+        art={crashed ? 'error' : 'notfound'}
         title={crashed ? t('error.title') : t('error.notFound')}
         body={crashed ? t('error.body') : t('error.notFoundBody')}
         action={<Button to={inStore ? '..' : '/'} relative="path">{t('error.goHome')}</Button>}

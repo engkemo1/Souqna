@@ -32,7 +32,8 @@ const stripAl = (w) => (w.length > 3 && w.startsWith('ال') ? w.slice(2) : w);
 const stripAlPhrase = (p) => p.split(' ').map(stripAl).join(' ');
 const wordNorm = (w) => stripAlPhrase(norm(w));
 
-const STOP = new Set(['ملابس', 'لبس', 'هدوم', 'حاجه', 'حاجات', 'من', 'في', 'علي', 'عن', 'مع', 'ليا', 'لي', 'عايز', 'عاوز', 'عايزه', 'محتاج', 'محتاجه', 'ابغي', 'for', 'with', 'and', 'the', 'of', 'a', 'و']);
+const STOP = new Set(['ملابس', 'لبس', 'هدوم', 'حاجه', 'حاجات', 'من', 'في', 'علي', 'عن', 'مع', 'ليا', 'لي', 'عايز', 'عاوز', 'عايزه', 'محتاج', 'محتاجه', 'ابغي', 'for', 'with', 'and', 'the', 'of', 'a', 'و',
+  'ابحث', 'بدور', 'خامه', 'خامات', 'كويس', 'كويسه', 'حلو', 'حلوه', 'جوده', 'صور', 'صوره', 'ممكن', 'عندكم', 'اريد', 'عايزين']);
 const SHOP_WORDS = new Set(['ستور', 'استور', 'store', 'stor', 'shop', 'شوب', 'متجر']);
 
 /**
@@ -417,6 +418,17 @@ export function matchProducts(tokens, rows, lookup) {
   // Loose results only: the row is the kind of thing that was asked for (its first words, section or category say so), not one that merely mentions it («سوت بشنطة»).
   const typeAt = tokens.map((tk, i) => ((tk.groups || []).some((gi) => TYPE_GROUPS.has(gi)) ? i : -1)).filter((i) => i >= 0);
   const isTheThing = (row) => typeAt.some((ti) => sets[ti].some((st) => (row.lead1 && has(row.lead1, st.alt)) || (row.department && st.depts.has(row.department)) || (row.category !== null && st.cats.has(row.category))));
+  // A word that nothing in the market carries must not turn the page into a mix of everything («هودي عاكس للضوء», «عبايه قطيفه 18»).
+  // First it is read as the start of a longer word («برف رجالي» = برفان رجالي); if it is still unknown it is left out and the others all have to match.
+  const dead = tokens.map((_, ti) => !scored.some((x) => x.per[ti][0] > 0 || x.per[ti][1] > 0));
+  if (tokens.length > 1 && dead.some(Boolean) && !dead.every(Boolean)) {
+    const asStart = (tk) => tk.raw.length >= 3 && !/\d/.test(tk.raw) && !tk.alts.some((a) => a.text === tk.raw && !a.exact);
+    if (tokens.some((tk, i) => dead[i] && asStart(tk))) {
+      return matchProducts(tokens.map((tk, i) => (dead[i] && asStart(tk) ? { ...tk, alts: [{ text: tk.raw, exact: false }] } : tk)), rows, lookup);
+    }
+    const rest = matchProducts(tokens.filter((_, i) => !dead[i]), rows, lookup);
+    if (rest.hits.length) return { level: 4, hits: rest.hits }; // still «not every word», so the page says so and the miss is logged
+  }
   const byId = new Map(rows.map((r) => [r.id, r]));
   const total = (x) => x.per.reduce((a, [b, d]) => a + (b || d), 0);
   const run = (level) => {

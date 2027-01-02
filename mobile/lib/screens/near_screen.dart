@@ -13,6 +13,7 @@ import '../widgets/app_chrome.dart';
 import '../widgets/app_states.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/net_image.dart';
+import '../widgets/page_hero.dart';
 import 'store_screen.dart';
 import 'stores_screen.dart';
 
@@ -53,22 +54,24 @@ class _NearScreenState extends State<NearScreen> {
         _areas = areas;
         _area = found.isEmpty ? null : found.first;
       });
-      if (_area != null) await _load();
+      await _load();
     } catch (e) {
       if (mounted) setState(() => _error = e);
     }
   }
 
+  /// Nothing chosen yet: the shops of Banha, without distances.
+  static const _home = <String, dynamic>{'lat': 30.46, 'lng': 31.18};
+
   Future<void> _load() async {
-    final a = _area;
-    if (a == null) return;
+    final a = _area ?? _home;
     setState(() {
       _shops = null;
       _error = null;
     });
     try {
       final shops = await context.read<Repository>().nearStores(a['lat'] as num, a['lng'] as num);
-      if (mounted && identical(_area, a)) setState(() => _shops = shops);
+      if (mounted && identical(_area ?? _home, a)) setState(() => _shops = shops);
     } catch (e) {
       if (mounted) setState(() => _error = e);
     }
@@ -99,6 +102,8 @@ class _NearScreenState extends State<NearScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
         children: [
+          const PageHero(title: 'محلات قريبة منك', sub: 'اختار منطقتك وشوف أقرب محل ليك، ومين فاتح دلوقتي.', art: 'st-location'),
+          const SizedBox(height: 14),
           Material(
             color: Colors.white,
             borderRadius: BorderRadius.circular(18),
@@ -107,7 +112,7 @@ class _NearScreenState extends State<NearScreen> {
               onTap: _areas.isEmpty ? null : _pick,
               leading: const Icon(LucideIcons.mapPin, color: kOrange),
               title: Text(_area == null ? 'اختار منطقتك' : '${_area!['city']}', style: const TextStyle(fontWeight: FontWeight.w700, color: kNavy)),
-              subtitle: Text(_area == null ? 'وشوف أقرب المحلات ومين فاتح دلوقتي' : 'دوس عشان تغيّرها', style: const TextStyle(color: kMuted, fontSize: 12.5)),
+              subtitle: Text(_area == null ? 'ونرتّب لك المحلات بالأقرب' : 'دوس عشان تغيّرها', style: const TextStyle(color: kMuted, fontSize: 12.5)),
               trailing: const Icon(LucideIcons.chevronDown, size: 18, color: kMuted),
             ),
           ),
@@ -115,9 +120,9 @@ class _NearScreenState extends State<NearScreen> {
           const SizedBox(height: 12),
           if (_error != null)
             ErrorView(message: errorText(_error), onRetry: _areas.isEmpty ? _start : _load)
-          else if (_area != null && _shops == null)
+          else if (_shops == null)
             const Padding(padding: EdgeInsets.all(40), child: LoadingView())
-          else if (_area != null && shops.isEmpty)
+          else if (shops.isEmpty)
             EmptyState(
               icon: Icons.storefront_outlined,
               title: _openOnly ? 'مفيش محل مفتوح دلوقتي' : 'مفيش محلات محددة مكانها قريب منك لسه',
@@ -166,8 +171,8 @@ class _NearScreenState extends State<NearScreen> {
                       Text(address.isEmpty ? '${s['productCount'] ?? 0} منتج' : address, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kMuted, fontSize: 12.5)),
                       Text.rich(
                         TextSpan(children: [
-                          TextSpan(text: _far(s['km'] is num ? s['km'] as num : 0), style: const TextStyle(color: kOrangeInk)),
-                          if (open is bool) TextSpan(text: open ? '  ·  مفتوح دلوقتي' : '  ·  مقفول دلوقتي', style: TextStyle(color: open ? kOk : kSale)),
+                          if (_area != null) TextSpan(text: _far(s['km'] is num ? s['km'] as num : 0), style: const TextStyle(color: kOrangeInk)),
+                          if (open is bool) TextSpan(text: '${_area != null ? '  ·  ' : ''}${open ? 'مفتوح دلوقتي' : 'مقفول دلوقتي'}', style: TextStyle(color: open ? kOk : kSale)),
                         ]),
                         style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
                       ),

@@ -10,7 +10,7 @@ import Button from '../../components/ui/Button.jsx';
 import Skeleton from '../../components/ui/Skeleton.jsx';
 import Sheet from '../../components/ui/Sheet.jsx';
 import { Textarea } from '../../components/ui/Field.jsx';
-import { ErrorState, errorMessage } from '../../components/ui/States.jsx';
+import { EmptyState, ErrorState, errorMessage } from '../../components/ui/States.jsx';
 import { useToast } from '../../components/ui/Toast.jsx';
 import { cx } from '../../components/ui/cx.js';
 import { SALES_WHATSAPP } from '../../config/contact.js';
@@ -116,7 +116,7 @@ export default function CustomTrack() {
   useEffect(() => { const id = setInterval(() => { if (document.visibilityState === 'visible') api(path).then(mutate).catch(() => {}); }, 30000); return () => clearInterval(id); }, [path, mutate]);
   const act = async (sub, body, done) => { try { mutate(await api(`${path}${sub}`, { method: 'POST', body })); if (done) toast({ title: done }); return true; } catch (e) { toast({ tone: 'error', title: e.code === 'custom_offer_gone' ? 'العرض ده اتغيّر. حدّث الصفحة وشوف الجديد.' : errorMessage(t, e) }); if (e.status === 409) reload(); return false; } };
   const remove = async (id) => { try { mutate(await api(`${path}/sizes/${id}`, { method: 'DELETE' })); } catch (e) { toast({ tone: 'error', title: errorMessage(t, e) }); } };
-  if (error && !x) return <CustomShell back="/custom-design" backLabel="تصميم خاص">{error.status === 404 ? <Card className="text-center"><p className="font-semibold">الطلب ده مش موجود</p><p className="mt-1 text-sm text-muted">اتأكد إن اللينك كامل.</p><Button className="mt-4" to="/custom-design">ابعت طلب جديد</Button></Card> : <ErrorState error={error} onRetry={reload} compact />}</CustomShell>;
+  if (error && !x) return <CustomShell back="/custom-design" backLabel="تصميم خاص">{error.status === 404 ? <EmptyState title="الطلب ده مش موجود" body="اتأكد إن اللينك كامل." action={<Button to="/custom-design">ابعت طلب جديد</Button>} /> : <ErrorState error={error} onRetry={reload} compact />}</CustomShell>;
   if (!x) return <CustomShell back="/custom-design" backLabel="تصميم خاص"><Skeleton className="h-72 w-full rounded-3xl" /></CustomShell>;
   const d = x.design; const shots = ['front', 'back'].filter((s) => x.previews[s]);
   const facts = [x.qty && `${x.qty} قطعة`, x.budget && `ميزانية ${formatMoney(x.budget, lang)}`, x.neededBy].filter(Boolean);

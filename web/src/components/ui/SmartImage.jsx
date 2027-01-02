@@ -1,5 +1,4 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { ImageOff } from 'lucide-react';
 import { srcSet } from '../../lib/image.js';
 import { cx } from './cx.js';
 
@@ -45,8 +44,9 @@ function SmartImage({ media, alt, sizes = '100vw', ratio, fit = 'cover', priorit
           />
         </picture>
       ) : (
-        <div className="absolute inset-0 grid place-items-center bg-fg/[0.05] text-muted">
-          <ImageOff className="h-7 w-7 opacity-60" strokeWidth={1.5} aria-hidden="true" />
+        <div className="absolute inset-0 grid place-items-center bg-[linear-gradient(160deg,#F4F7FB,#E6ECF5)] text-[#8C9DB8]">
+          {/* a hanger, not a broken-picture sign: the product is there, only its photo is not */}
+          <svg viewBox="0 0 64 48" className="w-[38%] max-w-[120px]" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M26 11a6 6 0 1 1 8.6 5.4c-1.8.9-2.6 2-2.6 3.8v1.6M32 21.800 58.500 37.200c2.800 1.700 1.600 5.800-1.600 5.800H7.100c-3.200 0-4.400-4.100-1.600-5.800z" /></svg>
           <span className="sr-only">{alt}</span>
         </div>
       )}

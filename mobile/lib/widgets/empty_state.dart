@@ -22,6 +22,9 @@ class EmptyState extends StatelessWidget {
         Icons.inventory_2_outlined: 'st-addfirst',
         Icons.inbox_outlined: 'st-owner-orders',
         Icons.notifications_none_rounded: 'st-notifications',
+        Icons.storefront_outlined: 'st-owner-orders',
+        Icons.location_on_outlined: 'st-address',
+        Icons.card_giftcard_rounded: 'st-coupon',
       }[icon];
 
   Widget? _art() {

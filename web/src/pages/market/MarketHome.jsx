@@ -139,7 +139,7 @@ export default function MarketHome() {
 
   return (
     <div className="min-h-dvh bg-[#F6F8FB] ">
-      <MarketHeader />
+      <MarketHeader autoHide />
       <MobileHomeSearch />
       {!phone && <><TrustStrip /><HourDealBar /></>}
       <CampaignHero />

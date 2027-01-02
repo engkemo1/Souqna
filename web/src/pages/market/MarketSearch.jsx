@@ -1,7 +1,7 @@
 import { ageLabel } from '../../lib/childSize.js';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { SearchX, SlidersHorizontal, X, Store, MapPin, MessageCircle, Sparkles } from 'lucide-react';
+import { SlidersHorizontal, X, Store, MapPin, MessageCircle, Sparkles } from 'lucide-react';
 import { useApi, useDebounced } from '../../lib/hooks.js';
 import { useI18n } from '../../lib/i18n.jsx';
 import KindChips, { sectionKinds } from '../../components/market/KindChips.jsx';
@@ -310,6 +310,10 @@ export default function MarketSearch() {
           <p className="-mt-3 mb-5 text-sm text-muted">{lang === 'ar' ? `مفيش حاجة فيها كل كلمات "${q}" بالظبط، دي أقرب النتايج اللي لقيناها.` : `Nothing matches every word of "${q}" exactly - these are the closest results.`}</p>
         )}
 
+        {q && data?.searchNote && items.length > 0 && (
+          <p className="-mt-3 mb-5 text-sm font-medium text-fg">{data.searchNote[lang] || data.searchNote.ar}</p>
+        )}
+
         {q && prefixed && (
           <p className="-mt-3 mb-5 text-sm text-muted">{lang === 'ar' ? `مفيش منتج اسمه "${q}" بالظبط، دي المنتجات اللي بتبدأ بـ "${q}".` : `Nothing is named exactly "${q}", these are the products that start with it.`}</p>
         )}
@@ -333,7 +337,7 @@ export default function MarketSearch() {
           </>
         ) : (
           <>
-          <EmptyState icon={SearchX} title={q ? t('search.noResultsFor', { q }) : t('search.noResults')} body={q ? t('search.noResultsForBody') : t('search.noResultsBody')} action={<Button variant="outline" onClick={() => setParams({}, { replace: true })}>{t('common.clearAll')}</Button>} />
+          <EmptyState art="search" title={q ? t('search.noResultsFor', { q }) : t('search.noResults')} body={q ? t('search.noResultsForBody') : t('search.noResultsBody')} action={<Button variant="outline" onClick={() => setParams({}, { replace: true })}>{t('common.clearAll')}</Button>} />
           {q && <EmptySearchHelp q={q} set={set} ar={lang === 'ar'} />}
           {q && (
             <div className="mt-6 rounded-2xl border border-brand/20 bg-gradient-to-r from-brand/5 via-brand/10 to-transparent p-5 text-center sm:text-start">

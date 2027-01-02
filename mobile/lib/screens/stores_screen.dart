@@ -7,6 +7,7 @@ import '../models/store.dart';
 import '../widgets/app_states.dart';
 import '../widgets/cart_button.dart';
 import '../widgets/empty_state.dart';
+import '../widgets/page_hero.dart';
 import '../widgets/store_card.dart';
 import '../theme.dart';
 import 'near_screen.dart';
@@ -89,16 +90,20 @@ class _StoresScreenState extends State<StoresScreen> {
                         child: ListView.separated(
                           physics: const AlwaysScrollableScrollPhysics(),
                           padding: const EdgeInsets.all(16),
-                          itemCount: stores.length,
+                          itemCount: stores.length + 1,
                           separatorBuilder: (_, __) => const SizedBox(height: 14),
-                          itemBuilder: (context, i) => StoreCard(
-                            store: stores[i],
-                            onTap: () => Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => StoreScreen(slug: stores[i].slug, fallbackName: stores[i].name.pick()),
+                          itemBuilder: (context, i) {
+                            if (i == 0) {
+                              return PageHero(title: 'كل المحلات اللي حواليك', sub: 'ادخل أي محل واطلب من بيتك. ${all.length} محل على تويست.', art: 'st-owner-orders');
+                            }
+                            final store = stores[i - 1];
+                            return StoreCard(
+                              store: store,
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute(builder: (_) => StoreScreen(slug: store.slug, fallbackName: store.name.pick())),
                               ),
-                            ),
-                          ),
+                            );
+                          },
                         ),
                       ),
               ),

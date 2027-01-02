@@ -184,6 +184,7 @@ export default function VisualSearch() {
                   <img src="/brand/photo-scan.webp" alt="" width="760" height="646" decoding="async" className="h-auto w-[min(68%,240px)] md:w-full md:max-w-[440px]" loading="lazy" />
                 </div>
                 <div className="flex flex-col justify-center p-4 sm:p-8 lg:p-12">
+                  <div className="-mx-4 -mt-4 mb-4 flex h-[150px] items-center justify-center overflow-hidden md:hidden" style={{ background: '#0B3985' }}><img src="/brand/photo-scan.webp" alt="" width="760" height="646" decoding="async" className="h-[178px] w-auto max-w-none" /></div>
                   <h1 className="font-display text-[21px] font-bold leading-[1.3] text-[#03244D] sm:text-[26px] lg:text-[36px]">{ar ? <>شفت لبس عجبك؟ <span className="text-[#D94F00]">البسه زيه</span></> : t('visual.title')}</h1>
                   <p className="mt-1 text-[13.5px] leading-6 text-muted sm:mt-2 sm:text-[15px] sm:leading-7 lg:text-[16px]">{ar ? 'ارفع صورته، ونوريك أقرب قطع ليه في المحلات اللي حواليك بأسعارها.' : t('visual.sub')}</p>
 

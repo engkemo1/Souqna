@@ -366,7 +366,18 @@ class _ProductScreenState extends State<ProductScreen> {
                 _Section(title: 'المواصفات', child: _details(p)),
                 if (reviews != null && reviews.count > 0)
                   _Section(key: _reviewsKey, title: 'تقييمات العملاء', child: ProductReviews(summary: reviews)),
-                _Section(title: 'اسأل عن القطعة', child: ProductQuestions(storeSlug: widget.storeSlug, productSlug: widget.productSlug, storeName: _storeName)),
+                _Section(title: 'اسأل عن القطعة', child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ProductQuestions(storeSlug: widget.storeSlug, productSlug: widget.productSlug, storeName: _storeName),
+                    TextButton.icon(
+                      style: TextButton.styleFrom(foregroundColor: const Color(0xFF128C4A), padding: EdgeInsets.zero),
+                      onPressed: () => openAppLink(context, Contact.whatsappLink('أهلاً، عندي سؤال عن المنتج: ${p.card.name.pick()}\n$_link')),
+                      icon: const Icon(LucideIcons.messageCircle, size: 18),
+                      label: const Text('أو كلّم Twist على واتساب'),
+                    ),
+                  ],
+                )),
                 _Section(padded: false, child: _help(p)),
                 if (p.related.isNotEmpty) ..._related(p),
                 SimilarShelf(title: 'منتجات شبهه من محلات تانية', ids: [p.card.id], notStore: widget.storeSlug),
@@ -703,14 +714,6 @@ class _ProductScreenState extends State<ProductScreen> {
             ),
             const Divider(height: 1, indent: 16, endIndent: 16, color: kLine),
             WatchTile(key: _watchKey, productId: p.card.id, soldOut: p.card.isOutOfStock),
-            const Divider(height: 1, indent: 16, endIndent: 16, color: kLine),
-            ListTile(
-              onTap: () => openAppLink(context, Contact.whatsappLink('أهلاً، عندي سؤال عن المنتج: ${p.card.name.pick()}\n$_link')),
-              leading: const Icon(LucideIcons.messageCircle, color: Color(0xFF128C4A)),
-              title: const Text('عندك سؤال عن المنتج؟', style: TextStyle(fontWeight: FontWeight.w800, color: kNavy, fontSize: 15)),
-              subtitle: const Text('اسأل عن المقاس أو الخامة على واتساب', style: TextStyle(color: kMuted, fontSize: 12.5)),
-              trailing: const Icon(LucideIcons.chevronLeft, color: kMuted, size: 18),
-            ),
           ],
         ),
       );

@@ -1,7 +1,8 @@
+import Art from '../../components/ui/Art.jsx';
 import { ageLabel } from '../../lib/childSize.js';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams, useNavigate } from 'react-router-dom';
-import { User, LogOut, Package, Ticket, Bell, Shirt, ShoppingBag, Sparkles, BellRing, BellOff, ShieldCheck, Heart, MapPin, LifeBuoy, Download, Trash2, Plus, Users, Phone } from 'lucide-react';
+import { LogOut, Package, Ticket, Bell, Shirt, ShoppingBag, Sparkles, BellRing, BellOff, ShieldCheck, Heart, MapPin, LifeBuoy, Download, Trash2, Plus, Users, Phone } from 'lucide-react';
 import { useReferralOn } from '../../components/market/InviteStrip.jsx';
 import CreditsCard from '../../components/market/CreditsCard.jsx';
 import { api, buyerTokenStore } from '../../lib/api.js';
@@ -58,7 +59,7 @@ function AuthForm() {
       <MarketHeader />
       <main className="container max-w-md pb-20 pt-8 sm:pt-12">
         <div className="text-center">
-          <img src="/brand/twist-512.png" width="64" height="64" alt="Twist" className="mx-auto h-16 w-16 rounded-2xl shadow-md ring-1 ring-black/5" />
+          <Art name="login" eager className="mx-auto h-28 w-28" />
           <h1 className="mt-4 font-display text-[26px] font-black leading-tight sm:text-3xl">{L('أهلًا بيك في Twist', 'Welcome to Twist')}</h1>
           <p className="mt-1.5 text-[15px] text-muted">{L('ادخل بحسابك وتابع طلباتك وخد كوبوناتك', 'Sign in to follow your orders and get your coupons')}</p>
         </div>
@@ -121,7 +122,7 @@ function Orders() {
   if (!data) return <Skeleton className="h-40 w-full rounded-2xl" />;
   return (
     <div className="space-y-3">
-      {!data.items.length && <EmptyState compact icon={ShoppingBag} title={t('acc.orders')} body={t('acc.noOrders')} action={<div className="flex flex-wrap justify-center gap-2"><Button onClick={() => nav('/')}>{ar ? 'تصفّح المحلات' : 'Browse stores'}</Button><Button variant="outline" onClick={() => setOpen(true)}>{t('acc.claim')}</Button></div>} />}
+      {!data.items.length && <EmptyState compact art="orders" title={t('acc.orders')} body={t('acc.noOrders')} action={<div className="flex flex-wrap justify-center gap-2"><Button onClick={() => nav('/')}>{ar ? 'تصفّح المحلات' : 'Browse stores'}</Button><Button variant="outline" onClick={() => setOpen(true)}>{t('acc.claim')}</Button></div>} />}
       {data.items.map((o) => (
         <div key={o.token} className="rounded-2xl border border-line bg-elevated p-4">
           <div className="flex items-start justify-between gap-3">
@@ -163,7 +164,7 @@ function Wardrobe() {
   const nav = useNavigate();
   const { data } = useApi('/buyer/wardrobe');
   if (!data) return <Skeleton className="h-40 w-full rounded-2xl" />;
-  if (!data.items.length) return <EmptyState compact icon={Shirt} title={t('acc.wardrobe')} body={t('acc.wardEmpty')} action={<Button onClick={() => nav('/')}>{lang === 'ar' ? 'ابدأ التسوّق' : 'Start shopping'}</Button>} />;
+  if (!data.items.length) return <EmptyState compact art="wardrobe" title={t('acc.wardrobe')} body={t('acc.wardEmpty')} action={<Button onClick={() => nav('/')}>{lang === 'ar' ? 'ابدأ التسوّق' : 'Start shopping'}</Button>} />;
   const ask = (it) => { nav('/'); setTimeout(() => window.dispatchEvent(new CustomEvent('moda:open', { detail: { ask: t('acc.wardAskMsg', { x: [tr(it.name), it.color].filter(Boolean).join(' ') }) } })), 500); };
   return (
     <div>
@@ -216,7 +217,7 @@ function Alerts() {
         <section><h2 className="mb-2 text-sm font-semibold text-muted">{t('acc.following')}</h2>
           <ul className="flex flex-wrap gap-2">{fol.stores.map((s) => <li key={s.slug} className="inline-flex items-center gap-2 rounded-full border border-line bg-elevated py-1.5 ps-3.5 pe-1.5 text-sm"><Link to={`/s/${s.slug}`} className="font-semibold">{tr(s.name)}</Link><button type="button" onClick={() => unfollow(s.slug)} className="rounded-full bg-secondary px-2.5 py-0.5 text-xs">{t('acc.unfollow')}</button></li>)}</ul></section>
       )}
-      {!data ? <Skeleton className="h-40 w-full rounded-2xl" /> : !data.items.length ? <EmptyState compact icon={Bell} title={t('acc.alerts')} body={t('acc.noAlerts')} /> : (
+      {!data ? <Skeleton className="h-40 w-full rounded-2xl" /> : !data.items.length ? <EmptyState compact art="bell" title={t('acc.alerts')} body={t('acc.noAlerts')} /> : (
         <ul className="space-y-2">
           {data.items.map((n) => (
             <li key={n.id}><Link to={n.url || '/account'} className={cx('block rounded-2xl border p-4 transition hover:border-fg/30', n.read ? 'border-line bg-elevated' : 'border-line bg-[#F1F4F9]')}>

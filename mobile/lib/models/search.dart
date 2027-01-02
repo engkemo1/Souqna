@@ -84,6 +84,7 @@ class SearchPage {
     required this.pages,
     this.facets = const SearchFacets(),
     this.didYouMean,
+    this.note,
     this.store,
     this.moved,
   });
@@ -99,6 +100,9 @@ class SearchPage {
   /// A close spelling that does find products.
   final String? didYouMean;
 
+  /// How a typed size or price was understood («بنعرض: مقاس 42 · لحد 500 ج.م»), written by the server.
+  final String? note;
+
   /// The shop whose name was typed.
   final ({String slug, String name})? store;
 
@@ -112,6 +116,7 @@ class SearchPage {
       pages: _int(j['pages']) < 1 ? 1 : _int(j['pages']),
       facets: SearchFacets.fromJson(j['facets']),
       didYouMean: fixed is String && fixed.isNotEmpty ? fixed : null,
+      note: _map(j['searchNote'])['ar'] is String ? _map(j['searchNote'])['ar'] as String : null,
       store: store['slug'] is String ? (slug: store['slug'] as String, name: Bilingual.fromJson(store['name']).pick()) : null,
       moved: moved['department'] is String ? (department: moved['department'] as String, attrs: {for (final e in _map(moved['attrs']).entries) e.key: '${e.value}'}, audience: '${moved['audience'] ?? ''}') : null,
     );

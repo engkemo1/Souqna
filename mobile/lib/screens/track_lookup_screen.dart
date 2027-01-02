@@ -6,6 +6,7 @@ import '../data/repository.dart';
 import '../state/saved.dart';
 import '../theme.dart';
 import '../widgets/app_states.dart';
+import '../widgets/page_hero.dart';
 import '../widgets/request_form.dart';
 import 'track_screen.dart';
 
@@ -66,19 +67,7 @@ class _TrackLookupScreenState extends State<TrackLookupScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            const Icon(Icons.local_shipping_outlined, size: 56, color: kOrange),
-            const SizedBox(height: 10),
-            const Text(
-              'اعرف طلبك وصل فين',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: kNavy),
-            ),
-            const SizedBox(height: 6),
-            const Text(
-              'اكتب رقم الطلب ورقم الموبايل اللي طلبت بيه.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: kMuted),
-            ),
+            const PageHero(tone: HeroTone.sky, title: 'اعرف طلبك وصل فين', sub: 'اكتب رقم الطلب ورقم الموبايل اللي طلبت بيه.', art: 'st-ontheway'),
             const SizedBox(height: 18),
             TextFormField(
               controller: _number,

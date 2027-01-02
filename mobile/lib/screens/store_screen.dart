@@ -556,7 +556,7 @@ class _StoreScreenState extends State<StoreScreen> {
                   Text(p.name.pick(), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: kNavy)),
                   Row(children: [
                     Flexible(child: Text(formatEgp(p.price), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900, color: p.discount > 0 ? kSale : kNavy))),
-                    if (p.discount > 0) Text('  -${p.discount}%', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: kSale)),
+                    if (p.discount > 0) Text('-${p.discount}%  ', textDirection: TextDirection.ltr, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: kSale)),
                   ]),
                 ]),
               ),

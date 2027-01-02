@@ -26,7 +26,7 @@ import PollSheet from '../../components/market/PollSheet.jsx';
 import ReviewsSection from '../../components/store/ReviewsSection.jsx';
 import { useBuyer } from '../../lib/buyer.jsx';
 import { api } from '../../lib/api.js';
-import { Bell, MessageCircleQuestion, UsersRound } from 'lucide-react';
+import { Bell, UsersRound } from 'lucide-react';
 import { ProductOffersPanel } from '../../components/promo/OfferCards.jsx';
 import { SectionHeader } from './StoreHome.jsx';
 import { Price, QtyStepper } from '../../components/ui/Commerce.jsx';
@@ -103,10 +103,10 @@ function ProductAlerts({ product, store }) {
   const toggleWatch = guard(async () => { if (watch) await api(`/buyer/watches/${product.id}`, { method: 'DELETE' }); else await api('/buyer/watches', { method: 'POST', body: { productId: product.id } }); setWatch(!watch); });
   const toggleFollow = guard(async () => { if (follow) await api(`/buyer/follows/${store.slug}`, { method: 'DELETE' }); else await api('/buyer/follows', { method: 'POST', body: { slug: store.slug } }); setFollow(!follow); });
   return (
-    <div className="mt-4 flex flex-wrap gap-2">
+    <>
       <button type="button" onClick={toggleWatch} aria-pressed={watch} className={cx('inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-[13px] font-semibold transition', watch ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-line-strong hover:bg-fg/[0.04]')}><Bell className="h-4 w-4" />{soldOutNow ? (watch ? (lang === 'ar' ? 'هنبلغك لما يتوفر' : 'We will tell you when it is back') : (lang === 'ar' ? 'أخبرني لما يتوفر' : 'Notify me when back in stock')) : (watch ? t('acc.watching') : t('acc.watch'))}</button>
       <button type="button" onClick={toggleFollow} aria-pressed={follow} className={cx('inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-[13px] font-semibold transition', follow ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-line-strong hover:bg-fg/[0.04]')}>{follow ? t('acc.followingS', { s: tr(store.name) }) : t('acc.follow', { s: tr(store.name) })}</button>
-    </div>
+    </>
   );
 }
 
@@ -309,10 +309,6 @@ export default function Product() {
         <div className="lg:sticky lg:top-24 lg:col-span-7">
           <div className="relative">
             <Gallery media={p.media} name={tr(p.name)} galleryRef={galleryRef} color={p.colors.length > 1 ? color : null} colors={p.colors} onPickColor={(c) => { setColor(c); setSize((z) => sizeForColor(p, c, z)); }} />
-            {/* phones: the price is on the first screen, over the photo, not only below it */}
-            <div className="pointer-events-none absolute bottom-9 start-3 rounded-xl bg-white/95 px-3 py-1.5 shadow-md ring-1 ring-black/5 lg:hidden" aria-hidden="true">
-              <Price value={p.price} compareAt={p.compareAt} size="sm" />
-            </div>
           </div>
         </div>
 
@@ -379,14 +375,9 @@ export default function Product() {
           )}
 
           {/* the two reasons a shopper in Egypt trusts a new shop, right under the buttons */}
-          <ul className="mt-4 grid gap-2 sm:grid-cols-2">
-            <li className="flex items-center gap-2.5 rounded-xl bg-emerald-50 px-3 py-2.5 text-[13px] font-semibold leading-5 text-emerald-900"><Banknote className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />{t('store.cod')}</li>
-            {tryOn && <li className="flex items-center gap-2.5 rounded-xl bg-emerald-50 px-3 py-2.5 text-[13px] font-semibold leading-5 text-emerald-900"><Check className="h-[18px] w-[18px] shrink-0" strokeWidth={2.2} />{tryOn}</li>}
-          </ul>
-
-          <FreeShipNudge store={store} product={p} qty={qty} />
-
-          <ul className="mt-3 grid gap-3 rounded-2xl bg-secondary p-4 text-[14px] leading-6 text-on-secondary">
+          <ul className="mt-4 grid gap-3 rounded-2xl bg-secondary p-4 text-[14px] leading-6 text-on-secondary">
+            <li className="flex items-center gap-3 font-semibold text-emerald-800"><Banknote className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />{t('store.cod')}</li>
+            {tryOn && <li className="flex items-center gap-3 font-semibold text-emerald-800"><Check className="h-[18px] w-[18px] shrink-0" strokeWidth={2.2} />{tryOn}</li>}
             {storeArrivalLines(store, lang === 'ar').map((l) => (
               <li key={l.key} className="flex items-start gap-3"><Truck className="mt-0.5 h-[18px] w-[18px] shrink-0" strokeWidth={1.75} /><span>{l.place && <span className="text-muted">{l.place}: </span>}<span className="font-semibold">{l.text}</span></span></li>
             ))}
@@ -395,22 +386,8 @@ export default function Product() {
               : exchangeLabel(t, store) && <li className="flex items-center gap-3"><RefreshCcw className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />{exchangeLabel(t, store)}</li>}
           </ul>
 
-          {(waHref || twistHref) && (
-            <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
-              {waHref && (
-                <a href={waHref} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 text-[13px] font-semibold text-emerald-700 underline-offset-4 hover:underline">
-                  <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 fill-current" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.2 13.9c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.2-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.8 0-1.3.7-2 1-2.2.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 1.9c.1.2.1.4 0 .5l-.4.6c-.1.2-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.8-1c.2-.3.4-.2.6-.1l1.8.9c.3.1.5.2.5.3.1.2.1.8-.1 1.4Z" /></svg>
-                  {lang === 'ar' ? `اسأل ${tr(store.name)}` : `Ask ${tr(store.name)}`}
-                </a>
-              )}
-              {twistHref && (
-                <a href={twistHref} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 text-[13px] font-semibold text-emerald-700 underline-offset-4 hover:underline">
-                  <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 fill-current" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.2 13.9c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.2-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.8 0-1.3.7-2 1-2.2.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 1.9c.1.2.1.4 0 .5l-.4.6c-.1.2-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.8-1c.2-.3.4-.2.6-.1l1.8.9c.3.1.5.2.5.3.1.2.1.8-.1 1.4Z" /></svg>
-                  {lang === 'ar' ? 'اسأل Twist' : 'Ask Twist'}
-                </a>
-              )}
-            </div>
-          )}
+          <FreeShipNudge store={store} product={p} qty={qty} />
+
           {canReserve && !ctaDisabled && (
             <button type="button" onClick={onReserve} title={lang === 'ar' ? `المحل يأكد ويشيلها لك ${store.reserveHours || 24} ساعة، تقيسها وتدفع هناك` : `The shop confirms and holds it ${store.reserveHours || 24} h — try it on, pay there`} className="mt-3 flex items-center gap-2 text-[13px] font-semibold text-brand underline-offset-4 hover:underline">
               <StoreIcon className="h-4 w-4 shrink-0" strokeWidth={1.75} />{lang === 'ar' ? 'أو احجزها وجرّبها في المحل' : 'Or reserve & try in store'}<span className="font-normal text-muted">· {lang === 'ar' ? `${store.reserveHours || 24} ساعة` : `${store.reserveHours || 24} h`}</span>
@@ -420,11 +397,11 @@ export default function Product() {
 
 
           <div className="mt-4 flex flex-wrap gap-2">
+            {(waHref || twistHref) && <a href={waHref || twistHref} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 px-3.5 text-[13px] font-semibold text-emerald-800"><svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 fill-current" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.2 13.9c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.2-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.8 0-1.3.7-2 1-2.2.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 1.9c.1.2.1.4 0 .5l-.4.6c-.1.2-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.8-1c.2-.3.4-.2.6-.1l1.8.9c.3.1.5.2.5.3.1.2.1.8-.1 1.4Z" /></svg>{waHref ? (lang === 'ar' ? 'اسأل المحل على واتساب' : 'Ask the shop on WhatsApp') : (lang === 'ar' ? 'اسأل Twist على واتساب' : 'Ask Twist on WhatsApp')}</a>}
             <button type="button" onClick={() => setPolling(true)} className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-line-strong px-3.5 text-[13px] font-semibold hover:bg-fg/[0.04]"><UsersRound className="h-4 w-4" />{lang === 'ar' ? 'محتار؟ خد رأي صحابك' : 'Ask your friends'}</button>
-            <button type="button" onClick={() => document.getElementById('ask')?.scrollIntoView({ behavior: 'smooth' })} className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-line-strong px-3.5 text-[13px] font-semibold hover:bg-fg/[0.04]"><MessageCircleQuestion className="h-4 w-4" />{lang === 'ar' ? 'اسأل عن القطعة' : 'Ask about this piece'}</button>
+            <ProductAlerts product={p} store={store} />
           </div>
           <PollSheet open={polling} onClose={() => setPolling(false)} seed={p.id} />
-          <ProductAlerts product={p} store={store} />
 
           {/* Complete the look: a ready outfit only when the engine finds a complete one; nothing is shown otherwise (no chat on product pages) */}
           <SmartLookCard productId={p.id} />
@@ -446,7 +423,7 @@ export default function Product() {
         </section>
       </div>
 
-      <ProductQuestions slug={store.slug} pslug={p.slug} storeName={tr(store.name)} />
+      <ProductQuestions slug={store.slug} pslug={p.slug} storeName={tr(store.name)} waHref={waHref ? twistHref : null} />
       <ReviewsSection slug={store.slug} pslug={p.slug} />
 
       {data.related?.length > 0 && (

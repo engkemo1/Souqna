@@ -8,7 +8,7 @@ import { useI18n } from '../../lib/i18n.jsx';
 import Button from '../../components/ui/Button.jsx';
 import Skeleton from '../../components/ui/Skeleton.jsx';
 import { Field, Input } from '../../components/ui/Field.jsx';
-import { ErrorState, errorMessage, fieldErrors } from '../../components/ui/States.jsx';
+import { EmptyState, ErrorState, errorMessage, fieldErrors } from '../../components/ui/States.jsx';
 import { useToast } from '../../components/ui/Toast.jsx';
 import { cx } from '../../components/ui/cx.js';
 import { KIND_AR } from '../../lib/customDesign.js';
@@ -36,7 +36,7 @@ export default function SizesJoin() {
     setBusy(false);
   };
   const box = 'rounded-3xl border border-line bg-elevated p-5 sm:p-6';
-  if (error && !x) return <CustomShell>{error.status === 404 ? <div className={cx(box, 'text-center font-semibold')}>اللينك ده مش شغال. اطلب لينك جديد من اللي بعتهولك.</div> : <ErrorState error={error} onRetry={reload} compact />}</CustomShell>;
+  if (error && !x) return <CustomShell>{error.status === 404 ? <EmptyState title="اللينك ده مش شغال" body="اطلب لينك جديد من اللي بعتهولك." /> : <ErrorState error={error} onRetry={reload} compact />}</CustomShell>;
   if (!x) return <CustomShell><Skeleton className="h-72 w-full rounded-3xl" /></CustomShell>;
   const shots = [x.previews.front, x.previews.back].filter(Boolean);
   return (

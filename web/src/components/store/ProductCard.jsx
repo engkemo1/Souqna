@@ -38,6 +38,13 @@ const CAN_HOVER = typeof window !== 'undefined' && !!window.matchMedia && window
 
 export const CARD_SIZES = '(min-width:1280px) 22vw, (min-width:1024px) 28vw, (min-width:640px) 33vw, 50vw';
 
+/** As many sizes as fit on one line of a phone card; the rest become «+5». */
+function sizesThatFit(sizes, lang) {
+  let room = 138; const shown = [];
+  for (const z of sizes) { const label = String(ageLabel(z, lang)); room -= label.length * 6.5 + 18; if (shown.length && (room < 0 || shown.length === 5)) break; shown.push([z, label]); }
+  return shown;
+}
+
 function ProductCard({ product: p, slug, onQuickAdd, priority, index = 0, showStore, ratio = '4 / 5.75', comparable = false }) {
   const { t, tr, lang } = useI18n();
   const favs = useFavorites(slug);
@@ -50,6 +57,7 @@ function ProductCard({ product: p, slug, onQuickAdd, priority, index = 0, showSt
   const href = sp(p.store?.slug || slug, `p/${p.slug}`);
   const out = p.stock === 'out';
   const { card } = useDesign();
+  const sizes = Array.isArray(p.sizes) ? sizesThatFit(p.sizes, lang) : [];
   const bubble = card === 'bubble'; // kids template: pastel card, bubbly corners, a little bounce
   const tint = bubble ? kidTint(index) : null;
   const imgR = card === 'flat' ? 'rounded-none' : card === 'bordered' ? 'rounded-md' : bubble ? 'rounded-[22px]' : 'rounded-2xl';
@@ -105,7 +113,7 @@ function ProductCard({ product: p, slug, onQuickAdd, priority, index = 0, showSt
             p.badge && <span key="b" className={cx('rounded-full px-2 py-0.5 text-xs font-bold', tone)}>{p.badge.text}</span>,
             p.discount > 0 && <DiscountBadge key="d" pct={p.discount} campaign={p.campaign} />,
             p.offer && !out && <OfferChip key="o" offer={p.offer} className="max-w-[9.5rem]" />,
-            p.isNew && !out && <span key="n" className="rounded-full bg-neutral-900/85 px-2 py-0.5 text-xs font-semibold text-white backdrop-blur sm:text-xs">{t('product.new')}</span>,
+            p.isNew && !out && !(p.discount > 0) && <span key="n" className="rounded-full bg-neutral-900/85 px-2 py-0.5 text-xs font-semibold text-white backdrop-blur sm:text-xs">{t('product.new')}</span>,
           ].filter(Boolean).slice(0, 2)}
         </div>
         {out && (
@@ -173,10 +181,10 @@ function ProductCard({ product: p, slug, onQuickAdd, priority, index = 0, showSt
         <Price value={p.price} compareAt={p.compareAt} size="sm" className={cx('mt-1.5 sm:[&>span:first-child]:text-base', bubble && '[&>span:first-child]:font-extrabold')} />
         <SaleCountdown ms={p.saleEndsAt} campaign={p.campaign} variant="chip" className="mt-1.5" />
         <ColorDots colors={p.colors} className="mt-2" />
-        {Array.isArray(p.sizes) && p.sizes.length > 0 && (
-          <div className="mt-2 flex flex-wrap items-center gap-1">
-            {p.sizes.slice(0, 5).map((z) => <span key={z} className="rounded-md border border-line px-1.5 py-0.5 text-[11px] font-semibold leading-none text-fg/80">{ageLabel(z, lang)}</span>)}
-            {p.sizes.length > 5 && <span className="text-[11px] font-semibold text-muted">+{p.sizes.length - 5}</span>}
+        {sizes.length > 0 && (
+          <div className="mt-2 flex items-center gap-1 overflow-hidden">
+            {sizes.map(([z, label]) => <span key={z} className="shrink-0 whitespace-nowrap rounded-md border border-line px-1.5 py-0.5 text-[11px] font-semibold leading-none text-fg/80">{label}</span>)}
+            {p.sizes.length > sizes.length && <span className="text-[11px] font-semibold text-muted" dir="ltr">+{p.sizes.length - sizes.length}</span>}
           </div>
         )}
       </div>

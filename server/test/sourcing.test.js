@@ -95,3 +95,15 @@ test('a request from before (one photo saved as text) still opens', async () => 
   assert.equal(x.photos.length, 1); assert.ok(!JSON.stringify(x.photo).includes('base64'));
   for (const u of [x.photo, x.sharePhotos[0], '/api/sourcing/oldtoken1234/photo']) assert.equal((await call('GET', u.replace('/api', ''))).status, 200, u);
 });
+test('no address is asked for before the price: it comes with the yes', async () => {
+  const r = await call('POST', '/sourcing', form({ title: 'جاكيت جلد أسود', details: 'جاكيت جلد أسود حريمي قصير', name: who.name, phone: '01112345678' }));
+  assert.equal(r.status, 201); const t = r.body.token; const see = async () => (await call('GET', `/sourcing/${t}`)).body.request;
+  assert.equal((await see()).needsAddress, true);
+  const row = (await admin('GET', '')).body.items.find((x) => x.track_token === t);
+  await admin('PATCH', `/${row.id}`, { quote_price: 700, quote_days: 3, status: 'quoted' });
+  const no = await call('POST', `/sourcing/${t}/respond`, { answer: 'accept' });
+  assert.equal(no.status, 422); assert.equal(no.body.error?.fields?.address ?? no.body.fields?.address, 'required'); assert.equal((await see()).status, 'quoted', 'a refused yes changes nothing');
+  assert.equal((await call('POST', `/sourcing/${t}/respond`, { answer: 'accept', address: 'مدينة نصر، شارع الطيران', governorate: 'Cairo' })).status, 200);
+  const after = (await admin('GET', '')).body.items.find((x) => x.track_token === t);
+  assert.equal(after.status, 'approved'); assert.equal(after.address, 'مدينة نصر، شارع الطيران'); assert.equal(after.governorate, 'Cairo'); assert.equal((await see()).needsAddress, false);
+});

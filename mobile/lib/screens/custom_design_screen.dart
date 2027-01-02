@@ -12,25 +12,45 @@ import '../data/repository.dart';
 import '../state/saved.dart';
 import '../theme.dart';
 import '../widgets/app_states.dart';
+import '../widgets/contact_bubbles.dart';
+import '../widgets/page_hero.dart';
 import '../widgets/request_form.dart';
 import '../widgets/step_flow.dart';
 
-/// The start page: what is it? The pieces with a logo or words are drawn on the website's design tool, inside the app.
-const _paths = <(String, String, String, IconData)>[
-  ('dress', 'فستان', 'بالشكل والقماش اللي تحبيه', Icons.checkroom_outlined),
-  ('suit', 'بدلة', 'مقاسك ولونك وقصّتك', Icons.style_outlined),
-  ('baby', 'طقم سبوع', 'باسم المولود', Icons.child_care_outlined),
-  ('other', 'حاجة تانية', 'براند أو فكرة مختلفة', Icons.auto_fix_high_outlined),
+/// What people ask for, as one tap above the box: key, name, the kind the team sees. Nobody has to choose. The same list as the website's.
+const _types = <(String, String, String)>[
+  ('dress', 'فستان', 'dress'),
+  ('suit', 'بدلة', 'suit'),
+  ('tshirt', 'تيشيرت أو هودي', 'other'),
+  ('company', 'يونيفورم', 'company'),
+  ('baby', 'طقم سبوع', 'baby'),
+  ('graduation', 'دفعة تخرّج', 'graduation'),
 ];
 const _printKinds = {'graduation', 'company', 'restaurant', 'team', 'event'};
-const _ask = {'dress': 'احكيلنا عن الفستان', 'suit': 'احكيلنا عن البدلة', 'baby': 'احكيلنا عن طقم السبوع', 'other': 'احكيلنا عن فكرتك'};
 const _hint = {
   'dress': 'مثلاً: فستان خطوبة موف بكم طويل ودانتيل من فوق',
   'suit': 'مثلاً: بدلة كحلي سليم فيت 3 قطع للفرح',
   'baby': 'مثلاً: طقم سبوع ولد أبيض وذهبي، 3 شهور، ومكتوب عليه اسم المولود',
-  'other': 'مثلاً: عاوز أعمل براند هوديز، 50 قطعة بلوجو بتاعي',
+  'tshirt': 'مثلاً: هودي أسود مقاس XL، وعليه اسمي على الضهر بخط أبيض',
+  'company': 'مثلاً: 30 بولو كحلي بلوجو الشركة على الصدر',
+  'graduation': 'مثلاً: 80 تيشيرت أسود عليهم اسم الدفعة قدّام واسم كل واحد على الضهر',
+  '': 'مثلاً: فستان خطوبة موف بكم طويل ودانتيل من فوق، مقاس 40',
 };
-const _qtys = ['1', '10', '20', '50', '100'];
+const _colors = <(String, Color)>[
+  ('أسود', Color(0xFF16181D)),
+  ('أبيض', Color(0xFFFFFFFF)),
+  ('كحلي', Color(0xFF12264F)),
+  ('رمادي', Color(0xFF9AA1AC)),
+  ('بيج', Color(0xFFDCC7A6)),
+  ('بني', Color(0xFF6B4630)),
+  ('أحمر', Color(0xFFC8202F)),
+  ('وردي', Color(0xFFF2A7BE)),
+  ('موف', Color(0xFF8C6BB8)),
+  ('أزرق', Color(0xFF2F6FD6)),
+  ('زيتي', Color(0xFF5B6236)),
+  ('أخضر', Color(0xFF1F8A54)),
+];
+const _fabrics = ['على ذوقكم', 'قطن', 'ميلتون', 'كتان', 'جينز', 'ستان', 'دانتيل', 'شيفون'];
 
 /// Arabic-Indic digits -> western, so "٠١٢٣" works in the phone and number fields.
 String _latin(String v) {
@@ -63,12 +83,13 @@ class _CustomDesignScreenState extends State<CustomDesignScreen> {
   final _budget = TextEditingController();
   final _name = TextEditingController();
   final _phone = TextEditingController();
-  late String _kind = _paths.any((k) => k.$1 == widget.kind) ? widget.kind! : 'other';
-  late int _step = _paths.any((k) => k.$1 == widget.kind) ? 1 : 0; // 0 = the start page
-  bool _money = false;
+  late String _type = _types.any((t) => t.$1 == widget.kind) ? widget.kind! : '';
+  final _size = TextEditingController();
+  String _color = '';
+  String _fabric = '';
+  String _open = ''; // the one small question that is open
   final _photos = <Uint8List>[];
   String _when = '';
-  String _contact = 'whatsapp';
   List<MyCustomRequest> _mine = const [];
   bool _busy = false;
   String? _error;
@@ -110,7 +131,7 @@ class _CustomDesignScreenState extends State<CustomDesignScreen> {
 
   @override
   void dispose() {
-    for (final c in [_details, _qty, _budget, _name, _phone]) {
+    for (final c in [_details, _qty, _size, _budget, _name, _phone]) {
       c.dispose();
     }
     super.dispose();
@@ -118,7 +139,9 @@ class _CustomDesignScreenState extends State<CustomDesignScreen> {
 
   Future<void> _submit() async {
     final said = _details.text.trim();
-    final problem = _name.text.trim().length < 2 ? 'اكتب اسمك' : phoneError(_latin(_phone.text));
+    final problem = said.length < 5 && _photos.isEmpty
+        ? 'اكتب سطر واحد أو ضيف صورة'
+        : _name.text.trim().length < 2 ? 'اكتب اسمك' : phoneError(_latin(_phone.text));
     if (problem != null) {
       setState(() => _error = problem);
       return;
@@ -127,19 +150,28 @@ class _CustomDesignScreenState extends State<CustomDesignScreen> {
       _busy = true;
       _error = null;
     });
+    final type = _types.where((t) => t.$1 == _type).firstOrNull;
+    // the small questions go to the team under the customer's own words, one on a line (as the website sends them)
+    final answers = [
+      if (_size.text.trim().isNotEmpty) 'المقاس: ${_size.text.trim()}',
+      if (_color.isNotEmpty) 'اللون: $_color',
+      if (_fabric.isNotEmpty) 'الخامة: $_fabric',
+    ].join('\n');
+    final words = said.length >= 5 ? said : 'زي الصور المرفقة. $said'.trim();
     final body = <String, String>{
       'name': _name.text.trim(),
       'phone': _latin(_phone.text.trim()),
-      'kind': _kind,
-      'details': said.length >= 5 ? said : 'زي الصور المرفقة. $said'.trim(),
-      'contact_pref': _contact,
-      if (!_tailored && _qty.text.trim().isNotEmpty) 'qty': _latin(_qty.text.trim()),
-      if (_money && _budget.text.trim().isNotEmpty) 'budget': _latin(_budget.text.trim()),
+      'kind': type?.$3 ?? 'other',
+      if (_type == 'tshirt') 'item': type!.$2,
+      'details': answers.isEmpty ? words : '$words\n\n$answers',
+      'contact_pref': 'whatsapp',
+      if (_qty.text.trim().isNotEmpty) 'qty': _latin(_qty.text.trim()),
+      if (_budget.text.trim().isNotEmpty) 'budget': _latin(_budget.text.trim()),
       if (_when.isNotEmpty) 'needed_by': _when,
     };
     try {
       final r = await context.read<Repository>().sendCustomRequest(body, photos: _photos);
-      final sent = MyCustomRequest(number: r.number, token: r.token, title: _kind == 'other' ? 'تصميم خاص' : _titleOf(_kind));
+      final sent = MyCustomRequest(number: r.number, token: r.token, title: type?.$2 ?? 'تصميم خاص');
       if (sent.token.isNotEmpty) await rememberCustomRequest(sent);
       if (!mounted) return;
       setState(() {
@@ -155,25 +187,7 @@ class _CustomDesignScreenState extends State<CustomDesignScreen> {
     }
   }
 
-  bool get _tailored => _kind == 'dress' || _kind == 'suit';
-  String _titleOf(String kind) => _paths.firstWhere((k) => k.$1 == kind).$2;
-
-  void _go(int step) {
-    FocusScope.of(context).unfocus();
-    setState(() {
-      _step = step;
-      _error = null;
-    });
-  }
-
-  void _next() {
-    if (_step == 1 && _details.text.trim().length < 5 && _photos.isEmpty) {
-      setState(() => _error = 'اكتب سطر واحد أو ارفع صورة');
-      return;
-    }
-    _go(_step + 1);
-  }
-
+  /// Write it, add a photo, send: one page. Drawing the piece is there for who wants it, never in the way.
   @override
   Widget build(BuildContext context) {
     final sent = _sent;
@@ -195,213 +209,106 @@ class _CustomDesignScreenState extends State<CustomDesignScreen> {
         ),
       );
     }
-    if (_step == 0) return _start(context);
-    const labels = ['التصميم', 'التفاصيل', 'الإرسال'];
-    if (_step == 1) {
-      return StepFlow(
-        name: 'تصميم خاص',
-        labels: labels,
-        step: 1,
-        onBack: () => _go(0),
-        title: _ask[_kind] ?? 'احكيلنا عن فكرتك',
-        hint: 'صورة لحاجة شبهها، أو سطر واحد. أي حاجة منهم تكفي.',
-        button: 'التالي',
-        onNext: _next,
-        error: _error,
-        children: [
-          StepAsk(
-            'صور',
-            child: _PhotoRow(photos: _photos, onAdd: _addPhotos, onRemove: (i) => setState(() => _photos.removeAt(i))),
-          ),
-          StepAsk(
-            'اكتب عاوز إيه',
-            child: TextField(
-              controller: _details,
-              minLines: 4,
-              maxLines: 7,
-              maxLength: 1500,
-              onChanged: (_) {
-                if (_error != null) setState(() => _error = null);
-              },
-              decoration: InputDecoration(hintText: _hint[_kind], hintMaxLines: 3, counterText: ''),
-            ),
-          ),
-        ],
-      );
-    }
-    if (_step == 2) {
-      final other = _qtys.contains(_latin(_qty.text)) ? '' : _qty.text;
-      return StepFlow(
-        name: 'تصميم خاص',
-        labels: labels,
-        step: 2,
-        onBack: () => _go(1),
-        title: 'كام سؤال سريع',
-        hint: 'عشان السعر يطلع مظبوط. اللي مش عارفه عدّيه.',
-        button: 'التالي',
-        onNext: _next,
-        children: [
-          if (!_tailored)
-            StepAsk(
-              'كام قطعة؟',
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final n in _qtys) StepChip(n, on: _latin(_qty.text) == n, onTap: () => setState(() => _qty.text = n)),
-                  StepChip(other.isEmpty ? 'عدد تاني' : other, on: other.isNotEmpty, icon: Icons.edit_outlined, onTap: _askQty),
-                ],
-              ),
-            ),
-          StepAsk(
-            'محتاجه إمتى؟',
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [for (final w in _whens) StepChip(w, on: _when == w, onTap: () => setState(() => _when = _when == w ? '' : w))],
-            ),
-          ),
-          if (_money)
-            StepAsk('ميزانيتك كام؟', optional: true, child: _number(_budget, 'مثلاً: 1500', suffix: 'ج.م'))
-          else
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: TextButton.icon(onPressed: () => setState(() => _money = true), icon: const Icon(Icons.add, size: 18), label: const Text('حاطط ميزانية معيّنة؟')),
-            ),
-        ],
-      );
-    }
-    return StepFlow(
-      name: 'تصميم خاص',
-      labels: labels,
-      step: 3,
-      onBack: () => _go(2),
-      title: 'نبعتلك السعر فين؟',
-      button: 'ابعت واعرف السعر',
-      onNext: _submit,
-      busy: _busy,
-      error: _error,
-      under: 'مفيش دفع دلوقتي. بتوافق على السعر الأول.',
-      children: [
-        StepSummary(
-          icon: _paths.firstWhere((k) => k.$1 == _kind).$4,
-          title: _kind == 'other' ? 'تصميم خاص' : _titleOf(_kind),
-          text: [
-            if (!_tailored && _qty.text.isNotEmpty) 'العدد: ${_qty.text}',
-            if (_when.isNotEmpty) _when,
-            if (_photos.isNotEmpty) 'الصور: ${_photos.length}',
-            if (_details.text.trim().isNotEmpty) _details.text.trim(),
-          ].join(' · '),
-          edit: 'عدّل',
-          onEdit: () => _go(1),
-        ),
-        TextField(
-          controller: _name,
-          textInputAction: TextInputAction.next,
-          decoration: const InputDecoration(labelText: 'اسمك'),
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _phone,
-          keyboardType: TextInputType.phone,
-          textDirection: TextDirection.ltr,
-          decoration: const InputDecoration(labelText: 'رقم الموبايل', hintText: '01XXXXXXXXX'),
-        ),
-        const SizedBox(height: 22),
-        StepAsk(
-          'تحب نكلمك إزاي؟',
-          child: Wrap(
-            spacing: 8,
-            children: [
-              StepChip('واتساب', icon: Icons.chat_outlined, on: _contact == 'whatsapp', onTap: () => setState(() => _contact = 'whatsapp')),
-              StepChip('مكالمة', icon: Icons.phone_outlined, on: _contact == 'call', onTap: () => setState(() => _contact = 'call')),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _number(TextEditingController c, String hint, {String? suffix, bool autofocus = false}) => TextField(
-    controller: c,
-    autofocus: autofocus,
-    keyboardType: TextInputType.number,
-    inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9٠-٩]')), LengthLimitingTextInputFormatter(6)],
-    decoration: InputDecoration(hintText: hint, suffixText: suffix),
-  );
-
-  Future<void> _askQty() async {
-    final c = TextEditingController(text: _qtys.contains(_latin(_qty.text)) ? '' : _qty.text);
-    final n = await showDialog<String>(
-      context: context,
-      builder: (dialog) => AlertDialog(
-        title: const Text('كام قطعة؟'),
-        content: _number(c, 'اكتب العدد', autofocus: true),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('رجوع')),
-          FilledButton(
-            style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
-            onPressed: () => Navigator.pop(dialog, _latin(c.text.trim())),
-            child: const Text('تمام'),
-          ),
-        ],
-      ),
-    );
-    if (n != null && mounted) setState(() => _qty.text = (int.tryParse(n) ?? 0) > 0 ? '${int.parse(n)}' : '');
-  }
-
-  Widget _start(BuildContext context) {
-    final kind = _printKinds.contains(widget.kind) ? '?kind=${widget.kind}' : '';
+    final draw = _printKinds.contains(widget.kind) ? '?kind=${widget.kind}' : '';
+    final count = int.tryParse(_latin(_qty.text)) ?? 0;
+    final about = _types.where((t) => t.$1 == _type).map((t) => t.$2).firstOrNull ?? '';
     return Scaffold(
       appBar: brandAppBar(title: const Text('تصميم خاص')),
+      floatingActionButton: MediaQuery.viewInsetsOf(context).bottom > 0 ? null : ContactBubbles(
+        intro: 'عاوز أعمل تصميم خاص',
+        ask: 'ممكن أعرف السعر؟',
+        said: _details.text,
+        answers: [('النوع', about), ('الكمية', _qty.text), ('المقاس', _size.text), ('اللون', _color), ('الخامة', _fabric), ('الميعاد', _when), ('الميزانية', _budget.text.isEmpty ? '' : '${_budget.text} ج.م')],
+      ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 18, 16, 32),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 150), // the last button stays clear of the round ones
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         children: [
-          const Text(
-            'عاوز تعمل إيه؟',
-            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: kNavy),
-          ),
-          const Text('اختار، ورّينا فكرتك، ويوصلك السعر. مفيش دفع دلوقتي.', style: TextStyle(color: kMuted, height: 1.7)),
-          const SizedBox(height: 16),
-          _DrawIt(onTap: () => openAppLink(context, '/custom-design/new$kind')),
-          const SizedBox(height: 12),
-          for (final p in _paths)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Material(
-                color: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(18),
-                  side: const BorderSide(color: kLine),
+          const PageHero(tone: HeroTone.navy, title: 'قولنا عاوز إيه', sub: 'اكتب سطر أو ابعت صورة، ونبعتلك السعر. بس كده.', art: 'art-design'),
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22), border: Border.all(color: kLine)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextField(
+                  controller: _details,
+                  minLines: 3,
+                  maxLines: 8,
+                  maxLength: 1000,
+                  onChanged: (_) => setState(() => _error = null),
+                  decoration: InputDecoration(hintText: _hint[_type] ?? _hint[''], hintMaxLines: 3, counterText: ''),
                 ),
-                clipBehavior: Clip.antiAlias,
-                child: ListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-                  onTap: () {
-                    _kind = p.$1;
-                    _go(1);
-                  },
-                  leading: Container(
-                    width: 46,
-                    height: 46,
-                    decoration: BoxDecoration(color: const Color(0xFFFFF3EB), borderRadius: BorderRadius.circular(14)),
-                    child: Icon(p.$4, color: kOrange),
-                  ),
-                  title: Text(
-                    p.$2,
-                    style: const TextStyle(fontWeight: FontWeight.w800, color: kNavy, fontSize: 15.5),
-                  ),
-                  subtitle: Text(p.$3, style: const TextStyle(color: kMuted, fontSize: 13)),
-                  trailing: const Icon(Icons.chevron_right, color: kMuted),
+                const SizedBox(height: 10),
+                _PhotoRow(photos: _photos, onAdd: _addPhotos, onRemove: (i) => setState(() => _photos.removeAt(i))),
+                const SizedBox(height: 16),
+                const Text('عاوز تزوّد حاجة؟ (اختياري)', style: TextStyle(color: kMuted, fontSize: 13)),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    _extra('qty', 'الكمية', _qty.text),
+                    _extra('size', 'المقاس', _size.text.trim()),
+                    _extra('color', 'اللون', _color),
+                    _extra('fabric', 'الخامة', _fabric),
+                    _extra('when', 'الميعاد', _when),
+                    _extra('budget', 'الميزانية', _budget.text.isEmpty ? '' : '${_budget.text} ج.م'),
+                  ],
                 ),
-              ),
+                if (_open.isNotEmpty)
+                  Container(
+                    margin: const EdgeInsets.only(top: 12),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(color: kSurface, borderRadius: BorderRadius.circular(16)),
+                    child: _answer(count),
+                  ),
+                const SizedBox(height: 18),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _name,
+                        textInputAction: TextInputAction.next,
+                        decoration: const InputDecoration(labelText: 'اسمك'),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextField(
+                        controller: _phone,
+                        keyboardType: TextInputType.phone,
+                        textDirection: TextDirection.ltr,
+                        decoration: const InputDecoration(labelText: 'رقم الواتساب'),
+                      ),
+                    ),
+                  ],
+                ),
+                if (_error != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: Text(_error!, textAlign: TextAlign.center, style: const TextStyle(color: kSale, fontWeight: FontWeight.w700)),
+                  ),
+                const SizedBox(height: 14),
+                FilledButton(
+                  onPressed: _busy ? null : _submit,
+                  child: _busy ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white)) : const Text('ابعت واعرف السعر'),
+                ),
+                const SizedBox(height: 6),
+                const Text('مفيش دفع دلوقتي. بتوافق على السعر الأول.', textAlign: TextAlign.center, style: TextStyle(color: kMuted, fontSize: 12.5)),
+              ],
             ),
+          ),
+          const SizedBox(height: 4),
+          TextButton.icon(
+            onPressed: () => openAppLink(context, '/custom-design/new$draw'),
+            icon: const Icon(Icons.draw_outlined, size: 19),
+            label: const Text('أو صمّم تيشيرت أو هودي بنفسك'),
+          ),
           if (_mine.isNotEmpty) ...[
             const SizedBox(height: 10),
-            const Text(
-              'طلباتك',
-              style: TextStyle(fontWeight: FontWeight.w800, color: kNavy, fontSize: 15.5),
-            ),
+            const Text('طلباتك', style: TextStyle(fontWeight: FontWeight.w800, color: kNavy, fontSize: 15.5)),
             const SizedBox(height: 8),
             _MyRequests(_mine),
           ],
@@ -409,56 +316,86 @@ class _CustomDesignScreenState extends State<CustomDesignScreen> {
       ),
     );
   }
-}
 
-/// Opens the design tool of the website inside the app: the piece, its colour, the logo and the words, seen as they will look.
-class _DrawIt extends StatelessWidget {
-  const _DrawIt({required this.onTap});
+  /// A small button that opens one question, and shows its answer once there is one.
+  Widget _extra(String key, String name, String said) => StepChip(
+    said.isEmpty ? name : '$name: ${said.length > 18 ? '${said.substring(0, 18)}…' : said}',
+    icon: said.isNotEmpty ? null : (_open == key ? Icons.remove : Icons.add),
+    on: said.isNotEmpty,
+    onTap: () => setState(() => _open = _open == key ? '' : key),
+  );
 
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: const Color(0xFFFFF3EB),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: kOrange),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            children: [
-              Container(
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(color: kOrange, borderRadius: BorderRadius.circular(12)),
-                child: const Icon(Icons.draw_outlined, color: Colors.white),
-              ),
-              const SizedBox(width: 12),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'صمّم تيشيرت أو هودي',
-                      style: TextStyle(fontWeight: FontWeight.w800, color: kNavy, fontSize: 14.5),
-                    ),
-                    SizedBox(height: 2),
-                    Text('حط لوجو أو كلام وشوف شكلها. قطعة واحدة أو مية.', style: TextStyle(fontSize: 12.5, color: kMuted, height: 1.4)),
-                  ],
-                ),
-              ),
-              const Icon(Icons.chevron_right, color: kOrangeInk),
-            ],
-          ),
+  Widget _choices(List<String> list, String now, ValueChanged<String> pick) => Wrap(
+    spacing: 8,
+    runSpacing: 8,
+    children: [
+      for (final v in list)
+        StepChip(
+          v,
+          on: now == v,
+          onTap: () => setState(() {
+            pick(now == v ? '' : v);
+            _open = '';
+          }),
         ),
-      ),
-    );
-  }
+    ],
+  );
+
+  Widget _answer(int count) => switch (_open) {
+    'qty' => Row(
+      children: [
+        IconButton.outlined(tooltip: 'زوّد', onPressed: () => _setQty(count + 1), icon: const Icon(Icons.add)),
+        const SizedBox(width: 8),
+        Expanded(child: _number(_qty, 'كام قطعة؟')),
+        const SizedBox(width: 8),
+        IconButton.outlined(tooltip: 'قلّل', onPressed: count > 0 ? () => _setQty(count - 1) : null, icon: const Icon(Icons.remove)),
+      ],
+    ),
+    'size' => TextField(
+      controller: _size,
+      maxLength: 120,
+      onChanged: (_) => setState(() {}),
+      decoration: InputDecoration(hintText: count > 1 ? 'مثلاً: 3 لارج و2 إكس لارج' : 'مثلاً: XL، أو طولك ووزنك', counterText: ''),
+    ),
+    'color' => Wrap(
+      spacing: 10,
+      runSpacing: 10,
+      children: [
+        for (final c in _colors)
+          Semantics(
+            button: true,
+            selected: _color == c.$1,
+            label: c.$1,
+            child: GestureDetector(
+              onTap: () => setState(() {
+                _color = _color == c.$1 ? '' : c.$1;
+                _open = '';
+              }),
+              child: Container(
+                width: 44,
+                height: 44,
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: _color == c.$1 ? kOrange : Colors.transparent, width: 3)),
+                child: DecoratedBox(decoration: BoxDecoration(shape: BoxShape.circle, color: c.$2, border: Border.all(color: Colors.black12))),
+              ),
+            ),
+          ),
+      ],
+    ),
+    'fabric' => _choices(_fabrics, _fabric, (v) => _fabric = v),
+    'when' => _choices(_whens, _when, (v) => _when = v),
+    _ => _number(_budget, 'مثلاً: 1500 ج.م'),
+  };
+
+  void _setQty(int n) => setState(() => _qty.text = n > 0 ? '$n' : '');
+
+  Widget _number(TextEditingController c, String hint) => TextField(
+    controller: c,
+    keyboardType: TextInputType.number,
+    inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9٠-٩]')), LengthLimitingTextInputFormatter(6)],
+    onChanged: (_) => setState(() {}),
+    decoration: InputDecoration(hintText: hint),
+  );
 }
 
 class _PhotoRow extends StatelessWidget {
@@ -471,11 +408,27 @@ class _PhotoRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (photos.isEmpty) {
-      return OutlinedButton.icon(
-        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(54)),
-        onPressed: onAdd,
-        icon: const Icon(Icons.add_photo_alternate_outlined),
-        label: const Text('ارفع صور لشكل شبه اللي في دماغك'),
+      return Material(
+        color: const Color(0xFFFFF8F3),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: const BorderSide(color: kOrange, width: 1.5),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onAdd,
+          child: const Padding(
+            padding: EdgeInsets.symmetric(vertical: 15, horizontal: 12),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.photo_camera_outlined, color: kOrange, size: 25),
+                SizedBox(width: 10),
+                Text('ضيف صورة', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: kOrangeInk)),
+              ],
+            ),
+          ),
+        ),
       );
     }
     return Wrap(

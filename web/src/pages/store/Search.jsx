@@ -68,7 +68,7 @@ export default function Search() {
               <ProductGrid>{data.items.map((p, i) => <ProductCard key={p.id} product={p} slug={store.slug} onQuickAdd={setQuick} index={i} />)}</ProductGrid>
             </>
           ) : (
-            <EmptyState title={t('search.noResults', { q })} body={t('search.noResultsBody')} />
+            <EmptyState art="search" title={t('search.noResults', { q })} body={t('search.noResultsBody')} />
           )}
         </div>
       )}

@@ -42,7 +42,7 @@ const picture = (res, f) => { if (!f) throw new AppError(404, 'not_found', 'File
 r.post('/sourcing', shots, h(async (req, res) => {
   const bucket = `public:sourcing:${req.ip}`;
   limited(bucket, 6, 3600e3, false);
-  const b = z.object({ title: z.string().trim().min(3).max(120), ...product, name: z.string().trim().min(2).max(60), phone: z.string().trim().min(8).max(20), governorate: text(40), city: text(60), address: z.string().trim().min(6).max(200), source: text(20) }).parse(req.body);
+  const b = z.object({ title: z.string().trim().min(3).max(120), ...product, name: z.string().trim().min(2).max(60), phone: z.string().trim().min(8).max(20), governorate: text(40), city: text(60), address: text(200), source: text(20) }).parse(req.body);
   const phone = normPhone(b.phone);
   if (!/^01[0-9]{9}$/.test(phone)) throw new AppError(422, 'validation_failed', 'Enter a valid Egyptian mobile number.', { phone: 'phone_invalid' });
   const files = [];
@@ -51,9 +51,9 @@ r.post('/sourcing', shots, h(async (req, res) => {
   const orNull = (v) => v || null;
   const x = createRequest({
     number: `RQ-${new Date().toISOString().slice(2, 10).replace(/-/g, '')}-${crypto.randomInt(1000, 9999)}`, title: b.title, details: orNull(b.details), link: orNull(b.link), brand: orNull(b.brand), size: orNull(b.size), color: orNull(b.color), kind: orNull(b.kind), audience: orNull(b.audience),
-    qty: b.qty ?? null, budget: b.budget ?? null, name: b.name, phone, governorate: orNull(b.governorate), city: orNull(b.city), address: b.address, source: orNull(b.source), buyer_id: buyerFromReq(req)?.id ?? null,
+    qty: b.qty ?? null, budget: b.budget ?? null, name: b.name, phone, governorate: orNull(b.governorate), city: orNull(b.city), address: b.address || '', source: orNull(b.source), buyer_id: buyerFromReq(req)?.id ?? null,
   }, files);
-  alertTeam(`📦 طلب من برّه بنها جديد ${x.number}\n${b.title}${files.length ? ' · معاه صور' : ''}${b.budget != null ? `\nالميزانية: ${b.budget} ج.م` : ''}\nالعميل: ${b.name} (${phone})\n${[b.city, b.governorate].filter(Boolean).join('، ')}`);
+  alertTeam(`📦 طلب «نوفرهالك» جديد ${x.number}\n${b.title}${files.length ? ' · معاه صور' : ''}${b.budget != null ? `\nالميزانية: ${b.budget} ج.م` : ''}\nالعميل: ${b.name} (${phone})\n${[b.city, b.governorate].filter(Boolean).join('، ')}`);
   res.status(201).json({ number: x.number, token: x.track_token });
 }));
 
@@ -83,9 +83,12 @@ r.post('/sourcing/:token/message', upload.single('photo'), h(async (req, res) =>
 /** The customer answers the price we sent. `accept` (yes / no) is what the pages from before send. */
 r.post('/sourcing/:token/respond', h((req, res) => {
   const x = mine(req);
-  const b = z.object({ accept: z.boolean().optional(), answer: z.enum(['accept', 'changes', 'decline']).optional(), note: text(600) }).refine((v) => v.answer || v.accept !== undefined, 'required').parse(req.body);
+  const b = z.object({ accept: z.boolean().optional(), answer: z.enum(['accept', 'changes', 'decline']).optional(), note: text(600), address: text(200), governorate: text(40) }).refine((v) => v.answer || v.accept !== undefined, 'required').parse(req.body);
   const answer = b.answer || (b.accept ? 'accept' : 'decline');
+  // where to bring it is asked for when he says yes, not before he knows the price
+  if (answer === 'accept' && !x.address && (b.address || '').length < 6) throw new AppError(422, 'validation_failed', 'Write the delivery address.', { address: 'required' });
   answerQuote(x, answer, b.note);
+  if (answer === 'accept' && b.address) q.run('UPDATE sourcing_requests SET address=?, governorate=COALESCE(?, governorate) WHERE id=?', [b.address, b.governorate || null, x.id]);
   alertTeam(`${answer === 'accept' ? '✅' : answer === 'changes' ? '✏️' : '❌'} ${x.name} ${answer === 'accept' ? `وافق على ${x.quote_price ?? ''} ج.م` : answer === 'changes' ? 'طلب تعديل على العرض' : 'مش عاوز يكمّل'} · ${x.number}\n${x.title}${b.note ? `\n${b.note.slice(0, 160)}` : ''}`);
   res.json({ ok: true, request: requestView(byId(x.id)) });
 }));

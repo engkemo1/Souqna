@@ -1,7 +1,8 @@
+import PageHero from '../../components/market/PageHero.jsx';
 import { ageLabel } from '../../lib/childSize.js';
 import { useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowLeftRight, Star, X } from 'lucide-react';
+import { Star, X } from 'lucide-react';
 import MarketHeader from '../../components/market/MarketHeader.jsx';
 import { EmptyState, ErrorState } from '../../components/ui/States.jsx';
 import SmartImage from '../../components/ui/SmartImage.jsx';
@@ -61,16 +62,10 @@ export default function Compare() {
     <div className="min-h-dvh bg-canvas text-fg">
       <MarketHeader />
       <main className="container max-w-6xl pb-20 pt-6 sm:pt-10">
-        <div className="mb-6 flex items-center gap-3">
-          <span className="grid h-11 w-11 place-items-center rounded-2xl bg-secondary text-brand"><ArrowLeftRight className="h-5 w-5" /></span>
-          <div>
-            <h1 className="font-display text-2xl font-bold sm:text-3xl">{ar ? 'مقارنة المنتجات' : 'Compare products'}</h1>
-            <p className="text-sm text-muted">{ar ? 'السعر والخامة والألوان والمقاسات جنب بعض' : 'Price, material, colours and sizes side by side'}</p>
-          </div>
-        </div>
+        <PageHero className="mb-6" tone="sky" art="compare" title={ar ? 'مقارنة المنتجات' : 'Compare products'} sub={ar ? 'السعر والخامة والألوان والمقاسات جنب بعض، واختار وانت مطمّن.' : 'Price, material, colours and sizes side by side.'} />
 
         {error && !data ? <ErrorState error={error} onRetry={reload} /> : !ids.length || (data && !items.length) ? (
-          <EmptyState icon={ArrowLeftRight} title={ar ? 'مفيش منتجات للمقارنة' : 'Nothing to compare yet'} body={ar ? 'دوس «قارن» على أي منتج في نتايج البحث وضيف لحد 4 منتجات.' : 'Tap “Compare” on any search result to add up to 4 products.'} action={<Button to="/search" variant="outline">{ar ? 'ابدأ البحث' : 'Start searching'}</Button>} />
+          <EmptyState art="search" compact title={ar ? 'مفيش منتجات للمقارنة' : 'Nothing to compare yet'} body={ar ? 'دوس «قارن» على أي منتج في نتايج البحث وضيف لحد 4 منتجات.' : 'Tap “Compare” on any search result to add up to 4 products.'} action={<Button to="/search" variant="outline">{ar ? 'ابدأ البحث' : 'Start searching'}</Button>} />
         ) : !data ? (
           <p className="text-sm text-muted" aria-live="polite">{ar ? 'بنحمّل…' : 'Loading…'}</p>
         ) : (

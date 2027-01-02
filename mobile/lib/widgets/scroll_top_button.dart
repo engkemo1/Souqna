@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../theme.dart';
@@ -31,7 +32,7 @@ class ScrollTopButton extends StatelessWidget {
         ),
       ),
       builder: (context, button) {
-        final show = controller.hasClients && controller.offset > 600;
+        final show = controller.hasClients && controller.offset > 600 && controller.position.userScrollDirection != ScrollDirection.reverse; // only when the shopper turns back up, so it never sits on the products
         return Padding(
           padding: EdgeInsets.only(bottom: bottomInset),
           child: AnimatedScale(

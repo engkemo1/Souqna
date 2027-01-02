@@ -213,7 +213,7 @@ class _QuickAddSheetState extends State<_QuickAddSheet> {
                                   Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                                     decoration: BoxDecoration(color: kSale, borderRadius: BorderRadius.circular(6)),
-                                    child: Text('-${p.card.discount}%', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
+                                    child: Text('-${p.card.discount}%', textDirection: TextDirection.ltr, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
                                   ),
                               ],
                             ),

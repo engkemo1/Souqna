@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ChevronRight, ChevronLeft, Tag, Sparkles, LayoutGrid } from 'lucide-react';
+import { ChevronRight, ChevronLeft, Tag, Sparkles } from 'lucide-react';
 import { useStore, sp } from '../../lib/store.jsx';
 import { useI18n } from '../../lib/i18n.jsx';
 import SmartImage from '../../components/ui/SmartImage.jsx';
@@ -11,7 +11,7 @@ export default function Categories() {
   const { store, categories } = useStore();
   const { t, tr, isRtl } = useI18n();
   const Chevron = isRtl ? ChevronLeft : ChevronRight;
-  if (!categories.length) return <EmptyState icon={LayoutGrid} title={t('categories.empty')} />;
+  if (!categories.length) return <EmptyState art="wardrobe" title={t('categories.empty')} />;
   return (
     <PageTransition className="container pt-6 sm:pt-10">
       <h1 className="mb-6 font-display text-display-sm font-bold">{t('store.categories')}</h1>

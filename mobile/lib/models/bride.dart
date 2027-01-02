@@ -118,3 +118,34 @@ String brideMonth(String v) {
   final m = p.length > 1 ? int.tryParse(p[1]) ?? 0 : 0;
   return m >= 1 && m <= 12 ? '${_months[m - 1]} ${p[0]}' : '';
 }
+
+/// A thing on her list: its section, its name, how many, and what did not fit in the name.
+typedef BrideLine = ({String group, String name, int qty, String note});
+
+/// What she wrote, as a list: a line (or a comma) for each thing, with its number first if she gave one («6 بيجامات», «لحاف», «- 12 فوطة»).
+/// Only a number at the start is a count: «لبس مقاس 40» is one thing. The website reads it the same way (lib/bride.js, readList).
+List<BrideLine> readBrideList(String text) {
+  const ar = '٠١٢٣٤٥٦٧٨٩';
+  final latin = text.replaceAllMapped(RegExp('[٠-٩]'), (m) => '${ar.indexOf(m[0]!)}');
+  final out = <BrideLine>[];
+  for (final raw in latin.split(RegExp(r'[\n،,]+'))) {
+    final line = raw.trim().replaceFirst(RegExp(r'^(?:[-•*–]+|\d{1,2}\s*[.)-])\s*'), '');
+    final m = RegExp(r'^(\d{1,3})\s*[x×]?\s+(.{2,})$').firstMatch(line);
+    final name = (m?[2] ?? line).trim();
+    if (name.length < 2) continue;
+    final qty = m == null ? 1 : int.parse(m[1]!).clamp(1, 500);
+    final short = (name.length > 80 ? name.substring(0, 80) : name).trim();
+    final note = name.length > 80 ? name.substring(80, name.length > 280 ? 280 : name.length).trim() : '';
+    final same = out.indexWhere((l) => l.name == short);
+    if (same >= 0) {
+      final old = out[same];
+      out[same] = (group: old.group, name: old.name, qty: (old.qty + qty).clamp(1, 500), note: old.note);
+    } else {
+      final group = brideSuggestions.entries.where((g) => g.value.any((s) => s.$1 == short)).map((g) => g.key).firstOrNull ?? 'other';
+      out.add((group: group, name: short, qty: qty, note: note));
+    }
+  }
+  return out.take(120).toList();
+}
+
+String writeBrideList(Iterable<(String, int)> lines) => lines.map((l) => l.$2 > 1 ? '${l.$2} ${l.$1}' : l.$1).join('\n');

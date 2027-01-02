@@ -5,6 +5,7 @@ import '../theme.dart';
 import '../util/format.dart';
 import '../widgets/app_chrome.dart';
 import '../widgets/copy_code.dart';
+import '../widgets/page_hero.dart';
 
 /// "رصيد تويست": the shopper's unused personal coupons (cashback, invites, win-back).
 class CreditsScreen extends StatelessWidget {
@@ -25,7 +26,7 @@ class CreditsScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const Text('انسخ الكود واكتبه في خانة كود الخصم وقت الطلب. كل كود بيتستخدم مرة واحدة.', style: TextStyle(color: kMuted, height: 1.6)),
+          const PageHero(title: 'رصيدك جاهز', sub: 'انسخ الكود واكتبه في خانة كود الخصم وقت الطلب. كل كود بيتستخدم مرة واحدة.', art: 'st-coupon'),
           const SizedBox(height: 14),
           for (final c in items)
             Container(

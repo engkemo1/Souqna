@@ -1,3 +1,4 @@
+import { EmptyState } from '../../components/ui/States.jsx';
 import OrderComments from '../../components/OrderComments.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -136,10 +137,12 @@ export default function MarketCheckout() {
       api('/marketplace/returning', { method: 'POST', body: { phone: phoneForQuote, ...(token ? { token } : {}) } }).then((r) => {
         if (!live || !r?.found) { if (live) setReturning(null); return; }
         setReturning(r);
+        // the last order's place fills an empty form only: an area typed just now, or chosen in the basket, is where this order goes
+        const moved = (f) => (f.city.trim() && f.city.trim() !== String(r.city || '').trim()) || (newerPlace && newerPlace.governorate !== r.governorate);
         setForm((f) => ({
           ...f,
           name: f.name.trim() ? f.name : (r.verified ? r.name : f.name),
-          ...(r.verified ? { governorate: r.governorate || f.governorate, city: r.city || f.city, address: f.address.trim() ? f.address : (r.address || f.address) } : {}),
+          ...(r.verified && !moved(f) ? { governorate: r.governorate || f.governorate, city: r.city || f.city, address: f.address.trim() ? f.address : (r.address || f.address) } : {}),
         }));
       }).catch(() => { if (live) setReturning(null); });
     }, 400);
@@ -364,7 +367,7 @@ export default function MarketCheckout() {
     }
   };
 
-  if (!cart.items.length) return <div className="min-h-dvh"><MarketHeader /><main className="container py-16 text-center"><ShoppingBag className="mx-auto h-10 w-10 text-muted" /><p className="mt-3 font-semibold">{ar ? 'سلة Twist فاضية' : 'Your marketplace basket is empty'}</p><Button to="/search" className="mt-5">{ar ? 'اكتشف المنتجات' : 'Explore products'}</Button></main></div>;
+  if (!cart.items.length) return <div className="min-h-dvh"><MarketHeader /><main className="container"><EmptyState art="cart" title={ar ? 'سلة Twist فاضية' : 'Your marketplace basket is empty'} body={ar ? 'ضيف اللي عاجبك وارجع كمّل طلبك من هنا.' : 'Add what you like, then finish your order here.'} action={<Button to="/search">{ar ? 'اكتشف المنتجات' : 'Explore products'}</Button>} /></main></div>;
 
   const firstLine = cart.items[0];
   const pieces = cart.items.reduce((n, l) => n + l.qty, 0);

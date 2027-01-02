@@ -1,6 +1,9 @@
+import ContactBubbles from '../../components/market/ContactBubbles.jsx';
+import Extras from '../../components/market/Extras.jsx';
+import PageHero from '../../components/market/PageHero.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { PackagePlus, ShieldCheck, Truck, Eye, ImagePlus, X, Check, Copy, MessageCircle, ArrowRight, PencilLine, Tag, ExternalLink } from 'lucide-react';
+import { PackagePlus, Eye, Send, ImagePlus, X, Check, Copy, MessageCircle, ArrowRight, PencilLine, Tag, ExternalLink } from 'lucide-react';
 import { GOVERNORATES } from '@souqna/shared';
 import { api } from '../../lib/api.js';
 import { useApi } from '../../lib/hooks.js';
@@ -15,12 +18,13 @@ import Button from '../../components/ui/Button.jsx';
 import Sheet from '../../components/ui/Sheet.jsx';
 import Skeleton from '../../components/ui/Skeleton.jsx';
 import { Field, Input, Textarea, Select } from '../../components/ui/Field.jsx';
-import { ErrorState, errorMessage, fieldErrors } from '../../components/ui/States.jsx';
+import { EmptyState, ErrorState, errorMessage, fieldErrors } from '../../components/ui/States.jsx';
 import { useToast } from '../../components/ui/Toast.jsx';
 import { SALES_WHATSAPP } from '../../config/contact.js';
 import { visualHandoff } from '../../lib/visualHandoff.js';
 import { cx } from '../../components/ui/cx.js';
-import { typePhone } from '../../lib/phone.js';
+import { typePhone, isEgMobile } from '../../lib/phone.js';
+import { PhotosField } from './CustomDesign.jsx';
 import { Card, Messages, StepLine } from './CustomTrack.jsx';
 
 const CK = 'bo.request.contact';
@@ -37,18 +41,9 @@ const AUDIENCES = [['women', 'حريمي', 'Women'], ['men', 'رجالي', 'Men'
 const ASK_EN = { photo: 'A clearer photo', link: 'A link, if you saw it online', details: 'More description: material or model', brand: 'The brand', size: 'The size', color: 'The colour', audience: 'Who it is for', qty: 'How many pieces', budget: 'Your budget' };
 const useL = () => { const { lang } = useI18n(); return (ar, en) => (lang === 'ar' ? ar : en); };
 
-function Shell({ children }) {
+function Shell({ children, noBack }) {
   const { t } = useI18n();
-  return <div className="min-h-dvh bg-canvas"><MarketHeader /><main className="container max-w-xl pb-16 pt-6 sm:pt-10"><Link to="/" className="mb-5 inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-elevated px-3.5 py-2 text-sm font-semibold hover:border-fg"><ArrowRight className="h-4 w-4 rtl:rotate-0 ltr:rotate-180" />{t('req.backMarket')}</Link>{children}</main></div>;
-}
-
-function Promise3() {
-  const { t } = useI18n();
-  return (
-    <ul className="mt-5 grid gap-2.5 rounded-2xl bg-secondary p-4 text-sm text-on-secondary">
-      {[[Truck, t('req.p1')], [Eye, t('req.p2')], [ShieldCheck, t('req.p3')]].map(([Icon, text]) => <li key={text} className="flex items-start gap-3"><Icon className="mt-0.5 h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />{text}</li>)}
-    </ul>
-  );
+  return <div className="min-h-dvh bg-canvas"><MarketHeader /><main className="container max-w-xl pb-16 pt-5 sm:pt-10">{!noBack && <Link to="/" className="mb-5 inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-elevated px-3.5 py-2 text-sm font-semibold hover:border-fg"><ArrowRight className="h-4 w-4 rtl:rotate-0 ltr:rotate-180" />{t('req.backMarket')}</Link>}{children}</main></div>;
 }
 
 /** One tap instead of typing. Tapping the chosen one again clears it. */
@@ -83,12 +78,13 @@ const sizeWords = (kind, L) => ({
   shoes: [L('المقاس', 'Size'), '42'], beauty: [L('الحجم', 'Volume'), '50 ml'], bags: [L('الحجم', 'Size'), L('وسط', 'Medium')], accessories: [L('المقاس', 'Size'), ''],
 }[kind] || [L('المقاس', 'Size'), 'L']);
 
+/** One box: write it, or add its photo, and a number to answer on. The address is asked for when he accepts the price, not before. */
 function RequestForm() {
   const { t } = useI18n(); const L = useL();
   const [sp] = useSearchParams();
   const toast = useToast();
   const saved = useRef(loadContact()).current;
-  const [f, setF] = useState({ title: sp.get('title') || '', kind: '', audience: '', brand: '', details: '', link: '', size: '', color: '', qty: '', budget: '', name: saved.name || '', phone: saved.phone || '', governorate: saved.governorate || 'Qalyubia', city: saved.city || '', address: saved.address || '' });
+  const [f, setF] = useState({ text: sp.get('title') || '', brand: '', link: '', size: '', color: '', qty: '', budget: '', name: saved.name || '', phone: saved.phone || '' });
   const [photos, setPhotos] = useState(() => {
     // coming from «صوّرها ولاقيها»: reuse the customer's search photo so they don't have to upload it again
     const b = sp.get('from') === 'visual' ? visualHandoff.blob : null; visualHandoff.blob = null;
@@ -97,26 +93,29 @@ function RequestForm() {
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState({});
   const [sent, setSent] = useState(null);
-  const proof = useRef(null); const [before] = useState(mineList);
-  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
-  const enough = photos.length > 0 || f.link.trim() || f.details.trim().length >= 8;
+  const [before] = useState(mineList); const [open, setOpen] = useState('');
+  const set = (k) => (e) => { if (errors[k]) setErrors({ ...errors, [k]: undefined }); setF({ ...f, [k]: e.target.value }); };
 
   const submit = async (e) => {
-    e.preventDefault(); setErrors({});
-    // A name alone («جاكيت») cannot be found by anybody: one of these three has to say which one.
-    if (!enough) {
-      setErrors({ proof: L('عشان نجيب نفس الحاجة: ضيف صورة، أو لينك، أو اكتب وصفها.', 'So we find the right one: add a photo, a link, or describe it.') });
-      proof.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return;
-    }
+    e.preventDefault();
+    const said = f.text.trim(); const miss = {};
+    // A name alone («جاكيت») cannot be found by anybody: a photo, a link or a few words have to say which one.
+    if (!photos.length && !f.link.trim() && said.length < 8) miss.text = said ? L('اكتب كمان شوية: شكلها أو لونها، أو ضيف صورتها.', 'A little more: how it looks or its colour, or add a photo.') : L('اكتب عاوز إيه أو ضيف صورته.', 'Write what you want or add its photo.');
+    if (f.name.trim().length < 2) miss.name = L('اكتب اسمك', 'Your name');
+    if (!isEgMobile(f.phone)) miss.phone = L('الرقم ناقص أو مش صحيح', 'Check the number');
+    if (Object.keys(miss).length) { setErrors(miss); document.querySelector(miss.text ? '#rq-text' : `main [autocomplete="${miss.name ? 'name' : 'tel'}"]`)?.focus(); return; }
+    setErrors({});
+    const first = said.split('\n')[0].trim().slice(0, 120);
+    const title = first.length >= 3 ? first : photos.length ? L('زي الصورة', 'As in the photo') : L('زي اللينك', 'As in the link');
     setBusy(true);
     const fd = new FormData();
-    Object.entries({ ...f, source: sp.get('from') || '' }).forEach(([k, v]) => { if (String(v).trim()) fd.set(k, String(v).trim()); });
+    Object.entries({ title, details: said.length >= 8 ? said : '', brand: f.brand, link: f.link, size: f.size, color: f.color, qty: f.qty, budget: f.budget, name: f.name, phone: f.phone, source: sp.get('from') || '' }).forEach(([k, v]) => { if (String(v).trim()) fd.set(k, String(v).trim()); });
     photos.forEach((p) => fd.append('photos', p));
     try {
       const r = await api('/sourcing', { method: 'POST', body: fd });
-      try { localStorage.setItem(CK, JSON.stringify({ name: f.name, phone: f.phone, governorate: f.governorate, city: f.city, address: f.address })); } catch { /* ignore */ }
-      remember({ ...r, title: f.title }); setSent(r); window.scrollTo(0, 0);
-    } catch (x) { setErrors(fieldErrors(t, x)); toast({ tone: 'error', title: errorMessage(t, x) }); }
+      try { localStorage.setItem(CK, JSON.stringify({ ...saved, name: f.name, phone: f.phone })); } catch { /* ignore */ }
+      remember({ ...r, title }); setSent(r); window.scrollTo(0, 0);
+    } catch (x) { const bad = fieldErrors(t, x); setErrors(bad); if (bad.link) setOpen('link'); toast({ tone: 'error', title: errorMessage(t, x) }); }
     setBusy(false);
   };
 
@@ -137,48 +136,32 @@ function RequestForm() {
       </Shell>
     );
   }
-  const [sizeLabel, sizePh] = sizeWords(f.kind, L);
+  const small = (k, ph, max, extra = {}) => <Input key={k} aria-label={extra.label || k} value={f[k]} onChange={set(k)} placeholder={ph} maxLength={max} {...extra} />;
+  const count = (k, max) => (e) => setF({ ...f, [k]: digits(e.target.value).slice(0, max).replace(/^0+/, '') });
+  const extras = [
+    ['size', L('المقاس', 'Size'), f.size, small('size', L('مثلاً: L أو 42', 'e.g. L or 42'), 30)],
+    ['color', L('اللون', 'Colour'), f.color, small('color', L('مثلاً: أسود', 'e.g. black'), 40)],
+    ['qty', L('الكمية', 'Quantity'), f.qty, <Input key="qty" inputMode="numeric" aria-label={L('الكمية', 'Quantity')} value={f.qty} onChange={count('qty', 3)} placeholder="1" />],
+    ['brand', L('الماركة', 'Brand'), f.brand, small('brand', L('مثلاً: زارا', 'e.g. Zara'), 60)],
+    ['budget', L('الميزانية', 'Budget'), f.budget && L(`${f.budget} ج.م`, `EGP ${f.budget}`), <Input key="budget" inputMode="numeric" aria-label={L('الميزانية', 'Budget')} value={f.budget} onChange={count('budget', 6)} placeholder={L('مثلاً: 500 ج.م', 'e.g. 500')} />],
+    ['link', L('لينك', 'Link'), f.link && L('اتضاف', 'added'), <Field key="link" error={errors.link}><Input dir="ltr" inputMode="url" aria-label={L('لينك المنتج', 'Link of the item')} value={f.link} onChange={set('link')} placeholder="https://" className="text-start" /></Field>],
+  ];
   return (
-    <Shell>
-      <div className="text-center">
-        <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-secondary text-brand"><PackagePlus className="h-7 w-7" /></span>
-        <h1 className="mt-4 font-display text-2xl font-bold sm:text-3xl">{t('req.title')}</h1>
-        <p className="mt-2 text-muted">{t('req.sub')}</p>
-      </div>
-      {before.length > 0 && <Card title={L('طلباتك', 'Your requests')} icon={PackagePlus} className="mt-5"><ul className="divide-y divide-line">{before.slice(0, 5).map((x) => <li key={x.token}><Link to={`/request/${x.token}`} className="flex min-h-12 items-center justify-between gap-3 font-semibold hover:text-[#B03A00]"><span className="truncate">{x.title}</span><span className="shrink-0 text-sm text-muted">{L('تابعه', 'Track')}</span></Link></li>)}</ul></Card>}
-      <Promise3 />
-      <form onSubmit={submit} className="mt-6 space-y-5 rounded-3xl border border-line bg-elevated p-5 sm:p-6">
-        <h2 className="text-lg font-bold">{L('المنتج', 'The item')}</h2>
-        <Field label={t('req.what')} error={errors.title}><Input value={f.title} onChange={set('title')} placeholder={t('req.whatPh')} required minLength={3} maxLength={120} /></Field>
-        <Chips label={L('نوعه', 'Type')} options={KINDS} value={f.kind} onChange={(kind) => setF({ ...f, kind })} />
-        {f.kind !== 'beauty' && <Chips label={L('لمين؟', 'Who is it for?')} options={AUDIENCES} value={f.audience} onChange={(audience) => setF({ ...f, audience })} />}
-        <div ref={proof} className={cx('space-y-4 rounded-2xl', errors.proof && !enough && 'ring-2 ring-red-500 ring-offset-4')}>
-          {errors.proof && !enough && <p role="alert" className="text-sm font-semibold text-red-700">{errors.proof}</p>}
-          <Photos files={photos} onChange={setPhotos} required />
-          <Field label={t('req.link')} optional={t('req.optional')} error={errors.link}><Input dir="ltr" type="url" value={f.link} onChange={set('link')} placeholder="https://" className="text-start" /></Field>
-          <Field label={t('req.details')} optional={t('req.optional')}><Textarea rows={3} value={f.details} onChange={set('details')} placeholder={L('الخامة، الموديل، شفته فين، أي حاجة مميزة فيه…', 'Material, model, where you saw it, anything special…')} maxLength={800} /></Field>
+    <Shell noBack>
+      <PageHero className="mb-4" tone="navy" art="request" title={t('req.title')} sub={t('req.sub')} />
+      <form onSubmit={submit} noValidate className="rounded-3xl border border-line bg-elevated p-4 sm:p-6">
+        <Field error={errors.text} id="rq-text"><Textarea rows={3} aria-label={t('req.what')} value={f.text} onChange={set('text')} placeholder={L('مثلاً: جاكيت جلد أسود حريمي قصير، زي اللي في الصورة', 'e.g. a short black leather jacket for women')} maxLength={800} /></Field>
+        <div className="mt-2.5"><PhotosField big={L('ضيف صورة أو سكرين شوت', 'Add a photo or screenshot')} max={4} files={photos} setFiles={(x) => { setErrors({ ...errors, text: undefined }); setPhotos(x); }} /></div>
+        <Extras title={L('عاوز تزوّد حاجة؟ (اختياري)', 'Anything to add? (optional)')} items={extras} open={open} onOpen={setOpen} />
+        <div className="mt-5 grid grid-cols-2 gap-2.5">
+          <Field label={t('req.name')} error={errors.name}><Input value={f.name} onChange={set('name')} autoComplete="name" /></Field>
+          <Field label={L('رقم الواتساب', 'WhatsApp number')} error={errors.phone}><Input dir="ltr" inputMode="tel" value={f.phone} onChange={(e) => { setErrors({ ...errors, phone: undefined }); setF({ ...f, phone: typePhone(e.target.value) }); }} placeholder="01XXXXXXXXX" className="!px-3 text-start" autoComplete="tel" /></Field>
         </div>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label={sizeLabel} optional={t('req.optional')}><Input value={f.size} onChange={set('size')} placeholder={sizePh} maxLength={30} /></Field>
-          <Field label={t('req.color')} optional={t('req.optional')}><Input value={f.color} onChange={set('color')} maxLength={40} /></Field>
-          <Field label={L('الماركة', 'Brand')} optional={t('req.optional')}><Input value={f.brand} onChange={set('brand')} maxLength={60} /></Field>
-          <Field label={L('كام قطعة', 'Quantity')} optional={t('req.optional')}><Input dir="ltr" inputMode="numeric" value={f.qty} onChange={(e) => setF({ ...f, qty: digits(e.target.value).slice(0, 3).replace(/^0+/, '') })} placeholder="1" className="text-start" /></Field>
-        </div>
-        <Field label={t('req.budget')} optional={t('req.optional')}><Input dir="ltr" inputMode="numeric" value={f.budget} onChange={(e) => setF({ ...f, budget: digits(e.target.value).slice(0, 6) })} className="text-start" /></Field>
-        <hr className="border-line" />
-        <h2 className="text-lg font-bold">{L('بياناتك', 'Your details')}</h2>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label={t('req.name')} error={errors.name}><Input value={f.name} onChange={set('name')} required minLength={2} autoComplete="name" /></Field>
-          <Field label={t('req.phone')} error={errors.phone}><Input dir="ltr" inputMode="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: typePhone(e.target.value) })} placeholder="01XXXXXXXXX" className="text-start" required autoComplete="tel" /></Field>
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label={t('req.gov')}><Select value={f.governorate} onChange={set('governorate')}>{GOVERNORATES.map((g) => <option key={g} value={g}>{t(`gov.${g}`)}</option>)}</Select></Field>
-          <Field label={t('req.city')}><Input value={f.city} onChange={set('city')} autoComplete="address-level2" /></Field>
-        </div>
-        <Field label={t('req.address')} error={errors.address}><Textarea rows={2} value={f.address} onChange={set('address')} required minLength={6} autoComplete="street-address" /></Field>
-        <Button type="submit" size="lg" full loading={busy}>{t('req.submit')}</Button>
-        <p className="text-center text-[13px] text-muted">{t('req.footer')}</p>
+        <Button type="submit" size="lg" full loading={busy} icon={Send} className="mt-4">{L('ابعت واعرف السعر', 'Send and get the price')}</Button>
+        <p className="mt-2 text-center text-[13px] text-muted">{L('مفيش دفع دلوقتي. بتوافق على السعر الأول.', 'Nothing to pay now. You accept the price first.')}</p>
       </form>
+      {before.length > 0 && <Card title={L('طلباتك', 'Your requests')} icon={PackagePlus} className="mt-5"><ul className="divide-y divide-line">{before.slice(0, 5).map((x) => <li key={x.token}><Link to={`/request/${x.token}`} className="flex min-h-12 items-center justify-between gap-3 font-semibold hover:text-[#B03A00]"><span className="truncate">{x.title}</span><span className="shrink-0 text-sm text-muted">{L('تابعه', 'Track')}</span></Link></li>)}</ul></Card>}
+      <ContactBubbles hello={L('أهلاً Twist', 'Hi Twist')} intro={L('بدوّر على حاجة ومش لاقيها', 'I am looking for something I cannot find')} said={f.text} answers={extras.map(([k, name, v]) => [name, k === 'link' ? f.link : v])} ask={L('ممكن توفّروهالي وبكام؟', 'Can you get it for me, and for how much?')} />
       <ArGuide />
     </Shell>
   );
@@ -227,21 +210,29 @@ function Complete({ x, act }) {
 /** The price: yes, no, or «not quite» with a word on what to change, so a high price is not the end of the request. */
 function Quote({ x, act }) {
   const { t, lang } = useI18n(); const L = useL(); const [busy, setBusy] = useState(''); const [changing, setChanging] = useState(false); const [note, setNote] = useState('');
-  const answer = async (a) => { setBusy(a); await act('/respond', { answer: a, note: a === 'changes' ? note.trim() || undefined : undefined }, t('req.answered')); setBusy(''); };
+  const old = useRef(loadContact()).current; const [where, setWhere] = useState(false); const [gov, setGov] = useState(old.governorate || ''); const [address, setAddress] = useState([old.city, old.address].filter(Boolean).join('، '));
+  const answer = async (a) => { setBusy(a); await act('/respond', { answer: a, ...(a === 'accept' && x.needsAddress ? { address: address.trim(), governorate: gov } : {}), note: a === 'changes' ? note.trim() || undefined : undefined }, t('req.answered')); setBusy(''); };
   return (
     <Card className="!border-[#F8620A]">
       <p className="text-sm text-muted">{L('السعر', 'Price')}</p>
       <p className="font-display text-3xl font-bold tabular">{formatMoney(x.quotePrice, lang)}</p>
       {x.quoteDays > 0 && <p className="mt-1 text-[15px]">{L(`يوصلك خلال ${x.quoteDays} ${x.quoteDays > 2 && x.quoteDays < 11 ? 'أيام' : 'يوم'} من موافقتك`, `Arrives within ${x.quoteDays} days of your approval`)}</p>}
       {x.note && <p className="mt-2 whitespace-pre-line text-[15px] text-muted">{x.note}</p>}
-      {changing ? (
+      {where ? (
+        <div className="mt-4 space-y-3">
+          <p className="font-semibold">{L('نوصّلهولك فين؟', 'Where do we deliver it?')}</p>
+          <Select aria-label={t('req.gov')} value={gov} onChange={(e) => setGov(e.target.value)}><option value="">{L('اختار المحافظة', 'Choose the governorate')}</option>{GOVERNORATES.map((g) => <option key={g} value={g}>{t(`gov.${g}`)}</option>)}</Select>
+          <Textarea rows={2} value={address} onChange={(e) => setAddress(e.target.value)} placeholder={L('المدينة والشارع وأي علامة مميزة', 'City, street and a landmark')} aria-label={t('req.address')} maxLength={200} autoComplete="street-address" />
+          <div className="flex gap-2"><Button full loading={busy === 'accept'} disabled={!gov || address.trim().length < 6} onClick={() => answer('accept')}>{L('أكّد الطلب', 'Confirm')}</Button><Button variant="ghost" onClick={() => setWhere(false)}>{L('رجوع', 'Back')}</Button></div>
+        </div>
+      ) : changing ? (
         <div className="mt-4 space-y-2">
           <Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder={L('مثال: السعر غالي، أقصى حاجة 700. أو: عاوزها أسود.', 'e.g. too expensive, 700 at most. Or: in black.')} aria-label={L('عاوز تغيّر إيه؟', 'What should change?')} maxLength={600} />
           <div className="flex gap-2"><Button full loading={busy === 'changes'} disabled={!note.trim()} onClick={() => answer('changes')}>{L('ابعت', 'Send')}</Button><Button variant="ghost" onClick={() => setChanging(false)}>{L('رجوع', 'Back')}</Button></div>
         </div>
       ) : (
         <div className="mt-4 space-y-2">
-          <Button size="lg" full loading={busy === 'accept'} disabled={!!busy} onClick={() => answer('accept')}>{L('موافق، هاتوه', 'Accept, get it for me')}</Button>
+          <Button size="lg" full loading={busy === 'accept'} disabled={!!busy} onClick={() => (x.needsAddress ? setWhere(true) : answer('accept'))}>{L('موافق، هاتوه', 'Accept, get it for me')}</Button>
           <div className="grid grid-cols-2 gap-2"><Button variant="outline" disabled={!!busy} onClick={() => setChanging(true)}>{L('اطلب تعديل', 'Ask for a change')}</Button><Button variant="ghost" loading={busy === 'decline'} disabled={!!busy} onClick={() => answer('decline')}>{L('مش محتاجه', 'No thanks')}</Button></div>
         </div>
       )}
@@ -262,7 +253,7 @@ function RequestTrack({ token }) {
   useEffect(() => { if (known) remember(data.request); }, [known]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (error?.status === 404) saveMine(mineList().filter((y) => y.token !== token)); }, [error, token]);
   const act = async (sub, body, done) => { try { mutate(await api(`${path}${sub}`, { method: 'POST', body })); if (done) toast({ title: done }); return true; } catch (x) { toast({ tone: 'error', title: errorMessage(t, x) }); if (x.status === 409) reload(); return false; } };
-  if (error && !data) return <Shell>{error.status === 404 ? <div className="rounded-3xl border border-line bg-elevated p-6 text-center"><p className="font-semibold">{t('track.notFound')}</p><Button className="mt-4" to="/request">{t('req.title')}</Button></div> : <ErrorState error={error} onRetry={reload} compact />}</Shell>;
+  if (error && !data) return <Shell>{error.status === 404 ? <EmptyState title={t('track.notFound')} action={<Button to="/request">{t('req.title')}</Button>} /> : <ErrorState error={error} onRetry={reload} compact />}</Shell>;
   if (!data) return <Shell><Skeleton className="h-72 w-full rounded-3xl" /></Shell>;
   const x = data.request; const cancelled = x.status === 'cancelled';
   const word = (list, v) => { const o = list.find(([k]) => k === v); return o && L(o[1], o[2]); };

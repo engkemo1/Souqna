@@ -9,7 +9,7 @@ import { askKey, saveShareName, shareName } from '../../lib/friends.js';
 import { useI18n } from '../../lib/i18n.jsx';
 
 /** «اسأل عن القطعة»: ask without leaving the page; the shop or Twist answers, and the answer stays for the next shopper. */
-export default function ProductQuestions({ slug, pslug, storeName }) {
+export default function ProductQuestions({ slug, pslug, storeName, waHref }) {
   const { lang } = useI18n(); const ar = lang === 'ar'; const toast = useToast(); const { buyer } = useBuyer() || {};
   const [data, setData] = useState({ items: [], total: 0 }); const [open, setOpen] = useState(false); const [all, setAll] = useState(false);
   const [text, setText] = useState(''); const [name, setName] = useState(shareName); const [busy, setBusy] = useState(false); const [bad, setBad] = useState('');
@@ -27,7 +27,7 @@ export default function ProductQuestions({ slug, pslug, storeName }) {
       <div className="rounded-3xl border border-line bg-elevated p-5 sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div><h2 className="font-display text-xl font-bold sm:text-2xl">{ar ? 'اسأل عن القطعة' : 'Ask about this piece'}{data.total > 0 && <span className="ms-2 text-base font-medium text-muted">({data.total})</span>}</h2>
-            <p className="mt-0.5 text-sm text-muted">{ar ? `${storeName} أو فريق تويست هيرد عليك، والرد بيظهر لكل الناس.` : `${storeName} or the Twist team answers, for everyone to see.`}</p></div>
+            <p className="mt-0.5 text-sm text-muted">{ar ? `${storeName} أو فريق تويست هيرد عليك، والرد بيظهر لكل الناس.` : `${storeName} or the Twist team answers, for everyone to see.`}{waHref && <> <a href={waHref} target="_blank" rel="noopener noreferrer" className="font-semibold text-emerald-700 underline underline-offset-4">{ar ? 'أو كلّم Twist على واتساب' : 'Or message Twist on WhatsApp'}</a></>}</p></div>
           {!open && <Button variant="outline" icon={MessageCircleQuestion} onClick={() => setOpen(true)}>{ar ? 'اكتب سؤالك' : 'Ask'}</Button>}
         </div>
         {open && (
