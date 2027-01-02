@@ -15,6 +15,7 @@ import { OCCASIONS, occasionAt, productTitle } from '@souqna/shared';
 import { occasionPage } from './lib/occasion-pages.js';
 import { questionsOf } from './lib/product-questions.js';
 import { locatedLinks, locatedStores } from './lib/near-stores.js';
+import { shopSeo, shopWords } from './lib/shop-words.js';
 import { shareCard } from './lib/friends-share.js';
 import { prewarm } from './lib/micro-cache.js';
 import compression from 'compression';
@@ -428,7 +429,7 @@ if (fs.existsSync(config.webDist)) {
   const esc = (x) => String(x).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
   // plain links to the pages around this one: a crawler that does not run scripts still finds every section and product
   const linkList = (links) => (links?.length ? `<ul>${links.map(([href, text]) => `<li><a href="${esc(href)}">${esc(text)}</a></li>`).join('')}</ul>` : '');
-  const SERVICE_LINKS = [...Object.entries(SERVICE_PAGES), ...Object.values(OCCASIONS).map((o) => [o.path, o])].map(([href, p]) => `<a href="${href}">${esc(p.h1)}</a>`).join(' ');
+  const SERVICE_LINKS = [...Object.entries(SERVICE_PAGES), ...Object.values(OCCASIONS).map((o) => [o.path, o])].map(([href, p]) => `<a href="${href}">${esc(p.h1)}</a>`).join(' ') + ' <a href="/near">محلات قريبة منك</a> <a href="/services">خدمات تويست</a> <a href="/about">عن تويست</a> <a href="/join">افتح محلك على تويست</a>';
   const productLinks = (list) => list.map((p) => [p.path, `${p.name} - ${p.price} ج.م`]);
   const sectionLinks = () => [...browsableDepartments().map((d) => [kindPath(d.slug), d.name.ar]), ...indexableKinds().map((k) => [kindPath(k.slug, k.v), k.name])];
   const withSeo = (html, { title, description, url, image, h1, intro, links }) => { const [t, d] = String(image).includes('/brand/') && !/\/(s|a)\//.test(url) ? [shareText(title), shareText(description)] : [title, description]; return html
@@ -593,17 +594,17 @@ if (fs.existsSync(config.webDist)) {
     const images = mediaMap([store.cover_media_id, store.logo_media_id]);
     const imageBase = images.get(store.cover_media_id)?.base || images.get(store.logo_media_id)?.base;
     const url = `${SITE_ORIGIN}${req.path}`;
-    const title = `${store.name_ar} | ملابس وأزياء في بنها على Twist`;
-    const own = String(store.description_ar || '').replace(/\s+/g, ' ').trim(); const auto = `تسوق ملابس وأزياء من ${store.name_ar} في بنها. تصفّح المنتجات واطلب أونلاين عبر Twist.`;
+    const sells = shopWords(store.id); const { title, description: auto } = shopSeo(store.name_ar, sells);
+    const own = String(store.description_ar || '').replace(/\s+/g, ' ').trim();
     const description = trunc(!own ? auto : own.length < 70 ? `${own.replace(/[.،]+$/, '')}. ${auto}` : own); // a few words alone say nothing in the search result
     const image = imageBase ? `${imageBase.startsWith('http') ? '' : SITE_ORIGIN}${imageBase}/original.jpg` : cover('home');
     const html = readIndexHtml();
-    const storeLd = { '@context': 'https://schema.org', '@type': 'ClothingStore', name: store.name_ar, url, image, description,
+    const storeLd = { '@context': 'https://schema.org', '@type': !sells.words.length || sells.words.some((w) => /^(ملابس|بدل|عبايات|فساتين|بيجامات|لانجيري|طرح)/.test(w)) ? 'ClothingStore' : sells.words.every((w) => w.startsWith('أحذية')) ? 'ShoeStore' : 'Store', name: store.name_ar, url, image, description,
       address: { '@type': 'PostalAddress', addressLocality: store.city || 'Banha', addressRegion: 'Qalyubia', addressCountry: 'EG' } };
     const crumbs = { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
       { '@type': 'ListItem', position: 1, name: 'الرئيسية', item: `${SITE_ORIGIN}/` },
       { '@type': 'ListItem', position: 2, name: store.name_ar, item: url }] };
-    res.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=1800').type('html').send(withLd(withSeo(html, { title, description, url, image, h1: store.name_ar, intro: description, links: productLinks(storeProducts(store.id)) }), [storeLd, crumbs]));
+    res.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=1800').type('html').send(withLd(withSeo(html, { title, description, url, image, h1: store.name_ar, intro: description, links: productLinks(storeProducts(store.id, 300)) }), [storeLd, crumbs]));
   });
   app.get('/look-of-day/:index', async (req, res, next) => {
     try {

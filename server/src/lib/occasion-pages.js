@@ -2,7 +2,7 @@
 import { q } from '../db/index.js';
 import { OCCASIONS, occasionTitle } from '@souqna/shared';
 import { bi, serializeCards } from './serialize.js';
-import { deptSubtree } from './departments.js';
+import { browsableDepartments, deptSubtree } from './departments.js';
 import { publicSlug } from './seo-slugs.js';
 
 const NEVER = /لانجيري|لانجري|قميص نوم|قمصان نوم|كيلوت|بوكسر|سيكسي|متزوجين|بدلة رقص|بدل رقص|صنية شبكة|كوبي|كوبى|copy|رولكس|rolex|ديور|dior|شانيل|chanel|جوتشي|gucci|\blv\b/i; // not on a family page, whatever section the shop chose; and no copies of luxury names on a page made for Google
@@ -37,6 +37,7 @@ function pick(row, { max, limit, spring }) {
 /** A row with fewer than three pieces is not shown. */
 export function occasionPage(key, { max = 0, limit = 12 } = {}) {
   const o = OCCASIONS[key]; if (!o) return null;
-  const rows = o.rows.map((r) => ({ key: r.key, title: r.title, href: `/c/${publicSlug(r.depts[0])}`, items: pick(r, { max, limit, spring: o.spring }) })).filter((r) => r.items.length >= 3);
+  const shown = new Set(browsableDepartments().map((d) => d.slug)); // «شوف الكل» opens a section with enough in it
+  const rows = o.rows.map((r) => ({ key: r.key, title: r.title, href: `/c/${publicSlug(r.depts.find((d) => shown.has(d)) || r.depts[0])}`, items: pick(r, { max, limit, spring: o.spring }) })).filter((r) => r.items.length >= 3);
   return { key, path: o.path, name: o.name, title: occasionTitle(key), h1: o.h1, intro: o.intro, banner: o.banner, rows };
 }

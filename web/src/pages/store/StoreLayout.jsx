@@ -18,6 +18,8 @@ import Skeleton from '../../components/ui/Skeleton.jsx';
 import { ErrorState } from '../../components/ui/States.jsx';
 import { useToast } from '../../components/ui/Toast.jsx';
 
+const SERVED = (() => { try { const first = performance.getEntriesByType('navigation')[0]; return { path: first ? new URL(first.name).pathname : '', title: document.title }; } catch { return { path: '', title: '' }; } })();
+
 export default function StoreLayout() {
   const { slug } = useParams();
   const { pathname } = useLocation();
@@ -110,7 +112,8 @@ export default function StoreLayout() {
     api(`/stores/${slug}/page-view`, { method: 'POST', body: { path } }).catch(() => {});
   }, [data, slug, pathname, isPreview]);
 
-  useEffect(() => { if (data && !/\/p\//.test(pathname)) document.title = `${tr(data.store.name)} | ملابس وأزياء في بنها · ${t('app.name')}`; }, [data, tr, t, pathname]);
+  // the shop's own page keeps the title the server wrote (it says what the shop sells), so Google reads the same one before and after the scripts
+  useEffect(() => { if (data && !/\/p\//.test(pathname)) document.title = window.location.pathname === SERVED.path && SERVED.title.includes(' | ') ? SERVED.title : `${tr(data.store.name)} | ${t('app.name')}`; }, [data, tr, t, pathname]);
 
   const sub = pathname.replace(sp(slug), '');
   const hideBottomNav = /^\/(p\/|checkout|order\/)/.test(sub);
